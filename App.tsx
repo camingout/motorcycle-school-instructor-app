@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
+  Modal, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, View
 } from 'react-native';
 
@@ -20,7 +20,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const prettyDate = (d: Date) => d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
-const timeAt = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
 
 export default function App() {
