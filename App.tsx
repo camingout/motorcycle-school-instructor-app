@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, View
@@ -25,6 +26,7 @@ const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
 export default function App() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [storageReady, setStorageReady] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
