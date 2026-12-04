@@ -8,10 +8,15 @@
     "splash": {
       "backgroundColor": "#F4F6FA"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "web": {
       "bundler": "webpack",
       "name": "Moto Instructor"
+    },
+    "android": {
+      "package": "com.motoinstructor.app"
     }
   }
 }
