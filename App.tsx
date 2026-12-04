@@ -98,7 +98,7 @@ export default function App() {
             <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
             <View><Text style={styles.eyebrow}>MOTO INSTRUCTOR</Text><Text style={styles.heading}>Розклад занять</Text></View>
           </View>
-          <View style={styles.headerActions}><Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable><Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Додати заняття</Text></Pressable></View>
+          <View style={styles.headerActions}><Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable><Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable></View>
         </View>
 
         <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
