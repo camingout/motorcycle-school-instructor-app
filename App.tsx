@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Modal, Pressable, SafeAreaView, ScrollView, StatusBar,
-  StyleSheet, Text, TextInput, View
+  StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 
 type Lesson = {
@@ -15,6 +15,7 @@ const HOUR_END = 22;
 const HOUR_HEIGHT = 72;
 const COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777'];
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
+const THEME_KEY = 'moto-instructor-theme-v1';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -23,6 +24,10 @@ const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number)
 const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
 
 export default function App() {
+  const systemColorScheme = useColorScheme();
+  const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>('system');
+  const isDark = themeMode === 'dark' || (themeMode === 'system' && systemColorScheme === 'dark');
+  const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [storageReady, setStorageReady] = useState(false);
@@ -32,11 +37,18 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    AsyncStorage.getItem(THEME_KEY).then(saved => {
+      if (active && (saved === 'light' || saved === 'dark' || saved === 'system')) setThemeMode(saved);
+    }).catch(() => {});
     AsyncStorage.getItem(STORAGE_KEY).then(saved => {
       if (active && saved) setLessons(JSON.parse(saved));
     }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    AsyncStorage.setItem(THEME_KEY, themeMode).catch(() => {});
+  }, [themeMode]);
 
   useEffect(() => {
     if (storageReady) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(lessons)).catch(() => {});
@@ -74,28 +86,30 @@ export default function App() {
   };
   const changeDay = (delta: number) => setSelectedDate(d => { const next = new Date(d); next.setDate(next.getDate() + delta); return next; });
   const setField = (key: keyof typeof form, value: string) => setForm(prev => ({ ...prev, [key]: value }));
+  const cycleTheme = () => setThemeMode(mode => mode === 'system' ? 'dark' : mode === 'dark' ? 'light' : 'system');
+  const themeLabel = themeMode === 'system' ? 'Авто' : themeMode === 'dark' ? 'Темна' : 'Світла';
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
+    <SafeAreaView style={[styles.safe, {backgroundColor:palette.page}]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={palette.page} />
       <View style={styles.page}>
         <View style={styles.header}>
           <View style={styles.brandRow}>
             <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
             <View><Text style={styles.eyebrow}>MOTO INSTRUCTOR</Text><Text style={styles.heading}>Розклад занять</Text></View>
           </View>
-          <Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Додати заняття</Text></Pressable>
+          <View style={styles.headerActions}><Pressable style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>◐ {themeLabel}</Text></Pressable><Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Додати заняття</Text></Pressable></View>
         </View>
 
-        <View style={styles.datePanel}>
+        <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.dateControls}>
-            <Pressable style={styles.arrowButton} onPress={() => changeDay(-1)}><Text style={styles.arrowText}>‹</Text></Pressable>
-            <View style={styles.dateTextWrap}><Text style={styles.dateTitle}>{prettyDate(selectedDate)}</Text><Text style={styles.dateSubtitle}>Ваш робочий день</Text></View>
+            <Pressable style={[styles.arrowButton,{backgroundColor:palette.button}]} onPress={() => changeDay(-1)}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
+            <View style={styles.dateTextWrap}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Ваш робочий день</Text></View>
             <Pressable style={styles.arrowButton} onPress={() => changeDay(1)}><Text style={styles.arrowText}>›</Text></Pressable>
-            <Pressable style={styles.todayButton} onPress={() => setSelectedDate(new Date())}><Text style={styles.todayText}>Сьогодні</Text></Pressable>
+            <Pressable style={[styles.todayButton,{borderColor:palette.border}]} onPress={() => setSelectedDate(new Date())}><Text style={[styles.todayText,{color:palette.text}]}>Сьогодні</Text></Pressable>
           </View>
-          <View style={styles.stats}>
-            <View style={styles.stat}><Text style={styles.statLabel}>ЗАНЯТЬ</Text><Text style={styles.statValue}>{dayLessons.length}</Text></View>
+          <View style={[styles.stats,{borderTopColor:palette.border}]}>
+            <View style={styles.stat}><Text style={styles.statLabel}>ЗАНЯТЬ</Text><Text style={[styles.statValue,{color:palette.text}]}>{dayLessons.length}</Text></View>
             <View style={styles.statDivider} />
             <View style={styles.stat}><Text style={styles.statLabel}>ДОХІД</Text><Text style={styles.statValue}>{money(String(dayIncome))} ₴</Text></View>
             <View style={styles.statDivider} />
@@ -105,15 +119,15 @@ export default function App() {
           </View>
         </View>
 
-        <View style={styles.calendarHeader}><Text style={styles.sectionTitle}>Графік дня</Text><Text style={styles.hint}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
-        <View style={styles.calendarShell}>
+        <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
+        <View style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <ScrollView style={styles.timelineScroll} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
             {Array.from({length:(HOUR_END-HOUR_START)*4}, (_,i) => {
               const hour=HOUR_START+Math.floor(i/4);
               const minute=(i%4)*15;
               const slotTime=`${pad(hour)}:${pad(minute)}`;
               return <Pressable key={slotTime} style={[styles.hourRow,{top:i*(HOUR_HEIGHT/4),height:HOUR_HEIGHT/4}]} onPress={() => openNew(slotTime)}>
-                <Text style={styles.hourLabel}>{minute===0 ? `${pad(hour)}:00` : ''}</Text><View style={[styles.hourLine,minute!==0 && {borderTopColor:'#F5F6F8'}]} />
+                <Text style={[styles.hourLabel,{color:palette.muted}]}>{minute===0 ? `${pad(hour)}:00` : ''}</Text><View style={[styles.hourLine,{borderTopColor:minute!==0 ? palette.slot : palette.line}]} />
               </Pressable>;
             })}
             {dayLessons.map(lesson => {
@@ -122,10 +136,10 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               if (top < 0 || top > (HOUR_END-HOUR_START)*HOUR_HEIGHT) return null;
               return <Pressable key={lesson.id} onPress={() => openEdit(lesson)} style={[styles.lessonCard,{top,left:82,height, borderLeftColor:lesson.color, backgroundColor:lesson.color+'14'}]}>
-                <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={styles.lessonSchool}>{lesson.school}</Text></View>
-                <Text style={styles.lessonStudent}>{lesson.student}</Text>
-                {height>60 ? <Text style={styles.lessonType}>{lesson.type}</Text> : null}
-                {height>84 && lesson.comment ? <Text style={styles.lessonComment} numberOfLines={1}>{lesson.comment}</Text> : null}
+                <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:palette.muted}]}>{lesson.school}</Text></View>
+                <Text style={[styles.lessonStudent,{color:palette.text}]}>{lesson.student}</Text>
+                {height>60 ? <Text style={[styles.lessonType,{color:palette.muted}]}>{lesson.type}</Text> : null}
+                {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:palette.muted}] } numberOfLines={1}>{lesson.comment}</Text> : null}
               </Pressable>;
             })}
           </ScrollView>
@@ -134,15 +148,15 @@ export default function App() {
       </View>
 
       <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
-        <View style={styles.modalBackdrop}><View style={styles.modalCard}>
-          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>{editing ? 'РЕДАГУВАННЯ' : 'НОВЕ ЗАНЯТТЯ'}</Text><Text style={styles.modalTitle}>{editing ? 'Деталі заняття' : 'Додати до розкладу'}</Text></View><Pressable onPress={() => setModalVisible(false)}><Text style={styles.closeButton}>×</Text></Pressable></View>
+        <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
+          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>{editing ? 'РЕДАГУВАННЯ' : 'НОВЕ ЗАНЯТТЯ'}</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{editing ? 'Деталі заняття' : 'Додати до розкладу'}</Text></View><Pressable onPress={() => setModalVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <Text style={styles.fieldLabel}>Учень *</Text><TextInput style={styles.input} value={form.student} onChangeText={v=>setField('student',v)} placeholder="Ім’я та прізвище" />
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>setField('student',v)} placeholder="Ім’я та прізвище" />
             <Text style={styles.fieldLabel}>Мотошкола</Text><TextInput style={styles.input} value={form.school} onChangeText={v=>setField('school',v)} placeholder="Назва мотошколи" />
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Час початку</Text><TextInput style={styles.input} value={form.time} onChangeText={v=>setField('time',v)} placeholder="09:30" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View></View>
             <Text style={styles.fieldLabel}>Тип заняття</Text><TextInput style={styles.input} value={form.type} onChangeText={v=>setField('type',v)} placeholder="Практика / іспит / теорія" />
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
-            <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top'}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
+            <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
           <View style={styles.modalActions}>{editing ? <Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>Видалити</Text></Pressable> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>Зберегти заняття</Text></Pressable></View>
         </View></View>
@@ -153,7 +167,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe:{flex:1,backgroundColor:'#F4F6FA'}, page:{flex:1,paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
-  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:20,gap:12},brandRow:{flexDirection:'row',alignItems:'center',gap:12},
+  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:20,gap:12},headerActions:{flexDirection:'row',alignItems:'center',gap:8},themeButton:{borderWidth:1,paddingHorizontal:10,paddingVertical:11,borderRadius:10},themeButtonText:{fontSize:11,fontWeight:'800'},brandRow:{flexDirection:'row',alignItems:'center',gap:12},
   logo:{width:42,height:42,borderRadius:13,backgroundColor:'#15243A',alignItems:'center',justifyContent:'center'},logoText:{color:'#fff',fontSize:22,fontWeight:'800'},
   eyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.8,color:'#7A8798'},heading:{fontSize:23,fontWeight:'800',color:'#172438',marginTop:2},
   primaryButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:11},primaryButtonText:{color:'#fff',fontSize:13,fontWeight:'700'},
