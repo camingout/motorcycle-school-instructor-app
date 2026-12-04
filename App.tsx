@@ -46,9 +46,9 @@ export default function App() {
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
   const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
 
-  const openNew = (hour?: number) => {
+  const openNew = (time?: string) => {
     setEditing(null);
-    setForm({ time: hour === undefined ? '09:00' : `${pad(hour)}:00`, duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
+    setForm({ time: time || '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
@@ -108,10 +108,12 @@ export default function App() {
         <View style={styles.calendarHeader}><Text style={styles.sectionTitle}>Графік дня</Text><Text style={styles.hint}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
         <View style={styles.calendarShell}>
           <ScrollView style={styles.timelineScroll} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
-            {Array.from({length:HOUR_END-HOUR_START}, (_,i) => {
-              const hour=HOUR_START+i;
-              return <Pressable key={hour} style={[styles.hourRow,{top:i*HOUR_HEIGHT,height:HOUR_HEIGHT}]} onPress={() => openNew(hour)}>
-                <Text style={styles.hourLabel}>{pad(hour)}:00</Text><View style={styles.hourLine} />
+            {Array.from({length:(HOUR_END-HOUR_START)*4}, (_,i) => {
+              const hour=HOUR_START+Math.floor(i/4);
+              const minute=(i%4)*15;
+              const slotTime=`${pad(hour)}:${pad(minute)}`;
+              return <Pressable key={slotTime} style={[styles.hourRow,{top:i*(HOUR_HEIGHT/4),height:HOUR_HEIGHT/4}]} onPress={() => openNew(slotTime)}>
+                <Text style={styles.hourLabel}>{minute===0 ? `${pad(hour)}:00` : ''}</Text><View style={[styles.hourLine,minute!==0 && {borderTopColor:'#F5F6F8'}]} />
               </Pressable>;
             })}
             {dayLessons.map(lesson => {
