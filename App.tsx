@@ -32,16 +32,16 @@ export default function App() {
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
 
   useEffect(() => {
-    if (Platform.OS === 'web' && typeof globalThis.localStorage !== 'undefined') {
-      try { const saved = globalThis.localStorage.getItem(STORAGE_KEY); if (saved) setLessons(JSON.parse(saved)); } catch {}
-    }
+    let active = true;
+    AsyncStorage.getItem(STORAGE_KEY).then(saved => {
+      if (active && saved) setLessons(JSON.parse(saved));
+    }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    if (Platform.OS === 'web' && typeof globalThis.localStorage !== 'undefined') {
-      try { globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(lessons)); } catch {}
-    }
-  }, [lessons]);
+    if (storageReady) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(lessons)).catch(() => {});
+  }, [lessons, storageReady]);
 
   const dayLessons = useMemo(() => lessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [lessons, selectedDate]);
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
