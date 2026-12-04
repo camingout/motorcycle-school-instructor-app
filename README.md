@@ -39,6 +39,15 @@ npm run web
 npm run build
 ```
 
+## Android-збірки
+
+Налаштовано профілі EAS Build:
+
+- `eas build --platform android --profile preview` — внутрішній APK для встановлення на телефон.
+- `eas build --platform android --profile production` — Android App Bundle для Google Play.
+
+Перед першою збіркою потрібно налаштувати EAS, визначити постійний Android application ID та завершити поетапне оновлення Expo SDK. Інструкція й архітектура інтеграції: [docs/android-google-calendar.md](docs/android-google-calendar.md).
+
 ## Деплой
 
 Проєкт налаштований для Vercel: команда збірки `npm run build`, каталог результату — `web-build`. Після підключення GitHub автоматично створюватимуться preview-деплої для гілок та production-деплой для основної гілки.
