@@ -98,7 +98,7 @@ export default function App() {
             <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
             <View><Text style={styles.eyebrow}>MOTO INSTRUCTOR</Text><Text style={styles.heading}>Розклад занять</Text></View>
           </View>
-          <View style={styles.headerActions}><Pressable style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>◐ {themeLabel}</Text></Pressable><Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Додати заняття</Text></Pressable></View>
+          <View style={styles.headerActions}><Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable><Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Додати заняття</Text></Pressable></View>
         </View>
 
         <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
@@ -167,10 +167,10 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe:{flex:1,backgroundColor:'#F4F6FA'}, page:{flex:1,paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
-  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:20,gap:12},headerActions:{flexDirection:'row',alignItems:'center',gap:8},themeButton:{borderWidth:1,paddingHorizontal:10,paddingVertical:11,borderRadius:10},themeButtonText:{fontSize:11,fontWeight:'800'},brandRow:{flexDirection:'row',alignItems:'center',gap:12},
+  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:20,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center',gap:12},
   logo:{width:42,height:42,borderRadius:13,backgroundColor:'#15243A',alignItems:'center',justifyContent:'center'},logoText:{color:'#fff',fontSize:22,fontWeight:'800'},
   eyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.8,color:'#7A8798'},heading:{fontSize:23,fontWeight:'800',color:'#172438',marginTop:2},
-  primaryButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:11},primaryButtonText:{color:'#fff',fontSize:13,fontWeight:'700'},
+  primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},
   datePanel:{backgroundColor:'#fff',borderRadius:16,padding:18,borderWidth:1,borderColor:'#E7EBF1',marginBottom:20},
   dateControls:{flexDirection:'row',alignItems:'center',gap:12},arrowButton:{width:34,height:34,borderRadius:9,backgroundColor:'#F1F4F8',alignItems:'center',justifyContent:'center'},arrowText:{fontSize:25,color:'#334155',lineHeight:29},
   dateTextWrap:{flex:1},dateTitle:{fontSize:16,fontWeight:'800',color:'#172438',textTransform:'capitalize'},dateSubtitle:{fontSize:11,color:'#8A96A6',marginTop:3},
