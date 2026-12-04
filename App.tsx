@@ -1,0 +1,168 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
+  StyleSheet, Text, TextInput, View
+} from 'react-native';
+
+type Lesson = {
+  id: string; date: string; time: string; duration: number; student: string;
+  school: string; color: string; type: string; price: string; rent: string; comment: string;
+};
+
+const HOUR_START = 7;
+const HOUR_END = 22;
+const HOUR_HEIGHT = 72;
+const COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777'];
+const STORAGE_KEY = 'moto-instructor-lessons-v1';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const prettyDate = (d: Date) => d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
+const timeAt = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
+
+export default function App() {
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [editing, setEditing] = useState<Lesson | null>(null);
+  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof globalThis.localStorage !== 'undefined') {
+      try { const saved = globalThis.localStorage.getItem(STORAGE_KEY); if (saved) setLessons(JSON.parse(saved)); } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof globalThis.localStorage !== 'undefined') {
+      try { globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(lessons)); } catch {}
+    }
+  }, [lessons]);
+
+  const dayLessons = useMemo(() => lessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [lessons, selectedDate]);
+  const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
+  const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
+
+  const openNew = (hour?: number) => {
+    setEditing(null);
+    setForm({ time: hour === undefined ? '09:00' : `${pad(hour)}:00`, duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
+    setModalVisible(true);
+  };
+  const openEdit = (lesson: Lesson) => {
+    setEditing(lesson);
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    setModalVisible(true);
+  };
+  const saveLesson = () => {
+    if (!form.student.trim() || !/^([01]\d|2[0-3]):[0-5]\d$/.test(form.time)) return;
+    const lesson: Lesson = {
+      id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      date: dateKey(selectedDate), time: form.time, duration: Math.max(15, Number(form.duration) || 60),
+      student: form.student.trim(), school: form.school.trim() || 'Без мотошколи',
+      color: editing?.color || COLORS[lessons.filter(x => x.school === form.school).length % COLORS.length],
+      type: form.type, price: form.price, rent: form.rent, comment: form.comment
+    };
+    setLessons(prev => editing ? prev.map(x => x.id === editing.id ? lesson : x) : [...prev, lesson]);
+    setModalVisible(false);
+  };
+  const deleteLesson = () => {
+    if (editing) setLessons(prev => prev.filter(x => x.id !== editing.id));
+    setModalVisible(false);
+  };
+  const changeDay = (delta: number) => setSelectedDate(d => { const next = new Date(d); next.setDate(next.getDate() + delta); return next; });
+  const setField = (key: keyof typeof form, value: string) => setForm(prev => ({ ...prev, [key]: value }));
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" />
+      <View style={styles.page}>
+        <View style={styles.header}>
+          <View style={styles.brandRow}>
+            <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
+            <View><Text style={styles.eyebrow}>MOTO INSTRUCTOR</Text><Text style={styles.heading}>Розклад занять</Text></View>
+          </View>
+          <Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Додати заняття</Text></Pressable>
+        </View>
+
+        <View style={styles.datePanel}>
+          <View style={styles.dateControls}>
+            <Pressable style={styles.arrowButton} onPress={() => changeDay(-1)}><Text style={styles.arrowText}>‹</Text></Pressable>
+            <View style={styles.dateTextWrap}><Text style={styles.dateTitle}>{prettyDate(selectedDate)}</Text><Text style={styles.dateSubtitle}>Ваш робочий день</Text></View>
+            <Pressable style={styles.arrowButton} onPress={() => changeDay(1)}><Text style={styles.arrowText}>›</Text></Pressable>
+            <Pressable style={styles.todayButton} onPress={() => setSelectedDate(new Date())}><Text style={styles.todayText}>Сьогодні</Text></Pressable>
+          </View>
+          <View style={styles.stats}>
+            <View style={styles.stat}><Text style={styles.statLabel}>ЗАНЯТЬ</Text><Text style={styles.statValue}>{dayLessons.length}</Text></View>
+            <View style={styles.statDivider} />
+            <View style={styles.stat}><Text style={styles.statLabel}>ДОХІД</Text><Text style={styles.statValue}>{money(String(dayIncome))} ₴</Text></View>
+            <View style={styles.statDivider} />
+            <View style={styles.stat}><Text style={styles.statLabel}>ВИТРАТИ</Text><Text style={styles.statValue}>{money(String(dayCosts))} ₴</Text></View>
+            <View style={styles.statDivider} />
+            <View style={styles.stat}><Text style={styles.statLabel}>ЧИСТИЙ ДОХІД</Text><Text style={[styles.statValue, {color:'#0F9D78'}]}>{money(String(dayIncome-dayCosts))} ₴</Text></View>
+          </View>
+        </View>
+
+        <View style={styles.calendarHeader}><Text style={styles.sectionTitle}>Графік дня</Text><Text style={styles.hint}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
+        <View style={styles.calendarShell}>
+          <ScrollView style={styles.timelineScroll} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
+            {Array.from({length:HOUR_END-HOUR_START}, (_,i) => {
+              const hour=HOUR_START+i;
+              return <Pressable key={hour} style={[styles.hourRow,{top:i*HOUR_HEIGHT,height:HOUR_HEIGHT}]} onPress={() => openNew(hour)}>
+                <Text style={styles.hourLabel}>{pad(hour)}:00</Text><View style={styles.hourLine} />
+              </Pressable>;
+            })}
+            {dayLessons.map(lesson => {
+              const offset=minutesOf(lesson.time)-HOUR_START*60;
+              const top=offset/60*HOUR_HEIGHT;
+              const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
+              if (top < 0 || top > (HOUR_END-HOUR_START)*HOUR_HEIGHT) return null;
+              return <Pressable key={lesson.id} onPress={() => openEdit(lesson)} style={[styles.lessonCard,{top,left:82,height, borderLeftColor:lesson.color, backgroundColor:lesson.color+'14'}]}>
+                <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={styles.lessonSchool}>{lesson.school}</Text></View>
+                <Text style={styles.lessonStudent}>{lesson.student}</Text>
+                {height>60 ? <Text style={styles.lessonType}>{lesson.type}</Text> : null}
+                {height>84 && lesson.comment ? <Text style={styles.lessonComment} numberOfLines={1}>{lesson.comment}</Text> : null}
+              </Pressable>;
+            })}
+          </ScrollView>
+        </View>
+        <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>Дані зберігаються на цьому пристрої</Text></View>
+      </View>
+
+      <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
+        <View style={styles.modalBackdrop}><View style={styles.modalCard}>
+          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>{editing ? 'РЕДАГУВАННЯ' : 'НОВЕ ЗАНЯТТЯ'}</Text><Text style={styles.modalTitle}>{editing ? 'Деталі заняття' : 'Додати до розкладу'}</Text></View><Pressable onPress={() => setModalVisible(false)}><Text style={styles.closeButton}>×</Text></Pressable></View>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <Text style={styles.fieldLabel}>Учень *</Text><TextInput style={styles.input} value={form.student} onChangeText={v=>setField('student',v)} placeholder="Ім’я та прізвище" />
+            <Text style={styles.fieldLabel}>Мотошкола</Text><TextInput style={styles.input} value={form.school} onChangeText={v=>setField('school',v)} placeholder="Назва мотошколи" />
+            <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Час початку</Text><TextInput style={styles.input} value={form.time} onChangeText={v=>setField('time',v)} placeholder="09:30" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View></View>
+            <Text style={styles.fieldLabel}>Тип заняття</Text><TextInput style={styles.input} value={form.type} onChangeText={v=>setField('type',v)} placeholder="Практика / іспит / теорія" />
+            <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
+            <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top'}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
+          </ScrollView>
+          <View style={styles.modalActions}>{editing ? <Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>Видалити</Text></Pressable> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>Зберегти заняття</Text></Pressable></View>
+        </View></View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe:{flex:1,backgroundColor:'#F4F6FA'}, page:{flex:1,paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
+  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:20,gap:12},brandRow:{flexDirection:'row',alignItems:'center',gap:12},
+  logo:{width:42,height:42,borderRadius:13,backgroundColor:'#15243A',alignItems:'center',justifyContent:'center'},logoText:{color:'#fff',fontSize:22,fontWeight:'800'},
+  eyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.8,color:'#7A8798'},heading:{fontSize:23,fontWeight:'800',color:'#172438',marginTop:2},
+  primaryButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:11},primaryButtonText:{color:'#fff',fontSize:13,fontWeight:'700'},
+  datePanel:{backgroundColor:'#fff',borderRadius:16,padding:18,borderWidth:1,borderColor:'#E7EBF1',marginBottom:20},
+  dateControls:{flexDirection:'row',alignItems:'center',gap:12},arrowButton:{width:34,height:34,borderRadius:9,backgroundColor:'#F1F4F8',alignItems:'center',justifyContent:'center'},arrowText:{fontSize:25,color:'#334155',lineHeight:29},
+  dateTextWrap:{flex:1},dateTitle:{fontSize:16,fontWeight:'800',color:'#172438',textTransform:'capitalize'},dateSubtitle:{fontSize:11,color:'#8A96A6',marginTop:3},
+  todayButton:{borderWidth:1,borderColor:'#DDE4EC',paddingHorizontal:12,paddingVertical:8,borderRadius:9},todayText:{fontSize:12,fontWeight:'700',color:'#344256'},
+  stats:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:18,paddingTop:16,borderTopWidth:1,borderTopColor:'#EEF1F5',gap:8},stat:{flex:1},statLabel:{fontSize:9,fontWeight:'800',letterSpacing:1,color:'#929EAD'},statValue:{fontSize:17,fontWeight:'800',color:'#1C2B40',marginTop:5},statDivider:{width:1,height:30,backgroundColor:'#E9EDF2'},
+  calendarHeader:{flexDirection:'row',alignItems:'baseline',justifyContent:'space-between',marginBottom:10},sectionTitle:{fontSize:17,fontWeight:'800',color:'#172438'},hint:{fontSize:11,color:'#8A96A6'},
+  calendarShell:{flex:1,minHeight:250,backgroundColor:'#fff',borderRadius:14,borderWidth:1,borderColor:'#E7EBF1',overflow:'hidden'},timelineScroll:{flex:1},hourRow:{position:'absolute',left:0,right:0,flexDirection:'row',alignItems:'flex-start'},hourLabel:{width:68,textAlign:'right',paddingRight:13,paddingTop:0,fontSize:11,color:'#8793A3',fontWeight:'600'},hourLine:{flex:1,borderTopWidth:1,borderTopColor:'#EDF0F4',height:1},
+  lessonCard:{position:'absolute',right:12,borderLeftWidth:4,borderRadius:8,paddingHorizontal:10,paddingVertical:6,overflow:'hidden'},lessonTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},lessonTime:{fontSize:10,fontWeight:'800'},lessonSchool:{fontSize:10,color:'#5F6D7E',fontWeight:'600'},lessonStudent:{fontSize:13,fontWeight:'800',color:'#172438',marginTop:3},lessonType:{fontSize:10,color:'#536174',marginTop:2},lessonComment:{fontSize:10,color:'#64748B',marginTop:2},
+  footer:{height:34,flexDirection:'row',alignItems:'center',gap:7},legendDot:{width:8,height:8,borderRadius:4,backgroundColor:'#176B55'},footerText:{fontSize:10,color:'#7C8999'},footerRight:{marginLeft:'auto',fontSize:10,color:'#A0AAB7'},
+  modalBackdrop:{flex:1,backgroundColor:'rgba(12,23,38,0.48)',justifyContent:'center',alignItems:'center',padding:16},modalCard:{width:'100%',maxWidth:480,maxHeight:'92%',backgroundColor:'#fff',borderRadius:18,padding:20},modalHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:14},modalEyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.4,color:'#176B55'},modalTitle:{fontSize:21,fontWeight:'800',color:'#172438',marginTop:3},closeButton:{fontSize:30,color:'#8390A0',paddingHorizontal:6},
+  fieldLabel:{fontSize:11,fontWeight:'700',color:'#526174',marginBottom:6,marginTop:10},input:{borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,paddingHorizontal:12,paddingVertical:10,fontSize:14,color:'#172438',backgroundColor:'#FBFCFD'},fieldRow:{flexDirection:'row',gap:12},modalActions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:16,gap:10},saveButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:10},saveText:{color:'#fff',fontWeight:'800',fontSize:12},deleteButton:{paddingHorizontal:12,paddingVertical:11},deleteText:{color:'#C2413B',fontWeight:'700',fontSize:12}
+});
