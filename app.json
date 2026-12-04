@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Moto Instructor",
+    "slug": "motorcycle-school-instructor-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#F4F6FA"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "web": {
+      "bundler": "webpack",
+      "name": "Moto Instructor"
+    }
+  }
+}
