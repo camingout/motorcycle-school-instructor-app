@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ActivityIndicator, Alert, AppState, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
+  ActivityIndicator, Alert, AppState, Image, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -660,7 +660,7 @@ export default function App() {
       <View style={styles.page}>
         <View style={styles.header}>
           <View style={styles.brandRow}>
-            <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
+            <View style={styles.logo}><Image source={require("./assets/logo_1024.png")} style={styles.logoImage} resizeMode="contain" /></View>
           </View>
           <View style={styles.headerActions}>
             {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? `Google Calendar: ${selectedCalendarSummary || 'обрати календар'}` : 'Підключити Google Calendar'} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
@@ -832,7 +832,7 @@ export default function App() {
 const styles = StyleSheet.create({
   safe:{flex:1,height:'100%',backgroundColor:'#F4F6FA',overflow:'hidden'}, page:{flex:1,minHeight:0,overflow:'hidden',paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
   header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center'},
-  logo:{width:42,height:42,borderRadius:13,backgroundColor:'#15243A',alignItems:'center',justifyContent:'center'},logoText:{color:'#fff',fontSize:22,fontWeight:'800'},
+  logo:{width:42,height:42,borderRadius:13,overflow:'hidden',backgroundColor:'#0D1B2A',alignItems:'center',justifyContent:'center'},logoImage:{width:42,height:42},
   primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},
   googleHeaderButton:{minWidth:76,height:36,maxWidth:116,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:10,borderRadius:10,borderWidth:1},googleStatusDot:{width:8,height:8,borderRadius:4},googleHeaderText:{fontSize:12,fontWeight:'800'},googleHeaderChevron:{fontSize:15,fontWeight:'800',marginTop:-3},
   settingsModalCard:{width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:'#fff',borderRadius:18,padding:20},settingsSectionTitle:{fontSize:14,fontWeight:'900',marginTop:8,marginBottom:8},settingsAddRow:{flexDirection:'row',alignItems:'center',gap:8},settingsAddButton:{backgroundColor:'#176B55',paddingHorizontal:13,paddingVertical:12,borderRadius:9},settingsAddText:{color:'#fff',fontSize:12,fontWeight:'800'},settingsItem:{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10,borderBottomWidth:1},settingsItemName:{flex:1,fontSize:12,fontWeight:'700'},settingsEditInput:{flex:1,minWidth:60,borderWidth:1,borderRadius:7,paddingHorizontal:8,paddingVertical:6,fontSize:12},settingsAction:{fontSize:10,fontWeight:'800',color:'#176B55'},settingsHint:{fontSize:11,lineHeight:16,marginTop:14},directoryChoices:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:2},directoryChoice:{flexDirection:'row',alignItems:'center',gap:6,borderWidth:1,borderRadius:8,paddingHorizontal:10,paddingVertical:8},schoolColorDot:{width:9,height:9,borderRadius:5},
