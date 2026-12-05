@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
 type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 type Lesson = {
@@ -125,77 +126,48 @@ type LessonCardProps = {
 function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
-  const dragReady = useRef(false);
-  const panGranted = useRef(false);
-  const pan = useMemo(() => PanResponder.create({
-    // Normal taps belong to the inner Pressable; normal movement belongs to ScrollView.
-    // Once Pressable reports a long press, capture the next movement for dragging.
-    onStartShouldSetPanResponder: () => false,
-    onStartShouldSetPanResponderCapture: () => false,
-    onMoveShouldSetPanResponder: (_event, gesture) => dragReady.current && Math.abs(gesture.dy) > 2,
-    onMoveShouldSetPanResponderCapture: (_event, gesture) => dragReady.current && Math.abs(gesture.dy) > 2,
-    // Once the long-press drag starts, do not let the parent ScrollView steal it.
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: () => {
-      panGranted.current = true;
-      if (dragReady.current) setDragActive(true);
-    },
-    onPanResponderMove: (_event, gesture) => {
-      if (dragReady.current) setDragY(gesture.dy);
-    },
-    onPanResponderRelease: (_event, gesture) => {
-      const wasDragging = dragReady.current;
-      dragReady.current = false;
-      panGranted.current = false;
-      setDragActive(false);
-      onDragStateChange(false);
-      setDragY(0);
-      if (!wasDragging) return;
-      const delta = Math.round((gesture.dy / HOUR_HEIGHT * 60) / 15) * 15;
+  const pan = useMemo(() => Gesture.Pan()
+    .maxPointers(1)
+    .activateAfterLongPress(500)
+    .runOnJS(true)
+    .onStart(() => {
+      setDragActive(true);
+      onDragStateChange(true);
+    })
+    .onUpdate(event => {
+      setDragY(event.translationY);
+    })
+    .onEnd(event => {
+      const delta = Math.round((event.translationY / HOUR_HEIGHT * 60) / 15) * 15;
       if (delta !== 0) {
         const next = minutesOf(lesson.time) + delta;
         if (next >= HOUR_START * 60 && next < HOUR_END * 60) {
           onMove(`${pad(Math.floor(next / 60))}:${pad(next % 60)}`);
         }
       }
-    },
-    onPanResponderTerminate: () => {
-      dragReady.current = false;
-      panGranted.current = false;
+    })
+    .onFinalize(() => {
       setDragActive(false);
-      onDragStateChange(false);
       setDragY(0);
-    },
-  }), [lesson.time, onMove, onDragStateChange]);
-  return <View
-    {...pan.panHandlers}
-    style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
-  >
-    <Pressable
-      style={{flex:1}}
-      onPress={onOpen}
-      onLongPress={() => {
-        dragReady.current = true;
-        setDragActive(true);
-        onDragStateChange(true);
-      }}
-      onPressOut={() => {
-        if (dragReady.current && !panGranted.current) {
-          dragReady.current = false;
-          setDragActive(false);
-          onDragStateChange(false);
-        }
-      }}
-      delayLongPress={650}
-      pressRetentionOffset={8}
-    >
-      <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
-      <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
-      {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${lesson.type}` : lesson.type}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {lesson.type}</Text> : null}
-      {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
-      {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
-    </Pressable>
-  </View>;
+      onDragStateChange(false);
+    }), [lesson.time, onMove, onDragStateChange]);
+
+  return (
+    <GestureDetector gesture={pan}>
+      <View
+        collapsable={false}
+        style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
+      >
+        <Pressable style={{flex:1}} onPress={onOpen}>
+          <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
+          <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
+          {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${lesson.type}` : lesson.type}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {lesson.type}</Text> : null}
+          {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
+          {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
+        </Pressable>
+      </View>
+    </GestureDetector>
+  );
 }
 
 export default function App() {
@@ -983,6 +955,7 @@ export default function App() {
   };
 
   return (
+    <GestureHandlerRootView style={{flex:1}}>
     <SafeAreaView style={[styles.safe, {backgroundColor:palette.page}]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={palette.page} />
       <View style={styles.page}>
@@ -1206,6 +1179,7 @@ export default function App() {
         </View></View>
       </Modal>
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 
