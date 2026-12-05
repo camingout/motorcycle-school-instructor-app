@@ -572,23 +572,17 @@ export default function App() {
         <View style={styles.header}>
           <View style={styles.brandRow}>
             <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
-            <View><Text style={styles.eyebrow}>MOTO INSTRUCTOR</Text><Text style={[styles.heading,{color:palette.text}]}>Розклад занять</Text></View>
           </View>
-          <View style={styles.headerActions}><Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable><Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable></View>
+          <View style={styles.headerActions}>
+            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? `Google Calendar: ${selectedCalendarSummary || 'обрати календар'}` : 'Підключити Google Calendar'} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
+              {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} />}
+              <Text style={[styles.googleHeaderText,{color:palette.text}]}>{googleState === 'connected' ? 'Google' : 'Google'}</Text>
+              {googleState === 'connected' ? <Text style={[styles.googleHeaderChevron,{color:palette.muted}]}>⌄</Text> : null}
+            </Pressable> : null}
+            <Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
+            <Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
+          </View>
         </View>
-
-        {Platform.OS !== 'web' ? <View style={[styles.googlePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
-          <View style={styles.googleInfo}>
-            <Text style={[styles.googleTitle,{color:palette.text}]}>Google Calendar</Text>
-            <Text style={[styles.googleSubtitle,{color:palette.muted}]}>{googleState === 'checking' ? 'Перевіряємо підключення…' : googleState === 'connected' ? `${googleEmail || 'Підключено'} · ${selectedCalendarSummary || 'Календар не вибрано'}${syncQueue.length ? ` · Очікує синхронізації: ${syncQueue.length}` : ''}` : googleState === 'error' ? (googleMessage || 'Помилка підключення') : (googleMessage || 'Не підключено')}</Text>
-          </View>
-          {googleBusy || googleState === 'checking' ? <ActivityIndicator color="#176B55" /> : googleState === 'connected' ?
-            <View style={styles.googleActions}>
-              <Pressable style={styles.googleButton} onPress={() => setCalendarModalVisible(true)}><Text style={styles.googleButtonText}>Обрати календар</Text></Pressable>
-              <Pressable style={[styles.googleButton,{backgroundColor:palette.button}]} onPress={disconnectGoogleCalendar}><Text style={[styles.googleButtonText,{color:palette.text}]}>Відключити</Text></Pressable>
-            </View> :
-            <Pressable style={styles.googleButton} onPress={connectGoogleCalendar}><Text style={styles.googleButtonText}>Підключити</Text></Pressable>}
-        </View> : null}
 
         <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.dateControls}>
@@ -669,9 +663,12 @@ export default function App() {
                   {calendar.id === selectedCalendarId ? <Text style={styles.calendarSelected}>✓</Text> : null}
                 </Pressable>)}
               </ScrollView>}
-            <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}>
-              <Text style={[styles.calendarRefreshText,{color:palette.text}]}>Оновити список</Text>
-            </Pressable>
+            <View style={styles.calendarModalActions}>
+              {googleState === 'connected' ? <Pressable style={[styles.calendarDisconnectButton,{borderColor:palette.border}]} onPress={disconnectGoogleCalendar} disabled={googleBusy}><Text style={styles.calendarDisconnectText}>Відключити</Text></Pressable> : null}
+              <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}>
+                <Text style={[styles.calendarRefreshText,{color:palette.text}]}>Оновити список</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
@@ -715,12 +712,11 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe:{flex:1,height:'100%',backgroundColor:'#F4F6FA',overflow:'hidden'}, page:{flex:1,minHeight:0,overflow:'hidden',paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
-  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center',gap:12},
+  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center'},
   logo:{width:42,height:42,borderRadius:13,backgroundColor:'#15243A',alignItems:'center',justifyContent:'center'},logoText:{color:'#fff',fontSize:22,fontWeight:'800'},
-  eyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.8,color:'#7A8798'},heading:{fontSize:23,fontWeight:'800',color:'#172438',marginTop:2},
   primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},
-  googlePanel:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingHorizontal:14,paddingVertical:11,borderRadius:12,borderWidth:1,marginBottom:14},googleInfo:{flex:1},googleActions:{flexDirection:'row',alignItems:'center',gap:7},googleTitle:{fontSize:12,fontWeight:'800'},googleSubtitle:{fontSize:10,marginTop:3},googleButton:{backgroundColor:'#176B55',paddingHorizontal:13,paddingVertical:9,borderRadius:8},googleButtonText:{color:'#fff',fontSize:11,fontWeight:'800'},
-  calendarModalCard:{width:'100%',maxWidth:440,maxHeight:'85%',backgroundColor:'#fff',borderRadius:18,padding:20},calendarModalHint:{fontSize:12,lineHeight:18,marginBottom:12},calendarEmpty:{fontSize:13,textAlign:'center',paddingVertical:24},calendarOption:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderWidth:1,borderRadius:10,marginBottom:8},calendarOptionTitle:{fontSize:13,fontWeight:'800'},calendarOptionMeta:{fontSize:10,marginTop:4},calendarSelected:{fontSize:18,fontWeight:'900',color:'#176B55'},calendarRefreshButton:{alignSelf:'flex-end',marginTop:10,paddingHorizontal:13,paddingVertical:9,borderRadius:8,borderWidth:1},calendarRefreshText:{fontSize:11,fontWeight:'800'},
+  googleHeaderButton:{minWidth:76,height:36,maxWidth:116,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:10,borderRadius:10,borderWidth:1},googleStatusDot:{width:8,height:8,borderRadius:4},googleHeaderText:{fontSize:12,fontWeight:'800'},googleHeaderChevron:{fontSize:15,fontWeight:'800',marginTop:-3},
+  calendarModalCard:{width:'100%',maxWidth:440,maxHeight:'85%',backgroundColor:'#fff',borderRadius:18,padding:20},calendarModalHint:{fontSize:12,lineHeight:18,marginBottom:12},calendarEmpty:{fontSize:13,textAlign:'center',paddingVertical:24},calendarOption:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderWidth:1,borderRadius:10,marginBottom:8},calendarOptionTitle:{fontSize:13,fontWeight:'800'},calendarOptionMeta:{fontSize:10,marginTop:4},calendarSelected:{fontSize:18,fontWeight:'900',color:'#176B55'},calendarModalActions:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:10,gap:8},calendarDisconnectButton:{paddingHorizontal:12,paddingVertical:9,borderRadius:8,borderWidth:1},calendarDisconnectText:{fontSize:11,fontWeight:'800',color:'#C2413B'},calendarRefreshButton:{alignSelf:'flex-end',paddingHorizontal:13,paddingVertical:9,borderRadius:8,borderWidth:1},calendarRefreshText:{fontSize:11,fontWeight:'800'},
   datePanel:{backgroundColor:'#fff',borderRadius:13,padding:11,borderWidth:1,borderColor:'#E7EBF1',marginBottom:10},
   dateControls:{flexDirection:'row',alignItems:'center',gap:8},arrowButton:{width:34,height:34,borderRadius:9,backgroundColor:'#F1F4F8',alignItems:'center',justifyContent:'center'},arrowText:{fontSize:25,color:'#334155',lineHeight:29},
   dateTextWrap:{flex:1},dateTitle:{fontSize:14,fontWeight:'800',color:'#172438',textTransform:'capitalize'},dateSubtitle:{fontSize:10,color:'#8A96A6',marginTop:1},
