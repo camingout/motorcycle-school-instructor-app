@@ -222,6 +222,7 @@ export default function App() {
         })));
       } else {
         const storedLessons = await AsyncStorage.getItem(STORAGE_KEY);
+        if (!active) return;
         const lessonsForMigration: Lesson[] = storedLessons ? JSON.parse(storedLessons) : lessons;
         const names = Array.from(new Set(lessonsForMigration.map(item => item.school).filter(name => typeof name === 'string' && name.trim() && name !== 'Без мотошколи')));
         setSchools(names.map((name, index) => ({
