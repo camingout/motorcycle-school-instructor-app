@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ActivityIndicator, Linking, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
+  ActivityIndicator, Alert, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -312,8 +312,9 @@ export default function App() {
               const offset=minutesOf(lesson.time)-HOUR_START*60;
               const top=offset/60*HOUR_HEIGHT;
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
-              if (top < 0 || top > (HOUR_END-HOUR_START)*HOUR_HEIGHT) return null;
-              return <DraggableLessonCard key={lesson.id} lesson={lesson} top={top} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onMove={newTime => {
+              // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
+              const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
+              return <DraggableLessonCard key={lesson.id} lesson={lesson} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
