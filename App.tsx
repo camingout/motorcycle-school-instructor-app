@@ -36,7 +36,7 @@ const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
 const prettyDate = (d: Date) => d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
-const normalizeStudentName = (value: string) => value.trim().replace(/\\s+/g, ' ').toLocaleLowerCase('uk-UA');
+const normalizeStudentName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
 
 type LessonCardProps = {
   lesson: Lesson; top: number; height: number; textColor: string; mutedColor: string;
@@ -345,7 +345,7 @@ export default function App() {
     }
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
-    const studentName = form.student.trim().replace(/\\s+/g, ' ');
+    const studentName = form.student.trim().replace(/\s+/g, ' ');
     const normalizedName = normalizeStudentName(studentName);
     const now = new Date().toISOString();
     setStudents(prev => {
