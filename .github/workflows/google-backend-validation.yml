@@ -39,3 +39,4 @@ jobs:
           node --check api/google/disconnect.js
           node --check api/google/calendars.js
           node --check api/google/calendar.js
+          node --check api/google/events.js
