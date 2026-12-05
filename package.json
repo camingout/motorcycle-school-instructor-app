@@ -17,13 +17,10 @@
     "expo-sqlite": "^13.0.0",
     "react": "18.2.0",
     "react-dom": "18.2.0",
-    "react-native": "0.73.11",
+    "react-native": "0.73.6",
     "react-native-web": "~0.19.6",
-    "@react-navigation/native": "^6.0.0",
-    "@react-navigation/bottom-tabs": "^6.0.0",
     "typescript": "^5.0.0",
-    "@types/react": "^18.0.0",
-    "@types/react-native": "^0.73.0",
+    "@types/react": "~18.2.45",
     "@react-native-async-storage/async-storage": "1.21.0"
   },
   "devDependencies": {
