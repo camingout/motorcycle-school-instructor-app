@@ -11,11 +11,22 @@ type Lesson = {
   school: string; color: string; type: string; price: string; rent: string; comment: string;
 };
 
+type Student = {
+  id: string; name: string; phone: string; createdAt: string; updatedAt: string;
+};
+
+type StudentCourse = {
+  id: string; studentId: string; school: string; totalLessons: 10 | 15;
+  purchasedAt: string; completedLessonIds: string[]; archivedAt?: string;
+};
+
 const HOUR_START = 7;
 const HOUR_END = 22;
 const HOUR_HEIGHT = 72;
 const COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777'];
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
+const STUDENTS_STORAGE_KEY = 'moto-instructor-students-v1';
+const STUDENT_COURSES_STORAGE_KEY = 'moto-instructor-student-courses-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
 const GOOGLE_SESSION_KEY = 'moto-instructor-google-session-v1';
 const API_BASE_URL = 'https://motorcycle-school-instructor-app.vercel.app';
@@ -25,6 +36,7 @@ const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
 const prettyDate = (d: Date) => d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
+const normalizeStudentName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
 
 type LessonCardProps = {
   lesson: Lesson; top: number; height: number; textColor: string; mutedColor: string;
@@ -98,6 +110,8 @@ export default function App() {
   const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [studentCourses, setStudentCourses] = useState<StudentCourse[]>([]);
   const [storageReady, setStorageReady] = useState(false);
   const [googleState, setGoogleState] = useState<'checking' | 'disconnected' | 'connected' | 'error'>('checking');
   const [googleEmail, setGoogleEmail] = useState('');
@@ -107,15 +121,22 @@ export default function App() {
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
+  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', phone: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
 
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem(THEME_KEY).then(saved => {
       if (active && (saved === 'light' || saved === 'dark' || saved === 'system')) setThemeMode(saved);
     }).catch(() => {});
-    AsyncStorage.getItem(STORAGE_KEY).then(saved => {
-      if (active && saved) setLessons(JSON.parse(saved));
+    Promise.all([
+      AsyncStorage.getItem(STORAGE_KEY),
+      AsyncStorage.getItem(STUDENTS_STORAGE_KEY),
+      AsyncStorage.getItem(STUDENT_COURSES_STORAGE_KEY),
+    ]).then(([savedLessons, savedStudents, savedCourses]) => {
+      if (!active) return;
+      if (savedLessons) setLessons(JSON.parse(savedLessons));
+      if (savedStudents) setStudents(JSON.parse(savedStudents));
+      if (savedCourses) setStudentCourses(JSON.parse(savedCourses));
     }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
     return () => { active = false; };
   }, []);
@@ -127,6 +148,14 @@ export default function App() {
   useEffect(() => {
     if (storageReady) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(lessons)).catch(() => {});
   }, [lessons, storageReady]);
+
+  useEffect(() => {
+    if (storageReady) AsyncStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(students)).catch(() => {});
+  }, [students, storageReady]);
+
+  useEffect(() => {
+    if (storageReady) AsyncStorage.setItem(STUDENT_COURSES_STORAGE_KEY, JSON.stringify(studentCourses)).catch(() => {});
+  }, [studentCourses, storageReady]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -234,20 +263,26 @@ export default function App() {
 
   const dayLessons = useMemo(() => lessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [lessons, selectedDate]);
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
+  const studentSuggestions = useMemo(() => {
+    const query = normalizeStudentName(form.student);
+    if (query.length < 2) return [];
+    return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
+  }, [form.student, students]);
   const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
 
   const openNew = (time?: string) => {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setForm({ time: time || '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
+    setForm({ time: time || '09:00', duration: '60', student: '', phone: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(lesson);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    const knownStudent = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student));
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, phone: knownStudent?.phone || '', school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
     setModalVisible(true);
   };
   const copyLesson = (lesson: Lesson) => {
@@ -257,7 +292,8 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    const knownStudent = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student));
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, phone: knownStudent?.phone || '', school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
     setModalVisible(true);
   };
   const saveLesson = () => {
@@ -309,10 +345,20 @@ export default function App() {
     }
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
+    const studentName = form.student.trim().replace(/\s+/g, ' ');
+    const normalizedName = normalizeStudentName(studentName);
+    const now = new Date().toISOString();
+    setStudents(prev => {
+      const existing = prev.find(item => normalizeStudentName(item.name) === normalizedName);
+      if (existing) return prev.map(item => item.id === existing.id
+        ? { ...item, name: studentName, phone: form.phone.trim() || item.phone, updatedAt: now }
+        : item);
+      return [...prev, { id: `student-${Date.now()}-${Math.random().toString(36).slice(2)}`, name: studentName, phone: form.phone.trim(), createdAt: now, updatedAt: now }];
+    });
     const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
-      student: form.student.trim(), school: form.school.trim() || 'Без мотошколи',
+      student: studentName, school: form.school.trim() || 'Без мотошколи',
       color: editing?.color || COLORS[lessons.filter(x => x.school === form.school).length % COLORS.length],
       type: form.type, price: form.price, rent: form.rent, comment: form.comment
     };
@@ -324,6 +370,7 @@ export default function App() {
     setModalVisible(false);
   };
   const changeDay = (delta: number) => setSelectedDate(d => { const next = new Date(d); next.setDate(next.getDate() + delta); return next; });
+  const selectStudent = (student: Student) => setForm(prev => ({ ...prev, student: student.name, phone: student.phone }));
   const setField = (key: keyof typeof form, value: string) => {
     if (key === 'time' || key === 'duration') { setTimeSuggestions([]); setTimeConflictDetected(false); }
     setForm(prev => ({ ...prev, [key]: value }));
@@ -418,7 +465,16 @@ export default function App() {
               <Text style={[styles.copyDateText,{color:palette.text}]}>{prettyDate(selectedDate)}</Text>
               <Pressable style={[styles.copyDateButton,{backgroundColor:palette.button}]} onPress={() => changeDay(1)}><Text style={[styles.copyDateButtonText,{color:palette.text}]}>›</Text></Pressable>
             </View>
-            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>setField('student',v)} placeholder="Ім’я та прізвище" />
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
+            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>setField('student',v)} placeholder="Ім’я та прізвище" autoCorrect={false} />
+            {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+              {studentSuggestions.map(student => <Pressable key={student.id} style={[styles.studentSuggestion,{borderBottomColor:palette.border}]} onPress={() => selectStudent(student)}>
+                <Text style={[styles.studentSuggestionName,{color:palette.text}]}>{student.name}</Text>
+                {student.phone ? <Text style={[styles.studentSuggestionPhone,{color:palette.muted}]}>{student.phone}</Text> : null}
+              </Pressable>)}
+            </View> : null}
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Телефон учня</Text>
+            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.phone} onChangeText={v=>setField('phone',v)} placeholder="+380…" keyboardType="phone-pad" />
             <Text style={styles.fieldLabel}>Мотошкола</Text><TextInput style={styles.input} value={form.school} onChangeText={v=>setField('school',v)} placeholder="Назва мотошколи" />
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Час початку</Text><TextInput style={styles.input} value={form.time} onChangeText={v=>setField('time',v)} placeholder="09:30" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View></View>
             {timeConflictDetected ? <View style={styles.suggestionsPanel}>
@@ -454,5 +510,5 @@ const styles = StyleSheet.create({
   lessonCard:{position:'absolute',right:12,borderLeftWidth:4,borderRadius:8,paddingHorizontal:10,paddingVertical:6,overflow:'hidden'},lessonTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},lessonTime:{fontSize:10,fontWeight:'800'},lessonSchool:{fontSize:10,color:'#5F6D7E',fontWeight:'600'},lessonStudent:{fontSize:13,fontWeight:'800',color:'#172438',marginTop:3},lessonType:{fontSize:10,color:'#536174',marginTop:2},lessonComment:{fontSize:10,color:'#64748B',marginTop:2},
   footer:{height:34,flexDirection:'row',alignItems:'center',gap:7},legendDot:{width:8,height:8,borderRadius:4,backgroundColor:'#176B55'},footerText:{fontSize:10,color:'#7C8999'},footerRight:{marginLeft:'auto',fontSize:10,color:'#A0AAB7'},
   modalBackdrop:{flex:1,backgroundColor:'rgba(12,23,38,0.48)',justifyContent:'center',alignItems:'center',padding:16},modalCard:{width:'100%',maxWidth:480,maxHeight:'92%',backgroundColor:'#fff',borderRadius:18,padding:20},modalHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:14},modalEyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.4,color:'#176B55'},modalTitle:{fontSize:21,fontWeight:'800',color:'#172438',marginTop:3},closeButton:{fontSize:30,color:'#8390A0',paddingHorizontal:6},
-  fieldLabel:{fontSize:11,fontWeight:'700',color:'#526174',marginBottom:6,marginTop:10},input:{borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,paddingHorizontal:12,paddingVertical:10,fontSize:14,color:'#172438',backgroundColor:'#FBFCFD'},fieldRow:{flexDirection:'row',gap:12},suggestionsPanel:{marginTop:12,padding:12,borderRadius:10,backgroundColor:'#EAF5F0',borderWidth:1,borderColor:'#B8DDCB'},suggestionsTitle:{fontSize:12,fontWeight:'800',color:'#174D3D'},suggestionsRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9},suggestionButton:{backgroundColor:'#176B55',paddingHorizontal:14,paddingVertical:9,borderRadius:8},suggestionText:{fontSize:13,fontWeight:'800',color:'#FFFFFF'},suggestionsHint:{fontSize:10,color:'#547467',marginTop:7},copyDateRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,padding:6},copyDateButton:{width:34,height:34,borderRadius:8,alignItems:'center',justifyContent:'center'},copyDateButtonText:{fontSize:24,fontWeight:'700'},copyDateText:{flex:1,textAlign:'center',fontSize:12,fontWeight:'700',textTransform:'capitalize'},editActions:{flexDirection:'row',alignItems:'center',gap:2},copyButton:{paddingHorizontal:10,paddingVertical:11,borderRadius:9,backgroundColor:'#EAF5F0'},copyButtonText:{color:'#176B55',fontWeight:'800',fontSize:12},modalActions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:16,gap:10},saveButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:10},saveText:{color:'#fff',fontWeight:'800',fontSize:12},deleteButton:{paddingHorizontal:12,paddingVertical:11},deleteText:{color:'#C2413B',fontWeight:'700',fontSize:12}
+  fieldLabel:{fontSize:11,fontWeight:'700',color:'#526174',marginBottom:6,marginTop:10},studentSuggestions:{marginTop:4,borderWidth:1,borderRadius:9,overflow:'hidden'},studentSuggestion:{paddingHorizontal:12,paddingVertical:9,borderBottomWidth:1},studentSuggestionName:{fontSize:13,fontWeight:'700'},studentSuggestionPhone:{fontSize:11,marginTop:2},input:{borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,paddingHorizontal:12,paddingVertical:10,fontSize:14,color:'#172438',backgroundColor:'#FBFCFD'},fieldRow:{flexDirection:'row',gap:12},suggestionsPanel:{marginTop:12,padding:12,borderRadius:10,backgroundColor:'#EAF5F0',borderWidth:1,borderColor:'#B8DDCB'},suggestionsTitle:{fontSize:12,fontWeight:'800',color:'#174D3D'},suggestionsRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9},suggestionButton:{backgroundColor:'#176B55',paddingHorizontal:14,paddingVertical:9,borderRadius:8},suggestionText:{fontSize:13,fontWeight:'800',color:'#FFFFFF'},suggestionsHint:{fontSize:10,color:'#547467',marginTop:7},copyDateRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,padding:6},copyDateButton:{width:34,height:34,borderRadius:8,alignItems:'center',justifyContent:'center'},copyDateButtonText:{fontSize:24,fontWeight:'700'},copyDateText:{flex:1,textAlign:'center',fontSize:12,fontWeight:'700',textTransform:'capitalize'},editActions:{flexDirection:'row',alignItems:'center',gap:2},copyButton:{paddingHorizontal:10,paddingVertical:11,borderRadius:9,backgroundColor:'#EAF5F0'},copyButtonText:{color:'#176B55',fontWeight:'800',fontSize:12},modalActions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:16,gap:10},saveButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:10},saveText:{color:'#fff',fontWeight:'800',fontSize:12},deleteButton:{paddingHorizontal:12,paddingVertical:11},deleteText:{color:'#C2413B',fontWeight:'700',fontSize:12}
 });
