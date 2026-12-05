@@ -1,0 +1,101 @@
+const {
+  STATE_COOKIE, VERIFIER_COOKIE, requiredEnv, sendJson, parseCookies, clearOAuthCookies,
+  verifyOAuthState, redisGet, redisSet, encryptRecord, tokenKey,
+} = require("../../../server/googleOAuth");
+const crypto = require("node:crypto");
+
+module.exports = async function handler(req, res) {
+  if (req.method !== "GET") return sendJson(res, 405, { error: "method_not_allowed" });
+  const cookies = parseCookies(req);
+  const state = typeof req.query.state === "string" ? req.query.state : "";
+  const code = typeof req.query.code === "string" ? req.query.code : "";
+  if (!code || !verifyOAuthState(state) || cookies[STATE_COOKIE] !== state || !cookies[VERIFIER_COOKIE]) {
+    clearOAuthCookies(res);
+    return sendJson(res, 400, { error: "invalid_oauth_callback" });
+  }
+
+  try {
+    const body = new URLSearchParams({
+      code,
+      client_id: requiredEnv("GOOGLE_CLIENT_ID"),
+      client_secret: requiredEnv("GOOGLE_CLIENT_SECRET"),
+      redirect_uri: requiredEnv("GOOGLE_REDIRECT_URI"),
+      grant_type: "authorization_code",
+      code_verifier: cookies[VERIFIER_COOKIE],
+    });
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+    const tokens = await tokenResponse.json();
+    if (!tokenResponse.ok || !tokens.id_token) {
+      clearOAuthCookies(res);
+      return sendJson(res, 401, { error: "google_token_exchange_failed" });
+    }
+    const grantedScopes = String(tokens.scope || "").split(/\\s+/);
+    if (!grantedScopes.includes("https://www.googleapis.com/auth/calendar.events")) {
+      clearOAuthCookies(res);
+      return sendJson(res, 403, { error: "calendar_permission_not_granted" });
+    }
+
+    const verifyUrl = new URL("https://oauth2.googleapis.com/tokeninfo");
+    verifyUrl.searchParams.set("id_token", tokens.id_token);
+    const identityResponse = await fetch(verifyUrl);
+    const identity = await identityResponse.json();
+    if (!identityResponse.ok ||
+        identity.aud !== requiredEnv("GOOGLE_CLIENT_ID") ||
+        !["accounts.google.com", "https://accounts.google.com"].includes(identity.iss) ||
+        identity.email_verified !== "true" ||
+        !identity.sub || !identity.email) {
+      clearOAuthCookies(res);
+      return sendJson(res, 401, { error: "google_identity_verification_failed" });
+    }
+
+    const allowedEmail = requiredEnv("GOOGLE_ALLOWED_EMAIL");
+    if (identity.email.toLowerCase() !== allowedEmail.toLowerCase()) {
+      clearOAuthCookies(res);
+      return sendJson(res, 403, { error: "google_account_not_allowed" });
+    }
+
+    const key = tokenKey(identity.sub);
+    const previousRaw = await redisGet(key);
+    const previous = previousRaw ? JSON.parse(previousRaw) : null;
+    const refreshToken = tokens.refresh_token || previous?.refresh_token;
+    if (!refreshToken) {
+      clearOAuthCookies(res);
+      return sendJson(res, 400, { error: "missing_refresh_token_reconnect_with_consent" });
+    }
+
+    const record = {
+      sub: identity.sub,
+      email: identity.email,
+      refresh_token: refreshToken,
+      scope: tokens.scope || previous?.scope || "",
+      connected_at: previous?.connected_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    await redisSet(key, encryptRecord(record));
+
+    const ticket = crypto.randomBytes(32).toString("base64url");
+    await redisSet(`moto-instructor:google-ticket:${ticket}`, JSON.stringify({
+      sub: identity.sub,
+      email: identity.email,
+    }), 300);
+
+    clearOAuthCookies(res);
+    const appRedirect = new URL(requiredEnv("GOOGLE_APP_REDIRECT_URI"));
+    if (appRedirect.protocol !== "motoinstructor:") {
+      return sendJson(res, 500, { error: "invalid_app_redirect_uri" });
+    }
+    appRedirect.searchParams.set("ticket", ticket);
+    res.statusCode = 302;
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("Location", appRedirect.toString());
+    res.end();
+  } catch (error) {
+    clearOAuthCookies(res);
+    sendJson(res, 500, { error: "oauth_callback_failed" });
+  }
+};
