@@ -57,10 +57,10 @@ function localDateTimeIso(date: string, time: string) {
 
 type LessonCardProps = {
   lesson: Lesson; numberLabel?: string; top: number; height: number; textColor: string; mutedColor: string;
-  onOpen: () => void; onMove: (newTime: string) => void;
+  onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (student: string) => void;
 };
 
-function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mutedColor, onOpen, onMove }: LessonCardProps) {
+function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress }: LessonCardProps) {
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const dragReady = useRef(false);
@@ -109,7 +109,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
       pressRetentionOffset={8}
     >
       <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
-      <Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student}</Text>
+      <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
       {numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel}</Text> : null}
       {height>60 ? <Text style={[styles.lessonType,{color:mutedColor}]}>{lesson.type}</Text> : null}
       {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
@@ -154,6 +154,8 @@ export default function App() {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarReloadKey, setCalendarReloadKey] = useState(0);
   const [modalVisible, setModalVisible] = useState(false);
+  const [studentCardVisible, setStudentCardVisible] = useState(false);
+  const [selectedStudentName, setSelectedStudentName] = useState('');
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
@@ -515,6 +517,19 @@ export default function App() {
     });
     return labels;
   },[lessons,lessonTypes]);
+  const selectedStudentLessons = useMemo(() => lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName)).sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)), [lessons, selectedStudentName]);
+  const studentCourses = useMemo(() => {
+    const groups = new Map<string, { type: string; length: number; lessons: Lesson[] }>();
+    selectedStudentLessons.forEach(item => {
+      const length = lessonTypes.find(type => type.name === item.type)?.courseLength;
+      if (!length) return;
+      const key = item.courseCycleId || `legacy:${item.type}`;
+      if (!groups.has(key)) groups.set(key, { type: item.type, length, lessons: [] });
+      groups.get(key)!.lessons.push(item);
+    });
+    return Array.from(groups.values()).map(group => ({ ...group, lessons: group.lessons.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)), completed: group.lessons.filter(item => item.status === 'completed').length }));
+  }, [selectedStudentLessons, lessonTypes]);
+  const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
   const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
 
@@ -738,7 +753,7 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={lesson} numberLabel={numberedLessons[lesson.id]} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={lesson} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
@@ -762,6 +777,41 @@ export default function App() {
         </View>
         <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>Дані зберігаються на цьому пристрої</Text></View>
       </View>
+
+      <Modal visible={studentCardVisible} transparent animationType="fade" onRequestClose={() => setStudentCardVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
+            <View style={styles.modalHeader}>
+              <View><Text style={styles.modalEyebrow}>КАРТКА УЧНЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{selectedStudentName}</Text></View>
+              <Pressable onPress={() => setStudentCardVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+            </View>
+            <ScrollView style={{maxHeight:480}} showsVerticalScrollIndicator={false}>
+              <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Навчання</Text>
+              {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
+                <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{course.type}</Text>
+                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{course.completed} із {course.length} проведено</Text>
+                <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
+                  {Array.from({length:course.length},(_,dotIndex) => {
+                    const item=course.lessons[dotIndex];
+                    const dotColor=item?.status==='completed'?'#16A36A':item && !['cancelled','no_show'].includes(item.status || 'scheduled')?'#F59E0B':palette.border;
+                    return <View key={dotIndex} style={{flex:1,height:12,borderRadius:6,backgroundColor:dotColor}} />;
+                  })}
+                </View>
+                <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#16A36A'}}/><Text style={{fontSize:10,color:palette.muted}}>Проведено</Text></View>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#F59E0B'}}/><Text style={{fontSize:10,color:palette.muted}}>Заплановано</Text></View>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:palette.border}}/><Text style={{fontSize:10,color:palette.muted}}>Не заплановано</Text></View>
+                </View>
+              </View>) : <Text style={{fontSize:12,color:palette.muted,paddingVertical:10}}>Курсів поки немає.</Text>}
+              <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Останні заняття</Text>
+              {selectedStudentLessons.slice(-8).reverse().map(item => <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border}}>
+                <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {item.type}</Text>
+                <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'}</Text>
+              </View>)}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={settingsVisible} transparent animationType="fade" onRequestClose={() => setSettingsVisible(false)}>
         <View style={styles.modalBackdrop}><View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
