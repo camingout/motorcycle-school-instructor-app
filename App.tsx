@@ -6,9 +6,11 @@ import {
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
+type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 type Lesson = {
   id: string; date: string; time: string; duration: number; student: string;
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
+  status?: LessonStatus; courseCycleId?: string;
 };
 
 type Student = { id: string; name: string; phone: string };
@@ -54,11 +56,11 @@ function localDateTimeIso(date: string, time: string) {
 }
 
 type LessonCardProps = {
-  lesson: Lesson; top: number; height: number; textColor: string; mutedColor: string;
+  lesson: Lesson; numberLabel?: string; top: number; height: number; textColor: string; mutedColor: string;
   onOpen: () => void; onMove: (newTime: string) => void;
 };
 
-function DraggableLessonCard({ lesson, top, height, textColor, mutedColor, onOpen, onMove }: LessonCardProps) {
+function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mutedColor, onOpen, onMove }: LessonCardProps) {
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const dragReady = useRef(false);
@@ -108,6 +110,7 @@ function DraggableLessonCard({ lesson, top, height, textColor, mutedColor, onOpe
     >
       <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
       <Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student}</Text>
+      {numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel}</Text> : null}
       {height>60 ? <Text style={[styles.lessonType,{color:mutedColor}]}>{lesson.type}</Text> : null}
       {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
       {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
@@ -493,6 +496,25 @@ export default function App() {
     return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
   }, [form.student, students]);
   const dayLessons = useMemo(() => lessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [lessons, selectedDate]);
+  const numberedLessons = useMemo(() => {
+    const labels: Record<string,string> = {};
+    const eligible = lessons.filter(x => !['cancelled','no_show'].includes(x.status || 'scheduled'));
+    const studentsMap = new Map<string,Lesson[]>();
+    eligible.forEach(x => { const k=normalizeStudentName(x.student); if(!studentsMap.has(k)) studentsMap.set(k,[]); studentsMap.get(k)!.push(x); });
+    studentsMap.forEach(items => {
+      items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+      let oneOff=0;
+      const courseGroups=new Map<string,Lesson[]>();
+      items.forEach(x=>{
+        const course=lessonTypes.find(t=>t.name===x.type)?.courseLength;
+        if(x.type==='Пробне заняття'){labels[x.id]='Пробне';return;}
+        if(course){const key=x.courseCycleId || `legacy:${x.type}`; if(!courseGroups.has(key)) courseGroups.set(key,[]); courseGroups.get(key)!.push(x);}
+        else {oneOff++;labels[x.id]=`+${oneOff}`;}
+      });
+      courseGroups.forEach(group=>{const size=lessonTypes.find(t=>t.name===group[0].type)?.courseLength || group.length; group.forEach((x,i)=>labels[x.id]=`${i+1}/${size}`);});
+    });
+    return labels;
+  },[lessons,lessonTypes]);
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
   const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
 
@@ -578,7 +600,8 @@ export default function App() {
       date: dateKey(selectedDate), time: form.time, duration,
       student: studentName, studentPhone, school: form.school.trim() || 'Без мотошколи',
       color: editing?.color || schools.find(item => item.name === form.school)?.color || COLORS[lessons.filter(x => x.school === form.school).length % COLORS.length],
-      type: form.type, price: form.price, rent: form.rent, comment: form.comment
+      type: form.type, price: form.price, rent: form.rent, comment: form.comment,
+      status: editing?.status || 'scheduled', courseCycleId: editing?.courseCycleId,
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
@@ -592,6 +615,11 @@ export default function App() {
       }]);
     }
     setModalVisible(false);
+  };
+  const updateLessonStatus = (lesson: Lesson, status: LessonStatus) => {
+    const names: Record<LessonStatus,string> = {scheduled:'Заплановано',completed:'Проведено',no_show:'Не відбулося',cancelled:'Скасовано',needs_confirmation:'Потребує підтвердження'};
+    const apply=()=>{const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);};
+    if(status==='completed'||lesson.status==='completed') Alert.alert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
   };
   const deleteLesson = () => {
     if (editing) {
@@ -707,7 +735,7 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={lesson} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={lesson} numberLabel={numberedLessons[lesson.id]} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
@@ -822,6 +850,7 @@ export default function App() {
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
+          {editing ? <View style={{marginTop:12}}><Text style={styles.fieldLabel}>Статус заняття</Text><View style={styles.directoryChoices}>{([['scheduled','Заплановано'],['completed','Проведено'],['no_show','Не відбулося'],['cancelled','Скасовано'],['needs_confirmation','Потребує підтвердження']] as [LessonStatus,string][]).map(([status,label])=><Pressable key={status} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:(editing.status||'scheduled')===status?palette.button:'transparent'}]} onPress={()=>updateLessonStatus(editing,status)}><Text style={{color:palette.text,fontSize:11}}>{label}</Text></Pressable>)}</View></View>:null}
           <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>Видалити</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>Копіювати</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>Зберегти заняття</Text></Pressable></View>
         </View></View>
       </Modal>
