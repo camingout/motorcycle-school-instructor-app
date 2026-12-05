@@ -506,6 +506,15 @@ export default function App() {
     setModalVisible(false);
   };
   const changeDay = (delta: number) => setSelectedDate(d => { const next = new Date(d); next.setDate(next.getDate() + delta); return next; });
+  const daySwipePan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+      Math.abs(gesture.dx) > 36 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.35,
+    onPanResponderRelease: (_event, gesture) => {
+      if (Math.abs(gesture.dx) > 55 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.25) {
+        changeDay(gesture.dx < 0 ? 1 : -1);
+      }
+    },
+  }), []);
   const setField = (key: keyof typeof form, value: string) => {
     if (key === 'time' || key === 'duration') { setTimeSuggestions([]); setTimeConflictDetected(false); }
     setForm(prev => ({ ...prev, [key]: value }));
@@ -557,7 +566,7 @@ export default function App() {
         </View>
 
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
-        <View style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+        <View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <ScrollView style={styles.timelineScroll} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
             {Array.from({length:(HOUR_END-HOUR_START)*4}, (_,i) => {
               const hour=HOUR_START+Math.floor(i/4);
