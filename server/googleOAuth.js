@@ -7,7 +7,12 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 function requiredEnv(name) {
   const value = process.env[name];
-  if (!value) throw new Error(`Missing server environment variable: ${name}`);
+  if (!value) {
+    const error = new Error("Required server environment variable is missing");
+    error.name = "MissingEnvironmentVariableError";
+    error.envName = name;
+    throw error;
+  }
   return value;
 }
 
