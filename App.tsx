@@ -221,9 +221,11 @@ export default function App() {
           id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false,
         })));
       } else {
-        const names = Array.from(new Set(lessons.map(item => item.school).filter(name => typeof name === 'string' && name.trim() && name !== 'Без мотошколи')));
+        const storedLessons = await AsyncStorage.getItem(STORAGE_KEY);
+        const lessonsForMigration: Lesson[] = storedLessons ? JSON.parse(storedLessons) : lessons;
+        const names = Array.from(new Set(lessonsForMigration.map(item => item.school).filter(name => typeof name === 'string' && name.trim() && name !== 'Без мотошколи')));
         setSchools(names.map((name, index) => ({
-          id: name.trim().toLocaleLowerCase('uk-UA'), name, color: lessons.find(item => item.school === name)?.color || COLORS[index % COLORS.length], active: true,
+          id: name.trim().toLocaleLowerCase('uk-UA'), name, color: lessonsForMigration.find(item => item.school === name)?.color || COLORS[index % COLORS.length], active: true,
         })));
       }
       if (savedTypes) {
@@ -385,7 +387,7 @@ export default function App() {
             const end = new Date(start.getTime() + lesson.duration * 60000);
             const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
             payload.event = {
-              summary: `${lesson.type}: ${lesson.student}`,
+              summary: [lesson.type, lesson.student, lesson.school.trim()].filter(Boolean).join(' · '),
               description: lesson.school.slice(0, 2000),
               start: { dateTime: start.toISOString(), timeZone },
               end: { dateTime: end.toISOString(), timeZone },
@@ -674,13 +676,11 @@ export default function App() {
         <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.dateControls}>
             <Pressable style={[styles.arrowButton,{backgroundColor:palette.button}]} onPress={() => changeDay(-1)}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
-            <View style={styles.dateTextWrap}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Ваш робочий день</Text></View>
+            <View style={styles.dateTextWrap}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length} занять</Text></View>
             <Pressable style={styles.arrowButton} onPress={() => changeDay(1)}><Text style={styles.arrowText}>›</Text></Pressable>
             <Pressable style={[styles.todayButton,{borderColor:palette.border}]} onPress={() => setSelectedDate(new Date())}><Text style={[styles.todayText,{color:palette.text}]}>Сьогодні</Text></Pressable>
           </View>
           <View style={[styles.stats,{borderTopColor:palette.border}]}>
-            <View style={styles.stat}><Text style={styles.statLabel}>ЗАНЯТЬ</Text><Text style={[styles.statValue,{color:palette.text}]}>{dayLessons.length}</Text></View>
-            <View style={styles.statDivider} />
             <View style={styles.stat}><Text style={styles.statLabel}>ДОХІД</Text><Text style={[styles.statValue,{color:palette.text}]}>{money(String(dayIncome))} ₴</Text></View>
             <View style={styles.statDivider} />
             <View style={styles.stat}><Text style={styles.statLabel}>ВИТРАТИ</Text><Text style={[styles.statValue,{color:palette.text}]}>{money(String(dayCosts))} ₴</Text></View>
