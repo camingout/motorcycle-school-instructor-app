@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ActivityIndicator, Alert, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
+  ActivityIndicator, Alert, AppState, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -27,6 +27,14 @@ const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number)
 const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
 
 type GoogleCalendar = { id: string; summary: string; primary?: boolean; writable: boolean; timeZone?: string };
+type SyncQueueItem = { lessonId: string; operation: 'upsert' | 'delete'; lesson?: Lesson; eventId?: string };
+const SYNC_QUEUE_KEY = 'moto-instructor-google-sync-queue-v1';
+const EVENT_IDS_KEY = 'moto-instructor-google-event-ids-v1';
+function localDateTimeIso(date: string, time: string) {
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  return new Date(year, month - 1, day, hour, minute, 0, 0).toISOString();
+}
 
 type LessonCardProps = {
   lesson: Lesson; top: number; height: number; textColor: string; mutedColor: string;
@@ -98,6 +106,11 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [storageReady, setStorageReady] = useState(false);
+  const [syncQueue, setSyncQueue] = useState<SyncQueueItem[]>([]);
+  const [syncQueueReady, setSyncQueueReady] = useState(false);
+  const [googleEventIds, setGoogleEventIds] = useState<Record<string, string>>({});
+  const [syncTrigger, setSyncTrigger] = useState(0);
+  const syncRunning = useRef(false);
   const [googleState, setGoogleState] = useState<'checking' | 'disconnected' | 'connected' | 'error'>('checking');
   const [googleEmail, setGoogleEmail] = useState('');
   const [googleBusy, setGoogleBusy] = useState(false);
@@ -122,6 +135,18 @@ export default function App() {
     AsyncStorage.getItem(STORAGE_KEY).then(saved => {
       if (active && saved) setLessons(JSON.parse(saved));
     }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
+    Promise.all([AsyncStorage.getItem(SYNC_QUEUE_KEY), AsyncStorage.getItem(EVENT_IDS_KEY)])
+      .then(([queue, ids]) => {
+        if (!active) return;
+        if (queue) {
+          const parsed = JSON.parse(queue);
+          if (Array.isArray(parsed)) setSyncQueue(parsed);
+        }
+        if (ids) {
+          const parsed = JSON.parse(ids);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) setGoogleEventIds(parsed);
+        }
+      }).catch(() => {}).finally(() => { if (active) setSyncQueueReady(true); });
     return () => { active = false; };
   }, []);
 
@@ -132,6 +157,27 @@ export default function App() {
   useEffect(() => {
     if (storageReady) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(lessons)).catch(() => {});
   }, [lessons, storageReady]);
+
+  useEffect(() => {
+    if (syncQueueReady) AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)).catch(() => {});
+  }, [syncQueue, syncQueueReady]);
+
+  useEffect(() => {
+    if (syncQueueReady) AsyncStorage.setItem(EVENT_IDS_KEY, JSON.stringify(googleEventIds)).catch(() => {});
+  }, [googleEventIds, syncQueueReady]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') setSyncTrigger(value => value + 1);
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || !syncQueue.length || googleState !== 'connected' || !selectedCalendarId) return;
+    const retry = setInterval(() => setSyncTrigger(value => value + 1), 30000);
+    return () => clearInterval(retry);
+  }, [syncQueue.length, googleState, selectedCalendarId]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -232,6 +278,71 @@ export default function App() {
     void loadCalendars();
     return () => { active = false; };
   }, [googleState, calendarReloadKey]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
+    let active = true;
+    syncRunning.current = true;
+    const flushQueue = async () => {
+      try {
+        const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
+        if (!token) return;
+        for (const item of syncQueue) {
+          if (!active) break;
+          const payload: any = { operation: item.operation, lesson_id: item.lessonId };
+          if (item.operation === 'delete') {
+            if (!item.eventId) {
+              setSyncQueue(current => current.filter(entry => entry.lessonId !== item.lessonId));
+              continue;
+            }
+            payload.event_id = item.eventId;
+          } else {
+            if (!item.lesson) continue;
+            const lesson = item.lesson;
+            const start = new Date(localDateTimeIso(lesson.date, lesson.time));
+            const end = new Date(start.getTime() + lesson.duration * 60000);
+            const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            payload.event = {
+              summary: `${lesson.type}: ${lesson.student}`,
+              description: lesson.school.slice(0, 2000),
+              start: { dateTime: start.toISOString(), timeZone },
+              end: { dateTime: end.toISOString(), timeZone },
+            };
+            const knownEventId = item.eventId || googleEventIds[item.lessonId];
+            if (knownEventId) payload.event_id = knownEventId;
+          }
+          const response = await fetch(`${API_BASE_URL}/api/google/events`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            if (response.status === 401 && result.error === 'google_reauthorization_required') setGoogleMessage('Потрібно повторно підключити Google Calendar');
+            else if (response.status === 409 && result.error === 'google_calendar_not_selected') setGoogleMessage('Оберіть календар Google для синхронізації');
+            break;
+          }
+          if (item.operation === 'upsert' && typeof result.event_id === 'string') {
+            setGoogleEventIds(current => ({ ...current, [item.lessonId]: result.event_id }));
+          }
+          if (item.operation === 'delete') {
+            setGoogleEventIds(current => {
+              const next = { ...current };
+              delete next[item.lessonId];
+              return next;
+            });
+          }
+          setSyncQueue(current => current.filter(entry => entry.lessonId !== item.lessonId));
+        }
+      } catch {
+        // Keep the durable queue for retry when the app returns to the foreground.
+      } finally {
+        if (active) syncRunning.current = false;
+      }
+    };
+    void flushQueue();
+    return () => { active = false; syncRunning.current = false; };
+  }, [googleState, selectedCalendarId, storageReady, syncQueueReady, syncQueue, googleEventIds, syncTrigger]);
 
   const chooseGoogleCalendar = async (calendarId: string) => {
     setGoogleBusy(true);
@@ -373,10 +484,25 @@ export default function App() {
       type: form.type, price: form.price, rent: form.rent, comment: form.comment
     };
     setLessons(prev => editing ? prev.map(x => x.id === editing.id ? lesson : x) : [...prev, lesson]);
+    if (Platform.OS !== 'web') {
+      setSyncQueue(prev => [...prev.filter(item => item.lessonId !== lesson.id), {
+        lessonId: lesson.id, operation: 'upsert', lesson, eventId: googleEventIds[lesson.id],
+      }]);
+    }
     setModalVisible(false);
   };
   const deleteLesson = () => {
-    if (editing) setLessons(prev => prev.filter(x => x.id !== editing.id));
+    if (editing) {
+      const lessonId = editing.id;
+      setLessons(prev => prev.filter(x => x.id !== lessonId));
+      if (Platform.OS !== 'web' && selectedCalendarId && googleState === 'connected') {
+        const eventId = googleEventIds[lessonId];
+        setSyncQueue(prev => {
+          const next = prev.filter(item => item.lessonId !== lessonId);
+          return eventId ? [...next, { lessonId, operation: 'delete', eventId }] : next;
+        });
+      }
+    }
     setModalVisible(false);
   };
   const changeDay = (delta: number) => setSelectedDate(d => { const next = new Date(d); next.setDate(next.getDate() + delta); return next; });
@@ -402,7 +528,7 @@ export default function App() {
         {Platform.OS !== 'web' ? <View style={[styles.googlePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.googleInfo}>
             <Text style={[styles.googleTitle,{color:palette.text}]}>Google Calendar</Text>
-            <Text style={[styles.googleSubtitle,{color:palette.muted}]}>{googleState === 'checking' ? 'Перевіряємо підключення…' : googleState === 'connected' ? `${googleEmail || 'Підключено'} · ${selectedCalendarSummary || 'Календар не вибрано'}` : googleState === 'error' ? (googleMessage || 'Помилка підключення') : (googleMessage || 'Не підключено')}</Text>
+            <Text style={[styles.googleSubtitle,{color:palette.muted}]}>{googleState === 'checking' ? 'Перевіряємо підключення…' : googleState === 'connected' ? `${googleEmail || 'Підключено'} · ${selectedCalendarSummary || 'Календар не вибрано'}${syncQueue.length ? ` · Очікує синхронізації: ${syncQueue.length}` : ''}` : googleState === 'error' ? (googleMessage || 'Помилка підключення') : (googleMessage || 'Не підключено')}</Text>
           </View>
           {googleBusy || googleState === 'checking' ? <ActivityIndicator color="#176B55" /> : googleState === 'connected' ?
             <View style={styles.googleActions}>
@@ -459,7 +585,12 @@ export default function App() {
                   Alert.alert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
                   return;
                 }
-                setLessons(prev => prev.map(item => item.id === lesson.id ? {...item,time:newTime} : item));
+                const moved = {...lesson, time:newTime};
+                setLessons(prev => prev.map(item => item.id === lesson.id ? moved : item));
+                if (Platform.OS !== 'web') setSyncQueue(prev => [
+                  ...prev.filter(item => item.lessonId !== lesson.id),
+                  { lessonId: lesson.id, operation: 'upsert', lesson: moved, eventId: googleEventIds[lesson.id] },
+                ]);
               }} />;
             })}
           </ScrollView>
