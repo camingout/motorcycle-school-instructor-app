@@ -676,7 +676,7 @@ export default function App() {
         <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.dateControls}>
             <Pressable style={[styles.arrowButton,{backgroundColor:palette.button}]} onPress={() => changeDay(-1)}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
-            <View style={styles.dateTextWrap}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length} занять</Text></View>
+            <View style={styles.dateTextWrap}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length}</Text></View>
             <Pressable style={styles.arrowButton} onPress={() => changeDay(1)}><Text style={styles.arrowText}>›</Text></Pressable>
             <Pressable style={[styles.todayButton,{borderColor:palette.border}]} onPress={() => setSelectedDate(new Date())}><Text style={[styles.todayText,{color:palette.text}]}>Сьогодні</Text></Pressable>
           </View>
