@@ -1,7 +1,7 @@
 const {
   STATE_COOKIE, VERIFIER_COOKIE, requiredEnv, sendJson, parseCookies, clearOAuthCookies,
   verifyOAuthState, redisGet, redisSet, encryptRecord, tokenKey,
-} = require("../../../../server/googleOAuth");
+} = require("../../../server/googleOAuth");
 const crypto = require("node:crypto");
 
 module.exports = async function handler(req, res) {
