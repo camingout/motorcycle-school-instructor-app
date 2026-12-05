@@ -26,6 +26,8 @@ const prettyDate = (d: Date) => d.toLocaleDateString('uk-UA', { weekday: 'long',
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
 
+type GoogleCalendar = { id: string; summary: string; primary?: boolean; writable: boolean; timeZone?: string };
+
 type LessonCardProps = {
   lesson: Lesson; top: number; height: number; textColor: string; mutedColor: string;
   onOpen: () => void; onMove: (newTime: string) => void;
@@ -100,6 +102,12 @@ export default function App() {
   const [googleEmail, setGoogleEmail] = useState('');
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleMessage, setGoogleMessage] = useState('');
+  const [googleCalendars, setGoogleCalendars] = useState<GoogleCalendar[]>([]);
+  const [selectedCalendarId, setSelectedCalendarId] = useState('');
+  const [selectedCalendarSummary, setSelectedCalendarSummary] = useState('');
+  const [calendarModalVisible, setCalendarModalVisible] = useState(false);
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarReloadKey, setCalendarReloadKey] = useState(0);
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
@@ -194,6 +202,57 @@ export default function App() {
     const subscription = Linking.addEventListener('url', event => { void finishAuthorization(event.url); });
     return () => { active = false; subscription.remove(); };
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || googleState !== 'connected') return;
+    let active = true;
+    const loadCalendars = async () => {
+      setCalendarLoading(true);
+      try {
+        const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
+        if (!token) return;
+        const response = await fetch(`${API_BASE_URL}/api/google/calendars`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'google_calendars_unavailable');
+        if (!active) return;
+        const available = Array.isArray(data.calendars)
+          ? data.calendars.filter((item: GoogleCalendar) => item && typeof item.id === 'string' && typeof item.summary === 'string' && item.writable)
+          : [];
+        setGoogleCalendars(available);
+        setSelectedCalendarId(typeof data.selected_calendar_id === 'string' ? data.selected_calendar_id : '');
+        setSelectedCalendarSummary(typeof data.selected_calendar_summary === 'string' ? data.selected_calendar_summary : '');
+      } catch {
+        if (active) setGoogleMessage('Не вдалося завантажити список календарів. Перевірте інтернет і повторіть.');
+      } finally {
+        if (active) setCalendarLoading(false);
+      }
+    };
+    void loadCalendars();
+    return () => { active = false; };
+  }, [googleState, calendarReloadKey]);
+
+  const chooseGoogleCalendar = async (calendarId: string) => {
+    setGoogleBusy(true);
+    try {
+      const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
+      if (!token) throw new Error('google_not_connected');
+      const response = await fetch(`${API_BASE_URL}/api/google/calendar`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ calendar_id: calendarId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'google_calendar_selection_failed');
+      setSelectedCalendarId(data.calendar_id);
+      setSelectedCalendarSummary(data.calendar_summary || 'Календар Google');
+      setCalendarModalVisible(false);
+      setGoogleMessage('Календар для синхронізації вибрано');
+    } catch {
+      setGoogleMessage('Не вдалося вибрати календар. Спробуйте ще раз.');
+    } finally { setGoogleBusy(false); }
+  };
 
   const connectGoogleCalendar = async () => {
     setGoogleBusy(true);
@@ -343,10 +402,13 @@ export default function App() {
         {Platform.OS !== 'web' ? <View style={[styles.googlePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.googleInfo}>
             <Text style={[styles.googleTitle,{color:palette.text}]}>Google Calendar</Text>
-            <Text style={[styles.googleSubtitle,{color:palette.muted}]}>{googleState === 'checking' ? 'Перевіряємо підключення…' : googleState === 'connected' ? (googleEmail || 'Підключено') : googleState === 'error' ? (googleMessage || 'Помилка підключення') : (googleMessage || 'Не підключено')}</Text>
+            <Text style={[styles.googleSubtitle,{color:palette.muted}]}>{googleState === 'checking' ? 'Перевіряємо підключення…' : googleState === 'connected' ? `${googleEmail || 'Підключено'} · ${selectedCalendarSummary || 'Календар не вибрано'}` : googleState === 'error' ? (googleMessage || 'Помилка підключення') : (googleMessage || 'Не підключено')}</Text>
           </View>
           {googleBusy || googleState === 'checking' ? <ActivityIndicator color="#176B55" /> : googleState === 'connected' ?
-            <Pressable style={[styles.googleButton,{backgroundColor:palette.button}]} onPress={disconnectGoogleCalendar}><Text style={[styles.googleButtonText,{color:palette.text}]}>Відключити</Text></Pressable> :
+            <View style={styles.googleActions}>
+              <Pressable style={styles.googleButton} onPress={() => setCalendarModalVisible(true)}><Text style={styles.googleButtonText}>Обрати календар</Text></Pressable>
+              <Pressable style={[styles.googleButton,{backgroundColor:palette.button}]} onPress={disconnectGoogleCalendar}><Text style={[styles.googleButtonText,{color:palette.text}]}>Відключити</Text></Pressable>
+            </View> :
             <Pressable style={styles.googleButton} onPress={connectGoogleCalendar}><Text style={styles.googleButtonText}>Підключити</Text></Pressable>}
         </View> : null}
 
@@ -405,6 +467,32 @@ export default function App() {
         <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>Дані зберігаються на цьому пристрої</Text></View>
       </View>
 
+      <Modal visible={calendarModalVisible} transparent animationType="fade" onRequestClose={() => setCalendarModalVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.calendarModalCard,{backgroundColor:palette.panel}]}>
+            <View style={styles.modalHeader}>
+              <View><Text style={styles.modalEyebrow}>GOOGLE CALENDAR</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть календар</Text></View>
+              <Pressable onPress={() => setCalendarModalVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+            </View>
+            <Text style={[styles.calendarModalHint,{color:palette.muted}]}>Показані календарі, у які ваш акаунт може додавати події.</Text>
+            {calendarLoading ? <ActivityIndicator color="#176B55" style={{marginVertical:24}} /> : googleCalendars.length === 0 ?
+              <Text style={[styles.calendarEmpty,{color:palette.muted}]}>Доступних календарів не знайдено. Спробуйте оновити список.</Text> :
+              <ScrollView style={{maxHeight:340}} keyboardShouldPersistTaps="handled">
+                {googleCalendars.map(calendar => <Pressable key={calendar.id} style={[styles.calendarOption,{borderColor:palette.border,backgroundColor:calendar.id === selectedCalendarId ? palette.button : 'transparent'}]} onPress={() => void chooseGoogleCalendar(calendar.id)} disabled={googleBusy}>
+                  <View style={{flex:1}}>
+                    <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>{calendar.summary}{calendar.primary ? ' · Основний' : ''}</Text>
+                    <Text style={[styles.calendarOptionMeta,{color:palette.muted}]}>{calendar.timeZone || 'Часовий пояс Google Calendar'}</Text>
+                  </View>
+                  {calendar.id === selectedCalendarId ? <Text style={styles.calendarSelected}>✓</Text> : null}
+                </Pressable>)}
+              </ScrollView>}
+            <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}>
+              <Text style={[styles.calendarRefreshText,{color:palette.text}]}>Оновити список</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
           <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>{editing ? 'РЕДАГУВАННЯ' : 'НОВЕ ЗАНЯТТЯ'}</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{editing ? 'Деталі заняття' : 'Додати до розкладу'}</Text></View><Pressable onPress={() => setModalVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
@@ -440,7 +528,8 @@ const styles = StyleSheet.create({
   logo:{width:42,height:42,borderRadius:13,backgroundColor:'#15243A',alignItems:'center',justifyContent:'center'},logoText:{color:'#fff',fontSize:22,fontWeight:'800'},
   eyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.8,color:'#7A8798'},heading:{fontSize:23,fontWeight:'800',color:'#172438',marginTop:2},
   primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},
-  googlePanel:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingHorizontal:14,paddingVertical:11,borderRadius:12,borderWidth:1,marginBottom:14},googleInfo:{flex:1},googleTitle:{fontSize:12,fontWeight:'800'},googleSubtitle:{fontSize:10,marginTop:3},googleButton:{backgroundColor:'#176B55',paddingHorizontal:13,paddingVertical:9,borderRadius:8},googleButtonText:{color:'#fff',fontSize:11,fontWeight:'800'},
+  googlePanel:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingHorizontal:14,paddingVertical:11,borderRadius:12,borderWidth:1,marginBottom:14},googleInfo:{flex:1},googleActions:{flexDirection:'row',alignItems:'center',gap:7},googleTitle:{fontSize:12,fontWeight:'800'},googleSubtitle:{fontSize:10,marginTop:3},googleButton:{backgroundColor:'#176B55',paddingHorizontal:13,paddingVertical:9,borderRadius:8},googleButtonText:{color:'#fff',fontSize:11,fontWeight:'800'},
+  calendarModalCard:{width:'100%',maxWidth:440,maxHeight:'85%',backgroundColor:'#fff',borderRadius:18,padding:20},calendarModalHint:{fontSize:12,lineHeight:18,marginBottom:12},calendarEmpty:{fontSize:13,textAlign:'center',paddingVertical:24},calendarOption:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderWidth:1,borderRadius:10,marginBottom:8},calendarOptionTitle:{fontSize:13,fontWeight:'800'},calendarOptionMeta:{fontSize:10,marginTop:4},calendarSelected:{fontSize:18,fontWeight:'900',color:'#176B55'},calendarRefreshButton:{alignSelf:'flex-end',marginTop:10,paddingHorizontal:13,paddingVertical:9,borderRadius:8,borderWidth:1},calendarRefreshText:{fontSize:11,fontWeight:'800'},
   datePanel:{backgroundColor:'#fff',borderRadius:16,padding:18,borderWidth:1,borderColor:'#E7EBF1',marginBottom:20},
   dateControls:{flexDirection:'row',alignItems:'center',gap:12},arrowButton:{width:34,height:34,borderRadius:9,backgroundColor:'#F1F4F8',alignItems:'center',justifyContent:'center'},arrowText:{fontSize:25,color:'#334155',lineHeight:29},
   dateTextWrap:{flex:1},dateTitle:{fontSize:16,fontWeight:'800',color:'#172438',textTransform:'capitalize'},dateSubtitle:{fontSize:11,color:'#8A96A6',marginTop:3},
