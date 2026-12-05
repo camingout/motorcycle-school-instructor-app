@@ -131,8 +131,13 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
     // Once Pressable reports a long press, capture the next movement for dragging.
     onStartShouldSetPanResponder: () => false,
     onStartShouldSetPanResponderCapture: () => false,
-    onMoveShouldSetPanResponder: () => dragReady.current,
-    onMoveShouldSetPanResponderCapture: () => dragReady.current,
+    onMoveShouldSetPanResponder: (_event, gesture) => dragReady.current && Math.abs(gesture.dy) > 2,
+    onMoveShouldSetPanResponderCapture: (_event, gesture) => dragReady.current && Math.abs(gesture.dy) > 2,
+    // Once the long-press drag starts, do not let the parent ScrollView steal it.
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => {
+      if (dragReady.current) setDragActive(true);
+    },
     onPanResponderMove: (_event, gesture) => {
       if (dragReady.current) setDragY(gesture.dy);
     },
