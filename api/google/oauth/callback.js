@@ -34,7 +34,7 @@ module.exports = async function handler(req, res) {
       // request body, client secret, ID token, or access/refresh tokens.
       const safeError = typeof tokens.error === "string" ? tokens.error.slice(0, 80) : "unknown_error";
       const safeDescription = typeof tokens.error_description === "string"
-        ? tokens.error_description.replace(/[\\r\\n\\t]/g, " ").slice(0, 240)
+        ? tokens.error_description.replace(/[\r\n\t]/g, " ").slice(0, 240)
         : "";
       console.error("[google-oauth] token exchange rejected", {
         httpStatus: tokenResponse.status,
