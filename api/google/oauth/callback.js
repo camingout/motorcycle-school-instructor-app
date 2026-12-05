@@ -33,6 +33,11 @@ module.exports = async function handler(req, res) {
       clearOAuthCookies(res);
       return sendJson(res, 401, { error: "google_token_exchange_failed" });
     }
+    const grantedScopes = String(tokens.scope || "").split(/\\s+/);
+    if (!grantedScopes.includes("https://www.googleapis.com/auth/calendar.events")) {
+      clearOAuthCookies(res);
+      return sendJson(res, 403, { error: "calendar_permission_not_granted" });
+    }
 
     const verifyUrl = new URL("https://oauth2.googleapis.com/tokeninfo");
     verifyUrl.searchParams.set("id_token", tokens.id_token);
