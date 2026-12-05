@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
@@ -17,28 +17,31 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Install dependencies
+      - name: Install dependencies and commit npm lockfile
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
-          else
+          if [ ! -f package-lock.json ]; then
             npm install --no-audit --no-fund
+            git add package-lock.json
+            if ! git diff --cached --quiet; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git commit -m "chore: add npm lockfile"
+              git push origin HEAD:"${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+            fi
+          else
+            npm ci --no-audit --no-fund
           fi
 
-      - name: Upload generated npm lockfile
-        if: hashFiles('package-lock.json') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-package-lock
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 1
+      - name: Verify lockfile reproducibility
+        run: npm ci --no-audit --no-fund
 
       - name: Check Expo dependency compatibility
         run: npx expo install --check
