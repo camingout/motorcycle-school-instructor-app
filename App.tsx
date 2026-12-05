@@ -792,7 +792,7 @@ export default function App() {
                 <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{course.completed} із {course.length} проведено</Text>
                 <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
-                    const item=course.lessons[dotIndex];
+                    const item=course.lessons.filter(lesson => !['cancelled','no_show'].includes(lesson.status || 'scheduled'))[dotIndex];
                     const dotColor=item?.status==='completed'?'#16A36A':item && !['cancelled','no_show'].includes(item.status || 'scheduled')?'#F59E0B':palette.border;
                     return <View key={dotIndex} style={{flex:1,height:12,borderRadius:6,backgroundColor:dotColor}} />;
                   })}
