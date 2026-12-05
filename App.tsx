@@ -670,15 +670,17 @@ export default function App() {
     const studentPhone = form.studentPhone.trim() || existingStudent?.phone || '';
     const courseLength = lessonTypes.find(item => item.name === form.type)?.courseLength;
     const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editing.type === form.type);
+    const allStudentCycles = getCourseCycles(lessons, lessonTypes, studentName);
     const targetCycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, studentName);
     const activeCycles = targetCycles.filter(cycle => cycle.active);
     const activeCycle = activeCycles[0];
-    const isEditingSameActiveCycle = Boolean(editingKeepsCycle && activeCycle?.id === editing!.courseCycleId);
+    const editingCycle = editingKeepsCycle ? allStudentCycles.find(cycle => cycle.id === editing!.courseCycleId) : undefined;
+    const isEditingSameActiveCycle = Boolean(editingCycle?.active && editingCycle.id === (activeCycle?.id || editingCycle.id));
     if (courseLength && activeCycles.length > 1) {
       Alert.alert('Потрібна перевірка курсів', 'У цього учня знайдено кілька незавершених циклів. Спочатку перевірте їхню історію, щоб не створити паралельний курс.');
       return;
     }
-    if (courseLength && editingKeepsCycle && activeCycle && activeCycle.id !== editing!.courseCycleId) {
+    if (courseLength && editingCycle?.active && activeCycle && activeCycle.id !== editingCycle.id) {
       Alert.alert('Виявлено два активні курси', 'Не можна змінювати цей курс, доки інший активний курс учня не буде завершено.');
       return;
     }
