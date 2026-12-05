@@ -1,7 +1,7 @@
 const {
   GOOGLE_SCOPE, STATE_COOKIE, VERIFIER_COOKIE, requiredEnv, sendJson,
   methodNotAllowed, setCookie, createOAuthState, createCodeVerifier, createCodeChallenge,
-} = require("../../../../server/googleOAuth");
+} = require("../../../server/googleOAuth");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return methodNotAllowed(res, ["GET"]);
