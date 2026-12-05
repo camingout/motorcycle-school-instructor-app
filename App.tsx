@@ -5,6 +5,7 @@ import {
   StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import * as Contacts from 'expo-contacts';
 import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -682,12 +683,11 @@ export default function App() {
           Alert.alert('Додавання контакту', 'Додавання контакту доступне в Android-версії застосунку.');
           return;
         }
-        // Use Android's native intent API rather than passing an intent: URI to Linking.openURL.
-        await Linking.sendIntent('android.intent.action.INSERT', [
-          { key: 'name', value: selectedStudentName },
-          { key: 'phone', value: internationalPhone },
-          { key: 'phone_type', value: '2' },
-        ]);
+        // Open Android's native contact editor with the student's details prefilled.
+        await Contacts.presentFormAsync(null, {
+          name: selectedStudentName,
+          phoneNumbers: [{ number: internationalPhone, label: 'mobile' }],
+        });
         return;
       }
       if (action === 'call') {
