@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build installable Android debug APK
+    name: Build standalone Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -45,7 +45,7 @@ jobs:
         run: |
           for attempt in 1 2 3 4; do
             echo "Gradle build attempt ${attempt}/4"
-            if ./gradlew --no-daemon --stacktrace assembleDebug; then
+            if ./gradlew --no-daemon --stacktrace assembleRelease; then
               exit 0
             fi
             if [ "${attempt}" -lt 4 ]; then
@@ -60,7 +60,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: moto-instructor-android-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: moto-instructor-android-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
