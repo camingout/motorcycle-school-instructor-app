@@ -31,7 +31,7 @@ const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').
 const HOUR_START = 7;
 const HOUR_END = 22;
 const HOUR_HEIGHT = 72;
-const COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777'];
+const COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777', '#0891B2', '#65A30D', '#EA580C', '#7C3AED', '#BE123C', '#0D9488', '#4F46E5'];
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
 const GOOGLE_SESSION_KEY = 'moto-instructor-google-session-v1';
@@ -154,7 +154,7 @@ export default function App() {
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
+  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
 
   useEffect(() => {
     let active = true;
@@ -494,7 +494,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
+    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
