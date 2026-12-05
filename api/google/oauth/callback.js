@@ -82,11 +82,13 @@ module.exports = async function handler(req, res) {
     const previousRaw = await redisGet(key);
     let previous = null;
     if (previousRaw) {
-      try { previous = JSON.parse(previousRaw); }
-      catch {
-        const error = new Error("Stored token record is invalid");
-        error.name = "StoredTokenRecordError";
-        throw error;
+      try {
+        previous = JSON.parse(previousRaw);
+      } catch {
+        // A malformed legacy record must not block a fresh OAuth connection.
+        // Ignore it; a newly issued refresh token will replace it below.
+        console.warn("[google-oauth] ignoring malformed stored token record");
+        previous = null;
       }
     }
     const refreshToken = tokens.refresh_token || previous?.refresh_token;
