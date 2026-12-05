@@ -83,7 +83,11 @@ module.exports = async function handler(req, res) {
     let previous = null;
     if (previousRaw) {
       try { previous = JSON.parse(previousRaw); }
-      catch { throw new Error("Stored token record is invalid"); }
+      catch {
+        const error = new Error("Stored token record is invalid");
+        error.name = "StoredTokenRecordError";
+        throw error;
+      }
     }
     const refreshToken = tokens.refresh_token || previous?.refresh_token;
     if (!refreshToken) {
