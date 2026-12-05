@@ -14,6 +14,7 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 400, { error: "invalid_oauth_callback" });
   }
 
+  let stage = "token_exchange";
   try {
     const body = new URLSearchParams({
       code,
@@ -28,7 +29,10 @@ module.exports = async function handler(req, res) {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
     });
-    const tokens = await tokenResponse.json();
+    const tokenText = await tokenResponse.text();
+    let tokens;
+    try { tokens = JSON.parse(tokenText); }
+    catch { throw new Error("Invalid token endpoint response"); }
     if (!tokenResponse.ok || !tokens.id_token) {
       // Log only Google's non-secret error metadata. Never log the auth code,
       // request body, client secret, ID token, or access/refresh tokens.
@@ -52,8 +56,12 @@ module.exports = async function handler(req, res) {
 
     const verifyUrl = new URL("https://oauth2.googleapis.com/tokeninfo");
     verifyUrl.searchParams.set("id_token", tokens.id_token);
+    stage = "identity_verification";
     const identityResponse = await fetch(verifyUrl);
-    const identity = await identityResponse.json();
+    const identityText = await identityResponse.text();
+    let identity;
+    try { identity = JSON.parse(identityText); }
+    catch { throw new Error("Invalid identity endpoint response"); }
     if (!identityResponse.ok ||
         identity.aud !== requiredEnv("GOOGLE_CLIENT_ID") ||
         !["accounts.google.com", "https://accounts.google.com"].includes(identity.iss) ||
@@ -69,9 +77,14 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 403, { error: "google_account_not_allowed" });
     }
 
+    stage = "redis_read";
     const key = tokenKey(identity.sub);
     const previousRaw = await redisGet(key);
-    const previous = previousRaw ? JSON.parse(previousRaw) : null;
+    let previous = null;
+    if (previousRaw) {
+      try { previous = JSON.parse(previousRaw); }
+      catch { throw new Error("Stored token record is invalid"); }
+    }
     const refreshToken = tokens.refresh_token || previous?.refresh_token;
     if (!refreshToken) {
       clearOAuthCookies(res);
@@ -86,8 +99,10 @@ module.exports = async function handler(req, res) {
       connected_at: previous?.connected_at || new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
+    stage = "redis_write";
     await redisSet(key, encryptRecord(record));
 
+    stage = "ticket_creation";
     const ticket = crypto.randomBytes(32).toString("base64url");
     await redisSet(`moto-instructor:google-ticket:${ticket}`, JSON.stringify({
       sub: identity.sub,
@@ -95,6 +110,7 @@ module.exports = async function handler(req, res) {
     }), 300);
 
     clearOAuthCookies(res);
+    stage = "app_redirect";
     const appRedirect = new URL(requiredEnv("GOOGLE_APP_REDIRECT_URI"));
     if (appRedirect.protocol !== "motoinstructor:") {
       return sendJson(res, 500, { error: "invalid_app_redirect_uri" });
@@ -108,6 +124,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     // Keep diagnostics useful without exposing request credentials.
     console.error("[google-oauth] callback processing failed", {
+      stage,
       errorName: error && typeof error.name === "string" ? error.name.slice(0, 80) : "Error",
     });
     clearOAuthCookies(res);
