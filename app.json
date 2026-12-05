@@ -17,8 +17,13 @@
       "name": "Moto Instructor"
     },
     "android": {
-      "package": "com.motoinstructor.app"
+      "package": "com.motoinstructor.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.svg",
+        "backgroundColor": "#071426"
+      }
     },
-    "scheme": "motoinstructor"
+    "scheme": "motoinstructor",
+    "icon": "./assets/icon.svg"
   }
 }
