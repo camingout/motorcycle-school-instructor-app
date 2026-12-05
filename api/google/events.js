@@ -92,17 +92,23 @@ module.exports = async function handler(req, res) {
     const accessToken = await googleAccessToken(account);
 
     if (operation === "delete") {
-      const eventId = typeof body.event_id === "string" ? body.event_id.trim() : "";
-      if (!eventId || eventId.length > 1024) return sendJson(res, 400, { error: "invalid_event_id" });
-      try {
-        const existing = await googleRequest(accessToken, calendarId, eventId, "GET");
-        const ownerLessonId = existing && existing.extendedProperties && existing.extendedProperties.private
-          ? existing.extendedProperties.private.motoInstructorLessonId
-          : "";
-        if (ownerLessonId !== lessonId) return sendJson(res, 403, { error: "event_lesson_mismatch" });
-        await googleRequest(accessToken, calendarId, eventId, "DELETE");
-      } catch (error) {
-        if (error.httpStatus !== 404) throw error;
+      let eventId = typeof body.event_id === "string" ? body.event_id.trim() : "";
+      if (eventId.length > 1024) return sendJson(res, 400, { error: "invalid_event_id" });
+      if (!eventId) {
+        const existing = await findExistingEvent(accessToken, calendarId, lessonId);
+        eventId = existing && typeof existing.id === "string" ? existing.id : "";
+      }
+      if (eventId) {
+        try {
+          const existing = await googleRequest(accessToken, calendarId, eventId, "GET");
+          const ownerLessonId = existing && existing.extendedProperties && existing.extendedProperties.private
+            ? existing.extendedProperties.private.motoInstructorLessonId
+            : "";
+          if (ownerLessonId !== lessonId) return sendJson(res, 403, { error: "event_lesson_mismatch" });
+          await googleRequest(accessToken, calendarId, eventId, "DELETE");
+        } catch (error) {
+          if (error.httpStatus !== 404) throw error;
+        }
       }
       return sendJson(res, 200, { synced: true, deleted: true, calendar_id: calendarId });
     }
