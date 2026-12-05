@@ -85,3 +85,7 @@ The OAuth endpoints are not live until all required Vercel variables and the Ups
 - Disconnect revokes the Google refresh token and removes the stored encrypted credential.
 
 Before production use, add rate limiting/monitoring and rotate the session if the app is reinstalled or lost. The API must be deployed to the same stable Production origin used by the Google OAuth redirect.
+
+## Google OAuth Testing-mode limitation
+
+The Google Cloud project is currently configured as External with the instructor added as a test user. While the publishing status remains **Testing**, Google issues refresh tokens that expire after 7 days when the app requests Calendar scopes. This is a Google policy, not a backend bug. The integration can be tested in that mode, but it will require reconnecting weekly. For continuous use, plan the Google OAuth publishing/verification process for the sensitive Calendar scope before relying on long-lived background synchronization. See [Google OAuth refresh-token expiration](https://developers.google.com/identity/protocols/oauth2#expiration) and [Google app publishing status](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview).
