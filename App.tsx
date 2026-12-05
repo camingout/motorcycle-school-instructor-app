@@ -52,7 +52,7 @@ function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[])
       cycleItems = [];
     };
     items.forEach(item => {
-      if (cycleItems.filter(entry => entry.status === 'completed').length >= length) flush();
+      if (cycleItems.filter(entry => entry.status === 'completed').length >= length && !['cancelled','no_show'].includes(item.status || 'scheduled')) flush();
       cycleItems.push(item);
     });
     flush();
@@ -663,8 +663,13 @@ export default function App() {
     const courseLength = lessonTypes.find(item => item.name === form.type)?.courseLength;
     const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editing.type === form.type);
     const targetCycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, studentName);
-    const activeCycle = targetCycles.find(cycle => cycle.active);
+    const activeCycles = targetCycles.filter(cycle => cycle.active);
+    const activeCycle = activeCycles[0];
     const isEditingSameActiveCycle = Boolean(editingKeepsCycle && activeCycle?.id === editing!.courseCycleId);
+    if (courseLength && activeCycles.length > 1) {
+      Alert.alert('Потрібна перевірка курсів', 'У цього учня знайдено кілька незавершених циклів. Спочатку перевірте їхню історію, щоб не створити паралельний курс.');
+      return;
+    }
     if (courseLength && editingKeepsCycle && activeCycle && activeCycle.id !== editing!.courseCycleId) {
       Alert.alert('Виявлено два активні курси', 'Не можна змінювати цей курс, доки інший активний курс учня не буде завершено.');
       return;
