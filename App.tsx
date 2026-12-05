@@ -213,7 +213,7 @@ export default function App() {
   useEffect(() => {
     if (!storageReady) return;
     let active = true;
-    Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY)]).then(([savedSchools, savedTypes]) => {
+    Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY)]).then(async ([savedSchools, savedTypes]) => {
       if (!active) return;
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
