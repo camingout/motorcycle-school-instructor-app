@@ -1,6 +1,6 @@
 const {
   sendJson, methodNotAllowed, requiredEnv, redisGetDel, signSession,
-} = require("../../../../server/googleOAuth");
+} = require("../../../server/googleOAuth");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return methodNotAllowed(res, ["POST"]);
