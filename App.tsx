@@ -284,10 +284,10 @@ export default function App() {
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
     }).catch(() => {});
-    Notifications.setNotificationCategoryAsync('lesson-reminder', [
-      { identifier: 'completed', buttonTitle: 'Проведено' },
-      { identifier: 'no_show', buttonTitle: 'Не відбулося' },
-      { identifier: 'later', buttonTitle: 'Вирішити пізніше' },
+    Notifications.setNotificationCategoryAsync('lesson_reminder', [
+      { identifier: 'completed', buttonTitle: 'Проведено', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'no_show', buttonTitle: 'Не відбулося', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'later', buttonTitle: 'Вирішити пізніше', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
     ]).catch(() => {});
   }, []);
 
@@ -331,7 +331,7 @@ export default function App() {
               content: {
                 title: 'Час завершити заняття',
                 body: `${item.lesson.student} · ${item.lesson.type} — позначте результат`,
-                categoryIdentifier: 'lesson-reminder',
+                categoryIdentifier: 'lesson_reminder',
                 sound: 'default',
                 data: { lessonId },
               },
