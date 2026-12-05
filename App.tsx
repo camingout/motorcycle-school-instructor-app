@@ -26,6 +26,34 @@ const prettyDate = (d: Date) => d.toLocaleDateString('uk-UA', { weekday: 'long',
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
 
+type LessonCardProps = {
+  lesson: Lesson; top: number; height: number; textColor: string; mutedColor: string;
+  onOpen: () => void; onMove: (newTime: string) => void;
+};
+
+function DraggableLessonCard({ lesson, top, height, textColor, mutedColor, onOpen, onMove }: LessonCardProps) {
+  const [dragY, setDragY] = useState(0);
+  const pan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_event, gesture) => Math.abs(gesture.dy) > 7 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+    onPanResponderMove: (_event, gesture) => setDragY(gesture.dy),
+    onPanResponderRelease: (_event, gesture) => {
+      const delta = Math.round((gesture.dy / HOUR_HEIGHT * 60) / 15) * 15;
+      setDragY(0);
+      if (delta !== 0) {
+        const next = minutesOf(lesson.time) + delta;
+        onMove(`${pad(Math.floor(next / 60))}:${pad(next % 60)}`);
+      }
+    },
+    onPanResponderTerminate: () => setDragY(0),
+  }), [lesson.time, onMove]);
+  return <Pressable {...pan.panHandlers} onPress={onOpen} style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14'}]}>
+    <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
+    <Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student}</Text>
+    {height>60 ? <Text style={[styles.lessonType,{color:mutedColor}]}>{lesson.type}</Text> : null}
+    {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
+  </Pressable>;
+}
+
 export default function App() {
   const systemColorScheme = useColorScheme();
   const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>('system');
@@ -285,12 +313,20 @@ export default function App() {
               const top=offset/60*HOUR_HEIGHT;
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               if (top < 0 || top > (HOUR_END-HOUR_START)*HOUR_HEIGHT) return null;
-              return <Pressable key={lesson.id} onPress={() => openEdit(lesson)} style={[styles.lessonCard,{top,left:82,height, borderLeftColor:lesson.color, backgroundColor:lesson.color+'14'}]}>
-                <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:palette.muted}]}>{lesson.school}</Text></View>
-                <Text style={[styles.lessonStudent,{color:palette.text}]}>{lesson.student}</Text>
-                {height>60 ? <Text style={[styles.lessonType,{color:palette.muted}]}>{lesson.type}</Text> : null}
-                {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:palette.muted}] } numberOfLines={1}>{lesson.comment}</Text> : null}
-              </Pressable>;
+              return <DraggableLessonCard key={lesson.id} lesson={lesson} top={top} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onMove={newTime => {
+                const newStart = minutesOf(newTime);
+                const newEnd = newStart + lesson.duration;
+                if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
+                  Alert.alert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
+                  return;
+                }
+                const conflict = lessons.find(item => item.date === lesson.date && item.id !== lesson.id && newStart < minutesOf(item.time)+item.duration && newEnd > minutesOf(item.time));
+                if (conflict) {
+                  Alert.alert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
+                  return;
+                }
+                setLessons(prev => prev.map(item => item.id === lesson.id ? {...item,time:newTime} : item));
+              }} />;
             })}
           </ScrollView>
         </View>
