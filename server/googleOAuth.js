@@ -202,6 +202,74 @@ function requireSession(req, res) {
   return session;
 }
 
+
+async function googleAccessToken(account) {
+  const body = new URLSearchParams({
+    client_id: requiredEnv("GOOGLE_CLIENT_ID"),
+    client_secret: requiredEnv("GOOGLE_CLIENT_SECRET"),
+    refresh_token: account.refresh_token,
+    grant_type: "refresh_token",
+  });
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data.access_token !== "string") {
+    const error = new Error("Google access token refresh failed");
+    error.name = "GoogleTokenRefreshError";
+    error.httpStatus = response.status;
+    error.googleError = typeof data.error === "string" ? data.error.slice(0, 80) : "unknown_error";
+    throw error;
+  }
+  if (typeof data.refresh_token === "string" && data.refresh_token) {
+    account.refresh_token = data.refresh_token;
+    account.updated_at = new Date().toISOString();
+    await redisSet(tokenKey(account.sub), encryptRecord(account));
+  }
+  return data.access_token;
+}
+
+async function googleCalendarList(accessToken) {
+  const calendars = [];
+  let pageToken = "";
+  for (let page = 0; page < 10; page += 1) {
+    const url = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList");
+    url.searchParams.set("maxResults", "250");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error("Google Calendar list request failed");
+      error.name = "GoogleCalendarApiError";
+      error.httpStatus = response.status;
+      error.googleError = data.error && data.error.errors && data.error.errors[0]
+        ? String(data.error.errors[0].reason || "calendar_api_error").slice(0, 80)
+        : "calendar_api_error";
+      throw error;
+    }
+    for (const item of Array.isArray(data.items) ? data.items : []) {
+      if (typeof item.id === "string" && item.id) {
+        calendars.push({
+          id: item.id,
+          summary: typeof item.summaryOverride === "string" && item.summaryOverride
+            ? item.summaryOverride
+            : (typeof item.summary === "string" ? item.summary : item.id),
+          primary: item.primary === true,
+          accessRole: typeof item.accessRole === "string" ? item.accessRole : "reader",
+          timeZone: typeof item.timeZone === "string" ? item.timeZone : undefined,
+        });
+      }
+    }
+    pageToken = typeof data.nextPageToken === "string" ? data.nextPageToken : "";
+    if (!pageToken) break;
+  }
+  return calendars;
+}
+
 function tokenKey(sub) {
   return `moto-instructor:google-token:${sub}`;
 }
@@ -229,4 +297,6 @@ module.exports = {
   signSession,
   requireSession,
   tokenKey,
+  googleAccessToken,
+  googleCalendarList,
 };
