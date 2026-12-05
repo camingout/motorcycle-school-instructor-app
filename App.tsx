@@ -211,8 +211,8 @@ export default function App() {
       try {
         const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
         if (!token) return;
-        const response = await fetch(\`\${API_BASE_URL}/api/google/calendars\`, {
-          headers: { Authorization: \`Bearer \${token}\` },
+        const response = await fetch(`${API_BASE_URL}/api/google/calendars`, {
+          headers: { Authorization: `Bearer ${token}` },
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'google_calendars_unavailable');
@@ -238,9 +238,9 @@ export default function App() {
     try {
       const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
       if (!token) throw new Error('google_not_connected');
-      const response = await fetch(\`\${API_BASE_URL}/api/google/calendar\`, {
+      const response = await fetch(`${API_BASE_URL}/api/google/calendar`, {
         method: 'PUT',
-        headers: { Authorization: \`Bearer \${token}\`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ calendar_id: calendarId }),
       });
       const data = await response.json();
