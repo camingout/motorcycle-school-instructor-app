@@ -320,11 +320,7 @@ export default function App() {
           if (!active) break;
           const payload: any = { operation: item.operation, lesson_id: item.lessonId };
           if (item.operation === 'delete') {
-            if (!item.eventId) {
-              setSyncQueue(current => current.filter(entry => entry.lessonId !== item.lessonId));
-              continue;
-            }
-            payload.event_id = item.eventId;
+            if (item.eventId) payload.event_id = item.eventId;
           } else {
             if (!item.lesson) continue;
             const lesson = item.lesson;
@@ -538,12 +534,12 @@ export default function App() {
     if (editing) {
       const lessonId = editing.id;
       setLessons(prev => prev.filter(x => x.id !== lessonId));
-      if (Platform.OS !== 'web' && selectedCalendarId && googleState === 'connected') {
+      if (Platform.OS !== 'web') {
         const eventId = googleEventIds[lessonId];
-        setSyncQueue(prev => {
-          const next = prev.filter(item => item.lessonId !== lessonId);
-          return eventId ? [...next, { lessonId, operation: 'delete', eventId }] : next;
-        });
+        setSyncQueue(prev => [
+          ...prev.filter(item => item.lessonId !== lessonId),
+          { lessonId, operation: 'delete', ...(eventId ? { eventId } : {}) },
+        ]);
       }
     }
     setModalVisible(false);
