@@ -5,7 +5,6 @@ import {
   StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import * as Contacts from 'expo-contacts';
 import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -669,7 +668,7 @@ export default function App() {
   const studentCourses = useMemo(() => getCourseCycles(lessons, lessonTypes, selectedStudentName), [lessons, lessonTypes, selectedStudentName]);
   const selectedStudentPhone = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName))?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
-  const runStudentContactAction = async (action: 'call' | 'save' | 'viber' | 'telegram') => {
+  const runStudentContactAction = async (action: 'call' | 'viber' | 'telegram') => {
     const phone = selectedStudentPhone.trim();
     if (!phone) {
       Alert.alert('Немає номера', 'Спочатку додайте номер телефону учня.');
@@ -678,18 +677,6 @@ export default function App() {
     const digits = phone.replace(/\D/g, '');
     const internationalPhone = phone.replace(/[^\d+]/g, '');
     try {
-      if (action === 'save') {
-        if (Platform.OS !== 'android') {
-          Alert.alert('Додавання контакту', 'Додавання контакту доступне в Android-версії застосунку.');
-          return;
-        }
-        // Open Android's native contact editor with the student's details prefilled.
-        await Contacts.presentFormAsync(null, {
-          name: selectedStudentName,
-          phoneNumbers: [{ number: internationalPhone, label: 'mobile' }],
-        });
-        return;
-      }
       if (action === 'call') {
         await Linking.openURL(`tel:${internationalPhone}`);
         return;
@@ -710,9 +697,7 @@ export default function App() {
         ? 'Не вдалося відкрити Viber. Перевірте, чи він оновлений і чи дозволено відкривати посилання.'
         : action === 'call'
           ? 'Не вдалося відкрити застосунок для дзвінків.'
-          : action === 'save'
-            ? 'Android не зміг відкрити форму нового контакту.'
-            : 'Не вдалося відкрити Telegram.';
+          : 'Не вдалося відкрити Telegram.';
       Alert.alert('Не вдалося виконати дію', message);
     }
   };
@@ -1043,7 +1028,6 @@ export default function App() {
             <View style={{flexDirection:'row',alignItems:'center',gap:10,marginBottom:12}}>
               {([
                 ['call','☎','Зателефонувати'],
-                ['save','＋','Додати в контакти'],
                 ['viber','V','Відкрити Viber'],
                 ['telegram','➤','Відкрити Telegram'],
               ] as const).map(([action,glyph,label]) => <Pressable key={action} accessibilityRole="button" accessibilityLabel={label} disabled={!selectedStudentPhone} onPress={() => void runStudentContactAction(action)} style={{flex:1,height:44,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',opacity:selectedStudentPhone?1:0.4}}>
