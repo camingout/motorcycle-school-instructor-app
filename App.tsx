@@ -128,14 +128,15 @@ export default function App() {
     AsyncStorage.getItem(THEME_KEY).then(saved => {
       if (active && (saved === 'light' || saved === 'dark' || saved === 'system')) setThemeMode(saved);
     }).catch(() => {});
-    AsyncStorage.getItem(STORAGE_KEY).then(saved => {
-      if (active && saved) setLessons(JSON.parse(saved));
-    }).catch(() => {});
-    AsyncStorage.getItem(STUDENTS_STORAGE_KEY).then(saved => {
-      if (active && saved) setStudents(JSON.parse(saved));
-    }).catch(() => {});
-    AsyncStorage.getItem(STUDENT_COURSES_STORAGE_KEY).then(saved => {
-      if (active && saved) setStudentCourses(JSON.parse(saved));
+    Promise.all([
+      AsyncStorage.getItem(STORAGE_KEY),
+      AsyncStorage.getItem(STUDENTS_STORAGE_KEY),
+      AsyncStorage.getItem(STUDENT_COURSES_STORAGE_KEY),
+    ]).then(([savedLessons, savedStudents, savedCourses]) => {
+      if (!active) return;
+      if (savedLessons) setLessons(JSON.parse(savedLessons));
+      if (savedStudents) setStudents(JSON.parse(savedStudents));
+      if (savedCourses) setStudentCourses(JSON.parse(savedCourses));
     }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
     return () => { active = false; };
   }, []);
