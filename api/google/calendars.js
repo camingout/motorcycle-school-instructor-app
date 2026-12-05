@@ -27,8 +27,8 @@ module.exports = async function handler(req, res) {
       ...(Number.isInteger(error && error.httpStatus) ? { httpStatus: error.httpStatus } : {}),
       ...(typeof (error && error.googleError) === "string" ? { googleError: error.googleError } : {}),
     });
-    sendJson(res, error && error.httpStatus === 401 ? 401 : 502, {
-      error: error && error.name === "GoogleTokenRefreshError"
+    sendJson(res, error && error.reauthorizationRequired ? 401 : 502, {
+      error: error && error.reauthorizationRequired
         ? "google_reauthorization_required"
         : "google_calendars_unavailable",
     });
