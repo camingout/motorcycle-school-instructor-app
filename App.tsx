@@ -595,13 +595,16 @@ export default function App() {
     const normalizedName = normalizeStudentName(studentName);
     const existingStudent = students.find(item => normalizeStudentName(item.name) === normalizedName);
     const studentPhone = form.studentPhone.trim() || existingStudent?.phone || '';
+    const courseLength = lessonTypes.find(item => item.name === form.type)?.courseLength;
+    const previousCourse = lessons.find(item => item.courseCycleId && normalizeStudentName(item.student) === normalizedName && !['cancelled','no_show'].includes(item.status || 'scheduled'));
+    const courseCycleId = courseLength ? (editing?.courseCycleId || (previousCourse && lessons.filter(item => item.courseCycleId === previousCourse.courseCycleId && item.status === 'completed').length < courseLength ? previousCourse.courseCycleId : `course-${Date.now()}`)) : undefined;
     const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
       student: studentName, studentPhone, school: form.school.trim() || 'Без мотошколи',
       color: editing?.color || schools.find(item => item.name === form.school)?.color || COLORS[lessons.filter(x => x.school === form.school).length % COLORS.length],
       type: form.type, price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', courseCycleId: editing?.courseCycleId,
+      status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
