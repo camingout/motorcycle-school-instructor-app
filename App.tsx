@@ -119,10 +119,10 @@ function localDateTimeIso(date: string, time: string) {
 
 type LessonCardProps = {
   lesson: Lesson; numberLabel?: string; top: number; height: number; textColor: string; mutedColor: string;
-  onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (student: string) => void;
+  onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (student: string) => void; onDragStateChange: (active: boolean) => void;
 };
 
-function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress }: LessonCardProps) {
+function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const dragReady = useRef(false);
@@ -145,6 +145,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
       const wasDragging = dragReady.current;
       dragReady.current = false;
       setDragActive(false);
+      onDragStateChange(false);
       setDragY(0);
       if (!wasDragging) return;
       const delta = Math.round((gesture.dy / HOUR_HEIGHT * 60) / 15) * 15;
@@ -158,9 +159,10 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
     onPanResponderTerminate: () => {
       dragReady.current = false;
       setDragActive(false);
+      onDragStateChange(false);
       setDragY(0);
     },
-  }), [lesson.time, onMove]);
+  }), [lesson.time, onMove, onDragStateChange]);
   return <View
     {...pan.panHandlers}
     style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
@@ -171,6 +173,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
       onLongPress={() => {
         dragReady.current = true;
         setDragActive(true);
+        onDragStateChange(true);
       }}
       delayLongPress={650}
       pressRetentionOffset={8}
@@ -192,6 +195,7 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const swipeX = useRef(new Animated.Value(0)).current;
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [lessonDragging, setLessonDragging] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsReady, setStudentsReady] = useState(false);
   const [schools, setSchools] = useState<School[]>([]);
@@ -1005,7 +1009,7 @@ export default function App() {
 
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
         <Animated.View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border,transform:[{translateX:swipeX}]}]}>
-          <ScrollView style={styles.timelineScroll} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
+          <ScrollView style={styles.timelineScroll} scrollEnabled={!lessonDragging} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
             {Array.from({length:(HOUR_END-HOUR_START)*4}, (_,i) => {
               const hour=HOUR_START+Math.floor(i/4);
               const minute=(i%4)*15;
@@ -1020,7 +1024,7 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={lesson} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={lesson} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
