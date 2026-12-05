@@ -664,13 +664,17 @@ export default function App() {
     const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editing.type === form.type);
     const targetCycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, studentName);
     const activeCycle = targetCycles.find(cycle => cycle.active);
-    if (courseLength && activeCycle && !editingKeepsCycle && activeCycle.type !== form.type) {
+    const isEditingSameActiveCycle = Boolean(editingKeepsCycle && activeCycle?.id === editing!.courseCycleId);
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && activeCycle.type !== form.type) {
       Alert.alert('Курс ще не завершено', `У цього учня вже є активний курс «${activeCycle.type}» (${activeCycle.completed}/${activeCycle.length} проведено). Спочатку завершіть його або продовжте цей курс.`);
       return;
     }
-    if (courseLength && activeCycle && !editingKeepsCycle && activeCycle.type === form.type && activeCycle.planned >= activeCycle.length) {
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && activeCycle.type === form.type && activeCycle.planned >= activeCycle.length) {
       Alert.alert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
       return;
+    }
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && activeCycle.type === form.type && activeCycle.planned < activeCycle.length) {
+      // Continue the existing active cycle; do not create a parallel cycle for this student.
     }
     const courseCycleId = courseLength
       ? (editingKeepsCycle ? editing!.courseCycleId : activeCycle?.id || `course-${Date.now()}-${Math.random().toString(36).slice(2)}`)
