@@ -18,6 +18,7 @@
     },
     "android": {
       "package": "com.motoinstructor.app"
-    }
+    },
+    "scheme": "motoinstructor"
   }
 }
