@@ -32,9 +32,17 @@ const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').
 
 function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[]): Lesson[] {
   const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.name, item.courseLength as number]));
+  const ownersByCycleId = new Map<string, Set<string>>();
+  lessons.forEach(lesson => {
+    if (!lengths.has(lesson.type) || !lesson.courseCycleId) return;
+    const owner = `${normalizeStudentName(lesson.student)}::${lesson.type}`;
+    if (!ownersByCycleId.has(lesson.courseCycleId)) ownersByCycleId.set(lesson.courseCycleId, new Set());
+    ownersByCycleId.get(lesson.courseCycleId)!.add(owner);
+  });
+  const invalidCycleIds = new Set(Array.from(ownersByCycleId.entries()).filter(([,owners]) => owners.size > 1).map(([id]) => id));
   const groups = new Map<string, Lesson[]>();
   lessons.forEach(lesson => {
-    if (!lengths.has(lesson.type) || lesson.courseCycleId) return;
+    if (!lengths.has(lesson.type) || (lesson.courseCycleId && !invalidCycleIds.has(lesson.courseCycleId))) return;
     const key = `${normalizeStudentName(lesson.student)}::${lesson.type}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(lesson);
@@ -47,7 +55,7 @@ function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[])
     let cycleItems: Lesson[] = [];
     const flush = () => {
       if (!cycleItems.length) return;
-      const cycleId = `legacy-${encodeURIComponent(key)}-${cycleItems[0].id}`;
+      const cycleId = `migrated-${encodeURIComponent(key)}-${cycleItems[0].id}`;
       cycleItems.forEach(item => assignments.set(item.id, cycleId));
       cycleItems = [];
     };
