@@ -107,6 +107,7 @@ export default function App() {
   const [selectedCalendarSummary, setSelectedCalendarSummary] = useState('');
   const [calendarModalVisible, setCalendarModalVisible] = useState(false);
   const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarReloadKey, setCalendarReloadKey] = useState(0);
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
@@ -230,7 +231,7 @@ export default function App() {
     };
     void loadCalendars();
     return () => { active = false; };
-  }, [googleState]);
+  }, [googleState, calendarReloadKey]);
 
   const chooseGoogleCalendar = async (calendarId: string) => {
     setGoogleBusy(true);
@@ -485,7 +486,7 @@ export default function App() {
                   {calendar.id === selectedCalendarId ? <Text style={styles.calendarSelected}>✓</Text> : null}
                 </Pressable>)}
               </ScrollView>}
-            <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => { setGoogleState('checking'); setGoogleState('connected'); }} disabled={calendarLoading || googleBusy}>
+            <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}>
               <Text style={[styles.calendarRefreshText,{color:palette.text}]}>Оновити список</Text>
             </Pressable>
           </View>
