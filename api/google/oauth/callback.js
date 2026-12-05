@@ -126,6 +126,8 @@ module.exports = async function handler(req, res) {
     console.error("[google-oauth] callback processing failed", {
       stage,
       errorName: error && typeof error.name === "string" ? error.name.slice(0, 80) : "Error",
+      ...(Number.isInteger(error && error.httpStatus) ? { httpStatus: error.httpStatus } : {}),
+      ...(typeof (error && error.redisError) === "string" ? { redisError: error.redisError } : {}),
     });
     clearOAuthCookies(res);
     sendJson(res, 500, { error: "oauth_callback_failed" });

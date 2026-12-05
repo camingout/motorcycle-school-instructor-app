@@ -97,8 +97,19 @@ async function redisRequest(commandPath, options = {}) {
     },
     ...(options.body ? { body: JSON.stringify(options.body) } : {}),
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error) throw new Error("Secure token storage request failed");
+  const responseText = await response.text();
+  let data = {};
+  try { data = responseText ? JSON.parse(responseText) : {}; }
+  catch { data = {}; }
+  if (!response.ok || data.error) {
+    const error = new Error("Secure token storage request failed");
+    error.name = "RedisRequestError";
+    error.httpStatus = response.status;
+    error.redisError = typeof data.error === "string"
+      ? data.error.replace(/[\\r\\n\\t]/g, " ").slice(0, 180)
+      : "invalid_redis_response";
+    throw error;
+  }
   return data.result;
 }
 
