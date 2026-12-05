@@ -94,8 +94,8 @@ function DraggableLessonCard({ lesson, top, height, textColor, mutedColor, onOpe
       // Moving before the long-press threshold means this is a scroll gesture.
       if (!dragReady.current) cancelDragTimer();
     }}
-    onTouchEnd={cancelDragTimer}
-    onTouchCancel={cancelDragTimer}
+    onTouchEnd={() => { if (!dragReady.current) cancelDragTimer(); }}
+    onTouchCancel={() => { if (!dragReady.current) cancelDragTimer(); }}
     style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
   >
     <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
