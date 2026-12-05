@@ -665,6 +665,14 @@ export default function App() {
     const targetCycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, studentName);
     const activeCycle = targetCycles.find(cycle => cycle.active);
     const isEditingSameActiveCycle = Boolean(editingKeepsCycle && activeCycle?.id === editing!.courseCycleId);
+    if (courseLength && editingKeepsCycle && activeCycle && activeCycle.id !== editing!.courseCycleId) {
+      Alert.alert('Виявлено два активні курси', 'Не можна змінювати цей курс, доки інший активний курс учня не буде завершено.');
+      return;
+    }
+    if (form.type === 'Пробне заняття' && !['cancelled','no_show'].includes(editing?.status || 'scheduled') && lessons.some(item => item.id !== editing?.id && normalizeStudentName(item.student) === normalizedName && item.type === 'Пробне заняття' && !['cancelled','no_show'].includes(item.status || 'scheduled'))) {
+      Alert.alert('Пробне заняття вже було', 'Для одного учня можна провести лише одне пробне заняття.');
+      return;
+    }
     if (courseLength && activeCycle && !isEditingSameActiveCycle && activeCycle.type !== form.type) {
       Alert.alert('Курс ще не завершено', `У цього учня вже є активний курс «${activeCycle.type}» (${activeCycle.completed}/${activeCycle.length} проведено). Спочатку завершіть його або продовжте цей курс.`);
       return;
@@ -672,9 +680,6 @@ export default function App() {
     if (courseLength && activeCycle && !isEditingSameActiveCycle && activeCycle.type === form.type && activeCycle.planned >= activeCycle.length) {
       Alert.alert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
       return;
-    }
-    if (courseLength && activeCycle && !isEditingSameActiveCycle && activeCycle.type === form.type && activeCycle.planned < activeCycle.length) {
-      // Continue the existing active cycle; do not create a parallel cycle for this student.
     }
     const courseCycleId = courseLength
       ? (editingKeepsCycle ? editing!.courseCycleId : activeCycle?.id || `course-${Date.now()}-${Math.random().toString(36).slice(2)}`)
