@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ActivityIndicator, Alert, Animated, AppState, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
+  ActivityIndicator, Alert, Animated, AppState, Image, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
