@@ -675,6 +675,7 @@ export default function App() {
     const activeCycles = targetCycles.filter(cycle => cycle.active);
     const activeCycle = activeCycles[0];
     const editingCycle = editingKeepsCycle ? allStudentCycles.find(cycle => cycle.id === editing!.courseCycleId) : undefined;
+    const isEditingHistoricalCycle = Boolean(editingCycle && !editingCycle.active);
     const isEditingSameActiveCycle = Boolean(editingCycle?.active && editingCycle.id === (activeCycle?.id || editingCycle.id));
     if (courseLength && activeCycles.length > 1) {
       Alert.alert('Потрібна перевірка курсів', 'У цього учня знайдено кілька незавершених циклів. Спочатку перевірте їхню історію, щоб не створити паралельний курс.');
@@ -688,11 +689,11 @@ export default function App() {
       Alert.alert('Пробне заняття вже було', 'Для одного учня можна провести лише одне пробне заняття.');
       return;
     }
-    if (courseLength && activeCycle && !isEditingSameActiveCycle && activeCycle.type !== form.type) {
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type !== form.type) {
       Alert.alert('Курс ще не завершено', `У цього учня вже є активний курс «${activeCycle.type}» (${activeCycle.completed}/${activeCycle.length} проведено). Спочатку завершіть його або продовжте цей курс.`);
       return;
     }
-    if (courseLength && activeCycle && !isEditingSameActiveCycle && activeCycle.type === form.type && activeCycle.planned >= activeCycle.length) {
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type === form.type && activeCycle.planned >= activeCycle.length) {
       Alert.alert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
       return;
     }
