@@ -332,7 +332,7 @@ export default function App() {
             const end = new Date(start.getTime() + lesson.duration * 60000);
             const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
             payload.event = {
-              summary: `${lesson.type}: ${lesson.student}`,
+              summary: [lesson.type, lesson.student, lesson.school.trim()].filter(Boolean).join(' · '),
               description: lesson.school.slice(0, 2000),
               start: { dateTime: start.toISOString(), timeZone },
               end: { dateTime: end.toISOString(), timeZone },
