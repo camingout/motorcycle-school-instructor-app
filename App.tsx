@@ -478,7 +478,7 @@ export default function App() {
       type: form.type, price: form.price, rent: form.rent, comment: form.comment
     };
     setLessons(prev => editing ? prev.map(x => x.id === editing.id ? lesson : x) : [...prev, lesson]);
-    if (Platform.OS !== 'web' && selectedCalendarId && googleState === 'connected') {
+    if (Platform.OS !== 'web') {
       setSyncQueue(prev => [...prev.filter(item => item.lessonId !== lesson.id), {
         lessonId: lesson.id, operation: 'upsert', lesson, eventId: googleEventIds[lesson.id],
       }]);
@@ -492,7 +492,6 @@ export default function App() {
       if (Platform.OS !== 'web' && selectedCalendarId && googleState === 'connected') {
         const eventId = googleEventIds[lessonId];
         setSyncQueue(prev => {
-          const pendingUpsert = prev.some(item => item.lessonId === lessonId && item.operation === 'upsert');
           const next = prev.filter(item => item.lessonId !== lessonId);
           return eventId ? [...next, { lessonId, operation: 'delete', eventId }] : next;
         });
@@ -523,7 +522,7 @@ export default function App() {
         {Platform.OS !== 'web' ? <View style={[styles.googlePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.googleInfo}>
             <Text style={[styles.googleTitle,{color:palette.text}]}>Google Calendar</Text>
-            <Text style={[styles.googleSubtitle,{color:palette.muted}]}>{googleState === 'checking' ? 'Перевіряємо підключення…' : googleState === 'connected' ? `${googleEmail || 'Підключено'} · ${selectedCalendarSummary || 'Календар не вибрано'}` : googleState === 'error' ? (googleMessage || 'Помилка підключення') : (googleMessage || 'Не підключено')}</Text>
+            <Text style={[styles.googleSubtitle,{color:palette.muted}]}>{googleState === 'checking' ? 'Перевіряємо підключення…' : googleState === 'connected' ? `${googleEmail || 'Підключено'} · ${selectedCalendarSummary || 'Календар не вибрано'}${syncQueue.length ? ` · Очікує синхронізації: ${syncQueue.length}` : ''}` : googleState === 'error' ? (googleMessage || 'Помилка підключення') : (googleMessage || 'Не підключено')}</Text>
           </View>
           {googleBusy || googleState === 'checking' ? <ActivityIndicator color="#176B55" /> : googleState === 'connected' ?
             <View style={styles.googleActions}>
@@ -580,7 +579,12 @@ export default function App() {
                   Alert.alert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
                   return;
                 }
-                setLessons(prev => prev.map(item => item.id === lesson.id ? {...item,time:newTime} : item));
+                const moved = {...lesson, time:newTime};
+                setLessons(prev => prev.map(item => item.id === lesson.id ? moved : item));
+                if (Platform.OS !== 'web') setSyncQueue(prev => [
+                  ...prev.filter(item => item.lessonId !== lesson.id),
+                  { lessonId: lesson.id, operation: 'upsert', lesson: moved, eventId: googleEventIds[lesson.id] },
+                ]);
               }} />;
             })}
           </ScrollView>
