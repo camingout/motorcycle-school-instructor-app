@@ -106,6 +106,7 @@ export default function App() {
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
+  const [timeConflictDetected, setTimeConflictDetected] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
 
   useEffect(() => {
@@ -237,12 +238,14 @@ export default function App() {
 
   const openNew = (time?: string) => {
     setTimeSuggestions([]);
+    setTimeConflictDetected(false);
     setEditing(null);
     setForm({ time: time || '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
     setTimeSuggestions([]);
+    setTimeConflictDetected(false);
     setEditing(lesson);
     setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
     setModalVisible(true);
@@ -291,9 +294,11 @@ export default function App() {
         .slice(0, 3)
         .map(value => `${pad(Math.floor(value / 60))}:${pad(value % 60)}`);
       setTimeSuggestions(nearest);
+      setTimeConflictDetected(true);
       return;
     }
     setTimeSuggestions([]);
+    setTimeConflictDetected(false);
     const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
@@ -310,7 +315,7 @@ export default function App() {
   };
   const changeDay = (delta: number) => setSelectedDate(d => { const next = new Date(d); next.setDate(next.getDate() + delta); return next; });
   const setField = (key: keyof typeof form, value: string) => {
-    if (key === 'time' || key === 'duration') setTimeSuggestions([]);
+    if (key === 'time' || key === 'duration') { setTimeSuggestions([]); setTimeConflictDetected(false); }
     setForm(prev => ({ ...prev, [key]: value }));
   };
   const cycleTheme = () => setThemeMode(mode => mode === 'system' ? 'dark' : mode === 'dark' ? 'light' : 'system');
@@ -400,12 +405,11 @@ export default function App() {
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>setField('student',v)} placeholder="Ім’я та прізвище" />
             <Text style={styles.fieldLabel}>Мотошкола</Text><TextInput style={styles.input} value={form.school} onChangeText={v=>setField('school',v)} placeholder="Назва мотошколи" />
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Час початку</Text><TextInput style={styles.input} value={form.time} onChangeText={v=>setField('time',v)} placeholder="09:30" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View></View>
-            {timeSuggestions.length > 0 ? <View style={styles.suggestionsPanel}>
-              <Text style={styles.suggestionsTitle}>Цей час зайнятий. Найближчі вільні початки:</Text>
-              <View style={styles.suggestionsRow}>{timeSuggestions.map(time => <Pressable key={time} style={styles.suggestionButton} onPress={() => { setField('time',time); setTimeSuggestions([]); }}><Text style={styles.suggestionText}>{time}</Text></Pressable>)}</View>
-              <Text style={styles.suggestionsHint}>Тривалість заняття: {form.duration} хв</Text>
+            {timeConflictDetected ? <View style={styles.suggestionsPanel}>
+              <Text style={styles.suggestionsTitle}>Цей час зайнятий. {timeSuggestions.length > 0 ? 'Найближчі вільні початки:' : 'На цей день немає вільного вікна такої тривалості.'}</Text>
+              {timeSuggestions.length > 0 ? <View style={styles.suggestionsRow}>{timeSuggestions.map(time => <Pressable key={time} style={styles.suggestionButton} onPress={() => { setField('time',time); setTimeSuggestions([]); setTimeConflictDetected(false); }}><Text style={styles.suggestionText}>{time}</Text></Pressable>)}</View> : null}
+              <Text style={styles.suggestionsHint}>Тривалість заняття: {form.duration} хв. Час можна змінити вручну.</Text>
             </View> : null}
-            {timeSuggestions.length === 0 ? null : <Text style={styles.suggestionsHint}>Оберіть час, щоб повернутися до заповнення заняття.</Text>}
             <Text style={styles.fieldLabel}>Тип заняття</Text><TextInput style={styles.input} value={form.type} onChangeText={v=>setField('type',v)} placeholder="Практика / іспит / теорія" />
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
