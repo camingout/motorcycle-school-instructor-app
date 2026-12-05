@@ -172,8 +172,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
     >
       <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
       <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
-      {numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel}</Text> : null}
-      {height>60 ? <Text style={[styles.lessonType,{color:mutedColor}]}>{lesson.type}</Text> : null}
+      {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${lesson.type}` : lesson.type}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {lesson.type}</Text> : null}
       {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
       {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
     </Pressable>
@@ -784,15 +783,18 @@ export default function App() {
       Alert.alert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
       return;
     }
+    const lockedCycle = courseLength ? (editingKeepsCycle ? editingCycle : activeCycle?.type === form.type ? activeCycle : undefined) : undefined;
+    const effectiveType = lockedCycle?.type || form.type;
+    const effectiveSchool = lockedCycle?.lessons[0]?.school || form.school.trim() || 'Без мотошколи';
     const courseCycleId = courseLength
       ? (editingKeepsCycle ? editing!.courseCycleId : activeCycle?.id || `course-${Date.now()}-${Math.random().toString(36).slice(2)}`)
       : undefined;
     const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
-      student: studentName, studentPhone, school: form.school.trim() || 'Без мотошколи',
-      color: editing?.color || schools.find(item => item.name === form.school)?.color || COLORS[lessons.filter(x => x.school === form.school).length % COLORS.length],
-      type: form.type, price: form.price, rent: form.rent, comment: form.comment,
+      student: studentName, studentPhone, school: effectiveSchool,
+      color: editing?.color || schools.find(item => item.name === effectiveSchool)?.color || COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length],
+      type: effectiveType, price: form.price, rent: form.rent, comment: form.comment,
       status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}),
     };
     setStudents(prev => {
@@ -1006,7 +1008,12 @@ export default function App() {
               <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Останні заняття</Text>
               {selectedStudentLessons.slice(-8).reverse().map(item => <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border}}>
                 <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {item.type}</Text>
-                <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'}</Text>
+                <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
+                <View style={{flexDirection:'row',gap:14,marginTop:7}}>
+                  <Pressable onPress={() => copyLesson(item)}><Text style={{fontSize:11,fontWeight:'800',color:'#176B55'}}>Копіювати</Text></Pressable>
+                  <Pressable onPress={() => openEdit(item)}><Text style={{fontSize:11,fontWeight:'800',color:palette.text}}>Редагувати</Text></Pressable>
+                  <Pressable onPress={() => Alert.alert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:11,fontWeight:'800',color:'#C2413B'}}>Видалити</Text></Pressable>
+                </View>
               </View>)}
             </ScrollView>
           </View>
@@ -1087,8 +1094,8 @@ export default function App() {
             <Text style={styles.fieldLabel}>Телефон учня</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.studentPhone} onChangeText={v=>setField('studentPhone',v)} placeholder="+380…" keyboardType="phone-pad" />
             <Text style={styles.fieldLabel}>Мотошкола</Text>
             <View style={styles.directoryChoices}>
-              <Pressable style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:!form.school ? palette.button : 'transparent'}]} onPress={() => setField('school','')}><Text style={{color:palette.text,fontSize:12}}>Без школи</Text></Pressable>
-              {schools.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:item.color,backgroundColor:form.school === item.name ? item.color+'20' : 'transparent'}]} onPress={() => setField('school',item.name)}><View style={[styles.schoolColorDot,{backgroundColor:item.color}]} /><Text style={{color:palette.text,fontSize:12}}>{item.name}</Text></Pressable>)}
+              <Pressable style={[styles.directoryChoice,{borderColor:!form.school?'#176B55':palette.border,borderWidth:!form.school?2:1,backgroundColor:!form.school?(isDark?'#176B5540':'#DDF3E9'):'transparent',opacity:!form.school?1:0.48}]} onPress={() => setField('school','')}><Text style={{color:!form.school?'#176B55':palette.muted,fontSize:12,fontWeight:!form.school?'900':'500'}}>✓ Без школи</Text></Pressable>
+              {schools.filter(item => item.active).map(item => { const selected=form.school===item.name; return <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:selected?item.color:palette.border,borderWidth:selected?2:1,backgroundColor:selected?item.color+(isDark?'45':'30'):'transparent',opacity:selected?1:0.48}]} onPress={() => setField('school',item.name)}><View style={[styles.schoolColorDot,{backgroundColor:item.color}]} /><Text style={{color:selected?palette.text:palette.muted,fontSize:12,fontWeight:selected?'900':'500'}}>{selected?'✓ ':''}{item.name}</Text></Pressable>; })}
             </View>
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Час початку</Text><TextInput style={styles.input} value={form.time} onChangeText={v=>setField('time',v)} placeholder="09:30" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View></View>
             {timeConflictDetected ? <View style={styles.suggestionsPanel}>
