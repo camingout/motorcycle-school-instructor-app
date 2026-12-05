@@ -681,10 +681,10 @@ export default function App() {
       Alert.alert('Немає номера', 'Спочатку додайте номер телефону учня.');
       return;
     }
-    const digits = phone.replace(/\\D/g, '');
+    const digits = phone.replace(/\D/g, '');
     let url = '';
-    if (action === 'call') url = `tel:${phone.replace(/[\\s()-]/g, '')}`;
-    if (action === 'viber') url = `viber://chat?number=${encodeURIComponent(phone.replace(/[\\s()-]/g, ''))}`;
+    if (action === 'call') url = `tel:${phone.replace(/[\s()-]/g, '')}`;
+    if (action === 'viber') url = `viber://chat?number=${encodeURIComponent(phone.replace(/[\s()-]/g, ''))}`;
     if (action === 'telegram') url = `tg://resolve?phone=${digits}`;
     if (action === 'save') {
       if (Platform.OS !== 'android') {
