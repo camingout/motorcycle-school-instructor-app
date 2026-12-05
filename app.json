@@ -19,12 +19,12 @@
     "android": {
       "package": "com.motoinstructor.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/logo_1024.png",
         "backgroundColor": "#071426"
       }
     },
     "scheme": "motoinstructor",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/logo_1024.png",
     "plugins": [
       "expo-notifications"
     ]
