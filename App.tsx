@@ -13,7 +13,7 @@ type Lesson = {
 
 type Student = { id: string; name: string; phone: string };
 const STUDENTS_KEY = 'moto-instructor-students-v1';
-const normalizeStudentName = (name: string) => name.trim().replace(/\\s+/g, ' ').toLocaleLowerCase('uk-UA');
+const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
 
 const HOUR_START = 7;
 const HOUR_END = 22;
@@ -152,7 +152,7 @@ export default function App() {
         const parsedLessons: Lesson[] = JSON.parse(storedLessons);
         const migrated = new Map<string, Student>();
         parsedLessons.forEach(lesson => {
-          const name = typeof lesson.student === 'string' ? lesson.student.trim().replace(/\\s+/g, ' ') : '';
+          const name = typeof lesson.student === 'string' ? lesson.student.trim().replace(/\s+/g, ' ') : '';
           const id = normalizeStudentName(name);
           if (id && !migrated.has(id)) migrated.set(id, { id, name, phone: typeof lesson.studentPhone === 'string' ? lesson.studentPhone : '' });
           else if (id && lesson.studentPhone && !migrated.get(id)?.phone) migrated.get(id)!.phone = lesson.studentPhone;
@@ -510,7 +510,7 @@ export default function App() {
     }
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
-    const studentName = form.student.trim().replace(/\\s+/g, ' ');
+    const studentName = form.student.trim().replace(/\s+/g, ' ');
     const normalizedName = normalizeStudentName(studentName);
     const existingStudent = students.find(item => normalizeStudentName(item.name) === normalizedName);
     const studentPhone = form.studentPhone.trim() || existingStudent?.phone || '';
