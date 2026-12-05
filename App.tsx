@@ -202,6 +202,57 @@ export default function App() {
     return () => { active = false; subscription.remove(); };
   }, []);
 
+  useEffect(() => {
+    if (Platform.OS === 'web' || googleState !== 'connected') return;
+    let active = true;
+    const loadCalendars = async () => {
+      setCalendarLoading(true);
+      try {
+        const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
+        if (!token) return;
+        const response = await fetch(\`\${API_BASE_URL}/api/google/calendars\`, {
+          headers: { Authorization: \`Bearer \${token}\` },
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'google_calendars_unavailable');
+        if (!active) return;
+        const available = Array.isArray(data.calendars)
+          ? data.calendars.filter((item: GoogleCalendar) => item && typeof item.id === 'string' && typeof item.summary === 'string' && item.writable)
+          : [];
+        setGoogleCalendars(available);
+        setSelectedCalendarId(typeof data.selected_calendar_id === 'string' ? data.selected_calendar_id : '');
+        setSelectedCalendarSummary(typeof data.selected_calendar_summary === 'string' ? data.selected_calendar_summary : '');
+      } catch {
+        if (active) setGoogleMessage('Не вдалося завантажити список календарів. Перевірте інтернет і повторіть.');
+      } finally {
+        if (active) setCalendarLoading(false);
+      }
+    };
+    void loadCalendars();
+    return () => { active = false; };
+  }, [googleState]);
+
+  const chooseGoogleCalendar = async (calendarId: string) => {
+    setGoogleBusy(true);
+    try {
+      const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
+      if (!token) throw new Error('google_not_connected');
+      const response = await fetch(\`\${API_BASE_URL}/api/google/calendar\`, {
+        method: 'PUT',
+        headers: { Authorization: \`Bearer \${token}\`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ calendar_id: calendarId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'google_calendar_selection_failed');
+      setSelectedCalendarId(data.calendar_id);
+      setSelectedCalendarSummary(data.calendar_summary || 'Календар Google');
+      setCalendarModalVisible(false);
+      setGoogleMessage('Календар для синхронізації вибрано');
+    } catch {
+      setGoogleMessage('Не вдалося вибрати календар. Спробуйте ще раз.');
+    } finally { setGoogleBusy(false); }
+  };
+
   const connectGoogleCalendar = async () => {
     setGoogleBusy(true);
     setGoogleMessage('');
