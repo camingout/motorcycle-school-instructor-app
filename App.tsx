@@ -675,6 +675,41 @@ export default function App() {
   const studentCourses = useMemo(() => getCourseCycles(lessons, lessonTypes, selectedStudentName), [lessons, lessonTypes, selectedStudentName]);
   const selectedStudentPhone = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName))?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
+  const runStudentContactAction = async (action: 'call' | 'save' | 'viber' | 'telegram') => {
+    const phone = selectedStudentPhone.trim();
+    if (!phone) {
+      Alert.alert('Немає номера', 'Спочатку додайте номер телефону учня.');
+      return;
+    }
+    const digits = phone.replace(/\\D/g, '');
+    let url = '';
+    if (action === 'call') url = `tel:${phone.replace(/[\\s()-]/g, '')}`;
+    if (action === 'viber') url = `viber://chat?number=${encodeURIComponent(phone.replace(/[\\s()-]/g, ''))}`;
+    if (action === 'telegram') url = `tg://resolve?phone=${digits}`;
+    if (action === 'save') {
+      if (Platform.OS !== 'android') {
+        Alert.alert('Додавання контакту', 'Додавання контакту доступне в Android-версії застосунку.');
+        return;
+      }
+      url = `intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name=${encodeURIComponent(selectedStudentName)};S.phone=${encodeURIComponent(phone)};end`;
+    }
+    try {
+      if (action === 'telegram' && !(await Linking.canOpenURL(url))) {
+        await Linking.openURL(`https://t.me/+${digits}`);
+        return;
+      }
+      if (action !== 'save' && !(await Linking.canOpenURL(url))) {
+        if (action === 'viber') throw new Error('Viber не встановлено');
+        if (action === 'call') throw new Error('Не вдалося відкрити телефон');
+      }
+      await Linking.openURL(url);
+    } catch (error) {
+      if (action === 'telegram') {
+        try { await Linking.openURL(`https://t.me/+${digits}`); return; } catch {}
+      }
+      Alert.alert('Не вдалося виконати дію', error instanceof Error ? error.message : 'Перевірте, чи встановлено потрібний застосунок.');
+    }
+  };
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
   const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
 
@@ -985,8 +1020,18 @@ export default function App() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
             <View style={styles.modalHeader}>
-              <View><Text style={styles.modalEyebrow}>КАРТКА УЧНЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{selectedStudentName}</Text><Text style={{fontSize:13,color:palette.muted,marginTop:4}}>{selectedStudentPhone || "Телефон не вказано"}</Text></View>
+              <View style={{flex:1}}><Text style={styles.modalEyebrow}>КАРТКА УЧНЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{selectedStudentName}</Text><Text style={{fontSize:13,color:palette.muted,marginTop:4}}>{selectedStudentPhone || "Телефон не вказано"}</Text></View>
               <Pressable onPress={() => setStudentCardVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+            </View>
+            <View style={{flexDirection:'row',alignItems:'center',gap:10,marginBottom:12}}>
+              {([
+                ['call','☎','Зателефонувати'],
+                ['save','＋','Додати в контакти'],
+                ['viber','V','Відкрити Viber'],
+                ['telegram','➤','Відкрити Telegram'],
+              ] as const).map(([action,glyph,label]) => <Pressable key={action} accessibilityRole="button" accessibilityLabel={label} disabled={!selectedStudentPhone} onPress={() => void runStudentContactAction(action)} style={{flex:1,height:44,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',opacity:selectedStudentPhone?1:0.4}}>
+                <Text style={{fontSize:20,fontWeight:'700',color:palette.text}}>{glyph}</Text>
+              </Pressable>)}
             </View>
             <ScrollView style={{maxHeight:480}} showsVerticalScrollIndicator={false}>
               <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Навчання</Text>
