@@ -180,10 +180,39 @@ export default function App() {
     setModalVisible(true);
   };
   const saveLesson = () => {
-    if (!form.student.trim() || !/^([01]\d|2[0-3]):[0-5]\d$/.test(form.time)) return;
+    const timePattern = /^(0[7-9]|1\d|2[01]):(00|15|30|45)$/;
+    const duration = Number(form.duration);
+    if (!form.student.trim()) {
+      Alert.alert('Потрібно вказати учня', 'Заповніть ім’я учня перед збереженням.');
+      return;
+    }
+    if (!timePattern.test(form.time)) {
+      Alert.alert('Некоректний час', 'Початок заняття має бути в межах 07:00–21:45 з кроком 15 хвилин.');
+      return;
+    }
+    if (!Number.isFinite(duration) || duration < 15 || duration % 15 !== 0) {
+      Alert.alert('Некоректна тривалість', 'Тривалість має бути не меншою за 15 хвилин і кратною 15.');
+      return;
+    }
+    const start = minutesOf(form.time);
+    const end = start + duration;
+    if (end > HOUR_END * 60) {
+      Alert.alert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.');
+      return;
+    }
+    const conflict = lessons.find(item => {
+      if (item.date !== dateKey(selectedDate) || item.id === editing?.id) return false;
+      const otherStart = minutesOf(item.time);
+      const otherEnd = otherStart + item.duration;
+      return start < otherEnd && end > otherStart;
+    });
+    if (conflict) {
+      Alert.alert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}). Оберіть інший час.`);
+      return;
+    }
     const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      date: dateKey(selectedDate), time: form.time, duration: Math.max(15, Number(form.duration) || 60),
+      date: dateKey(selectedDate), time: form.time, duration,
       student: form.student.trim(), school: form.school.trim() || 'Без мотошколи',
       color: editing?.color || COLORS[lessons.filter(x => x.school === form.school).length % COLORS.length],
       type: form.type, price: form.price, rent: form.rent, comment: form.comment
