@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
 
-const GOOGLE_SCOPE = "openid email https://www.googleapis.com/auth/calendar.events";
+const GOOGLE_SCOPE = "openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 const STATE_COOKIE = "mi_google_oauth_state";
 const VERIFIER_COOKIE = "mi_google_oauth_verifier";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;

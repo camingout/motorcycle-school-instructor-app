@@ -57,11 +57,13 @@ https://YOUR-PRODUCTION-DOMAIN/api/google/oauth/callback
 
 The domain must be the real Production domain shown by Vercel, not a preview deployment URL. The URI in Google Cloud and `GOOGLE_REDIRECT_URI` must match exactly, including HTTPS and path.
 
-Keep the existing narrow scope:
+Request only the scopes needed for the integration:
 
 ```
-openid email https://www.googleapis.com/auth/calendar.events
+openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly
 ```
+
+`calendar.events` allows creating, updating, and deleting events. `calendar.calendarlist.readonly` is additionally required by `calendarList.list` so the instructor can view and choose a writable calendar. The latter grants read-only access to calendar-list metadata; it does not grant access to read event contents.
 
 ## Endpoints
 

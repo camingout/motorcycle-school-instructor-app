@@ -17,7 +17,7 @@
 4. **Google Calendar API** — insert, update, and delete events in the instructor-selected calendar.
 5. **Event mapping** — persist the Google calendar ID and event ID alongside each lesson; use the stable lesson ID to prevent duplicate events.
 
-Use the narrow Google OAuth scope https://www.googleapis.com/auth/calendar.events. Do not request full mailbox or broad Google account access.
+Use only the Google OAuth scopes required for event synchronization and calendar selection: `https://www.googleapis.com/auth/calendar.events` and `https://www.googleapis.com/auth/calendar.calendarlist.readonly`. The second scope is required to list calendars and display the instructor’s writable calendar choices. Do not request full mailbox or broad Google account access.
 
 ## Implementation phases
 
