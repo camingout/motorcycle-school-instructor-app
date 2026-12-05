@@ -1,0 +1,39 @@
+name: Validate Google OAuth backend
+
+on:
+  pull_request:
+    paths:
+      - "api/google/**"
+      - "server/googleOAuth.js"
+      - ".github/workflows/google-backend-validation.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "api/google/**"
+      - "server/googleOAuth.js"
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    name: Check serverless API syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate JavaScript syntax
+        run: |
+          node --check server/googleOAuth.js
+          node --check api/google/oauth/start.js
+          node --check api/google/oauth/callback.js
+          node --check api/google/oauth/complete.js
+          node --check api/google/status.js
+          node --check api/google/disconnect.js
