@@ -174,6 +174,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (Platform.OS === 'web' || !syncQueue.length || googleState !== 'connected' || !selectedCalendarId) return;
+    const retry = setInterval(() => setSyncTrigger(value => value + 1), 30000);
+    return () => clearInterval(retry);
+  }, [syncQueue.length, googleState, selectedCalendarId]);
+
+  useEffect(() => {
     if (Platform.OS === 'web') return;
     let active = true;
     const refreshStatus = async (sessionToken: string) => {
