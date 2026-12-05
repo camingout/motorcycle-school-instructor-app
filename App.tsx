@@ -5,6 +5,7 @@ import {
   StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import * as Notifications from 'expo-notifications';
 
 type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 type Lesson = {
@@ -109,6 +110,7 @@ type GoogleCalendar = { id: string; summary: string; primary?: boolean; writable
 type SyncQueueItem = { lessonId: string; operation: 'upsert' | 'delete'; lesson?: Lesson; eventId?: string };
 const SYNC_QUEUE_KEY = 'moto-instructor-google-sync-queue-v1';
 const EVENT_IDS_KEY = 'moto-instructor-google-event-ids-v1';
+const LOCAL_NOTIFICATIONS_KEY = 'moto-instructor-local-notifications-v1';
 function localDateTimeIso(date: string, time: string) {
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = time.split(':').map(Number);
@@ -220,6 +222,10 @@ export default function App() {
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
+  const [pendingNotificationAction, setPendingNotificationAction] = useState<{lessonId:string; action:string} | null>(null);
+  const notificationSyncRef = useRef<Promise<void>>(Promise.resolve());
+  const notificationPermissionAsked = useRef(false);
+  const notificationPermissionNoticeShown = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -262,6 +268,87 @@ export default function App() {
       }).catch(() => {}).finally(() => { if (active) setSyncQueueReady(true); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+    Notifications.setNotificationChannelAsync('lesson-reminders', {
+      name: 'Нагадування про заняття',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+      vibrationPattern: [0, 250, 250, 250],
+    }).catch(() => {});
+    Notifications.setNotificationCategoryAsync('lesson-reminder', [
+      { identifier: 'completed', buttonTitle: 'Проведено' },
+      { identifier: 'no_show', buttonTitle: 'Не відбулося' },
+      { identifier: 'later', buttonTitle: 'Вирішити пізніше' },
+    ]).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !storageReady) return;
+    let active = true;
+    const reconcile = async () => {
+      const raw = await AsyncStorage.getItem(LOCAL_NOTIFICATIONS_KEY);
+      const scheduled: Record<string,{id:string; fingerprint:string}> = raw ? JSON.parse(raw) : {};
+      const desired: Record<string,{lesson:Lesson; fingerprint:string; fireAt:Date}> = {};
+      lessons.forEach(lesson => {
+        if ((lesson.status || 'scheduled') !== 'scheduled') return;
+        const [year,month,day] = lesson.date.split('-').map(Number);
+        const [hour,minute] = lesson.time.split(':').map(Number);
+        const fireAt = new Date(year, month - 1, day, hour, minute + lesson.duration, 0, 0);
+        if (fireAt.getTime() <= Date.now()) return;
+        const fingerprint = [lesson.date,lesson.time,lesson.duration,lesson.student,lesson.type].join('|');
+        desired[lesson.id] = { lesson, fingerprint, fireAt };
+      });
+
+      for (const [lessonId, entry] of Object.entries(scheduled)) {
+        if (!desired[lessonId] || desired[lessonId].fingerprint !== entry.fingerprint) {
+          await Notifications.cancelScheduledNotificationAsync(entry.id).catch(() => {});
+          delete scheduled[lessonId];
+        }
+      }
+
+      const missing = Object.entries(desired).filter(([lessonId,item]) =>
+        !scheduled[lessonId] || scheduled[lessonId].fingerprint !== item.fingerprint
+      );
+      if (missing.length) {
+        let permission = await Notifications.getPermissionsAsync();
+        if (!permission.granted && permission.status === 'undetermined' && !notificationPermissionAsked.current) {
+          notificationPermissionAsked.current = true;
+          permission = await Notifications.requestPermissionsAsync();
+        }
+        if (permission.granted) {
+          for (const [lessonId,item] of missing) {
+            if (!active) return;
+            const id = await Notifications.scheduleNotificationAsync({
+              content: {
+                title: 'Час завершити заняття',
+                body: `${item.lesson.student} · ${item.lesson.type} — позначте результат`,
+                categoryIdentifier: 'lesson-reminder',
+                sound: 'default',
+                data: { lessonId },
+              },
+              trigger: { date: item.fireAt, channelId: 'lesson-reminders' },
+            });
+            scheduled[lessonId] = { id, fingerprint: item.fingerprint };
+          }
+        } else if (!notificationPermissionNoticeShown.current) {
+          notificationPermissionNoticeShown.current = true;
+          Alert.alert('Нагадування вимкнені', 'Дозвольте сповіщення для Moto Instructor у налаштуваннях Android, щоб отримувати нагадування після занять.');
+        }
+      }
+      if (active) await AsyncStorage.setItem(LOCAL_NOTIFICATIONS_KEY, JSON.stringify(scheduled));
+    };
+    notificationSyncRef.current = notificationSyncRef.current.then(reconcile).catch(() => {});
+    return () => { active = false; };
+  }, [lessons, storageReady]);
 
   useEffect(() => {
     AsyncStorage.setItem(THEME_KEY, themeMode).catch(() => {});
@@ -726,6 +813,32 @@ export default function App() {
     const apply=()=>{const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);};
     if(status==='completed'||lesson.status==='completed') Alert.alert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
   };
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const acceptResponse = (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      const action = response.actionIdentifier;
+      const data = response.notification.request.content.data as { lessonId?: string };
+      if (data?.lessonId && ['completed','no_show','later'].includes(action)) {
+        setPendingNotificationAction({ lessonId: data.lessonId, action });
+      }
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    };
+    const subscription = Notifications.addNotificationResponseReceivedListener(acceptResponse);
+    Notifications.getLastNotificationResponseAsync().then(acceptResponse).catch(() => {});
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!pendingNotificationAction || !storageReady) return;
+    const { lessonId, action } = pendingNotificationAction;
+    setPendingNotificationAction(null);
+    if (action === 'later') return;
+    const lesson = lessons.find(item => item.id === lessonId);
+    if (!lesson) return;
+    updateLessonStatus(lesson, action === 'completed' ? 'completed' : 'no_show');
+  }, [pendingNotificationAction, storageReady, lessons]);
+
   const deleteLesson = () => {
     if (editing) {
       const lessonId = editing.id;
