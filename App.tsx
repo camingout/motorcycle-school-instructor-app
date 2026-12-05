@@ -1,14 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ActivityIndicator, Alert, AppState, Image, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
+  ActivityIndicator, Alert, Animated, AppState, Image, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import * as Contacts from 'expo-contacts';
+import * as Notifications from 'expo-notifications';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
+type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 type Lesson = {
   id: string; date: string; time: string; duration: number; student: string;
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
+  status?: LessonStatus; courseCycleId?: string;
 };
 
 type Student = { id: string; name: string; phone: string };
@@ -27,6 +32,66 @@ const DEFAULT_LESSON_TYPES: LessonType[] = [
 ];
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
+
+function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[]): Lesson[] {
+  const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.name, item.courseLength as number]));
+  const ownersByCycleId = new Map<string, Set<string>>();
+  lessons.forEach(lesson => {
+    if (!lengths.has(lesson.type) || !lesson.courseCycleId) return;
+    const owner = `${normalizeStudentName(lesson.student)}::${lesson.type}`;
+    if (!ownersByCycleId.has(lesson.courseCycleId)) ownersByCycleId.set(lesson.courseCycleId, new Set());
+    ownersByCycleId.get(lesson.courseCycleId)!.add(owner);
+  });
+  const invalidCycleIds = new Set(Array.from(ownersByCycleId.entries()).filter(([,owners]) => owners.size > 1).map(([id]) => id));
+  const groups = new Map<string, Lesson[]>();
+  lessons.forEach(lesson => {
+    if (!lengths.has(lesson.type) || (lesson.courseCycleId && !invalidCycleIds.has(lesson.courseCycleId))) return;
+    const key = `${normalizeStudentName(lesson.student)}::${lesson.type}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(lesson);
+  });
+  if (!groups.size) return lessons;
+  const assignments = new Map<string, string>();
+  groups.forEach((items, key) => {
+    const length = lengths.get(items[0].type)!;
+    items.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
+    let cycleItems: Lesson[] = [];
+    const flush = () => {
+      if (!cycleItems.length) return;
+      const cycleId = `migrated-${encodeURIComponent(key)}-${cycleItems[0].id}`;
+      cycleItems.forEach(item => assignments.set(item.id, cycleId));
+      cycleItems = [];
+    };
+    items.forEach(item => {
+      if (cycleItems.filter(entry => entry.status === 'completed').length >= length && !['cancelled','no_show'].includes(item.status || 'scheduled')) flush();
+      cycleItems.push(item);
+    });
+    flush();
+  });
+  return lessons.map(lesson => {
+    const cycleId = assignments.get(lesson.id);
+    return cycleId ? { ...lesson, courseCycleId: cycleId } : lesson;
+  });
+}
+
+function getCourseCycles(lessons: Lesson[], lessonTypes: LessonType[], studentName: string) {
+  const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.name, item.courseLength as number]));
+  const groups = new Map<string, { id: string; type: string; length: number; lessons: Lesson[] }>();
+  lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(studentName)).forEach(item => {
+    const length = lengths.get(item.type);
+    if (!length) return;
+    const id = item.courseCycleId || `legacy-single-${item.id}`;
+    if (!groups.has(id)) groups.set(id, { id, type: item.type, length, lessons: [] });
+    groups.get(id)!.lessons.push(item);
+  });
+  return Array.from(groups.values()).map(group => {
+    const ordered = group.lessons.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
+    const validLessons = ordered.filter(item => !['cancelled','no_show'].includes(item.status || 'scheduled'));
+    const completed = validLessons.filter(item => item.status === 'completed').length;
+    return { ...group, lessons: ordered, validLessons, completed, planned: validLessons.length, active: completed < group.length };
+  });
+}
+
 
 const HOUR_START = 7;
 const HOUR_END = 22;
@@ -47,6 +112,7 @@ type GoogleCalendar = { id: string; summary: string; primary?: boolean; writable
 type SyncQueueItem = { lessonId: string; operation: 'upsert' | 'delete'; lesson?: Lesson; eventId?: string };
 const SYNC_QUEUE_KEY = 'moto-instructor-google-sync-queue-v1';
 const EVENT_IDS_KEY = 'moto-instructor-google-event-ids-v1';
+const LOCAL_NOTIFICATIONS_KEY = 'moto-instructor-local-notifications-v1';
 function localDateTimeIso(date: string, time: string) {
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = time.split(':').map(Number);
@@ -54,65 +120,55 @@ function localDateTimeIso(date: string, time: string) {
 }
 
 type LessonCardProps = {
-  lesson: Lesson; top: number; height: number; textColor: string; mutedColor: string;
-  onOpen: () => void; onMove: (newTime: string) => void;
+  lesson: Lesson; numberLabel?: string; top: number; height: number; textColor: string; mutedColor: string;
+  onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (student: string) => void; onDragStateChange: (active: boolean) => void;
 };
 
-function DraggableLessonCard({ lesson, top, height, textColor, mutedColor, onOpen, onMove }: LessonCardProps) {
+function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
-  const dragReady = useRef(false);
-  const pan = useMemo(() => PanResponder.create({
-    // Normal taps belong to the inner Pressable; normal movement belongs to ScrollView.
-    // Once Pressable reports a long press, capture the next movement for dragging.
-    onStartShouldSetPanResponder: () => false,
-    onStartShouldSetPanResponderCapture: () => false,
-    onMoveShouldSetPanResponder: () => dragReady.current,
-    onMoveShouldSetPanResponderCapture: () => dragReady.current,
-    onPanResponderMove: (_event, gesture) => {
-      if (dragReady.current) setDragY(gesture.dy);
-    },
-    onPanResponderRelease: (_event, gesture) => {
-      const wasDragging = dragReady.current;
-      dragReady.current = false;
-      setDragActive(false);
-      setDragY(0);
-      if (!wasDragging) return;
-      const delta = Math.round((gesture.dy / HOUR_HEIGHT * 60) / 15) * 15;
+  const pan = useMemo(() => Gesture.Pan()
+    .maxPointers(1)
+    .activateAfterLongPress(500)
+    .runOnJS(true)
+    .onStart(() => {
+      setDragActive(true);
+      onDragStateChange(true);
+    })
+    .onUpdate(event => {
+      setDragY(event.translationY);
+    })
+    .onEnd(event => {
+      const delta = Math.round((event.translationY / HOUR_HEIGHT * 60) / 15) * 15;
       if (delta !== 0) {
         const next = minutesOf(lesson.time) + delta;
         if (next >= HOUR_START * 60 && next < HOUR_END * 60) {
           onMove(`${pad(Math.floor(next / 60))}:${pad(next % 60)}`);
         }
       }
-    },
-    onPanResponderTerminate: () => {
-      dragReady.current = false;
+    })
+    .onFinalize(() => {
       setDragActive(false);
       setDragY(0);
-    },
-  }), [lesson.time, onMove]);
-  return <View
-    {...pan.panHandlers}
-    style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
-  >
-    <Pressable
-      style={{flex:1}}
-      onPress={onOpen}
-      onLongPress={() => {
-        dragReady.current = true;
-        setDragActive(true);
-      }}
-      delayLongPress={650}
-      pressRetentionOffset={8}
-    >
-      <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
-      <Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student}</Text>
-      {height>60 ? <Text style={[styles.lessonType,{color:mutedColor}]}>{lesson.type}</Text> : null}
-      {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
-      {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
-    </Pressable>
-  </View>;
+      onDragStateChange(false);
+    }), [lesson.time, onMove, onDragStateChange]);
+
+  return (
+    <GestureDetector gesture={pan}>
+      <View
+        collapsable={false}
+        style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
+      >
+        <Pressable style={{flex:1}} onPress={onOpen}>
+          <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
+          <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
+          {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${lesson.type}` : lesson.type}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {lesson.type}</Text> : null}
+          {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
+          {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
+        </Pressable>
+      </View>
+    </GestureDetector>
+  );
 }
 
 export default function App() {
@@ -121,7 +177,9 @@ export default function App() {
   const isDark = themeMode === 'dark' || (themeMode === 'system' && systemColorScheme === 'dark');
   const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const swipeX = useRef(new Animated.Value(0)).current;
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [lessonDragging, setLessonDragging] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsReady, setStudentsReady] = useState(false);
   const [schools, setSchools] = useState<School[]>([]);
@@ -151,10 +209,16 @@ export default function App() {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarReloadKey, setCalendarReloadKey] = useState(0);
   const [modalVisible, setModalVisible] = useState(false);
+  const [studentCardVisible, setStudentCardVisible] = useState(false);
+  const [selectedStudentName, setSelectedStudentName] = useState('');
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
+  const [pendingNotificationAction, setPendingNotificationAction] = useState<{lessonId:string; action:string} | null>(null);
+  const notificationSyncRef = useRef<Promise<void>>(Promise.resolve());
+  const notificationPermissionAsked = useRef(false);
+  const notificationPermissionNoticeShown = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -162,7 +226,7 @@ export default function App() {
       if (active && (saved === 'light' || saved === 'dark' || saved === 'system')) setThemeMode(saved);
     }).catch(() => {});
     AsyncStorage.getItem(STORAGE_KEY).then(saved => {
-      if (active && saved) setLessons(JSON.parse(saved));
+      if (active && saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) setLessons(parsed.map(item => ({ ...item, status: ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(item.status) ? item.status : 'scheduled' }))); }
     }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
     AsyncStorage.getItem(STUDENTS_KEY).then(async saved => {
       if (!active) return;
@@ -197,6 +261,87 @@ export default function App() {
       }).catch(() => {}).finally(() => { if (active) setSyncQueueReady(true); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+    Notifications.setNotificationChannelAsync('lesson-reminders', {
+      name: 'Нагадування про заняття',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+      vibrationPattern: [0, 250, 250, 250],
+    }).catch(() => {});
+    Notifications.setNotificationCategoryAsync('lesson_reminder', [
+      { identifier: 'completed', buttonTitle: 'Проведено', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'no_show', buttonTitle: 'Не відбулося', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'later', buttonTitle: 'Вирішити пізніше', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+    ]).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !storageReady) return;
+    let active = true;
+    const reconcile = async () => {
+      const raw = await AsyncStorage.getItem(LOCAL_NOTIFICATIONS_KEY);
+      const scheduled: Record<string,{id:string; fingerprint:string}> = raw ? JSON.parse(raw) : {};
+      const desired: Record<string,{lesson:Lesson; fingerprint:string; fireAt:Date}> = {};
+      lessons.forEach(lesson => {
+        if ((lesson.status || 'scheduled') !== 'scheduled') return;
+        const [year,month,day] = lesson.date.split('-').map(Number);
+        const [hour,minute] = lesson.time.split(':').map(Number);
+        const fireAt = new Date(year, month - 1, day, hour, minute + lesson.duration, 0, 0);
+        if (fireAt.getTime() <= Date.now()) return;
+        const fingerprint = [lesson.date,lesson.time,lesson.duration,lesson.student,lesson.type].join('|');
+        desired[lesson.id] = { lesson, fingerprint, fireAt };
+      });
+
+      for (const [lessonId, entry] of Object.entries(scheduled)) {
+        if (!desired[lessonId] || desired[lessonId].fingerprint !== entry.fingerprint) {
+          await Notifications.cancelScheduledNotificationAsync(entry.id).catch(() => {});
+          delete scheduled[lessonId];
+        }
+      }
+
+      const missing = Object.entries(desired).filter(([lessonId,item]) =>
+        !scheduled[lessonId] || scheduled[lessonId].fingerprint !== item.fingerprint
+      );
+      if (missing.length) {
+        let permission = await Notifications.getPermissionsAsync();
+        if (!permission.granted && permission.status === 'undetermined' && !notificationPermissionAsked.current) {
+          notificationPermissionAsked.current = true;
+          permission = await Notifications.requestPermissionsAsync();
+        }
+        if (permission.granted) {
+          for (const [lessonId,item] of missing) {
+            if (!active) return;
+            const id = await Notifications.scheduleNotificationAsync({
+              content: {
+                title: 'Час завершити заняття',
+                body: `${item.lesson.student} · ${item.lesson.type} — позначте результат`,
+                categoryIdentifier: 'lesson_reminder',
+                sound: 'default',
+                data: { lessonId },
+              },
+              trigger: { date: item.fireAt, channelId: 'lesson-reminders' },
+            });
+            scheduled[lessonId] = { id, fingerprint: item.fingerprint };
+          }
+        } else if (!notificationPermissionNoticeShown.current) {
+          notificationPermissionNoticeShown.current = true;
+          Alert.alert('Нагадування вимкнені', 'Дозвольте сповіщення для Moto Instructor у налаштуваннях Android, щоб отримувати нагадування після занять.');
+        }
+      }
+      if (active) await AsyncStorage.setItem(LOCAL_NOTIFICATIONS_KEY, JSON.stringify(scheduled));
+    };
+    notificationSyncRef.current = notificationSyncRef.current.then(reconcile).catch(() => {});
+    return () => { active = false; };
+  }, [lessons, storageReady]);
 
   useEffect(() => {
     AsyncStorage.setItem(THEME_KEY, themeMode).catch(() => {});
@@ -246,6 +391,11 @@ export default function App() {
       AsyncStorage.setItem(LESSON_TYPES_KEY, JSON.stringify(lessonTypes)).catch(() => {});
     }
   }, [schools, lessonTypes, directoriesReady]);
+
+  useEffect(() => {
+    if (!storageReady || !directoriesReady) return;
+    setLessons(prev => migrateLegacyCourseCycles(prev, lessonTypes));
+  }, [storageReady, directoriesReady, lessonTypes]);
 
   useEffect(() => {
     if (syncQueueReady) AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)).catch(() => {});
@@ -388,7 +538,7 @@ export default function App() {
             const end = new Date(start.getTime() + lesson.duration * 60000);
             const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
             payload.event = {
-              summary: [lesson.type, lesson.student, lesson.school.trim()].filter(Boolean).join(' · '),
+              summary: [numberedLessons[lesson.id], lesson.type, lesson.student, lesson.school.trim()].filter(Boolean).join(' · '),
               description: lesson.school.slice(0, 2000),
               start: { dateTime: start.toISOString(), timeZone },
               end: { dateTime: end.toISOString(), timeZone },
@@ -493,6 +643,79 @@ export default function App() {
     return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
   }, [form.student, students]);
   const dayLessons = useMemo(() => lessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [lessons, selectedDate]);
+  const numberedLessons = useMemo(() => {
+    const labels: Record<string,string> = {};
+    const eligible = lessons.filter(x => !['cancelled','no_show'].includes(x.status || 'scheduled'));
+    const studentsMap = new Map<string,Lesson[]>();
+    eligible.forEach(x => { const key=normalizeStudentName(x.student); if(!studentsMap.has(key)) studentsMap.set(key,[]); studentsMap.get(key)!.push(x); });
+    studentsMap.forEach(items => {
+      items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+      let oneOff=0;
+      const courseGroups=new Map<string,Lesson[]>();
+      items.forEach(item=>{
+        const course=lessonTypes.find(type=>type.name===item.type)?.courseLength;
+        if(item.type==='Пробне заняття'){labels[item.id]='Пробне';return;}
+        if(course){const key=item.courseCycleId || `legacy-single-${item.id}`; if(!courseGroups.has(key)) courseGroups.set(key,[]); courseGroups.get(key)!.push(item);}
+        else {oneOff++;labels[item.id]=`+${oneOff}`;}
+      });
+      courseGroups.forEach(group=>{
+        const length=lessonTypes.find(type=>type.name===group[0].type)?.courseLength || group.length;
+        group.forEach((item,index)=>{ if(index < length) labels[item.id]=`${index+1}/${length}`; });
+      });
+    });
+    return labels;
+  },[lessons,lessonTypes]);
+  const selectedStudentLessons = useMemo(() => lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName)).sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)), [lessons, selectedStudentName]);
+  const studentCourses = useMemo(() => getCourseCycles(lessons, lessonTypes, selectedStudentName), [lessons, lessonTypes, selectedStudentName]);
+  const selectedStudentPhone = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName))?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
+  const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
+  const runStudentContactAction = async (action: 'call' | 'save' | 'viber' | 'telegram') => {
+    const phone = selectedStudentPhone.trim();
+    if (!phone) {
+      Alert.alert('Немає номера', 'Спочатку додайте номер телефону учня.');
+      return;
+    }
+    const digits = phone.replace(/\D/g, '');
+    const internationalPhone = phone.replace(/[^\d+]/g, '');
+    try {
+      if (action === 'save') {
+        if (Platform.OS !== 'android') {
+          Alert.alert('Додавання контакту', 'Додавання контакту доступне в Android-версії застосунку.');
+          return;
+        }
+        // Open Android's native contact editor with the student's details prefilled.
+        await Contacts.presentFormAsync(null, {
+          name: selectedStudentName,
+          phoneNumbers: [{ number: internationalPhone, label: 'mobile' }],
+        });
+        return;
+      }
+      if (action === 'call') {
+        await Linking.openURL(`tel:${internationalPhone}`);
+        return;
+      }
+      if (action === 'viber') {
+        // Do not gate custom schemes with canOpenURL: Android package visibility can report false
+        // even when the target app is installed.
+        await Linking.openURL(`viber://chat?number=${encodeURIComponent(internationalPhone)}`);
+        return;
+      }
+      try {
+        await Linking.openURL(`tg://resolve?phone=${digits}`);
+      } catch {
+        await Linking.openURL(`https://t.me/+${digits}`);
+      }
+    } catch (error) {
+      const message = action === 'viber'
+        ? 'Не вдалося відкрити Viber. Перевірте, чи він оновлений і чи дозволено відкривати посилання.'
+        : action === 'call'
+          ? 'Не вдалося відкрити застосунок для дзвінків.'
+          : action === 'save'
+            ? 'Android не зміг відкрити форму нового контакту.'
+            : 'Не вдалося відкрити Telegram.';
+      Alert.alert('Не вдалося виконати дію', message);
+    }
+  };
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
   const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
 
@@ -573,12 +796,48 @@ export default function App() {
     const normalizedName = normalizeStudentName(studentName);
     const existingStudent = students.find(item => normalizeStudentName(item.name) === normalizedName);
     const studentPhone = form.studentPhone.trim() || existingStudent?.phone || '';
+    const courseLength = lessonTypes.find(item => item.name === form.type)?.courseLength;
+    const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editing.type === form.type);
+    const allStudentCycles = getCourseCycles(lessons, lessonTypes, studentName);
+    const targetCycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, studentName);
+    const activeCycles = targetCycles.filter(cycle => cycle.active);
+    const activeCycle = activeCycles[0];
+    const editingCycle = editingKeepsCycle ? allStudentCycles.find(cycle => cycle.id === editing!.courseCycleId) : undefined;
+    const isEditingHistoricalCycle = Boolean(editingCycle && !editingCycle.active);
+    const isEditingSameActiveCycle = Boolean(editingCycle?.active && editingCycle.id === (activeCycle?.id || editingCycle.id));
+    if (courseLength && activeCycles.length > 1) {
+      Alert.alert('Потрібна перевірка курсів', 'У цього учня знайдено кілька незавершених циклів. Спочатку перевірте їхню історію, щоб не створити паралельний курс.');
+      return;
+    }
+    if (courseLength && editingCycle?.active && activeCycle && activeCycle.id !== editingCycle.id) {
+      Alert.alert('Виявлено два активні курси', 'Не можна змінювати цей курс, доки інший активний курс учня не буде завершено.');
+      return;
+    }
+    if (form.type === 'Пробне заняття' && !['cancelled','no_show'].includes(editing?.status || 'scheduled') && lessons.some(item => item.id !== editing?.id && normalizeStudentName(item.student) === normalizedName && item.type === 'Пробне заняття' && !['cancelled','no_show'].includes(item.status || 'scheduled'))) {
+      Alert.alert('Пробне заняття вже було', 'Для одного учня можна провести лише одне пробне заняття.');
+      return;
+    }
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type !== form.type) {
+      Alert.alert('Курс ще не завершено', `У цього учня вже є активний курс «${activeCycle.type}» (${activeCycle.completed}/${activeCycle.length} проведено). Спочатку завершіть його або продовжте цей курс.`);
+      return;
+    }
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type === form.type && activeCycle.planned >= activeCycle.length) {
+      Alert.alert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
+      return;
+    }
+    const lockedCycle = courseLength ? (editingKeepsCycle ? editingCycle : activeCycle?.type === form.type ? activeCycle : undefined) : undefined;
+    const effectiveType = lockedCycle?.type || form.type;
+    const effectiveSchool = lockedCycle?.lessons[0]?.school || form.school.trim() || 'Без мотошколи';
+    const courseCycleId = courseLength
+      ? (editingKeepsCycle ? editing!.courseCycleId : activeCycle?.id || `course-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+      : undefined;
     const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
-      student: studentName, studentPhone, school: form.school.trim() || 'Без мотошколи',
-      color: editing?.color || schools.find(item => item.name === form.school)?.color || COLORS[lessons.filter(x => x.school === form.school).length % COLORS.length],
-      type: form.type, price: form.price, rent: form.rent, comment: form.comment
+      student: studentName, studentPhone, school: effectiveSchool,
+      color: editing?.color || schools.find(item => item.name === effectiveSchool)?.color || COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length],
+      type: effectiveType, price: form.price, rent: form.rent, comment: form.comment,
+      status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
@@ -593,6 +852,37 @@ export default function App() {
     }
     setModalVisible(false);
   };
+  const updateLessonStatus = (lesson: Lesson, status: LessonStatus) => {
+    const names: Record<LessonStatus,string> = {scheduled:'Заплановано',completed:'Проведено',no_show:'Не відбулося',cancelled:'Скасовано',needs_confirmation:'Потребує підтвердження'};
+    const apply=()=>{const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);};
+    if(status==='completed'||lesson.status==='completed') Alert.alert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
+  };
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const acceptResponse = (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      const action = response.actionIdentifier;
+      const data = response.notification.request.content.data as { lessonId?: string };
+      if (data?.lessonId && ['completed','no_show','later'].includes(action)) {
+        setPendingNotificationAction({ lessonId: data.lessonId, action });
+      }
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    };
+    const subscription = Notifications.addNotificationResponseReceivedListener(acceptResponse);
+    Notifications.getLastNotificationResponseAsync().then(acceptResponse).catch(() => {});
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!pendingNotificationAction || !storageReady) return;
+    const { lessonId, action } = pendingNotificationAction;
+    setPendingNotificationAction(null);
+    if (action === 'later') return;
+    const lesson = lessons.find(item => item.id === lessonId);
+    if (!lesson) return;
+    updateLessonStatus(lesson, action === 'completed' ? 'completed' : 'no_show');
+  }, [pendingNotificationAction, storageReady, lessons]);
+
   const deleteLesson = () => {
     if (editing) {
       const lessonId = editing.id;
@@ -610,11 +900,21 @@ export default function App() {
   const changeDay = (delta: number) => setSelectedDate(d => { const next = new Date(d); next.setDate(next.getDate() + delta); return next; });
   const daySwipePan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
-      Math.abs(gesture.dx) > 36 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.35,
+      Math.abs(gesture.dx) > 18 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.25,
+    onPanResponderMove: (_event, gesture) => {
+      swipeX.setValue(Math.max(-110, Math.min(110, gesture.dx * 0.42)));
+    },
     onPanResponderRelease: (_event, gesture) => {
-      if (Math.abs(gesture.dx) > 55 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.25) {
-        changeDay(gesture.dx < 0 ? 1 : -1);
+      if (Math.abs(gesture.dx) > 55 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2) {
+        const direction = gesture.dx < 0 ? 1 : -1;
+        changeDay(direction);
+        // A short directional settle makes the day change perceptible without delaying input.
+        swipeX.setValue(direction > 0 ? 24 : -24);
       }
+      Animated.spring(swipeX, { toValue: 0, useNativeDriver: true, stiffness: 240, damping: 24, mass: 0.7 }).start();
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(swipeX, { toValue: 0, useNativeDriver: true }).start();
     },
   }), []);
   const setField = (key: keyof typeof form, value: string) => {
@@ -655,6 +955,7 @@ export default function App() {
   };
 
   return (
+    <GestureHandlerRootView style={{flex:1}}>
     <SafeAreaView style={[styles.safe, {backgroundColor:palette.page}]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={palette.page} />
       <View style={styles.page}>
@@ -691,8 +992,8 @@ export default function App() {
         </View>
 
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
-        <View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border}]}>
-          <ScrollView style={styles.timelineScroll} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
+        <Animated.View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border,transform:[{translateX:swipeX}]}]}>
+          <ScrollView style={styles.timelineScroll} scrollEnabled={!lessonDragging} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
             {Array.from({length:(HOUR_END-HOUR_START)*4}, (_,i) => {
               const hour=HOUR_START+Math.floor(i/4);
               const minute=(i%4)*15;
@@ -707,7 +1008,7 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={lesson} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={lesson} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
@@ -728,9 +1029,60 @@ export default function App() {
               }} />;
             })}
           </ScrollView>
-        </View>
+        </Animated.View>
         <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>Дані зберігаються на цьому пристрої</Text></View>
       </View>
+
+      <Modal visible={studentCardVisible} transparent animationType="fade" onRequestClose={() => setStudentCardVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
+            <View style={styles.modalHeader}>
+              <View style={{flex:1}}><Text style={styles.modalEyebrow}>КАРТКА УЧНЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{selectedStudentName}</Text><Text style={{fontSize:13,color:palette.muted,marginTop:4}}>{selectedStudentPhone || "Телефон не вказано"}</Text></View>
+              <Pressable onPress={() => setStudentCardVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+            </View>
+            <View style={{flexDirection:'row',alignItems:'center',gap:10,marginBottom:12}}>
+              {([
+                ['call','☎','Зателефонувати'],
+                ['save','＋','Додати в контакти'],
+                ['viber','V','Відкрити Viber'],
+                ['telegram','➤','Відкрити Telegram'],
+              ] as const).map(([action,glyph,label]) => <Pressable key={action} accessibilityRole="button" accessibilityLabel={label} disabled={!selectedStudentPhone} onPress={() => void runStudentContactAction(action)} style={{flex:1,height:44,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',opacity:selectedStudentPhone?1:0.4}}>
+                <Text style={{fontSize:20,fontWeight:'700',color:palette.text}}>{glyph}</Text>
+              </Pressable>)}
+            </View>
+            <ScrollView style={{maxHeight:480}} showsVerticalScrollIndicator={false}>
+              <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Навчання</Text>
+              {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
+                <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{course.type}</Text>
+                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{course.completed} із {course.length} проведено · {course.completed >= course.length ? 'Завершено' : course.planned ? 'У процесі' : 'Перервано'}</Text>
+                <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
+                  {Array.from({length:course.length},(_,dotIndex) => {
+                    const item=course.validLessons[dotIndex];
+                    const dotColor=item?.status==='completed'?'#16A36A':item?'#F59E0B':palette.border;
+                    return <View key={dotIndex} style={{flex:1,height:12,borderRadius:6,backgroundColor:dotColor}} />;
+                  })}
+                </View>
+                <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#16A36A'}}/><Text style={{fontSize:10,color:palette.muted}}>Проведено</Text></View>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#F59E0B'}}/><Text style={{fontSize:10,color:palette.muted}}>Заплановано</Text></View>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:palette.border}}/><Text style={{fontSize:10,color:palette.muted}}>Не заплановано</Text></View>
+                </View>
+              </View>) : <Text style={{fontSize:12,color:palette.muted,paddingVertical:10}}>Курсів поки немає.</Text>}
+              <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Останні заняття</Text>
+              {selectedStudentLessons.slice(-8).reverse().map(item => <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border}}>
+                <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {item.type}</Text>
+                <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
+                <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
+                <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>Копіювати</Text></Pressable>
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Редагувати</Text></Pressable>
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => Alert.alert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>Видалити</Text></Pressable>
+                </View>
+              </View>)}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={settingsVisible} transparent animationType="fade" onRequestClose={() => setSettingsVisible(false)}>
         <View style={styles.modalBackdrop}><View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
@@ -806,8 +1158,8 @@ export default function App() {
             <Text style={styles.fieldLabel}>Телефон учня</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.studentPhone} onChangeText={v=>setField('studentPhone',v)} placeholder="+380…" keyboardType="phone-pad" />
             <Text style={styles.fieldLabel}>Мотошкола</Text>
             <View style={styles.directoryChoices}>
-              <Pressable style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:!form.school ? palette.button : 'transparent'}]} onPress={() => setField('school','')}><Text style={{color:palette.text,fontSize:12}}>Без школи</Text></Pressable>
-              {schools.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:item.color,backgroundColor:form.school === item.name ? item.color+'20' : 'transparent'}]} onPress={() => setField('school',item.name)}><View style={[styles.schoolColorDot,{backgroundColor:item.color}]} /><Text style={{color:palette.text,fontSize:12}}>{item.name}</Text></Pressable>)}
+              <Pressable style={[styles.directoryChoice,{borderColor:!form.school?'#176B55':palette.border,borderWidth:!form.school?2:1,backgroundColor:!form.school?(isDark?'#176B5540':'#DDF3E9'):'transparent',opacity:!form.school?1:0.48}]} onPress={() => setField('school','')}><Text style={{color:!form.school?'#176B55':palette.muted,fontSize:12,fontWeight:!form.school?'900':'500'}}>✓ Без школи</Text></Pressable>
+              {schools.filter(item => item.active).map(item => { const selected=form.school===item.name; return <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:selected?item.color:palette.border,borderWidth:selected?2:1,backgroundColor:selected?item.color+(isDark?'45':'30'):'transparent',opacity:selected?1:0.48}]} onPress={() => setField('school',item.name)}><View style={[styles.schoolColorDot,{backgroundColor:item.color}]} /><Text style={{color:selected?palette.text:palette.muted,fontSize:12,fontWeight:selected?'900':'500'}}>{selected?'✓ ':''}{item.name}</Text></Pressable>; })}
             </View>
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Час початку</Text><TextInput style={styles.input} value={form.time} onChangeText={v=>setField('time',v)} placeholder="09:30" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View></View>
             {timeConflictDetected ? <View style={styles.suggestionsPanel}>
@@ -822,10 +1174,12 @@ export default function App() {
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
+          {editing ? <View style={{marginTop:12}}><Text style={styles.fieldLabel}>Статус заняття</Text><View style={styles.directoryChoices}>{([['scheduled','Заплановано'],['completed','Проведено'],['no_show','Не відбулося'],['cancelled','Скасовано'],['needs_confirmation','Потребує підтвердження']] as [LessonStatus,string][]).map(([status,label])=><Pressable key={status} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:(editing.status||'scheduled')===status?palette.button:'transparent'}]} onPress={()=>updateLessonStatus(editing,status)}><Text style={{color:palette.text,fontSize:11}}>{label}</Text></Pressable>)}</View></View>:null}
           <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>Видалити</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>Копіювати</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>Зберегти заняття</Text></Pressable></View>
         </View></View>
       </Modal>
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 
@@ -848,5 +1202,5 @@ const styles = StyleSheet.create({
   footer:{height:34,flexDirection:'row',alignItems:'center',gap:7},legendDot:{width:8,height:8,borderRadius:4,backgroundColor:'#176B55'},footerText:{fontSize:10,color:'#7C8999'},footerRight:{marginLeft:'auto',fontSize:10,color:'#A0AAB7'},
   modalBackdrop:{flex:1,backgroundColor:'rgba(12,23,38,0.48)',justifyContent:'center',alignItems:'center',padding:16},modalCard:{width:'100%',maxWidth:480,maxHeight:'92%',backgroundColor:'#fff',borderRadius:18,padding:20},modalHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:14},modalEyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.4,color:'#176B55'},modalTitle:{fontSize:21,fontWeight:'800',color:'#172438',marginTop:3},closeButton:{fontSize:30,color:'#8390A0',paddingHorizontal:6},
   fieldLabel:{fontSize:11,fontWeight:'700',color:'#526174',marginBottom:6,marginTop:10},input:{borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,paddingHorizontal:12,paddingVertical:10,fontSize:14,color:'#172438',backgroundColor:'#FBFCFD'},fieldRow:{flexDirection:'row',gap:12},
-  studentSuggestions:{borderWidth:1,borderRadius:9,marginTop:5,overflow:'hidden'},studentSuggestion:{paddingHorizontal:12,paddingVertical:9,borderBottomWidth:1,borderBottomColor:'#E7EBF1'},studentSuggestionName:{fontSize:13,fontWeight:'700'},studentSuggestionPhone:{fontSize:11,marginTop:2},suggestionsPanel:{marginTop:12,padding:12,borderRadius:10,backgroundColor:'#EAF5F0',borderWidth:1,borderColor:'#B8DDCB'},suggestionsTitle:{fontSize:12,fontWeight:'800',color:'#174D3D'},suggestionsRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9},suggestionButton:{backgroundColor:'#176B55',paddingHorizontal:14,paddingVertical:9,borderRadius:8},suggestionText:{fontSize:13,fontWeight:'800',color:'#FFFFFF'},suggestionsHint:{fontSize:10,color:'#547467',marginTop:7},copyDateRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,padding:6},copyDateButton:{width:34,height:34,borderRadius:8,alignItems:'center',justifyContent:'center'},copyDateButtonText:{fontSize:24,fontWeight:'700'},copyDateText:{flex:1,textAlign:'center',fontSize:12,fontWeight:'700',textTransform:'capitalize'},editActions:{flexDirection:'row',alignItems:'center',gap:2},copyButton:{paddingHorizontal:10,paddingVertical:11,borderRadius:9,backgroundColor:'#EAF5F0'},copyButtonText:{color:'#176B55',fontWeight:'800',fontSize:12},modalActions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:16,gap:10},saveButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:10},saveText:{color:'#fff',fontWeight:'800',fontSize:12},deleteButton:{paddingHorizontal:12,paddingVertical:11},deleteText:{color:'#C2413B',fontWeight:'700',fontSize:12}
+  studentSuggestions:{borderWidth:1,borderRadius:9,marginTop:5,overflow:'hidden'},studentSuggestion:{paddingHorizontal:12,paddingVertical:9,borderBottomWidth:1,borderBottomColor:'#E7EBF1'},studentSuggestionName:{fontSize:13,fontWeight:'700'},studentSuggestionPhone:{fontSize:11,marginTop:2},suggestionsPanel:{marginTop:12,padding:12,borderRadius:10,backgroundColor:'#EAF5F0',borderWidth:1,borderColor:'#B8DDCB'},suggestionsTitle:{fontSize:12,fontWeight:'800',color:'#174D3D'},suggestionsRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9},suggestionButton:{backgroundColor:'#176B55',paddingHorizontal:14,paddingVertical:9,borderRadius:8},suggestionText:{fontSize:13,fontWeight:'800',color:'#FFFFFF'},suggestionsHint:{fontSize:10,color:'#547467',marginTop:7},copyDateRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,padding:6},copyDateButton:{width:34,height:34,borderRadius:8,alignItems:'center',justifyContent:'center'},copyDateButtonText:{fontSize:24,fontWeight:'700'},copyDateText:{flex:1,textAlign:'center',fontSize:12,fontWeight:'700',textTransform:'capitalize'},historyActionButton:{minHeight:38,justifyContent:'center',alignItems:'center',paddingHorizontal:12,paddingVertical:9,borderRadius:9,borderWidth:1},editActions:{flexDirection:'row',alignItems:'center',gap:2},copyButton:{paddingHorizontal:10,paddingVertical:11,borderRadius:9,backgroundColor:'#EAF5F0'},copyButtonText:{color:'#176B55',fontWeight:'800',fontSize:12},modalActions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:16,gap:10},saveButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:10},saveText:{color:'#fff',fontWeight:'800',fontSize:12},deleteButton:{paddingHorizontal:12,paddingVertical:11},deleteText:{color:'#C2413B',fontWeight:'700',fontSize:12}
 });

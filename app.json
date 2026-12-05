@@ -24,6 +24,9 @@
       }
     },
     "scheme": "motoinstructor",
-    "icon": "./assets/logo_1024.png"
+    "icon": "./assets/logo_1024.png",
+    "plugins": [
+      "expo-notifications"
+    ]
   }
 }
