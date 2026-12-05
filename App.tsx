@@ -96,7 +96,7 @@ export default function App() {
         <View style={styles.header}>
           <View style={styles.brandRow}>
             <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
-            <View><Text style={styles.eyebrow}>MOTO INSTRUCTOR</Text><Text style={styles.heading}>Розклад занять</Text></View>
+            <View><Text style={styles.eyebrow}>MOTO INSTRUCTOR</Text><Text style={[styles.heading,{color:palette.text}]}>Розклад занять</Text></View>
           </View>
           <View style={styles.headerActions}><Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable><Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable></View>
         </View>
@@ -111,9 +111,9 @@ export default function App() {
           <View style={[styles.stats,{borderTopColor:palette.border}]}>
             <View style={styles.stat}><Text style={styles.statLabel}>ЗАНЯТЬ</Text><Text style={[styles.statValue,{color:palette.text}]}>{dayLessons.length}</Text></View>
             <View style={styles.statDivider} />
-            <View style={styles.stat}><Text style={styles.statLabel}>ДОХІД</Text><Text style={styles.statValue}>{money(String(dayIncome))} ₴</Text></View>
+            <View style={styles.stat}><Text style={styles.statLabel}>ДОХІД</Text><Text style={[styles.statValue,{color:palette.text}]}>{money(String(dayIncome))} ₴</Text></View>
             <View style={styles.statDivider} />
-            <View style={styles.stat}><Text style={styles.statLabel}>ВИТРАТИ</Text><Text style={styles.statValue}>{money(String(dayCosts))} ₴</Text></View>
+            <View style={styles.stat}><Text style={styles.statLabel}>ВИТРАТИ</Text><Text style={[styles.statValue,{color:palette.text}]}>{money(String(dayCosts))} ₴</Text></View>
             <View style={styles.statDivider} />
             <View style={styles.stat}><Text style={styles.statLabel}>ЧИСТИЙ ДОХІД</Text><Text style={[styles.statValue, {color:'#0F9D78'}]}>{money(String(dayIncome-dayCosts))} ₴</Text></View>
           </View>
