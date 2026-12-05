@@ -126,6 +126,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const dragReady = useRef(false);
+  const panGranted = useRef(false);
   const pan = useMemo(() => PanResponder.create({
     // Normal taps belong to the inner Pressable; normal movement belongs to ScrollView.
     // Once Pressable reports a long press, capture the next movement for dragging.
@@ -136,6 +137,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
     // Once the long-press drag starts, do not let the parent ScrollView steal it.
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: () => {
+      panGranted.current = true;
       if (dragReady.current) setDragActive(true);
     },
     onPanResponderMove: (_event, gesture) => {
@@ -144,6 +146,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
     onPanResponderRelease: (_event, gesture) => {
       const wasDragging = dragReady.current;
       dragReady.current = false;
+      panGranted.current = false;
       setDragActive(false);
       onDragStateChange(false);
       setDragY(0);
@@ -158,6 +161,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
     },
     onPanResponderTerminate: () => {
       dragReady.current = false;
+      panGranted.current = false;
       setDragActive(false);
       onDragStateChange(false);
       setDragY(0);
@@ -174,6 +178,13 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
         dragReady.current = true;
         setDragActive(true);
         onDragStateChange(true);
+      }}
+      onPressOut={() => {
+        if (dragReady.current && !panGranted.current) {
+          dragReady.current = false;
+          setDragActive(false);
+          onDragStateChange(false);
+        }
       }}
       delayLongPress={650}
       pressRetentionOffset={8}
