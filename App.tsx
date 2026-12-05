@@ -36,23 +36,28 @@ function DraggableLessonCard({ lesson, top, height, textColor, mutedColor, onOpe
   const [dragActive, setDragActive] = useState(false);
   const dragTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragReady = useRef(false);
+  const startDragTimer = () => {
+    if (dragTimer.current) clearTimeout(dragTimer.current);
+    dragReady.current = false;
+    dragTimer.current = setTimeout(() => {
+      dragReady.current = true;
+      setDragActive(true);
+    }, 650);
+  };
+  const cancelDragTimer = () => {
+    if (dragTimer.current) clearTimeout(dragTimer.current);
+    dragTimer.current = null;
+    if (!dragReady.current) setDragActive(false);
+    dragReady.current = false;
+  };
   const pan = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onPanResponderGrant: () => {
-      dragReady.current = false;
-      dragTimer.current = setTimeout(() => {
-        dragReady.current = true;
-        setDragActive(true);
-      }, 650);
-    },
+    // Let the parent ScrollView own normal touches and scrolling.
+    // A lesson only becomes draggable after a stationary long press.
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponder: () => dragReady.current,
+    onMoveShouldSetPanResponderCapture: () => dragReady.current,
     onPanResponderMove: (_event, gesture) => {
-      if (!dragReady.current) {
-        if (Math.abs(gesture.dx) > 8 || Math.abs(gesture.dy) > 8) {
-          if (dragTimer.current) clearTimeout(dragTimer.current);
-          dragTimer.current = null;
-        }
-        return;
-      }
+      if (!dragReady.current) return;
       setDragY(gesture.dy);
     },
     onPanResponderRelease: (_event, gesture) => {
@@ -82,7 +87,17 @@ function DraggableLessonCard({ lesson, top, height, textColor, mutedColor, onOpe
       setDragY(0);
     },
   }), [lesson.time, onMove, onOpen]);
-  return <View {...pan.panHandlers} style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}>
+  return <View
+    {...pan.panHandlers}
+    onTouchStart={startDragTimer}
+    onTouchMove={(_event) => {
+      // Moving before the long-press threshold means this is a scroll gesture.
+      if (!dragReady.current) cancelDragTimer();
+    }}
+    onTouchEnd={cancelDragTimer}
+    onTouchCancel={cancelDragTimer}
+    style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
+  >
     <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
     <Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student}</Text>
     {height>60 ? <Text style={[styles.lessonType,{color:mutedColor}]}>{lesson.type}</Text> : null}
