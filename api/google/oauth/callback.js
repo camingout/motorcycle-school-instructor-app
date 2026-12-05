@@ -128,6 +128,7 @@ module.exports = async function handler(req, res) {
       errorName: error && typeof error.name === "string" ? error.name.slice(0, 80) : "Error",
       ...(Number.isInteger(error && error.httpStatus) ? { httpStatus: error.httpStatus } : {}),
       ...(typeof (error && error.redisError) === "string" ? { redisError: error.redisError } : {}),
+      ...(typeof (error && error.envName) === "string" ? { envName: error.envName } : {}),
     });
     clearOAuthCookies(res);
     sendJson(res, 500, { error: "oauth_callback_failed" });
