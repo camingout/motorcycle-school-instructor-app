@@ -414,7 +414,10 @@ export default function App() {
               return next;
             });
           }
-          setSyncQueue(current => current.filter(entry => entry.lessonId !== item.lessonId));
+          setSyncQueue(current => current.filter(entry =>
+            !(entry.lessonId === item.lessonId && entry.operation === item.operation &&
+              (item.operation !== 'delete' || entry.eventId === item.eventId))
+          ));
         }
       } catch {
         // Keep the durable queue for retry when the app returns to the foreground.
