@@ -26,6 +26,8 @@ const prettyDate = (d: Date) => d.toLocaleDateString('uk-UA', { weekday: 'long',
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
 
+type GoogleCalendar = { id: string; summary: string; primary?: boolean; writable: boolean; timeZone?: string };
+
 type LessonCardProps = {
   lesson: Lesson; top: number; height: number; textColor: string; mutedColor: string;
   onOpen: () => void; onMove: (newTime: string) => void;
@@ -100,6 +102,11 @@ export default function App() {
   const [googleEmail, setGoogleEmail] = useState('');
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleMessage, setGoogleMessage] = useState('');
+  const [googleCalendars, setGoogleCalendars] = useState<GoogleCalendar[]>([]);
+  const [selectedCalendarId, setSelectedCalendarId] = useState('');
+  const [selectedCalendarSummary, setSelectedCalendarSummary] = useState('');
+  const [calendarModalVisible, setCalendarModalVisible] = useState(false);
+  const [calendarLoading, setCalendarLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
