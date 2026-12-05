@@ -8,8 +8,12 @@ import * as SecureStore from 'expo-secure-store';
 
 type Lesson = {
   id: string; date: string; time: string; duration: number; student: string;
-  school: string; color: string; type: string; price: string; rent: string; comment: string;
+  school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
 };
+
+type Student = { id: string; name: string; phone: string };
+const STUDENTS_KEY = 'moto-instructor-students-v1';
+const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
 
 const HOUR_START = 7;
 const HOUR_END = 22;
@@ -105,6 +109,8 @@ export default function App() {
   const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [studentsReady, setStudentsReady] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
   const [syncQueue, setSyncQueue] = useState<SyncQueueItem[]>([]);
   const [syncQueueReady, setSyncQueueReady] = useState(false);
@@ -125,7 +131,7 @@ export default function App() {
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
+  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
 
   useEffect(() => {
     let active = true;
@@ -135,6 +141,25 @@ export default function App() {
     AsyncStorage.getItem(STORAGE_KEY).then(saved => {
       if (active && saved) setLessons(JSON.parse(saved));
     }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
+    AsyncStorage.getItem(STUDENTS_KEY).then(async saved => {
+      if (!active) return;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setStudents(parsed.filter(item => item && typeof item.name === 'string').map(item => ({ id: String(item.id || normalizeStudentName(item.name)), name: item.name, phone: typeof item.phone === 'string' ? item.phone : '' })));
+      } else {
+        const storedLessons = await AsyncStorage.getItem(STORAGE_KEY);
+        if (!active || !storedLessons) return;
+        const parsedLessons: Lesson[] = JSON.parse(storedLessons);
+        const migrated = new Map<string, Student>();
+        parsedLessons.forEach(lesson => {
+          const name = typeof lesson.student === 'string' ? lesson.student.trim().replace(/\s+/g, ' ') : '';
+          const id = normalizeStudentName(name);
+          if (id && !migrated.has(id)) migrated.set(id, { id, name, phone: typeof lesson.studentPhone === 'string' ? lesson.studentPhone : '' });
+          else if (id && lesson.studentPhone && !migrated.get(id)?.phone) migrated.get(id)!.phone = lesson.studentPhone;
+        });
+        setStudents(Array.from(migrated.values()));
+      }
+    }).catch(() => {}).finally(() => { if (active) setStudentsReady(true); });
     Promise.all([AsyncStorage.getItem(SYNC_QUEUE_KEY), AsyncStorage.getItem(EVENT_IDS_KEY)])
       .then(([queue, ids]) => {
         if (!active) return;
@@ -157,6 +182,10 @@ export default function App() {
   useEffect(() => {
     if (storageReady) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(lessons)).catch(() => {});
   }, [lessons, storageReady]);
+
+  useEffect(() => {
+    if (studentsReady) AsyncStorage.setItem(STUDENTS_KEY, JSON.stringify(students)).catch(() => {});
+  }, [students, studentsReady]);
 
   useEffect(() => {
     if (syncQueueReady) AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)).catch(() => {});
@@ -399,6 +428,11 @@ export default function App() {
     } finally { setGoogleBusy(false); }
   };
 
+  const studentSuggestions = useMemo(() => {
+    const query = normalizeStudentName(form.student);
+    if (!query) return [];
+    return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
+  }, [form.student, students]);
   const dayLessons = useMemo(() => lessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [lessons, selectedDate]);
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
   const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
@@ -407,14 +441,14 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setForm({ time: time || '09:00', duration: '60', student: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
+    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Практичне заняття', price: '', rent: '', comment: '' });
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(lesson);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
     setModalVisible(true);
   };
   const copyLesson = (lesson: Lesson) => {
@@ -424,7 +458,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
     setModalVisible(true);
   };
   const saveLesson = () => {
@@ -476,13 +510,22 @@ export default function App() {
     }
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
+    const studentName = form.student.trim().replace(/\s+/g, ' ');
+    const normalizedName = normalizeStudentName(studentName);
+    const existingStudent = students.find(item => normalizeStudentName(item.name) === normalizedName);
+    const studentPhone = form.studentPhone.trim() || existingStudent?.phone || '';
     const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
-      student: form.student.trim(), school: form.school.trim() || 'Без мотошколи',
+      student: studentName, studentPhone, school: form.school.trim() || 'Без мотошколи',
       color: editing?.color || COLORS[lessons.filter(x => x.school === form.school).length % COLORS.length],
       type: form.type, price: form.price, rent: form.rent, comment: form.comment
     };
+    setStudents(prev => {
+      const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
+      const record = { id: index >= 0 ? prev[index].id : normalizedName, name: studentName, phone: studentPhone };
+      return index >= 0 ? prev.map((item, i) => i === index ? record : item) : [...prev, record];
+    });
     setLessons(prev => editing ? prev.map(x => x.id === editing.id ? lesson : x) : [...prev, lesson]);
     if (Platform.OS !== 'web') {
       setSyncQueue(prev => [...prev.filter(item => item.lessonId !== lesson.id), {
@@ -529,23 +572,17 @@ export default function App() {
         <View style={styles.header}>
           <View style={styles.brandRow}>
             <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
-            <View><Text style={styles.eyebrow}>MOTO INSTRUCTOR</Text><Text style={[styles.heading,{color:palette.text}]}>Розклад занять</Text></View>
           </View>
-          <View style={styles.headerActions}><Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable><Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable></View>
+          <View style={styles.headerActions}>
+            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? `Google Calendar: ${selectedCalendarSummary || 'обрати календар'}` : 'Підключити Google Calendar'} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
+              {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} />}
+              <Text style={[styles.googleHeaderText,{color:palette.text}]}>{googleState === 'connected' ? 'Google' : 'Google'}</Text>
+              {googleState === 'connected' ? <Text style={[styles.googleHeaderChevron,{color:palette.muted}]}>⌄</Text> : null}
+            </Pressable> : null}
+            <Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
+            <Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
+          </View>
         </View>
-
-        {Platform.OS !== 'web' ? <View style={[styles.googlePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
-          <View style={styles.googleInfo}>
-            <Text style={[styles.googleTitle,{color:palette.text}]}>Google Calendar</Text>
-            <Text style={[styles.googleSubtitle,{color:palette.muted}]}>{googleState === 'checking' ? 'Перевіряємо підключення…' : googleState === 'connected' ? `${googleEmail || 'Підключено'} · ${selectedCalendarSummary || 'Календар не вибрано'}${syncQueue.length ? ` · Очікує синхронізації: ${syncQueue.length}` : ''}` : googleState === 'error' ? (googleMessage || 'Помилка підключення') : (googleMessage || 'Не підключено')}</Text>
-          </View>
-          {googleBusy || googleState === 'checking' ? <ActivityIndicator color="#176B55" /> : googleState === 'connected' ?
-            <View style={styles.googleActions}>
-              <Pressable style={styles.googleButton} onPress={() => setCalendarModalVisible(true)}><Text style={styles.googleButtonText}>Обрати календар</Text></Pressable>
-              <Pressable style={[styles.googleButton,{backgroundColor:palette.button}]} onPress={disconnectGoogleCalendar}><Text style={[styles.googleButtonText,{color:palette.text}]}>Відключити</Text></Pressable>
-            </View> :
-            <Pressable style={styles.googleButton} onPress={connectGoogleCalendar}><Text style={styles.googleButtonText}>Підключити</Text></Pressable>}
-        </View> : null}
 
         <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.dateControls}>
@@ -626,9 +663,12 @@ export default function App() {
                   {calendar.id === selectedCalendarId ? <Text style={styles.calendarSelected}>✓</Text> : null}
                 </Pressable>)}
               </ScrollView>}
-            <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}>
-              <Text style={[styles.calendarRefreshText,{color:palette.text}]}>Оновити список</Text>
-            </Pressable>
+            <View style={styles.calendarModalActions}>
+              {googleState === 'connected' ? <Pressable style={[styles.calendarDisconnectButton,{borderColor:palette.border}]} onPress={disconnectGoogleCalendar} disabled={googleBusy}><Text style={styles.calendarDisconnectText}>Відключити</Text></Pressable> : null}
+              <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}>
+                <Text style={[styles.calendarRefreshText,{color:palette.text}]}>Оновити список</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
@@ -643,7 +683,15 @@ export default function App() {
               <Text style={[styles.copyDateText,{color:palette.text}]}>{prettyDate(selectedDate)}</Text>
               <Pressable style={[styles.copyDateButton,{backgroundColor:palette.button}]} onPress={() => changeDay(1)}><Text style={[styles.copyDateButtonText,{color:palette.text}]}>›</Text></Pressable>
             </View>
-            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>setField('student',v)} placeholder="Ім’я та прізвище" />
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
+            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
+            {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+              {studentSuggestions.map(student => <Pressable key={student.id} style={styles.studentSuggestion} onPress={() => setForm(prev => ({...prev,student:student.name,studentPhone:student.phone}))}>
+                <Text style={[styles.studentSuggestionName,{color:palette.text}]}>{student.name}</Text>
+                {student.phone ? <Text style={[styles.studentSuggestionPhone,{color:palette.muted}]}>{student.phone}</Text> : null}
+              </Pressable>)}
+            </View> : null}
+            <Text style={styles.fieldLabel}>Телефон учня</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.studentPhone} onChangeText={v=>setField('studentPhone',v)} placeholder="+380…" keyboardType="phone-pad" />
             <Text style={styles.fieldLabel}>Мотошкола</Text><TextInput style={styles.input} value={form.school} onChangeText={v=>setField('school',v)} placeholder="Назва мотошколи" />
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Час початку</Text><TextInput style={styles.input} value={form.time} onChangeText={v=>setField('time',v)} placeholder="09:30" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View></View>
             {timeConflictDetected ? <View style={styles.suggestionsPanel}>
@@ -664,21 +712,21 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe:{flex:1,height:'100%',backgroundColor:'#F4F6FA',overflow:'hidden'}, page:{flex:1,minHeight:0,overflow:'hidden',paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
-  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:20,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center',gap:12},
+  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center'},
   logo:{width:42,height:42,borderRadius:13,backgroundColor:'#15243A',alignItems:'center',justifyContent:'center'},logoText:{color:'#fff',fontSize:22,fontWeight:'800'},
-  eyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.8,color:'#7A8798'},heading:{fontSize:23,fontWeight:'800',color:'#172438',marginTop:2},
   primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},
-  googlePanel:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingHorizontal:14,paddingVertical:11,borderRadius:12,borderWidth:1,marginBottom:14},googleInfo:{flex:1},googleActions:{flexDirection:'row',alignItems:'center',gap:7},googleTitle:{fontSize:12,fontWeight:'800'},googleSubtitle:{fontSize:10,marginTop:3},googleButton:{backgroundColor:'#176B55',paddingHorizontal:13,paddingVertical:9,borderRadius:8},googleButtonText:{color:'#fff',fontSize:11,fontWeight:'800'},
-  calendarModalCard:{width:'100%',maxWidth:440,maxHeight:'85%',backgroundColor:'#fff',borderRadius:18,padding:20},calendarModalHint:{fontSize:12,lineHeight:18,marginBottom:12},calendarEmpty:{fontSize:13,textAlign:'center',paddingVertical:24},calendarOption:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderWidth:1,borderRadius:10,marginBottom:8},calendarOptionTitle:{fontSize:13,fontWeight:'800'},calendarOptionMeta:{fontSize:10,marginTop:4},calendarSelected:{fontSize:18,fontWeight:'900',color:'#176B55'},calendarRefreshButton:{alignSelf:'flex-end',marginTop:10,paddingHorizontal:13,paddingVertical:9,borderRadius:8,borderWidth:1},calendarRefreshText:{fontSize:11,fontWeight:'800'},
-  datePanel:{backgroundColor:'#fff',borderRadius:16,padding:18,borderWidth:1,borderColor:'#E7EBF1',marginBottom:20},
-  dateControls:{flexDirection:'row',alignItems:'center',gap:12},arrowButton:{width:34,height:34,borderRadius:9,backgroundColor:'#F1F4F8',alignItems:'center',justifyContent:'center'},arrowText:{fontSize:25,color:'#334155',lineHeight:29},
-  dateTextWrap:{flex:1},dateTitle:{fontSize:16,fontWeight:'800',color:'#172438',textTransform:'capitalize'},dateSubtitle:{fontSize:11,color:'#8A96A6',marginTop:3},
+  googleHeaderButton:{minWidth:76,height:36,maxWidth:116,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:10,borderRadius:10,borderWidth:1},googleStatusDot:{width:8,height:8,borderRadius:4},googleHeaderText:{fontSize:12,fontWeight:'800'},googleHeaderChevron:{fontSize:15,fontWeight:'800',marginTop:-3},
+  calendarModalCard:{width:'100%',maxWidth:440,maxHeight:'85%',backgroundColor:'#fff',borderRadius:18,padding:20},calendarModalHint:{fontSize:12,lineHeight:18,marginBottom:12},calendarEmpty:{fontSize:13,textAlign:'center',paddingVertical:24},calendarOption:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderWidth:1,borderRadius:10,marginBottom:8},calendarOptionTitle:{fontSize:13,fontWeight:'800'},calendarOptionMeta:{fontSize:10,marginTop:4},calendarSelected:{fontSize:18,fontWeight:'900',color:'#176B55'},calendarModalActions:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:10,gap:8},calendarDisconnectButton:{paddingHorizontal:12,paddingVertical:9,borderRadius:8,borderWidth:1},calendarDisconnectText:{fontSize:11,fontWeight:'800',color:'#C2413B'},calendarRefreshButton:{alignSelf:'flex-end',paddingHorizontal:13,paddingVertical:9,borderRadius:8,borderWidth:1},calendarRefreshText:{fontSize:11,fontWeight:'800'},
+  datePanel:{backgroundColor:'#fff',borderRadius:13,padding:11,borderWidth:1,borderColor:'#E7EBF1',marginBottom:10},
+  dateControls:{flexDirection:'row',alignItems:'center',gap:8},arrowButton:{width:34,height:34,borderRadius:9,backgroundColor:'#F1F4F8',alignItems:'center',justifyContent:'center'},arrowText:{fontSize:25,color:'#334155',lineHeight:29},
+  dateTextWrap:{flex:1},dateTitle:{fontSize:14,fontWeight:'800',color:'#172438',textTransform:'capitalize'},dateSubtitle:{fontSize:10,color:'#8A96A6',marginTop:1},
   todayButton:{borderWidth:1,borderColor:'#DDE4EC',paddingHorizontal:12,paddingVertical:8,borderRadius:9},todayText:{fontSize:12,fontWeight:'700',color:'#344256'},
-  stats:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:18,paddingTop:16,borderTopWidth:1,borderTopColor:'#EEF1F5',gap:8},stat:{flex:1},statLabel:{fontSize:9,fontWeight:'800',letterSpacing:1,color:'#929EAD'},statValue:{fontSize:17,fontWeight:'800',color:'#1C2B40',marginTop:5},statDivider:{width:1,height:30,backgroundColor:'#E9EDF2'},
+  stats:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:9,paddingTop:7,borderTopWidth:1,borderTopColor:'#EEF1F5',gap:5},stat:{flex:1},statLabel:{fontSize:8,fontWeight:'800',letterSpacing:0.6,color:'#929EAD'},statValue:{fontSize:14,fontWeight:'800',color:'#1C2B40',marginTop:2},statDivider:{width:1,height:24,backgroundColor:'#E9EDF2'},
   calendarHeader:{flexDirection:'row',alignItems:'baseline',justifyContent:'space-between',marginBottom:10},sectionTitle:{fontSize:17,fontWeight:'800',color:'#172438'},hint:{fontSize:11,color:'#8A96A6'},
   calendarShell:{flex:1,minHeight:0,flexShrink:1,backgroundColor:'#fff',borderRadius:14,borderWidth:1,borderColor:'#E7EBF1',overflow:'hidden'},timelineScroll:{flex:1},hourRow:{position:'absolute',left:0,right:0,flexDirection:'row',alignItems:'flex-start'},hourLabel:{width:68,textAlign:'right',paddingRight:13,paddingTop:0,fontSize:11,color:'#8793A3',fontWeight:'600'},hourLine:{flex:1,borderTopWidth:1,borderTopColor:'#EDF0F4',height:1},
   lessonCard:{position:'absolute',right:12,borderLeftWidth:4,borderRadius:8,paddingHorizontal:10,paddingVertical:6,overflow:'hidden'},lessonTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},lessonTime:{fontSize:10,fontWeight:'800'},lessonSchool:{fontSize:10,color:'#5F6D7E',fontWeight:'600'},lessonStudent:{fontSize:13,fontWeight:'800',color:'#172438',marginTop:3},lessonType:{fontSize:10,color:'#536174',marginTop:2},lessonComment:{fontSize:10,color:'#64748B',marginTop:2},
   footer:{height:34,flexDirection:'row',alignItems:'center',gap:7},legendDot:{width:8,height:8,borderRadius:4,backgroundColor:'#176B55'},footerText:{fontSize:10,color:'#7C8999'},footerRight:{marginLeft:'auto',fontSize:10,color:'#A0AAB7'},
   modalBackdrop:{flex:1,backgroundColor:'rgba(12,23,38,0.48)',justifyContent:'center',alignItems:'center',padding:16},modalCard:{width:'100%',maxWidth:480,maxHeight:'92%',backgroundColor:'#fff',borderRadius:18,padding:20},modalHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:14},modalEyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.4,color:'#176B55'},modalTitle:{fontSize:21,fontWeight:'800',color:'#172438',marginTop:3},closeButton:{fontSize:30,color:'#8390A0',paddingHorizontal:6},
-  fieldLabel:{fontSize:11,fontWeight:'700',color:'#526174',marginBottom:6,marginTop:10},input:{borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,paddingHorizontal:12,paddingVertical:10,fontSize:14,color:'#172438',backgroundColor:'#FBFCFD'},fieldRow:{flexDirection:'row',gap:12},suggestionsPanel:{marginTop:12,padding:12,borderRadius:10,backgroundColor:'#EAF5F0',borderWidth:1,borderColor:'#B8DDCB'},suggestionsTitle:{fontSize:12,fontWeight:'800',color:'#174D3D'},suggestionsRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9},suggestionButton:{backgroundColor:'#176B55',paddingHorizontal:14,paddingVertical:9,borderRadius:8},suggestionText:{fontSize:13,fontWeight:'800',color:'#FFFFFF'},suggestionsHint:{fontSize:10,color:'#547467',marginTop:7},copyDateRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,padding:6},copyDateButton:{width:34,height:34,borderRadius:8,alignItems:'center',justifyContent:'center'},copyDateButtonText:{fontSize:24,fontWeight:'700'},copyDateText:{flex:1,textAlign:'center',fontSize:12,fontWeight:'700',textTransform:'capitalize'},editActions:{flexDirection:'row',alignItems:'center',gap:2},copyButton:{paddingHorizontal:10,paddingVertical:11,borderRadius:9,backgroundColor:'#EAF5F0'},copyButtonText:{color:'#176B55',fontWeight:'800',fontSize:12},modalActions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:16,gap:10},saveButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:10},saveText:{color:'#fff',fontWeight:'800',fontSize:12},deleteButton:{paddingHorizontal:12,paddingVertical:11},deleteText:{color:'#C2413B',fontWeight:'700',fontSize:12}
+  fieldLabel:{fontSize:11,fontWeight:'700',color:'#526174',marginBottom:6,marginTop:10},input:{borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,paddingHorizontal:12,paddingVertical:10,fontSize:14,color:'#172438',backgroundColor:'#FBFCFD'},fieldRow:{flexDirection:'row',gap:12},
+  studentSuggestions:{borderWidth:1,borderRadius:9,marginTop:5,overflow:'hidden'},studentSuggestion:{paddingHorizontal:12,paddingVertical:9,borderBottomWidth:1,borderBottomColor:'#E7EBF1'},studentSuggestionName:{fontSize:13,fontWeight:'700'},studentSuggestionPhone:{fontSize:11,marginTop:2},suggestionsPanel:{marginTop:12,padding:12,borderRadius:10,backgroundColor:'#EAF5F0',borderWidth:1,borderColor:'#B8DDCB'},suggestionsTitle:{fontSize:12,fontWeight:'800',color:'#174D3D'},suggestionsRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9},suggestionButton:{backgroundColor:'#176B55',paddingHorizontal:14,paddingVertical:9,borderRadius:8},suggestionText:{fontSize:13,fontWeight:'800',color:'#FFFFFF'},suggestionsHint:{fontSize:10,color:'#547467',marginTop:7},copyDateRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,padding:6},copyDateButton:{width:34,height:34,borderRadius:8,alignItems:'center',justifyContent:'center'},copyDateButtonText:{fontSize:24,fontWeight:'700'},copyDateText:{flex:1,textAlign:'center',fontSize:12,fontWeight:'700',textTransform:'capitalize'},editActions:{flexDirection:'row',alignItems:'center',gap:2},copyButton:{paddingHorizontal:10,paddingVertical:11,borderRadius:9,backgroundColor:'#EAF5F0'},copyButtonText:{color:'#176B55',fontWeight:'800',fontSize:12},modalActions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:16,gap:10},saveButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:10},saveText:{color:'#fff',fontWeight:'800',fontSize:12},deleteButton:{paddingHorizontal:12,paddingVertical:11},deleteText:{color:'#C2413B',fontWeight:'700',fontSize:12}
 });
