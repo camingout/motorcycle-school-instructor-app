@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#142b4b"/><stop offset=".55" stop-color="#071426"/><stop offset="1" stop-color="#020914"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5bd5ff"/><stop offset="1" stop-color="#0878e8"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe36b"/><stop offset="1" stop-color="#ff9700"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7fbff"/><stop offset=".5" stop-color="#8ca8c9"/><stop offset="1" stop-color="#304968"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+<path d="M100 490C160 230 420 100 790 115" fill="none" stroke="#ffb21b" stroke-width="25" stroke-linecap="round"/>
+<path d="M90 820C280 960 650 960 920 720" fill="none" stroke="url(#gold)" stroke-width="34" stroke-linecap="round"/>
+<path d="M110 820C300 900 650 910 890 735" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="5"/>
+<rect x="535" y="230" width="360" height="310" rx="42" fill="#07172d" stroke="url(#blue)" stroke-width="12"/>
+<path d="M535 310H895" stroke="#4dbdff" stroke-width="12"/>
+<path d="M610 208v58M820 208v58" stroke="url(#metal)" stroke-width="24" stroke-linecap="round"/>
+<g fill="#233e61"><rect x="585" y="355" width="58" height="54" rx="12"/><rect x="670" y="355" width="58" height="54" rx="12"/><rect x="755" y="355" width="58" height="54" rx="12"/><rect x="585" y="435" width="58" height="54" rx="12"/><rect x="670" y="435" width="58" height="54" rx="12"/></g>
+<rect x="755" y="430" width="100" height="72" rx="18" fill="url(#gold)"/>
+<path d="m780 465 19 18 37-42" fill="none" stroke="#09172b" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="390" cy="765" rx="245" ry="64" fill="#1599ff" opacity=".2" filter="url(#glow)"/>
+<!-- motorcycle wheels -->
+<circle cx="250" cy="735" r="112" fill="#050b14" stroke="url(#metal)" stroke-width="18"/>
+<circle cx="250" cy="735" r="48" fill="#1a3555" stroke="#5bcaff" stroke-width="12"/>
+<circle cx="570" cy="735" r="112" fill="#050b14" stroke="url(#metal)" stroke-width="18"/>
+<circle cx="570" cy="735" r="48" fill="#1a3555" stroke="#5bcaff" stroke-width="12"/>
+<!-- bike frame -->
+<path d="M250 735 350 570 510 570 570 735M350 570 420 735 570 735M510 570 570 450" fill="none" stroke="url(#metal)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M300 615Q365 510 475 530L555 600 510 660 390 660Z" fill="#102b4b" stroke="url(#blue)" stroke-width="14"/>
+<path d="M350 575Q410 490 485 510L530 555 440 585Z" fill="url(#gold)"/>
+<path d="M525 448 590 390 650 412 620 465 560 490Z" fill="#0a1b31" stroke="url(#metal)" stroke-width="14"/>
+<!-- rider -->
+<path d="M375 520Q330 435 385 345Q430 275 520 300L590 365 545 455 470 515Z" fill="#071321" stroke="url(#blue)" stroke-width="16"/>
+<path d="M405 350Q420 265 500 260Q570 270 585 340L545 400 455 400Z" fill="#0b1a2d" stroke="url(#metal)" stroke-width="16"/>
+<path d="M435 320Q480 280 540 320L558 350 465 365Z" fill="url(#gold)"/>
+<path d="M390 455 310 525 250 565M545 455 610 520" fill="none" stroke="#071321" stroke-width="48" stroke-linecap="round"/>
+<path d="M390 455 310 525 250 565M545 455 610 520" fill="none" stroke="url(#metal)" stroke-width="15" stroke-linecap="round"/>
+<path d="M330 560 390 590M560 540 620 520" stroke="url(#gold)" stroke-width="18" stroke-linecap="round"/>
+<path d="M170 850H850" stroke="#4cbcff" stroke-opacity=".22" stroke-width="8" stroke-linecap="round"/>
+</svg>
