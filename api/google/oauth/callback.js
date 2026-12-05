@@ -30,10 +30,21 @@ module.exports = async function handler(req, res) {
     });
     const tokens = await tokenResponse.json();
     if (!tokenResponse.ok || !tokens.id_token) {
+      // Log only Google's non-secret error metadata. Never log the auth code,
+      // request body, client secret, ID token, or access/refresh tokens.
+      const safeError = typeof tokens.error === "string" ? tokens.error.slice(0, 80) : "unknown_error";
+      const safeDescription = typeof tokens.error_description === "string"
+        ? tokens.error_description.replace(/[\r\n\t]/g, " ").slice(0, 240)
+        : "";
+      console.error("[google-oauth] token exchange rejected", {
+        httpStatus: tokenResponse.status,
+        error: safeError,
+        errorDescription: safeDescription,
+      });
       clearOAuthCookies(res);
       return sendJson(res, 401, { error: "google_token_exchange_failed" });
     }
-    const grantedScopes = String(tokens.scope || "").split(/\\s+/);
+    const grantedScopes = String(tokens.scope || "").split(/\s+/);
     if (!grantedScopes.includes("https://www.googleapis.com/auth/calendar.events")) {
       clearOAuthCookies(res);
       return sendJson(res, 403, { error: "calendar_permission_not_granted" });
@@ -95,6 +106,10 @@ module.exports = async function handler(req, res) {
     res.setHeader("Location", appRedirect.toString());
     res.end();
   } catch (error) {
+    // Keep diagnostics useful without exposing request credentials.
+    console.error("[google-oauth] callback processing failed", {
+      errorName: error && typeof error.name === "string" ? error.name.slice(0, 80) : "Error",
+    });
     clearOAuthCookies(res);
     sendJson(res, 500, { error: "oauth_callback_failed" });
   }
