@@ -12,7 +12,7 @@
       "**/*"
     ],
     "web": {
-      "bundler": "webpack",
+      "bundler": "metro",
       "name": "Moto Instructor"
     },
     "android": {
