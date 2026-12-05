@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ActivityIndicator, Alert, AppState, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
+  ActivityIndicator, Alert, Animated, AppState, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -185,6 +185,7 @@ export default function App() {
   const isDark = themeMode === 'dark' || (themeMode === 'system' && systemColorScheme === 'dark');
   const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const swipeX = useRef(new Animated.Value(0)).current;
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsReady, setStudentsReady] = useState(false);
@@ -907,11 +908,21 @@ export default function App() {
   const changeDay = (delta: number) => setSelectedDate(d => { const next = new Date(d); next.setDate(next.getDate() + delta); return next; });
   const daySwipePan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
-      Math.abs(gesture.dx) > 36 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.35,
+      Math.abs(gesture.dx) > 18 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.25,
+    onPanResponderMove: (_event, gesture) => {
+      swipeX.setValue(Math.max(-110, Math.min(110, gesture.dx * 0.42)));
+    },
     onPanResponderRelease: (_event, gesture) => {
-      if (Math.abs(gesture.dx) > 55 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.25) {
-        changeDay(gesture.dx < 0 ? 1 : -1);
+      if (Math.abs(gesture.dx) > 55 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2) {
+        const direction = gesture.dx < 0 ? 1 : -1;
+        changeDay(direction);
+        // A short directional settle makes the day change perceptible without delaying input.
+        swipeX.setValue(direction > 0 ? 24 : -24);
       }
+      Animated.spring(swipeX, { toValue: 0, useNativeDriver: true, stiffness: 240, damping: 24, mass: 0.7 }).start();
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(swipeX, { toValue: 0, useNativeDriver: true }).start();
     },
   }), []);
   const setField = (key: keyof typeof form, value: string) => {
@@ -988,7 +999,7 @@ export default function App() {
         </View>
 
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
-        <View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+        <Animated.View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border,transform:[{translateX:swipeX}]}]}>
           <ScrollView style={styles.timelineScroll} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
             {Array.from({length:(HOUR_END-HOUR_START)*4}, (_,i) => {
               const hour=HOUR_START+Math.floor(i/4);
@@ -1025,7 +1036,7 @@ export default function App() {
               }} />;
             })}
           </ScrollView>
-        </View>
+        </Animated.View>
         <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>Дані зберігаються на цьому пристрої</Text></View>
       </View>
 
