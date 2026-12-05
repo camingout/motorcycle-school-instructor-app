@@ -68,6 +68,11 @@ export default function App() {
       const response = await fetch(`${API_BASE_URL}/api/google/status`, {
         headers: { Authorization: `Bearer ${sessionToken}` },
       });
+      if (response.status === 401) {
+        await SecureStore.deleteItemAsync(GOOGLE_SESSION_KEY);
+        if (active) { setGoogleState('disconnected'); setGoogleEmail(''); }
+        return;
+      }
       if (!response.ok) throw new Error('google_status_unavailable');
       const data = await response.json();
       if (!active) return;
@@ -116,9 +121,8 @@ export default function App() {
       try { await refreshStatus(token); }
       catch {
         if (active) {
-          await SecureStore.deleteItemAsync(GOOGLE_SESSION_KEY);
-          setGoogleState('disconnected');
-          setGoogleEmail('');
+          setGoogleState('error');
+          setGoogleMessage('Не вдалося перевірити підключення. Перевірте інтернет і повторіть.');
         }
       }
     });
@@ -130,7 +134,10 @@ export default function App() {
   const connectGoogleCalendar = async () => {
     setGoogleBusy(true);
     setGoogleMessage('');
-    try { await Linking.openURL(`${API_BASE_URL}/api/google/oauth/start`); }
+    try {
+      await Linking.openURL(`${API_BASE_URL}/api/google/oauth/start`);
+      setGoogleBusy(false);
+    }
     catch {
       setGoogleMessage('Не вдалося відкрити сторінку Google. Перевірте інтернет-з’єднання.');
       setGoogleState('error');
