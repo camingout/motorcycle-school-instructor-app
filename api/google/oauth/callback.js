@@ -47,8 +47,8 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 401, { error: "google_identity_verification_failed" });
     }
 
-    const allowedEmail = process.env.GOOGLE_ALLOWED_EMAIL;
-    if (allowedEmail && identity.email.toLowerCase() !== allowedEmail.toLowerCase()) {
+    const allowedEmail = requiredEnv("GOOGLE_ALLOWED_EMAIL");
+    if (identity.email.toLowerCase() !== allowedEmail.toLowerCase()) {
       clearOAuthCookies(res);
       return sendJson(res, 403, { error: "google_account_not_allowed" });
     }
