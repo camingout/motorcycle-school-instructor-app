@@ -221,6 +221,7 @@ async function googleAccessToken(account) {
     error.name = "GoogleTokenRefreshError";
     error.httpStatus = response.status;
     error.googleError = typeof data.error === "string" ? data.error.slice(0, 80) : "unknown_error";
+    error.reauthorizationRequired = data.error === "invalid_grant" || response.status === 401;
     throw error;
   }
   if (typeof data.refresh_token === "string" && data.refresh_token) {
