@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feat/web-calendar-and-day-swipe
   workflow_dispatch:
 
 permissions:
