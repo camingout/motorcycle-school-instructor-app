@@ -682,32 +682,45 @@ export default function App() {
       return;
     }
     const digits = phone.replace(/\D/g, '');
-    let url = '';
-    if (action === 'call') url = `tel:${phone.replace(/[\s()-]/g, '')}`;
-    if (action === 'viber') url = `viber://chat?number=${encodeURIComponent(phone.replace(/[\s()-]/g, ''))}`;
-    if (action === 'telegram') url = `tg://resolve?phone=${digits}`;
-    if (action === 'save') {
-      if (Platform.OS !== 'android') {
-        Alert.alert('Додавання контакту', 'Додавання контакту доступне в Android-версії застосунку.');
-        return;
-      }
-      url = `intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name=${encodeURIComponent(selectedStudentName)};S.phone=${encodeURIComponent(phone)};end`;
-    }
+    const internationalPhone = phone.replace(/[^\d+]/g, '');
     try {
-      if (action === 'telegram' && !(await Linking.canOpenURL(url))) {
-        await Linking.openURL(`https://t.me/+${digits}`);
+      if (action === 'save') {
+        if (Platform.OS !== 'android') {
+          Alert.alert('Додавання контакту', 'Додавання контакту доступне в Android-версії застосунку.');
+          return;
+        }
+        // Use Android's native intent API rather than passing an intent: URI to Linking.openURL.
+        await Linking.sendIntent('android.intent.action.INSERT', [
+          { key: 'name', value: selectedStudentName },
+          { key: 'phone', value: internationalPhone },
+          { key: 'phone_type', value: '2' },
+        ]);
         return;
       }
-      if (action !== 'save' && !(await Linking.canOpenURL(url))) {
-        if (action === 'viber') throw new Error('Viber не встановлено');
-        if (action === 'call') throw new Error('Не вдалося відкрити телефон');
+      if (action === 'call') {
+        await Linking.openURL(`tel:${internationalPhone}`);
+        return;
       }
-      await Linking.openURL(url);
+      if (action === 'viber') {
+        // Do not gate custom schemes with canOpenURL: Android package visibility can report false
+        // even when the target app is installed.
+        await Linking.openURL(`viber://chat?number=${encodeURIComponent(internationalPhone)}`);
+        return;
+      }
+      try {
+        await Linking.openURL(`tg://resolve?phone=${digits}`);
+      } catch {
+        await Linking.openURL(`https://t.me/+${digits}`);
+      }
     } catch (error) {
-      if (action === 'telegram') {
-        try { await Linking.openURL(`https://t.me/+${digits}`); return; } catch {}
-      }
-      Alert.alert('Не вдалося виконати дію', error instanceof Error ? error.message : 'Перевірте, чи встановлено потрібний застосунок.');
+      const message = action === 'viber'
+        ? 'Не вдалося відкрити Viber. Перевірте, чи він оновлений і чи дозволено відкривати посилання.'
+        : action === 'call'
+          ? 'Не вдалося відкрити застосунок для дзвінків.'
+          : action === 'save'
+            ? 'Android не зміг відкрити форму нового контакту.'
+            : 'Не вдалося відкрити Telegram.';
+      Alert.alert('Не вдалося виконати дію', message);
     }
   };
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
