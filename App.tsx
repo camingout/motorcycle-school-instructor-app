@@ -140,7 +140,7 @@ function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[])
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(lesson);
   });
-  if (!groups.size) return lessons;
+  if (!groups.size) return withTypeIds;
   const assignments = new Map<string, string>();
   groups.forEach((items, key) => {
     const length = lengths.get(items[0].typeId || typeByName.get(items[0].type)?.id || '')!;
@@ -210,11 +210,11 @@ function localDateTimeIso(date: string, time: string) {
 }
 
 type LessonCardProps = {
-  lesson: Lesson; numberLabel?: string; top: number; height: number; textColor: string; mutedColor: string;
+  lesson: Lesson; lessonTypes: LessonType[]; numberLabel?: string; top: number; height: number; textColor: string; mutedColor: string;
   onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (student: string) => void; onDragStateChange: (active: boolean) => void;
 };
 
-function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
+function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const pan = useMemo(() => Gesture.Pan()
@@ -712,7 +712,7 @@ export default function App() {
     };
     void flushQueue();
     return () => { active = false; syncRunning.current = false; };
-  }, [googleState, selectedCalendarId, storageReady, syncQueueReady, syncQueue, googleEventIds, syncTrigger, lessonTypes, uiLanguage]);
+  }, [googleState, selectedCalendarId, storageReady, syncQueueReady, syncQueue, googleEventIds, syncTrigger, lessonTypes]);
 
   const chooseGoogleCalendar = async (calendarId: string) => {
     setGoogleBusy(true);
@@ -986,7 +986,7 @@ export default function App() {
       localizedAlert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
       return;
     }
-    const lockedCycle = courseLength ? (editingKeepsCycle ? editingCycle : activeCycle?.type === form.type ? activeCycle : undefined) : undefined;
+    const lockedCycle = courseLength ? (editingKeepsCycle ? editingCycle : activeCycle?.typeId === selectedType?.id ? activeCycle : undefined) : undefined;
     const effectiveType = lockedCycle?.type || selectedType?.name || form.type;
     const effectiveSchool = lockedCycle?.lessons[0]?.school || form.school.trim() || 'Без мотошколи';
     const courseCycleId = courseLength
@@ -1233,7 +1233,7 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={lesson} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={lesson} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
