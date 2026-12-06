@@ -39,7 +39,7 @@ const formatUkrainianPhone = (value: string) => {
   else if (digits.startsWith('38')) digits = digits.slice(2);
   if (digits.startsWith('0')) digits = digits.slice(1);
   digits = digits.slice(0, 9);
-  if (!digits) return '';
+  if (!digits) return value.trim() ? '+38 (0' : '';
   let formatted = `+38 (0${digits.slice(0, 2)}`;
   if (digits.length >= 2) formatted += ')';
   if (digits.length > 2) formatted += ` ${digits.slice(2, 5)}`;
