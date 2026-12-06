@@ -22,6 +22,21 @@ export const t = (value: string): string => {
   for (const prefix of dynamicPrefixes) {
     if (value.startsWith(prefix) && dictionary[prefix] !== undefined) return dictionary[prefix] + value.slice(prefix.length);
   }
+  const monthCounts = value.match(/^Проведено: (\\d+) · Заплановано: (\\d+)$/);
+  if (monthCounts) return `${dictionary['Проведено']}: ${monthCounts[1]} · ${dictionary['Заплановано']}: ${monthCounts[2]}`;
+  const durationLabel = value.match(/^Тривалість заняття: (\\d+) хв\\. Час можна змінити вручну\\.$/);
+  if (durationLabel) return `${dictionary['Тривалість заняття: ']}${durationLabel[1]} ${currentLanguage === 'en' ? 'min' : 'мин'}. ${dictionary['Час можна змінити вручну.']}`;
+  const suffixes: Array<[string, string]> = [
+    [' · картка', 'картка'],
+    [' · Основний', '· Основний'],
+    [' · неактивна', ' · неактивна'],
+    [' · неактивний', ' · неактивний'],
+  ];
+  for (const [suffix, key] of suffixes) {
+    if (value.endsWith(suffix) && dictionary[key] !== undefined) return value.slice(0, -suffix.length) + dictionary[key];
+  }
+  const courseLength = value.match(/ · (\\d+) занять$/);
+  if (courseLength) return value.replace(/ · (\\d+) занять$/, ` · ${courseLength[1]} ${dictionary['занять']}`);
   const durationMatch = value.match(/^(\d{2}:\d{2}) · (\d+) хв$/);
   if (durationMatch) return `${durationMatch[1]} · ${durationMatch[2]} ${currentLanguage === 'en' ? 'min' : 'мин'}`;
   if (value.startsWith('Google Calendar: ')) return value;
