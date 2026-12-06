@@ -703,6 +703,16 @@ export default function App() {
   };
   const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
   const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
+  // Monthly figures follow the calendar month currently displayed and retain all historical records.
+  const selectedMonthKey = `${selectedDate.getFullYear()}-${pad(selectedDate.getMonth() + 1)}`;
+  const monthLessons = useMemo(
+    () => lessons.filter(item => item.date.slice(0, 7) === selectedMonthKey),
+    [lessons, selectedMonthKey]
+  );
+  const monthIncome = monthLessons.reduce((sum, item) => sum + Number(item.price || 0), 0);
+  const monthCosts = monthLessons.reduce((sum, item) => sum + Number(item.rent || 0), 0);
+  const monthCompleted = monthLessons.filter(item => item.status === 'completed').length;
+  const monthPlanned = monthLessons.filter(item => ['scheduled', 'needs_confirmation'].includes(item.status || 'scheduled')).length;
 
   const openNew = (time?: string) => {
     setTimeSuggestions([]);
@@ -974,6 +984,17 @@ export default function App() {
             <View style={styles.statDivider} />
             <View style={styles.stat}><Text style={styles.statLabel}>ЧИСТИЙ ДОХІД</Text><Text style={[styles.statValue, {color:'#0F9D78'}]}>{money(String(dayIncome-dayCosts))} ₴</Text></View>
           </View>
+          <View style={[styles.monthStats,{borderTopColor:palette.border}]}>
+            <View style={styles.monthHeading}>
+              <Text style={[styles.monthTitle,{color:palette.text}]}>МІСЯЦЬ · {selectedDate.toLocaleDateString('uk-UA',{month:'long',year:'numeric'})}</Text>
+              <Text style={[styles.monthCounts,{color:palette.muted}]}>Проведено: {monthCompleted} · Заплановано: {monthPlanned}</Text>
+            </View>
+            <View style={styles.monthValues}>
+              <View style={styles.stat}><Text style={styles.statLabel}>ДОХІД</Text><Text style={[styles.monthValue,{color:palette.text}]}>{money(String(monthIncome))} ₴</Text></View>
+              <View style={styles.stat}><Text style={styles.statLabel}>ВИТРАТИ</Text><Text style={[styles.monthValue,{color:palette.text}]}>{money(String(monthCosts))} ₴</Text></View>
+              <View style={styles.stat}><Text style={styles.statLabel}>ЧИСТИЙ ДОХІД</Text><Text style={[styles.monthValue,{color:'#0F9D78'}]}>{money(String(monthIncome-monthCosts))} ₴</Text></View>
+            </View>
+          </View>
         </View>
 
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
@@ -1180,6 +1201,7 @@ const styles = StyleSheet.create({
   dateTextWrap:{flex:1},dateTitle:{fontSize:14,fontWeight:'800',color:'#172438',textTransform:'capitalize'},dateSubtitle:{fontSize:10,color:'#8A96A6',marginTop:1},
   todayButton:{borderWidth:1,borderColor:'#DDE4EC',paddingHorizontal:12,paddingVertical:8,borderRadius:9},todayText:{fontSize:12,fontWeight:'700',color:'#344256'},
   stats:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:9,paddingTop:7,borderTopWidth:1,borderTopColor:'#EEF1F5',gap:5},stat:{flex:1},statLabel:{fontSize:8,fontWeight:'800',letterSpacing:0.6,color:'#929EAD'},statValue:{fontSize:14,fontWeight:'800',color:'#1C2B40',marginTop:2},statDivider:{width:1,height:24,backgroundColor:'#E9EDF2'},
+  monthStats:{marginTop:9,paddingTop:8,borderTopWidth:1,gap:7},monthHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},monthTitle:{fontSize:9,fontWeight:'900',letterSpacing:0.5},monthCounts:{fontSize:10,fontWeight:'700'},monthValues:{flexDirection:'row',alignItems:'center',gap:8},monthValue:{fontSize:13,fontWeight:'800',marginTop:2},
   calendarHeader:{flexDirection:'row',alignItems:'baseline',justifyContent:'space-between',marginBottom:10},sectionTitle:{fontSize:17,fontWeight:'800',color:'#172438'},hint:{fontSize:11,color:'#8A96A6'},
   calendarShell:{flex:1,minHeight:0,flexShrink:1,backgroundColor:'#fff',borderRadius:14,borderWidth:1,borderColor:'#E7EBF1',overflow:'hidden'},timelineScroll:{flex:1},hourRow:{position:'absolute',left:0,right:0,flexDirection:'row',alignItems:'flex-start'},hourLabel:{width:68,textAlign:'right',paddingRight:13,paddingTop:0,fontSize:11,color:'#8793A3',fontWeight:'600'},hourLine:{flex:1,borderTopWidth:1,borderTopColor:'#EDF0F4',height:1},
   lessonCard:{position:'absolute',right:12,borderLeftWidth:4,borderRadius:8,paddingHorizontal:10,paddingVertical:6,overflow:'hidden'},lessonTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},lessonTime:{fontSize:10,fontWeight:'800'},lessonSchool:{fontSize:10,color:'#5F6D7E',fontWeight:'600'},lessonStudent:{fontSize:13,fontWeight:'800',color:'#172438',marginTop:3},lessonType:{fontSize:10,color:'#536174',marginTop:2},lessonComment:{fontSize:10,color:'#64748B',marginTop:2},
