@@ -794,7 +794,7 @@ export default function App() {
   const selectedStudentPhone = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName))?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const pendingCoursePaymentWarning = useMemo(() => {
     const type = lessonTypes.find(item => item.name === form.type);
-    if (!type?.courseLength || !form.student.trim()) return '';
+    if (!type?.courseLength || !form.student.trim() || editing?.courseCycleId) return '';
     const cycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, form.student);
     const active = cycles.find(item => item.active && coursePayments[item.id]?.closed !== true);
     const paid = active ? Math.min(active.length, coursePayments[active.id]?.paidLessons || 0) : 0;
