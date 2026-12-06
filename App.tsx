@@ -32,7 +32,7 @@ type LessonType = { id: string; name: string; courseLength?: number; active: boo
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
-const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
+const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 type PhoneCountry = { code: string; name: string; flag: string; length: number; groups: number[] };
 const PHONE_COUNTRIES: PhoneCountry[] = [
   {code:'380',name:'Україна',flag:'🇺🇦',length:9,groups:[2,3,2,2]},
@@ -101,7 +101,7 @@ const findPhoneCountry = (value: string) => {
 type VoiceLessonFields = Partial<{ time: string; duration: string; student: string; school: string; type: string; price: string; rent: string }>;
 function parseVoiceLessonTranscript(transcript: string, students: Student[], schools: School[], lessonTypes: LessonType[]) {
   const text = transcript.trim();
-  const lower = text.toLocaleLowerCase('uk-UA');
+  const lower = text.toLowerCase();
   const fields: VoiceLessonFields = {};
   let date: string | undefined;
   const today = new Date();
@@ -151,18 +151,18 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
   if (rentMatch) fields.rent = rentMatch[1].replace(/\s/g,'');
   const priceMatch = lower.match(/(?:вартість|ціна|оплата|за заняття)\s*(?:[-:]|становить)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
   if (priceMatch) fields.price = priceMatch[1].replace(/\s/g,'');
-  const matchedStudent = students.find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  const matchedStudent = students.find(item => lower.includes(item.name.toLowerCase()));
   if (matchedStudent) fields.student = matchedStudent.name;
   else {
     const nameMatch = text.match(/(?:учень|учениця|учня|ученицю)\s+([А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*(?:\s+[А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*){0,2})(?=\s+(?:сьогодні|завтра|післязавтра|о|об|на|тривалістю|вартість|ціна|оренда|мотошкола|школа|тип|курс)(?=\s|$)|[,.;]|$)/i);
     if (nameMatch) fields.student = nameMatch[1].trim();
   }
   const activeSchools = schools.filter(item => item.active);
-  const matchedSchool = activeSchools.find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  const matchedSchool = activeSchools.find(item => lower.includes(item.name.toLowerCase()));
   if (matchedSchool) fields.school = matchedSchool.name;
   else if (activeSchools.length === 1) fields.school = activeSchools[0].name;
   const activeTypes = lessonTypes.filter(item => item.active);
-  const matchedType = activeTypes.slice().sort((a,b) => b.name.length-a.name.length).find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  const matchedType = activeTypes.slice().sort((a,b) => b.name.length-a.name.length).find(item => lower.includes(item.name.toLowerCase()));
   if (matchedType) fields.type = matchedType.name;
   else if (activeTypes.length === 1) fields.type = activeTypes[0].name;
   return { fields, date };
@@ -355,6 +355,7 @@ export default function App() {
     if (uiLanguageReady) saveUiLanguage(uiLanguage);
   }, [uiLanguage, uiLanguageReady]);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [schoolEditorVisible, setSchoolEditorVisible] = useState(false);
   const [newSchoolName, setNewSchoolName] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
   const [typeEditorVisible, setTypeEditorVisible] = useState(false);
@@ -593,7 +594,7 @@ export default function App() {
         const lessonsForMigration: Lesson[] = storedLessons ? JSON.parse(storedLessons) : lessons;
         const names = Array.from(new Set(lessonsForMigration.map(item => item.school).filter(name => typeof name === 'string' && name.trim() && name !== 'Без мотошколи')));
         setSchools(names.map((name, index) => ({
-          id: name.trim().toLocaleLowerCase('uk-UA'), name, color: lessonsForMigration.find(item => item.school === name)?.color || COLORS[index % COLORS.length], active: true,
+          id: name.trim().toLowerCase(), name, color: lessonsForMigration.find(item => item.school === name)?.color || COLORS[index % COLORS.length], active: true,
         })));
       }
       if (savedTypes) {
@@ -1254,16 +1255,24 @@ export default function App() {
   const cycleTheme = () => setThemeMode(mode => mode === 'system' ? 'dark' : mode === 'dark' ? 'light' : 'system');
   const themeLabel = themeMode === 'system' ? 'Авто' : themeMode === 'dark' ? 'Темна' : 'Світла';
   const addSchool = () => {
-    const name = newSchoolName.trim();
-    if (!name || schools.some(item => item.name.toLocaleLowerCase('uk-UA') === name.toLocaleLowerCase('uk-UA'))) return;
+    const name = newSchoolName.trim().replace(/\\s+/g, ' ');
+    if (!name) {
+      localizedAlert('Вкажіть назву', 'Введіть назву мотошколи.');
+      return;
+    }
+    if (schools.some(item => item.name.trim().toLowerCase() === name.toLowerCase())) {
+      localizedAlert('Така мотошкола вже є', 'Змініть назву або відредагуйте наявний запис.');
+      return;
+    }
     const used = new Set(schools.map(item => item.color));
     const color = COLORS.find(value => !used.has(value)) || COLORS[schools.length % COLORS.length];
     setSchools(prev => [...prev, { id: `school-${Date.now()}`, name, color, active: true }]);
     setNewSchoolName('');
+    setSchoolEditorVisible(false);
   };
   const saveSchoolName = (id: string) => {
     const name = schoolDraft.trim();
-    if (name && !schools.some(item => item.id !== id && item.name.toLocaleLowerCase('uk-UA') === name.toLocaleLowerCase('uk-UA'))) {
+    if (name && !schools.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
       setSchools(prev => prev.map(item => item.id === id ? { ...item, name } : item));
     }
     setEditingSchoolId('');
@@ -1271,7 +1280,7 @@ export default function App() {
   };
   const addLessonType = () => {
     const name = newTypeName.trim();
-    if (!name || lessonTypes.some(item => item.name.toLocaleLowerCase('uk-UA') === name.toLocaleLowerCase('uk-UA'))) return;
+    if (!name || lessonTypes.some(item => item.name.toLowerCase() === name.toLowerCase())) return;
     const courseLength = typeEditorKind === 'course' ? Math.floor(Number(typeEditorLength)) : undefined;
     if (typeEditorKind === 'course' && (!Number.isFinite(courseLength) || courseLength! < 1 || courseLength! > 200)) {
       localizedAlert('Некоректна кількість', 'Вкажіть кількість занять від 1 до 200.');
@@ -1285,7 +1294,7 @@ export default function App() {
   };
   const saveLessonTypeName = (id: string) => {
     const name = typeDraft.trim();
-    if (name && !lessonTypes.some(item => item.id !== id && item.name.toLocaleLowerCase('uk-UA') === name.toLocaleLowerCase('uk-UA'))) {
+    if (name && !lessonTypes.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
       setLessonTypes(prev => prev.map(item => item.id === id ? { ...item, name } : item));
     }
     setEditingTypeId('');
@@ -1457,7 +1466,7 @@ export default function App() {
               {([{value:'uk',label:'🇺🇦 Українська'},{value:'en',label:'🇬🇧 English'},{value:'ru',label:'🇷🇺 Русский'}] as const).map(option => <Pressable key={option.value} onPress={() => setUiLanguage(option.value)} style={[styles.directoryChoice,{borderColor:uiLanguage===option.value?'#176B55':palette.border,borderWidth:uiLanguage===option.value?2:1,backgroundColor:uiLanguage===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800'}}>{option.label}{uiLanguage===option.value?' ✓':''}</Text></Pressable>)}
             </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мотошколи</Text>
-            <View style={styles.settingsAddRow}><TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newSchoolName} onChangeText={setNewSchoolName} placeholder="Назва нової мотошколи" /><Pressable style={styles.settingsAddButton} onPress={addSchool}><Text style={styles.settingsAddText}>Додати</Text></Pressable></View>
+            <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewSchoolName(''); setSchoolEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Додати мотошколу</Text></Pressable>
             {schools.map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
               <View style={styles.settingsItemHeader}>
                 <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
@@ -1481,6 +1490,15 @@ export default function App() {
             </View>)}
             <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
           </ScrollView>
+        </View></View>
+      </Modal>
+
+      <Modal visible={schoolEditorVisible} transparent animationType="fade" onRequestClose={() => setSchoolEditorVisible(false)}>
+        <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
+          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Нова мотошкола</Text></View><Pressable onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
+          <Text style={[styles.fieldLabel,{color:palette.muted}]}>Назва мотошколи</Text>
+          <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newSchoolName} onChangeText={setNewSchoolName} placeholder="Наприклад: Мотошкола" autoFocus returnKeyType="done" onSubmitEditing={addSchool} />
+          <View style={styles.modalActions}><Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>Скасувати</Text></Pressable><Pressable style={styles.saveButton} onPress={addSchool}><Text style={styles.saveText}>Зберегти мотошколу</Text></Pressable></View>
         </View></View>
       </Modal>
 
@@ -1534,7 +1552,7 @@ export default function App() {
           <View style={styles.modalHeader}><Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть країну</Text><Pressable onPress={() => setPhoneCountryPickerVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text,marginBottom:10}]} value={phoneCountrySearch} onChangeText={setPhoneCountrySearch} placeholder="Пошук країни або коду" autoCapitalize="none" />
           <ScrollView keyboardShouldPersistTaps="handled">
-            {PHONE_COUNTRIES.filter(country => !phoneCountrySearch || country.name.toLocaleLowerCase('uk-UA').includes(phoneCountrySearch.toLocaleLowerCase('uk-UA')) || country.code.includes(phoneCountrySearch.replace(/\D/g,''))).map(country => <Pressable key={country.code} onPress={() => { const currentDigits=form.studentPhone.replace(/\D/g,''); const oldNational=currentDigits.startsWith(phoneCountry.code)?currentDigits.slice(phoneCountry.code.length):currentDigits; const national=phoneCountry.code==='380' && oldNational.startsWith('0')?oldNational.slice(1):oldNational; setPhoneCountry(country); setField('studentPhone',formatPhone(national,country)); setPhoneCountryPickerVisible(false); }} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',justifyContent:'space-between'}}>
+            {PHONE_COUNTRIES.filter(country => !phoneCountrySearch || country.name.toLowerCase().includes(phoneCountrySearch.toLowerCase()) || country.code.includes(phoneCountrySearch.replace(/\D/g,''))).map(country => <Pressable key={country.code} onPress={() => { const currentDigits=form.studentPhone.replace(/\D/g,''); const oldNational=currentDigits.startsWith(phoneCountry.code)?currentDigits.slice(phoneCountry.code.length):currentDigits; const national=phoneCountry.code==='380' && oldNational.startsWith('0')?oldNational.slice(1):oldNational; setPhoneCountry(country); setField('studentPhone',formatPhone(national,country)); setPhoneCountryPickerVisible(false); }} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',justifyContent:'space-between'}}>
               <Text style={{color:palette.text}}>{country.flag}  {country.name}</Text><Text style={{color:palette.muted}}>+{country.code}</Text>
             </Pressable>)}
           </ScrollView>
