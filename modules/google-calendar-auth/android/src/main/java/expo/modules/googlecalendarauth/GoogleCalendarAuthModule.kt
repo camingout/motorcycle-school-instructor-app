@@ -10,7 +10,6 @@ import com.google.android.gms.common.api.Scope
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import expo.modules.kotlin.functions.Queues
 
 private const val AUTHORIZATION_REQUEST_CODE = 7351
 private const val CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
@@ -87,7 +86,7 @@ class GoogleCalendarAuthModule : Module() {
         .addOnFailureListener { error ->
           promise.reject("GOOGLE_AUTH_FAILED", error.message, error)
         }
-    }.runOnQueue(Queues.MAIN)
+    }
 
     AsyncFunction("revokeAccess") { email: String, promise: Promise ->
       val activity = appContext.currentActivity
@@ -112,7 +111,7 @@ class GoogleCalendarAuthModule : Module() {
         .addOnFailureListener { error ->
           promise.reject("GOOGLE_AUTH_REVOKE_FAILED", error.message, error)
         }
-    }.runOnQueue(Queues.MAIN)
+    }
 
     OnActivityResult { _, payload ->
       if (payload.requestCode != AUTHORIZATION_REQUEST_CODE) {
