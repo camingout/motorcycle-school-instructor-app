@@ -1207,7 +1207,7 @@ export default function App() {
       time: '09:00', duration: '60', student: '', studentPhone: '', school: '',
       type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '',
       ...parsed.fields,
-      ...(recognizedCourses.length === 1 ? { type: recognizedCourses[0].type, school: recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' } : recognizedCourses.length > 1 ? { type: '' } : {}),
+      ...(recognizedCourses.length === 1 ? { type: recognizedCourses[0].type, school: recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : recognizedCourses.length > 1 ? { type: '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}),
       ...(recognizedStudent ? { studentPhone: recognizedStudent.phone } : {}),
     });
     setVoiceError(Object.keys(parsed.fields).length
@@ -1224,7 +1224,7 @@ export default function App() {
     const activeCourses = getCourseCycles(lessons, lessonTypes, student.name).filter(course => course.active && coursePayments[course.id]?.closed !== true);
     setPhoneCountry(findPhoneCountry(student.phone));
     setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone,
-      ...(activeCourses.length === 1 ? { type: activeCourses[0].type, school: activeCourses[0].lessons[0]?.school || prev.school } : activeCourses.length > 1 ? { type: '' } : {}),
+      ...(activeCourses.length === 1 ? { type: activeCourses[0].type, school: activeCourses[0].lessons[0]?.school || prev.school, price: '', rent: '', paymentReceived: false, receivedAmount: '' } : activeCourses.length > 1 ? { type: '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}),
     }));
   };
   const handleLessonTypeSelect = (type: LessonType) => {
