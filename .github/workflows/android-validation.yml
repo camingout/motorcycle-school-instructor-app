@@ -2,9 +2,9 @@ name: Android build validation
 
 on:
   pull_request:
-    branches: [main, feat/web-calendar-and-day-swipe, feat/interface-languages, feat/payment-tracking, feat/phone-mask-current-base]
+    branches: [main, feat/web-calendar-and-day-swipe, feat/interface-languages, feat/payment-tracking, feat/phone-mask-current-base, feat/lesson-form-course-rules-current-base]
   push:
-    branches: [main, feat/interface-languages, feat/payment-tracking, feat/single-directory-defaults-port, feat/phone-mask-current-base]
+    branches: [main, feat/interface-languages, feat/payment-tracking, feat/single-directory-defaults-port, feat/phone-mask-current-base, feat/lesson-form-course-rules-current-base]
   workflow_dispatch:
 
 concurrency:
