@@ -26,7 +26,18 @@
     "scheme": "motoinstructor",
     "icon": "./assets/logo_1024.png",
     "plugins": [
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Дозвольте Moto Instructor використовувати мікрофон для голосового введення.",
+          "speechRecognitionPermission": "Дозвольте Moto Instructor розпізнавати мовлення.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts"
+          ]
+        }
+      ]
     ]
   }
 }
