@@ -33,6 +33,20 @@ const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
+const formatUkrainianPhone = (value: string) => {
+  let digits = value.replace(/\D/g, '');
+  if (digits.startsWith('380')) digits = digits.slice(3);
+  else if (digits.startsWith('38')) digits = digits.slice(2);
+  if (digits.startsWith('0')) digits = digits.slice(1);
+  digits = digits.slice(0, 9);
+  if (!digits) return '';
+  let formatted = `+38 (0${digits.slice(0, 2)}`;
+  if (digits.length >= 2) formatted += ')';
+  if (digits.length > 2) formatted += ` ${digits.slice(2, 5)}`;
+  if (digits.length > 5) formatted += `-${digits.slice(5, 7)}`;
+  if (digits.length > 7) formatted += `-${digits.slice(7, 9)}`;
+  return formatted;
+};
 
 // Voice entry fills the lesson form; saving remains an explicit instructor action.
 type VoiceLessonFields = Partial<{ time: string; duration: string; student: string; school: string; type: string; price: string; rent: string }>;
@@ -1437,7 +1451,7 @@ export default function App() {
                 {student.phone ? <Text style={[styles.studentSuggestionPhone,{color:palette.muted}]}>{student.phone}</Text> : null}
               </Pressable>)}
             </View> : null}
-            <Text style={styles.fieldLabel}>Телефон учня</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.studentPhone} onChangeText={v=>setField('studentPhone',v)} placeholder="+380…" keyboardType="phone-pad" />
+            <Text style={styles.fieldLabel}>Телефон учня</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={formatUkrainianPhone(form.studentPhone)} onChangeText={v=>setField('studentPhone',formatUkrainianPhone(v))} placeholder="+38 (0__) ___-__-__" keyboardType="phone-pad" />
             <Text style={styles.fieldLabel}>Мотошкола</Text>
             <View style={styles.directoryChoices}>
               <Pressable style={[styles.directoryChoice,{borderColor:!form.school?'#176B55':palette.border,borderWidth:!form.school?2:1,backgroundColor:!form.school?(isDark?'#176B5540':'#DDF3E9'):'transparent',opacity:!form.school?1:0.48}]} onPress={() => setField('school','')}><Text style={{color:!form.school?'#176B55':palette.muted,fontSize:12,fontWeight:!form.school?'900':'500'}}>✓ Без школи</Text></Pressable>
