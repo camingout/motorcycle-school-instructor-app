@@ -450,7 +450,7 @@ export default function App() {
           }
         } else if (!notificationPermissionNoticeShown.current) {
           notificationPermissionNoticeShown.current = true;
-          Alert.alert('Нагадування вимкнені', 'Дозвольте сповіщення для Moto Instructor у налаштуваннях Android, щоб отримувати нагадування після занять.');
+          localizedAlert('Нагадування вимкнені', 'Дозвольте сповіщення для Moto Instructor у налаштуваннях Android, щоб отримувати нагадування після занять.');
         }
       }
       if (active) await AsyncStorage.setItem(LOCAL_NOTIFICATIONS_KEY, JSON.stringify(scheduled));
@@ -788,7 +788,7 @@ export default function App() {
   const runStudentContactAction = async (action: 'call' | 'viber' | 'telegram') => {
     const phone = selectedStudentPhone.trim();
     if (!phone) {
-      Alert.alert('Немає номера', 'Спочатку додайте номер телефону учня.');
+      localizedAlert('Немає номера', 'Спочатку додайте номер телефону учня.');
       return;
     }
     const digits = phone.replace(/\D/g, '');
@@ -815,7 +815,7 @@ export default function App() {
         : action === 'call'
           ? 'Не вдалося відкрити застосунок для дзвінків.'
           : 'Не вдалося відкрити Telegram.';
-      Alert.alert('Не вдалося виконати дію', message);
+      localizedAlert('Не вдалося виконати дію', message);
     }
   };
   // Monthly figures follow the calendar month currently displayed and retain all historical records.
@@ -858,7 +858,7 @@ export default function App() {
         }
       }
     }
-    Alert.alert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
+    localizedAlert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
   };
 
   const openNew = (time?: string) => {
@@ -890,21 +890,21 @@ export default function App() {
     const timePattern = /^(0[7-9]|1\d|2[01]):(00|15|30|45)$/;
     const duration = Number(form.duration);
     if (!form.student.trim()) {
-      Alert.alert('Потрібно вказати учня', 'Заповніть ім’я учня перед збереженням.');
+      localizedAlert('Потрібно вказати учня', 'Заповніть ім’я учня перед збереженням.');
       return;
     }
     if (!timePattern.test(form.time)) {
-      Alert.alert('Некоректний час', 'Початок заняття має бути в межах 07:00–21:45 з кроком 15 хвилин.');
+      localizedAlert('Некоректний час', 'Початок заняття має бути в межах 07:00–21:45 з кроком 15 хвилин.');
       return;
     }
     if (!Number.isFinite(duration) || duration < 15 || duration % 15 !== 0) {
-      Alert.alert('Некоректна тривалість', 'Тривалість має бути не меншою за 15 хвилин і кратною 15.');
+      localizedAlert('Некоректна тривалість', 'Тривалість має бути не меншою за 15 хвилин і кратною 15.');
       return;
     }
     const start = minutesOf(form.time);
     const end = start + duration;
     if (end > HOUR_END * 60) {
-      Alert.alert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.');
+      localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.');
       return;
     }
     const sameDayLessons = lessons.filter(item => item.date === dateKey(selectedDate) && item.id !== editing?.id);
@@ -949,23 +949,23 @@ export default function App() {
     const isEditingHistoricalCycle = Boolean(editingCycle && !editingCycle.active);
     const isEditingSameActiveCycle = Boolean(editingCycle?.active && editingCycle.id === (activeCycle?.id || editingCycle.id));
     if (courseLength && activeCycles.length > 1) {
-      Alert.alert('Потрібна перевірка курсів', 'У цього учня знайдено кілька незавершених циклів. Спочатку перевірте їхню історію, щоб не створити паралельний курс.');
+      localizedAlert('Потрібна перевірка курсів', 'У цього учня знайдено кілька незавершених циклів. Спочатку перевірте їхню історію, щоб не створити паралельний курс.');
       return;
     }
     if (courseLength && editingCycle?.active && activeCycle && activeCycle.id !== editingCycle.id) {
-      Alert.alert('Виявлено два активні курси', 'Не можна змінювати цей курс, доки інший активний курс учня не буде завершено.');
+      localizedAlert('Виявлено два активні курси', 'Не можна змінювати цей курс, доки інший активний курс учня не буде завершено.');
       return;
     }
     if (form.type === 'Пробне заняття' && !['cancelled','no_show'].includes(editing?.status || 'scheduled') && lessons.some(item => item.id !== editing?.id && normalizeStudentName(item.student) === normalizedName && item.type === 'Пробне заняття' && !['cancelled','no_show'].includes(item.status || 'scheduled'))) {
-      Alert.alert('Пробне заняття вже було', 'Для одного учня можна провести лише одне пробне заняття.');
+      localizedAlert('Пробне заняття вже було', 'Для одного учня можна провести лише одне пробне заняття.');
       return;
     }
     if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type !== form.type) {
-      Alert.alert('Курс ще не завершено', `У цього учня вже є активний курс «${activeCycle.type}» (${activeCycle.completed}/${activeCycle.length} проведено). Спочатку завершіть його або продовжте цей курс.`);
+      localizedAlert('Курс ще не завершено', `У цього учня вже є активний курс «${activeCycle.type}» (${activeCycle.completed}/${activeCycle.length} проведено). Спочатку завершіть його або продовжте цей курс.`);
       return;
     }
     if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type === form.type && activeCycle.planned >= activeCycle.length) {
-      Alert.alert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
+      localizedAlert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
       return;
     }
     const lockedCycle = courseLength ? (editingKeepsCycle ? editingCycle : activeCycle?.type === form.type ? activeCycle : undefined) : undefined;
@@ -1006,7 +1006,7 @@ export default function App() {
   const updateLessonStatus = (lesson: Lesson, status: LessonStatus) => {
     const names: Record<LessonStatus,string> = {scheduled:t('Заплановано'),completed:t('Проведено'),no_show:t('Не відбулося'),cancelled:t('Скасовано'),needs_confirmation:t('Потребує підтвердження')};
     const apply=()=>{const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);};
-    if(status==='completed'||lesson.status==='completed') Alert.alert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
+    if(status==='completed'||lesson.status==='completed') localizedAlert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
   };
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -1219,12 +1219,12 @@ export default function App() {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
-                  Alert.alert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
+                  localizedAlert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
                   return;
                 }
                 const conflict = lessons.find(item => item.date === lesson.date && item.id !== lesson.id && newStart < minutesOf(item.time)+item.duration && newEnd > minutesOf(item.time));
                 if (conflict) {
-                  Alert.alert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
+                  localizedAlert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
                   return;
                 }
                 const moved = {...lesson, time:newTime};
@@ -1282,7 +1282,7 @@ export default function App() {
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
                   <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>Копіювати</Text></Pressable>
                   <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Редагувати</Text></Pressable>
-                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => Alert.alert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>Видалити</Text></Pressable>
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>Видалити</Text></Pressable>
                 </View>
               </View>)}
             </ScrollView>
