@@ -19,6 +19,7 @@ private const val EMAIL_SCOPE = "email"
 
 class GoogleCalendarAuthModule : Module() {
   private var pendingAuthorizationPromise: Promise? = null
+  private var authorizationInProgress = false
 
   private fun requestedScopes() = listOf(
     Scope(CALENDAR_EVENTS_SCOPE),
@@ -28,6 +29,7 @@ class GoogleCalendarAuthModule : Module() {
   )
 
   private fun resolveAuthorizationResult(result: AuthorizationResult, promise: Promise) {
+    authorizationInProgress = false
     val token = result.accessToken
     if (token.isNullOrBlank()) {
       promise.reject("GOOGLE_AUTH_NO_TOKEN", "Google did not return an access token", null)
@@ -40,7 +42,7 @@ class GoogleCalendarAuthModule : Module() {
     Name("GoogleCalendarAuth")
 
     AsyncFunction("authorize") { promise: Promise ->
-      if (pendingAuthorizationPromise != null) {
+      if (authorizationInProgress) {
         promise.reject("GOOGLE_AUTH_IN_PROGRESS", "Google authorization is already in progress", null)
         return@AsyncFunction
       }
@@ -51,6 +53,7 @@ class GoogleCalendarAuthModule : Module() {
         return@AsyncFunction
       }
 
+      authorizationInProgress = true
       val request = AuthorizationRequest.builder()
         .setRequestedScopes(requestedScopes())
         .build()
@@ -77,6 +80,7 @@ class GoogleCalendarAuthModule : Module() {
               )
             } catch (error: Exception) {
               pendingAuthorizationPromise = null
+              authorizationInProgress = false
               promise.reject("GOOGLE_AUTH_LAUNCH_FAILED", error.message, error)
             }
           } else {
@@ -84,6 +88,7 @@ class GoogleCalendarAuthModule : Module() {
           }
         }
         .addOnFailureListener { error ->
+          authorizationInProgress = false
           promise.reject("GOOGLE_AUTH_FAILED", error.message, error)
         }
     }
@@ -120,6 +125,7 @@ class GoogleCalendarAuthModule : Module() {
 
       val promise = pendingAuthorizationPromise
       pendingAuthorizationPromise = null
+      authorizationInProgress = false
       if (promise == null) {
         return@OnActivityResult
       }
