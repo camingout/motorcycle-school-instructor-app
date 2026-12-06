@@ -127,3 +127,14 @@ export async function deleteGoogleCalendarEvent(
     if (status !== 404 && status !== 410) throw error;
   }
 }
+
+export async function getGoogleAccountEmail(accessToken: string): Promise<string> {
+  const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) {
+    throw new Error('Unable to read the connected Google account');
+  }
+  const profile = await response.json() as { email?: string; email_verified?: boolean };
+  return typeof profile.email === 'string' && profile.email_verified !== false ? profile.email : '';
+}
