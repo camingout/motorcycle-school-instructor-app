@@ -94,10 +94,14 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
     const nameMatch = text.match(/(?:учень|учениця|учня|ученицю)\s+([А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*(?:\s+[А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*){0,2})(?=\s+(?:сьогодні|завтра|післязавтра|о|об|на|тривалістю|вартість|ціна|оренда|мотошкола|школа|тип|курс)(?=\s|$)|[,.;]|$)/i);
     if (nameMatch) fields.student = nameMatch[1].trim();
   }
-  const matchedSchool = schools.filter(item => item.active).find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  const activeSchools = schools.filter(item => item.active);
+  const matchedSchool = activeSchools.find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
   if (matchedSchool) fields.school = matchedSchool.name;
-  const matchedType = lessonTypes.filter(item => item.active).sort((a,b) => b.name.length-a.name.length).find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  else if (activeSchools.length === 1) fields.school = activeSchools[0].name;
+  const activeTypes = lessonTypes.filter(item => item.active);
+  const matchedType = activeTypes.slice().sort((a,b) => b.name.length-a.name.length).find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
   if (matchedType) fields.type = matchedType.name;
+  else if (activeTypes.length === 1) fields.type = activeTypes[0].name;
   return { fields, date };
 }
 
@@ -883,7 +887,9 @@ export default function App() {
     setTimeConflictDetected(false);
     setEditing(null);
     setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
-    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '' });
+    const activeSchools = schools.filter(item => item.active);
+    const activeTypes = lessonTypes.filter(item => item.active);
+    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: activeSchools.length === 1 ? activeSchools[0].name : '', type: activeTypes.length === 1 ? activeTypes[0].name : '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '' });
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
