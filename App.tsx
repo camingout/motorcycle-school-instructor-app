@@ -41,13 +41,13 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
   let date: string | undefined;
   const today = new Date();
   const nextDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (/\bпіслязавтра\b/.test(lower)) nextDate.setDate(nextDate.getDate() + 2);
-  else if (/\bзавтра\b/.test(lower)) nextDate.setDate(nextDate.getDate() + 1);
-  else if (/\bсьогодні\b/.test(lower)) nextDate.setDate(nextDate.getDate());
+  if (/(?:^|\s)післязавтра(?=\s|$|[,.;])/.test(lower)) nextDate.setDate(nextDate.getDate() + 2);
+  else if (/(?:^|\s)завтра(?=\s|$|[,.;])/.test(lower)) nextDate.setDate(nextDate.getDate() + 1);
+  else if (/(?:^|\s)сьогодні(?=\s|$|[,.;])/.test(lower)) nextDate.setDate(nextDate.getDate());
   else {
     const numericDate = lower.match(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b/);
     const months: Record<string,number> = {січня:0,лютого:1,березня:2,квітня:3,травня:4,червня:5,липня:6,серпня:7,вересня:8,жовтня:9,листопада:10,грудня:11};
-    const namedDate = lower.match(/\b(\d{1,2})\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)\b/);
+    const namedDate = lower.match(/\b(\d{1,2})\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)(?=\s|$|[,.;])/);
     if (numericDate) {
       let year = numericDate[3] ? Number(numericDate[3]) : today.getFullYear();
       if (year < 100) year += 2000;
@@ -57,10 +57,10 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
       if (nextDate.getTime() < today.setHours(0,0,0,0)) nextDate.setFullYear(nextDate.getFullYear() + 1);
     }
   }
-  if (/\b(сьогодні|завтра|післязавтра)\b/.test(lower) || /\b\d{1,2}[./]\d{1,2}/.test(lower) || /\b\d{1,2}\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)\b/.test(lower)) {
+  if (/(?:^|\s)(сьогодні|завтра|післязавтра)(?=\s|$|[,.;])/.test(lower) || /\b\d{1,2}[./]\d{1,2}/.test(lower) || /\b\d{1,2}\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)(?=\s|$|[,.;])/.test(lower)) {
     date = `${nextDate.getFullYear()}-${String(nextDate.getMonth()+1).padStart(2,'0')}-${String(nextDate.getDate()).padStart(2,'0')}`;
   }
-  const timeMatch = lower.match(/\b(?:о|об|на)\s*([01]?\d|2[0-3])(?:(?:[:.])([0-5]\d)|\s+([0-5]\d))?\s*(ранку|дня|вечора)?(?!\s*(?:занять|хв|год|днів))/);
+  const timeMatch = lower.match(/(?:^|\s)(?:о|об|на)\s*([01]?\d|2[0-3])(?:(?:[:.])([0-5]\d)|\s+([0-5]\d))?\s*(ранку|дня|вечора)?(?!\s*(?:занять|хв|год|днів)(?:\s|$))/);
   if (timeMatch) {
     let hour = Number(timeMatch[1]);
     const minute = Number(timeMatch[2] || timeMatch[3] || 0);
@@ -76,7 +76,7 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
     const hoursAndMinutes = lower.match(/(\d+(?:[,.]\d+)?)\s*(?:год|годин|години|годину)(?:\s+(\d+)\s*(?:хв|хвилин))?/);
     if (hoursAndMinutes) duration = Math.round(Number(hoursAndMinutes[1].replace(',','.')) * 60) + Number(hoursAndMinutes[2] || 0);
     else {
-      const minutes = lower.match(/(\d+)\s*(?:хв|хвилин|хвилини|хвилину)\b/);
+      const minutes = lower.match(/(\d+)\s*(?:хв|хвилин|хвилини|хвилину)(?=\s|$|[,.;])/);
       if (minutes) duration = Number(minutes[1]);
     }
   }
@@ -88,7 +88,7 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
   const matchedStudent = students.find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
   if (matchedStudent) fields.student = matchedStudent.name;
   else {
-    const nameMatch = text.match(/(?:учень|учениця|учня|ученицю)\s+([А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*(?:\s+[А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*){0,2})(?=\s+(?:сьогодні|завтра|післязавтра|о|об|на|тривалістю|вартість|ціна|оренда|мотошкола|школа|тип|курс)\b|[,.;]|$)/i);
+    const nameMatch = text.match(/(?:учень|учениця|учня|ученицю)\s+([А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*(?:\s+[А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*){0,2})(?=\s+(?:сьогодні|завтра|післязавтра|о|об|на|тривалістю|вартість|ціна|оренда|мотошкола|школа|тип|курс)(?=\s|$)|[,.;]|$)/i);
     if (nameMatch) fields.student = nameMatch[1].trim();
   }
   const matchedSchool = schools.filter(item => item.active).find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
@@ -1331,7 +1331,7 @@ const styles = StyleSheet.create({
   calendarShell:{flex:1,minHeight:0,flexShrink:1,backgroundColor:'#fff',borderRadius:14,borderWidth:1,borderColor:'#E7EBF1',overflow:'hidden'},timelineScroll:{flex:1},hourRow:{position:'absolute',left:0,right:0,flexDirection:'row',alignItems:'flex-start'},hourLabel:{width:68,textAlign:'right',paddingRight:13,paddingTop:0,fontSize:11,color:'#8793A3',fontWeight:'600'},hourLine:{flex:1,borderTopWidth:1,borderTopColor:'#EDF0F4',height:1},
   lessonCard:{position:'absolute',right:12,borderLeftWidth:4,borderRadius:8,paddingHorizontal:10,paddingVertical:6,overflow:'hidden'},lessonTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},lessonTime:{fontSize:10,fontWeight:'800'},lessonSchool:{fontSize:10,color:'#5F6D7E',fontWeight:'600'},lessonStudent:{fontSize:13,fontWeight:'800',color:'#172438',marginTop:3},lessonType:{fontSize:10,color:'#536174',marginTop:2},lessonComment:{fontSize:10,color:'#64748B',marginTop:2},
   footer:{height:34,flexDirection:'row',alignItems:'center',gap:7},legendDot:{width:8,height:8,borderRadius:4,backgroundColor:'#176B55'},footerText:{fontSize:10,color:'#7C8999'},footerRight:{marginLeft:'auto',fontSize:10,color:'#A0AAB7'},
-  modalBackdrop:{flex:1,backgroundColor:'rgba(12,23,38,0.48)',justifyContent:'center',alignItems:'center',padding:16},modalCard:{width:'100%',maxWidth:480,maxHeight:'92%',backgroundColor:'#fff',borderRadius:18,padding:20},modalHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:14},modalEyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.4,color:'#176B55'},modalTitle:{fontSize:21,fontWeight:'800',color:'#172438',marginTop:3},closeButton:{fontSize:30,color:'#8390A0',paddingHorizontal:6},
+  modalBackdrop:{flex:1,backgroundColor:'rgba(12,23,38,0.48)',justifyContent:'center',alignItems:'center',padding:16},modalCard:{width:'100%',maxWidth:480,maxHeight:'92%',backgroundColor:'#fff',borderRadius:18,padding:20},voicePanel:{borderWidth:1,borderRadius:12,padding:12,marginBottom:8},voiceButton:{minHeight:48,borderRadius:10,alignItems:'center',justifyContent:'center',paddingHorizontal:14},voiceButtonText:{color:'#fff',fontSize:15,fontWeight:'800'},voiceHint:{fontSize:12,lineHeight:18,marginTop:8},voiceTranscript:{fontSize:13,lineHeight:19,marginTop:8},voiceMessage:{fontSize:12,fontWeight:'700',marginTop:6},modalHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:14},modalEyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.4,color:'#176B55'},modalTitle:{fontSize:21,fontWeight:'800',color:'#172438',marginTop:3},closeButton:{fontSize:30,color:'#8390A0',paddingHorizontal:6},
   fieldLabel:{fontSize:11,fontWeight:'700',color:'#526174',marginBottom:6,marginTop:10},input:{borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,paddingHorizontal:12,paddingVertical:10,fontSize:14,color:'#172438',backgroundColor:'#FBFCFD'},fieldRow:{flexDirection:'row',gap:12},
   studentSuggestions:{borderWidth:1,borderRadius:9,marginTop:5,overflow:'hidden'},studentSuggestion:{paddingHorizontal:12,paddingVertical:9,borderBottomWidth:1,borderBottomColor:'#E7EBF1'},studentSuggestionName:{fontSize:13,fontWeight:'700'},studentSuggestionPhone:{fontSize:11,marginTop:2},suggestionsPanel:{marginTop:12,padding:12,borderRadius:10,backgroundColor:'#EAF5F0',borderWidth:1,borderColor:'#B8DDCB'},suggestionsTitle:{fontSize:12,fontWeight:'800',color:'#174D3D'},suggestionsRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9},suggestionButton:{backgroundColor:'#176B55',paddingHorizontal:14,paddingVertical:9,borderRadius:8},suggestionText:{fontSize:13,fontWeight:'800',color:'#FFFFFF'},suggestionsHint:{fontSize:10,color:'#547467',marginTop:7},copyDateRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,padding:6},copyDateButton:{width:34,height:34,borderRadius:8,alignItems:'center',justifyContent:'center'},copyDateButtonText:{fontSize:24,fontWeight:'700'},copyDateText:{flex:1,textAlign:'center',fontSize:12,fontWeight:'700',textTransform:'capitalize'},historyActionButton:{minHeight:38,justifyContent:'center',alignItems:'center',paddingHorizontal:12,paddingVertical:9,borderRadius:9,borderWidth:1},editActions:{flexDirection:'row',alignItems:'center',gap:2},copyButton:{paddingHorizontal:10,paddingVertical:11,borderRadius:9,backgroundColor:'#EAF5F0'},copyButtonText:{color:'#176B55',fontWeight:'800',fontSize:12},modalActions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:16,gap:10},saveButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:10},saveText:{color:'#fff',fontWeight:'800',fontSize:12},deleteButton:{paddingHorizontal:12,paddingVertical:11},deleteText:{color:'#C2413B',fontWeight:'700',fontSize:12}
 });
