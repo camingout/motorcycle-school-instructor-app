@@ -81,7 +81,7 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
     }
   }
   if (duration && duration >= 15 && duration <= 480 && duration % 15 === 0) fields.duration = String(duration);
-  const rentMatch = lower.match(/оренд\w*(?:\s+мотоцикла)?\s*(?:[-:]|становить|за)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
+  const rentMatch = lower.match(/оренд[а-яіїєґ]*(?:\s+мотоцикла)?\s*(?:[-:]|становить|за)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
   if (rentMatch) fields.rent = rentMatch[1].replace(/\s/g,'');
   const priceMatch = lower.match(/(?:вартість|ціна|оплата|за заняття)\s*(?:[-:]|становить)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
   if (priceMatch) fields.price = priceMatch[1].replace(/\s/g,'');
