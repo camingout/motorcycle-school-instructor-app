@@ -296,7 +296,20 @@ export default function App() {
   });
   useSpeechRecognitionEvent('error', event => {
     setVoiceRecognizing(false);
-    if (event.error !== 'aborted') setVoiceError(event.error === 'not-allowed' ? 'Немає дозволу на мікрофон. Дозволь доступ у налаштуваннях Android.' : 'Не вдалося розпізнати мовлення. Спробуй ще раз.');
+    if (event.error === 'aborted') return;
+    const messages: Record<string, string> = {
+      'not-allowed': 'Немає дозволу на мікрофон або розпізнавання мовлення. Перевір дозволи Android.',
+      'service-not-allowed': 'На телефоні не активний сервіс розпізнавання. Увімкни «Розпізнавання мовлення та синтез мовлення» від Google (Android 13+) або застосунок Google (Android 12 і нижче).',
+      'language-not-supported': 'Сервіс розпізнавання не підтримує українську або мовний пакет не встановлений. Перевір оновлення сервісу Google та українську мову в його налаштуваннях.',
+      'network': 'Сервіс розпізнавання не зміг з’єднатися з мережею. Перевір інтернет і повтори спробу.',
+      'no-speech': 'Не почули мовлення. Натисни кнопку, зачекай сигналу запуску й говори поруч із телефоном.',
+      'speech-timeout': 'Не почули мовлення. Натисни кнопку та почни говорити одразу після запуску.',
+      'busy': 'Сервіс розпізнавання зайнятий. Зачекай кілька секунд і повтори.',
+      'audio-capture': 'Не вдалося отримати звук із мікрофона. Перевір, чи не використовує його інша програма.',
+      'too-many-requests': 'Забагато запитів до сервісу розпізнавання. Зачекай хвилину й повтори.',
+    };
+    const code = String(event.error || 'unknown');
+    setVoiceError(`${messages[code] || 'Не вдалося розпізнати мовлення. Перевір сервіс розпізнавання та повтори.'} (код: ${code})`);
   });
   const [pendingNotificationAction, setPendingNotificationAction] = useState<{lessonId:string; action:string} | null>(null);
   const notificationSyncRef = useRef<Promise<void>>(Promise.resolve());
