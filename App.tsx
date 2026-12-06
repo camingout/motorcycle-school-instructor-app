@@ -44,7 +44,7 @@ const PHONE_COUNTRIES: PhoneCountry[] = [
   {code:'420',name:'Чехія',flag:'🇨🇿',length:9,groups:[3,3,3]},
   {code:'421',name:'Словаччина',flag:'🇸🇰',length:9,groups:[3,3,3]},
   {code:'40',name:'Румунія',flag:'🇷🇴',length:10,groups:[3,3,4]},
-  {code:' мол',name:'Молдова',flag:'🇲🇩',length:8,groups:[2,3,3]},
+  {code:'373',name:'Молдова',flag:'🇲🇩',length:8,groups:[2,3,3]},
   {code:'39',name:'Італія',flag:'🇮🇹',length:10,groups:[3,3,4]},
   {code:'34',name:'Іспанія',flag:'🇪🇸',length:9,groups:[3,2,2,2]},
   {code:'351',name:'Португалія',flag:'🇵🇹',length:9,groups:[3,3,3]},
@@ -962,6 +962,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(lesson);
+    setPhoneCountry(findPhoneCountry(lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || ''));
     setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '' });
     setModalVisible(true);
   };
@@ -1510,7 +1511,7 @@ export default function App() {
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
             {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
-              {studentSuggestions.map(student => <Pressable key={student.id} style={styles.studentSuggestion} onPress={() => setForm(prev => ({...prev,student:student.name,studentPhone:student.phone}))}>
+              {studentSuggestions.map(student => <Pressable key={student.id} style={styles.studentSuggestion} onPress={() => { setPhoneCountry(findPhoneCountry(student.phone)); setForm(prev => ({...prev,student:student.name,studentPhone:student.phone})); }}>
                 <Text style={[styles.studentSuggestionName,{color:palette.text}]}>{student.name}</Text>
                 {student.phone ? <Text style={[styles.studentSuggestionPhone,{color:palette.muted}]}>{student.phone}</Text> : null}
               </Pressable>)}
