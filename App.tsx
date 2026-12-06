@@ -268,6 +268,7 @@ export default function App() {
   const [lessonDragging, setLessonDragging] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
   const [coursePayments, setCoursePayments] = useState<Record<string, CoursePayment>>({});
+  const [coursePaymentsReady, setCoursePaymentsReady] = useState(false);
   const [coursePaymentDraft, setCoursePaymentDraft] = useState('');
   const [editingCoursePaymentId, setEditingCoursePaymentId] = useState('');
   const [studentsReady, setStudentsReady] = useState(false);
@@ -373,7 +374,7 @@ export default function App() {
         });
         setCoursePayments(normalized);
       }
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => { if (active) setCoursePaymentsReady(true); });
     AsyncStorage.getItem(STUDENTS_KEY).then(async saved => {
       if (!active) return;
       if (saved) {
@@ -502,8 +503,8 @@ export default function App() {
   }, [students, studentsReady]);
 
   useEffect(() => {
-    AsyncStorage.setItem(COURSE_PAYMENTS_KEY, JSON.stringify(coursePayments)).catch(() => {});
-  }, [coursePayments]);
+    if (coursePaymentsReady) AsyncStorage.setItem(COURSE_PAYMENTS_KEY, JSON.stringify(coursePayments)).catch(() => {});
+  }, [coursePayments, coursePaymentsReady]);
 
   useEffect(() => {
     if (!storageReady) return;
@@ -787,10 +788,19 @@ export default function App() {
   const studentCourses = useMemo(() => getCourseCycles(lessons, lessonTypes, selectedStudentName).map(course => ({
     ...course,
     paidLessons: Math.min(course.length, Math.max(0, coursePayments[course.id]?.paidLessons ?? 0)),
-    closed: coursePayments[course.id]?.closed === true,
-    active: coursePayments[course.id]?.closed === true ? false : course.active,
+    closed: coursePayments[course.id]?.closed === true || course.completed >= course.length,
+    active: !(coursePayments[course.id]?.closed === true || course.completed >= course.length),
   })), [lessons, lessonTypes, selectedStudentName, coursePayments]);
   const selectedStudentPhone = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName))?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
+  const pendingCoursePaymentWarning = useMemo(() => {
+    const type = lessonTypes.find(item => item.name === form.type);
+    if (!type?.courseLength || !form.student.trim()) return '';
+    const cycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, form.student);
+    const active = cycles.find(item => item.active && coursePayments[item.id]?.closed !== true);
+    const paid = active ? Math.min(active.length, coursePayments[active.id]?.paidLessons || 0) : 0;
+    const nextNumber = active ? active.planned + 1 : 1;
+    return nextNumber > paid ? `Це заняття №${nextNumber}, але оплачено лише ${paid} із ${type.courseLength}.` : '';
+  }, [form.type, form.student, lessons, lessonTypes, coursePayments, editing]);
   const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
   const runStudentContactAction = async (action: 'call' | 'viber' | 'telegram') => {
     const phone = selectedStudentPhone.trim();
@@ -1281,19 +1291,35 @@ export default function App() {
               <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Навчання</Text>
               {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
                 <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{t(course.type)}</Text>
-                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{course.completed} із {course.length} проведено · {course.completed >= course.length ? 'Завершено' : course.planned ? 'У процесі' : 'Перервано'}</Text>
+                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{course.completed} проведено · {course.planned} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>
                 <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
                     const item=course.validLessons[dotIndex];
-                    const dotColor=item?.status==='completed'?'#16A36A':item?'#F59E0B':palette.border;
+                    const dotColor=item?.status==='completed'?'#16A36A':dotIndex<course.paidLessons?'#2563EB':item?'#D97706':palette.border;
                     return <View key={dotIndex} style={{flex:1,height:12,borderRadius:6,backgroundColor:dotColor}} />;
                   })}
                 </View>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
                   <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#16A36A'}}/><Text style={{fontSize:10,color:palette.muted}}>Проведено</Text></View>
-                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#F59E0B'}}/><Text style={{fontSize:10,color:palette.muted}}>Заплановано</Text></View>
-                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:palette.border}}/><Text style={{fontSize:10,color:palette.muted}}>Не заплановано</Text></View>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#2563EB'}}/><Text style={{fontSize:10,color:palette.muted}}>Оплачено наперед</Text></View>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#D97706'}}/><Text style={{fontSize:10,color:palette.muted}}>Заплановано без оплати</Text></View>
                 </View>
+                {!course.closed ? <View style={{marginTop:10,gap:8}}>
+                  {editingCoursePaymentId===course.id ? <View style={{gap:7}}>
+                    <Text style={{fontSize:11,color:palette.muted}}>Додати оплачені заняття</Text>
+                    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+                      <TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={coursePaymentDraft} onChangeText={setCoursePaymentDraft} keyboardType="numeric" placeholder="Кількість занять" />
+                      <Pressable style={styles.settingsAddButton} onPress={() => {
+                        const amount=Math.floor(Number(coursePaymentDraft));
+                        if(!Number.isFinite(amount)||amount<1){localizedAlert('Некоректна кількість','Вкажіть кількість оплачених занять більше нуля.');return;}
+                        setCoursePayments(prev=>({...prev,[course.id]:{...prev[course.id],paidLessons:Math.min(course.length,course.paidLessons+amount)}}));
+                        setCoursePaymentDraft('');setEditingCoursePaymentId('');
+                      }}><Text style={styles.settingsAddText}>Зберегти</Text></Pressable>
+                    </View>
+                    <Pressable onPress={()=>{setEditingCoursePaymentId('');setCoursePaymentDraft('');}}><Text style={{fontSize:11,color:palette.muted}}>Скасувати</Text></Pressable>
+                  </View> : <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,alignSelf:'flex-start'}]} onPress={()=>{setEditingCoursePaymentId(course.id);setCoursePaymentDraft('');}}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ Додати оплату</Text></Pressable>}
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,alignSelf:'flex-start'}]} onPress={() => localizedAlert('Закрити курс?','Після закриття можна буде розпочати наступний курс. Історія цього курсу збережеться.',[{text:'Скасувати',style:'cancel'},{text:'Закрити курс',onPress:()=>setCoursePayments(prev=>({...prev,[course.id]:{...prev[course.id],paidLessons:course.paidLessons,closed:true}}))}])}><Text style={{fontSize:11,fontWeight:'800',color:palette.text}}>Закрити курс</Text></Pressable>
+                </View> : null}
               </View>) : <Text style={{fontSize:12,color:palette.muted,paddingVertical:10}}>Курсів поки немає.</Text>}
               <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Останні заняття</Text>
               {selectedStudentLessons.slice(-8).reverse().map(item => <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border}}>
@@ -1421,6 +1447,14 @@ export default function App() {
               {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => setField('type',item.name)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
             </View>
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
+            {!lessonTypes.find(item => item.name === form.type)?.courseLength ? <View style={{marginTop:12,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10,gap:8}}>
+              <Pressable onPress={()=>setForm(prev=>({...prev,paymentReceived:!prev.paymentReceived,receivedAmount:prev.receivedAmount||prev.price}))} style={{flexDirection:'row',alignItems:'center',gap:9}}>
+                <View style={{width:20,height:20,borderRadius:5,borderWidth:1.5,borderColor:form.paymentReceived?'#176B55':palette.muted,backgroundColor:form.paymentReceived?'#176B55':'transparent',alignItems:'center',justifyContent:'center'}}>{form.paymentReceived?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</View>
+                <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Оплату отримано</Text>
+              </Pressable>
+              {form.paymentReceived ? <><Text style={styles.fieldLabel}>Фактично отримано, ₴</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.receivedAmount} onChangeText={v=>setForm(prev=>({...prev,receivedAmount:v}))} keyboardType="numeric" placeholder={form.price||'Сума оплати'} /></> : <Text style={{fontSize:10,color:palette.muted}}>Неоплачене заняття не потрапить у грошову аналітику.</Text>}
+            </View> : null}
+            {pendingCoursePaymentWarning ? <View style={{marginTop:12,padding:11,borderRadius:9,backgroundColor:isDark?'#49351D':'#FFF4DF',borderWidth:1,borderColor:'#D97706'}}><Text style={{fontSize:12,fontWeight:'800',color:isDark?'#FBBF24':'#92400E'}}>Потрібна оплата</Text><Text style={{fontSize:11,color:palette.text,marginTop:3}}>{pendingCoursePaymentWarning} Створення заняття не блокується.</Text></View> : null}
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
           {editing ? <View style={{marginTop:12}}><Text style={styles.fieldLabel}>Статус заняття</Text><View style={styles.directoryChoices}>{([['scheduled','Заплановано'],['completed','Проведено'],['no_show','Не відбулося'],['cancelled','Скасовано'],['needs_confirmation','Потребує підтвердження']] as [LessonStatus,string][]).map(([status,label])=><Pressable key={status} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:(editing.status||'scheduled')===status?palette.button:'transparent'}]} onPress={()=>updateLessonStatus(editing,status)}><Text style={{color:palette.text,fontSize:11}}>{label}</Text></Pressable>)}</View></View>:null}
