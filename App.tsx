@@ -4,11 +4,12 @@ import {
   ActivityIndicator, Alert, Animated, AppState, Image, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text as NativeText, TextInput as NativeTextInput, View, useColorScheme
 } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
+import { authorizeGoogleCalendar, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
+import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
 const TextInput = (props: React.ComponentProps<typeof NativeTextInput>) => <NativeTextInput {...props} placeholder={props.placeholder ? t(props.placeholder) : props.placeholder} />;
@@ -180,8 +181,9 @@ const HOUR_HEIGHT = 72;
 const COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777', '#0891B2', '#65A30D', '#EA580C', '#7C3AED', '#BE123C', '#0D9488', '#4F46E5'];
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
-const GOOGLE_SESSION_KEY = 'moto-instructor-google-session-v1';
-const API_BASE_URL = 'https://motorcycle-school-instructor-app.vercel.app';
+const GOOGLE_CONNECTED_KEY = 'instructor-pro-google-calendar-connected-v1';
+const GOOGLE_CALENDAR_ID_KEY = 'instructor-pro-google-calendar-id-v1';
+const GOOGLE_CALENDAR_SUMMARY_KEY = 'instructor-pro-google-calendar-summary-v1';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -545,73 +547,42 @@ export default function App() {
   }, [syncQueue.length, googleState, selectedCalendarId]);
 
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web') {
+      setGoogleState('disconnected');
+      return;
+    }
     let active = true;
-    const refreshStatus = async (sessionToken: string) => {
-      const response = await fetch(`${API_BASE_URL}/api/google/status`, {
-        headers: { Authorization: `Bearer ${sessionToken}` },
-      });
-      if (response.status === 401) {
-        await SecureStore.deleteItemAsync(GOOGLE_SESSION_KEY);
-        if (active) { setGoogleState('disconnected'); setGoogleEmail(''); }
+    const restoreConnection = async () => {
+      const connected = await AsyncStorage.getItem(GOOGLE_CONNECTED_KEY);
+      if (!active) return;
+      if (connected !== 'true') {
+        setGoogleState('disconnected');
         return;
       }
-      if (!response.ok) throw new Error('google_status_unavailable');
-      const data = await response.json();
-      if (!active) return;
-      if (data.connected) {
+      try {
+        const token = await authorizeGoogleCalendar();
+        const email = await getGoogleAccountEmail(token).catch(() => '');
+        const [calendarId, calendarSummary] = await Promise.all([
+          AsyncStorage.getItem(GOOGLE_CALENDAR_ID_KEY),
+          AsyncStorage.getItem(GOOGLE_CALENDAR_SUMMARY_KEY),
+        ]);
+        if (!active) return;
+        setGoogleEmail(email);
+        setSelectedCalendarId(calendarId || '');
+        setSelectedCalendarSummary(calendarSummary || '');
         setGoogleState('connected');
-        setGoogleEmail(typeof data.email === 'string' ? data.email : '');
-      } else {
-        await SecureStore.deleteItemAsync(GOOGLE_SESSION_KEY);
+      } catch {
+        if (!active) return;
+        await AsyncStorage.removeItem(GOOGLE_CONNECTED_KEY);
         setGoogleState('disconnected');
         setGoogleEmail('');
+        setGoogleMessage('Потрібно повторно підключити Google Calendar');
       }
     };
-    const finishAuthorization = async (url: string) => {
-      try {
-        const callback = new URL(url);
-        if (callback.protocol !== 'motoinstructor:' || callback.hostname !== 'google-auth') return;
-        const ticket = callback.searchParams.get('ticket') || '';
-        if (!ticket) throw new Error('missing_oauth_ticket');
-        setGoogleBusy(true);
-        setGoogleMessage('Завершуємо підключення…');
-        const response = await fetch(`${API_BASE_URL}/api/google/oauth/complete`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ticket }),
-        });
-        const data = await response.json();
-        if (!response.ok || typeof data.session_token !== 'string') {
-          throw new Error(typeof data.error === 'string' ? data.error : 'session_exchange_failed');
-        }
-        await SecureStore.setItemAsync(GOOGLE_SESSION_KEY, data.session_token);
-        if (!active) return;
-        await refreshStatus(data.session_token);
-        setGoogleMessage('Google Calendar успішно підключено');
-      } catch (error) {
-        if (active) {
-          setGoogleState('error');
-          setGoogleMessage(error instanceof Error ? error.message : 'Не вдалося завершити підключення');
-        }
-      } finally {
-        if (active) setGoogleBusy(false);
-      }
-    };
-    SecureStore.getItemAsync(GOOGLE_SESSION_KEY).then(async token => {
-      if (!active) return;
-      if (!token) { setGoogleState('disconnected'); return; }
-      try { await refreshStatus(token); }
-      catch {
-        if (active) {
-          setGoogleState('error');
-          setGoogleMessage('Не вдалося перевірити підключення. Перевірте інтернет і повторіть.');
-        }
-      }
+    void restoreConnection().catch(() => {
+      if (active) setGoogleState('disconnected');
     });
-    Linking.getInitialURL().then(url => { if (url) void finishAuthorization(url); }).catch(() => {});
-    const subscription = Linking.addEventListener('url', event => { void finishAuthorization(event.url); });
-    return () => { active = false; subscription.remove(); };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -620,20 +591,24 @@ export default function App() {
     const loadCalendars = async () => {
       setCalendarLoading(true);
       try {
-        const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
-        if (!token) return;
-        const response = await fetch(`${API_BASE_URL}/api/google/calendars`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'google_calendars_unavailable');
+        const token = await authorizeGoogleCalendar();
+        const calendars = await listWritableGoogleCalendars(token);
         if (!active) return;
-        const available = Array.isArray(data.calendars)
-          ? data.calendars.filter((item: GoogleCalendar) => item && typeof item.id === 'string' && typeof item.summary === 'string' && item.writable)
-          : [];
-        setGoogleCalendars(available);
-        setSelectedCalendarId(typeof data.selected_calendar_id === 'string' ? data.selected_calendar_id : '');
-        setSelectedCalendarSummary(typeof data.selected_calendar_summary === 'string' ? data.selected_calendar_summary : '');
+        setGoogleCalendars(calendars.map(item => ({
+          id: item.id,
+          summary: item.summary,
+          primary: item.primary,
+          writable: true,
+          timeZone: item.timeZone,
+        })));
+        if (selectedCalendarId && !calendars.some(item => item.id === selectedCalendarId)) {
+          setSelectedCalendarId('');
+          setSelectedCalendarSummary('');
+          await Promise.all([
+            AsyncStorage.removeItem(GOOGLE_CALENDAR_ID_KEY),
+            AsyncStorage.removeItem(GOOGLE_CALENDAR_SUMMARY_KEY),
+          ]);
+        }
       } catch {
         if (active) setGoogleMessage('Не вдалося завантажити список календарів. Перевірте інтернет і повторіть.');
       } finally {
@@ -644,62 +619,51 @@ export default function App() {
     return () => { active = false; };
   }, [googleState, calendarReloadKey]);
 
+
   useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
     let active = true;
     syncRunning.current = true;
     const flushQueue = async () => {
       try {
-        const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
-        if (!token) return;
+        const token = await authorizeGoogleCalendar();
         for (const item of syncQueue) {
           if (!active) break;
-          const payload: any = { operation: item.operation, lesson_id: item.lessonId };
           if (item.operation === 'delete') {
-            if (item.eventId) payload.event_id = item.eventId;
+            const eventId = item.eventId || googleEventIds[item.lessonId];
+            if (eventId) await deleteGoogleCalendarEvent(token, selectedCalendarId, eventId);
+            setGoogleEventIds(current => {
+              const next = { ...current };
+              delete next[item.lessonId];
+              return next;
+            });
           } else {
             if (!item.lesson) continue;
             const lesson = item.lesson;
             const start = new Date(localDateTimeIso(lesson.date, lesson.time));
             const end = new Date(start.getTime() + lesson.duration * 60000);
             const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-            payload.event = {
+            const event = {
               summary: [numberedLessons[lesson.id], getLessonTypeLabel(lesson, lessonTypes), lesson.student, lesson.school.trim()].filter(Boolean).join(' · '),
               description: lesson.school.slice(0, 2000),
               start: { dateTime: start.toISOString(), timeZone },
               end: { dateTime: end.toISOString(), timeZone },
             };
             const knownEventId = item.eventId || googleEventIds[item.lessonId];
-            if (knownEventId) payload.event_id = knownEventId;
-          }
-          const response = await fetch(`${API_BASE_URL}/api/google/events`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            if (response.status === 401 && result.error === 'google_reauthorization_required') setGoogleMessage('Потрібно повторно підключити Google Calendar');
-            else if (response.status === 409 && result.error === 'google_calendar_not_selected') setGoogleMessage('Оберіть календар Google для синхронізації');
-            break;
-          }
-          if (item.operation === 'upsert' && typeof result.event_id === 'string') {
-            setGoogleEventIds(current => ({ ...current, [item.lessonId]: result.event_id }));
-          }
-          if (item.operation === 'delete') {
-            setGoogleEventIds(current => {
-              const next = { ...current };
-              delete next[item.lessonId];
-              return next;
-            });
+            const eventId = await upsertGoogleCalendarEvent(token, selectedCalendarId, item.lessonId, event, knownEventId);
+            setGoogleEventIds(current => ({ ...current, [item.lessonId]: eventId }));
           }
           setSyncQueue(current => current.filter(entry =>
             !(entry.lessonId === item.lessonId && entry.operation === item.operation &&
               (item.operation !== 'delete' || entry.eventId === item.eventId))
           ));
         }
-      } catch {
-        // Keep the durable queue for retry when the app returns to the foreground.
+      } catch (error) {
+        const status = (error as Error & { status?: number }).status;
+        if (active) {
+          if (status === 401) setGoogleMessage('Google відхилив запит. Повторно підключіть календар.');
+          else setGoogleMessage('Не вдалося синхронізувати заняття. Зміни залишилися в черзі й будуть повторені.');
+        }
       } finally {
         if (active) syncRunning.current = false;
       }
@@ -708,20 +672,18 @@ export default function App() {
     return () => { active = false; syncRunning.current = false; };
   }, [googleState, selectedCalendarId, storageReady, syncQueueReady, syncQueue, googleEventIds, syncTrigger, lessonTypes]);
 
+
   const chooseGoogleCalendar = async (calendarId: string) => {
     setGoogleBusy(true);
     try {
-      const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
-      if (!token) throw new Error('google_not_connected');
-      const response = await fetch(`${API_BASE_URL}/api/google/calendar`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ calendar_id: calendarId }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'google_calendar_selection_failed');
-      setSelectedCalendarId(data.calendar_id);
-      setSelectedCalendarSummary(data.calendar_summary || 'Календар Google');
+      const calendar = googleCalendars.find(item => item.id === calendarId);
+      if (!calendar) throw new Error('google_calendar_not_found');
+      await Promise.all([
+        AsyncStorage.setItem(GOOGLE_CALENDAR_ID_KEY, calendar.id),
+        AsyncStorage.setItem(GOOGLE_CALENDAR_SUMMARY_KEY, calendar.summary),
+      ]);
+      setSelectedCalendarId(calendar.id);
+      setSelectedCalendarSummary(calendar.summary);
       setCalendarModalVisible(false);
       setGoogleMessage('Календар для синхронізації вибрано');
     } catch {
@@ -733,12 +695,19 @@ export default function App() {
     setGoogleBusy(true);
     setGoogleMessage('');
     try {
-      await Linking.openURL(`${API_BASE_URL}/api/google/oauth/start`);
-      setGoogleBusy(false);
-    }
-    catch {
-      setGoogleMessage('Не вдалося відкрити сторінку Google. Перевірте інтернет-з’єднання.');
-      setGoogleState('error');
+      const token = await authorizeGoogleCalendar();
+      const email = await getGoogleAccountEmail(token);
+      await AsyncStorage.setItem(GOOGLE_CONNECTED_KEY, 'true');
+      setGoogleEmail(email);
+      setGoogleState('connected');
+      setCalendarReloadKey(value => value + 1);
+      setGoogleMessage('Google Calendar успішно підключено');
+    } catch (error) {
+      setGoogleMessage(error instanceof Error && error.message === 'GOOGLE_AUTH_CANCELLED'
+        ? 'Підключення Google Calendar скасовано.'
+        : 'Не вдалося підключити Google Calendar. Перевірте інтернет і повторіть.');
+      setGoogleState('disconnected');
+    } finally {
       setGoogleBusy(false);
     }
   };
@@ -746,24 +715,25 @@ export default function App() {
   const disconnectGoogleCalendar = async () => {
     setGoogleBusy(true);
     try {
-      const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
-      if (token) {
-        const response = await fetch(`${API_BASE_URL}/api/google/disconnect`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) throw new Error('google_disconnect_failed');
-      }
-      await SecureStore.deleteItemAsync(GOOGLE_SESSION_KEY);
+      const email = googleEmail || await getGoogleAccountEmail(await authorizeGoogleCalendar());
+      await revokeGoogleCalendarAccess(email);
+      await Promise.all([
+        AsyncStorage.removeItem(GOOGLE_CONNECTED_KEY),
+        AsyncStorage.removeItem(GOOGLE_CALENDAR_ID_KEY),
+        AsyncStorage.removeItem(GOOGLE_CALENDAR_SUMMARY_KEY),
+      ]);
       setGoogleState('disconnected');
       setGoogleEmail('');
+      setGoogleCalendars([]);
+      setSelectedCalendarId('');
+      setSelectedCalendarSummary('');
       setGoogleMessage('Google Calendar відключено');
     } catch {
       setGoogleMessage('Не вдалося відключити Google Calendar. Спробуйте ще раз.');
     } finally { setGoogleBusy(false); }
   };
 
-  const studentSuggestions = useMemo(() => {
+    const studentSuggestions = useMemo(() => {
     const query = normalizeStudentName(form.student);
     if (!query) return [];
     return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
