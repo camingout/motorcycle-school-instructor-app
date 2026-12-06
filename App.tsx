@@ -78,7 +78,7 @@ const PHONE_COUNTRIES: PhoneCountry[] = [
   {code:'20',name:'Єгипет',flag:'🇪🇬',length:10,groups:[2,4,4]},
 ];
 const formatPhone = (value: string, country: PhoneCountry) => {
-  let digits = value.replace(/\\D/g, '');
+  let digits = value.replace(/\D/g, '');
   const dial = country.code;
   if (digits.startsWith(dial)) digits = digits.slice(dial.length);
   if (country.code === '380' && digits.startsWith('0')) digits = digits.slice(1);
@@ -93,7 +93,7 @@ const formatPhone = (value: string, country: PhoneCountry) => {
   return digits ? `+${dial} ${parts.join(' ')}` : '';
 };
 const findPhoneCountry = (value: string) => {
-  const digits = value.replace(/\\D/g, '');
+  const digits = value.replace(/\D/g, '');
   return [...PHONE_COUNTRIES].sort((a,b) => b.code.length-a.code.length).find(country => digits.startsWith(country.code)) || PHONE_COUNTRIES[0];
 };
 
@@ -1506,7 +1506,7 @@ export default function App() {
           <View style={styles.modalHeader}><Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть країну</Text><Pressable onPress={() => setPhoneCountryPickerVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text,marginBottom:10}]} value={phoneCountrySearch} onChangeText={setPhoneCountrySearch} placeholder="Пошук країни або коду" autoCapitalize="none" />
           <ScrollView keyboardShouldPersistTaps="handled">
-            {PHONE_COUNTRIES.filter(country => !phoneCountrySearch || country.name.toLocaleLowerCase('uk-UA').includes(phoneCountrySearch.toLocaleLowerCase('uk-UA')) || country.code.includes(phoneCountrySearch.replace(/\\D/g,''))).map(country => <Pressable key={country.code} onPress={() => { const currentDigits=form.studentPhone.replace(/\\D/g,''); const oldNational=currentDigits.startsWith(phoneCountry.code)?currentDigits.slice(phoneCountry.code.length):currentDigits; const national=phoneCountry.code==='380' && oldNational.startsWith('0')?oldNational.slice(1):oldNational; setPhoneCountry(country); setField('studentPhone',formatPhone(national,country)); setPhoneCountryPickerVisible(false); }} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',justifyContent:'space-between'}}>
+            {PHONE_COUNTRIES.filter(country => !phoneCountrySearch || country.name.toLocaleLowerCase('uk-UA').includes(phoneCountrySearch.toLocaleLowerCase('uk-UA')) || country.code.includes(phoneCountrySearch.replace(/\D/g,''))).map(country => <Pressable key={country.code} onPress={() => { const currentDigits=form.studentPhone.replace(/\D/g,''); const oldNational=currentDigits.startsWith(phoneCountry.code)?currentDigits.slice(phoneCountry.code.length):currentDigits; const national=phoneCountry.code==='380' && oldNational.startsWith('0')?oldNational.slice(1):oldNational; setPhoneCountry(country); setField('studentPhone',formatPhone(national,country)); setPhoneCountryPickerVisible(false); }} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',justifyContent:'space-between'}}>
               <Text style={{color:palette.text}}>{country.flag}  {country.name}</Text><Text style={{color:palette.muted}}>+{country.code}</Text>
             </Pressable>)}
           </ScrollView>
