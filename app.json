@@ -1,23 +1,25 @@
 {
   "expo": {
-    "name": "Moto Instructor",
+    "name": "Instructor Pro",
     "slug": "motorcycle-school-instructor-app",
     "owner": "camingout",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "splash": {
-      "backgroundColor": "#F4F6FA"
+      "backgroundColor": "#071426"
     },
     "assetBundlePatterns": [
       "**/*"
     ],
     "web": {
       "bundler": "metro",
-      "name": "Moto Instructor"
+      "name": "Instructor Pro",
+      "favicon": "./assets/icon.png"
     },
     "android": {
       "package": "com.motoinstructor.app",
+      "label": "Instructor Pro",
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo_1024.png",
         "backgroundColor": "#071426"
@@ -30,8 +32,8 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Дозвольте Moto Instructor використовувати мікрофон для голосового введення.",
-          "speechRecognitionPermission": "Дозвольте Moto Instructor розпізнавати мовлення.",
+          "microphonePermission": "Дозвольте Instructor Pro використовувати мікрофон для голосового введення.",
+          "speechRecognitionPermission": "Дозвольте Instructor Pro розпізнавати мовлення.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox",
             "com.google.android.tts"
