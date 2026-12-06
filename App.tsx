@@ -709,6 +709,7 @@ export default function App() {
     () => lessons.filter(item => item.date.slice(0, 7) === selectedMonthKey),
     [lessons, selectedMonthKey]
   );
+  // Match the existing daily finance convention: sum recorded price/rent values regardless of lesson status.
   const monthIncome = monthLessons.reduce((sum, item) => sum + Number(item.price || 0), 0);
   const monthCosts = monthLessons.reduce((sum, item) => sum + Number(item.rent || 0), 0);
   const monthCompleted = monthLessons.filter(item => item.status === 'completed').length;
