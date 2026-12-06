@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/web-calendar-and-day-swipe]
   push:
-    branches: [main]
+    branches: [main, feat/interface-languages]
   workflow_dispatch:
 
 concurrency:
@@ -39,6 +39,24 @@ jobs:
 
       - name: Export Android bundle
         run: npx expo export --platform android
+
+      - name: Set up Java for native Android validation
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --non-interactive
+
+      - name: Verify Google auth compatibility with Android API 23
+        run: |
+          grep -q 'play-services-auth:21.2.0' modules/google-calendar-auth/android/build.gradle
+          ! grep -R -n 'RevokeAccessRequest\|revokeAccess(email' modules/google-calendar-auth
+
+      - name: Compile native Android release sources
+        working-directory: android
+        run: ./gradlew --no-daemon :app:compileReleaseKotlin
 
       - name: Verify existing web export
         run: npm run build

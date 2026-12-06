@@ -2,18 +2,25 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator, Alert, Animated, AppState, Image, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
-  StyleSheet, Text, TextInput, View, useColorScheme
+  StyleSheet, Text as NativeText, TextInput as NativeTextInput, View, useColorScheme
 } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
+import { authorizeGoogleCalendar, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
+import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
+
+const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
+const TextInput = (props: React.ComponentProps<typeof NativeTextInput>) => <NativeTextInput {...props} placeholder={props.placeholder ? t(props.placeholder) : props.placeholder} />;
+const localizedAlert = (title: string, message?: string, buttons?: any[]) => Alert.alert(t(title), message ? t(message) : undefined, buttons?.map(button => ({ ...button, text: button.text ? t(button.text) : button.text })));
+
 
 type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 type Lesson = {
   id: string; date: string; time: string; duration: number; student: string;
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
-  status?: LessonStatus; courseCycleId?: string; courseLessonNumber?: number;
+  status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
 };
 
 type Student = { id: string; name: string; phone: string };
@@ -21,15 +28,6 @@ type School = { id: string; name: string; color: string; active: boolean };
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
-const DEFAULT_LESSON_TYPES: LessonType[] = [
-  { id: 'trial', name: 'Пробне заняття', active: true },
-  { id: 'exam-prep', name: 'Підготовка до іспиту', active: true },
-  { id: 'individual', name: 'Індивідуальне заняття', active: true },
-  { id: 'own-motorcycle', name: 'Заняття на власному мотоциклі', active: true },
-  { id: 'course-5', name: 'Курс на 5 занять', courseLength: 5, active: true },
-  { id: 'course-10', name: 'Курс на 10 занять', courseLength: 10, active: true },
-  { id: 'course-15', name: 'Курс на 15 занять', courseLength: 15, active: true },
-];
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
 
@@ -101,27 +99,43 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
 }
 
 
+function getLessonTypeForLesson(lesson: Lesson, lessonTypes: LessonType[]) {
+  return lessonTypes.find(item => lesson.typeId && item.id === lesson.typeId)
+    || lessonTypes.find(item => item.name === lesson.type);
+}
+function getLessonTypeLabel(lesson: Lesson, lessonTypes: LessonType[]) {
+  const type = getLessonTypeForLesson(lesson, lessonTypes);
+  return type ? t(type.name) : lesson.type;
+}
 function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[]): Lesson[] {
-  const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.name, item.courseLength as number]));
+  const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.id, item.courseLength as number]));
+  const typeByName = new Map(lessonTypes.map(item => [item.name, item]));
+  const withTypeIds = lessons.map(lesson => {
+    if (lesson.typeId) return lesson;
+    const match = typeByName.get(lesson.type);
+    return match ? { ...lesson, typeId: match.id } : lesson;
+  });
   const ownersByCycleId = new Map<string, Set<string>>();
-  lessons.forEach(lesson => {
-    if (!lengths.has(lesson.type) || !lesson.courseCycleId) return;
-    const owner = `${normalizeStudentName(lesson.student)}::${lesson.type}`;
+  withTypeIds.forEach(lesson => {
+    const typeId = lesson.typeId || typeByName.get(lesson.type)?.id;
+    if (!typeId || !lengths.has(typeId) || !lesson.courseCycleId) return;
+    const owner = `${normalizeStudentName(lesson.student)}::${typeId}`;
     if (!ownersByCycleId.has(lesson.courseCycleId)) ownersByCycleId.set(lesson.courseCycleId, new Set());
     ownersByCycleId.get(lesson.courseCycleId)!.add(owner);
   });
   const invalidCycleIds = new Set(Array.from(ownersByCycleId.entries()).filter(([,owners]) => owners.size > 1).map(([id]) => id));
   const groups = new Map<string, Lesson[]>();
-  lessons.forEach(lesson => {
-    if (!lengths.has(lesson.type) || (lesson.courseCycleId && !invalidCycleIds.has(lesson.courseCycleId))) return;
-    const key = `${normalizeStudentName(lesson.student)}::${lesson.type}`;
+  withTypeIds.forEach(lesson => {
+    const typeId = lesson.typeId || typeByName.get(lesson.type)?.id;
+    if (!typeId || !lengths.has(typeId) || (lesson.courseCycleId && !invalidCycleIds.has(lesson.courseCycleId))) return;
+    const key = `${normalizeStudentName(lesson.student)}::${typeId}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(lesson);
   });
-  if (!groups.size) return lessons;
+  if (!groups.size) return withTypeIds;
   const assignments = new Map<string, string>();
   groups.forEach((items, key) => {
-    const length = lengths.get(items[0].type)!;
+    const length = lengths.get(items[0].typeId || typeByName.get(items[0].type)?.id || '')!;
     items.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
     let cycleItems: Lesson[] = [];
     const flush = () => {
@@ -136,20 +150,20 @@ function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[])
     });
     flush();
   });
-  return lessons.map(lesson => {
+  return withTypeIds.map(lesson => {
     const cycleId = assignments.get(lesson.id);
     return cycleId ? { ...lesson, courseCycleId: cycleId } : lesson;
   });
 }
 
 function getCourseCycles(lessons: Lesson[], lessonTypes: LessonType[], studentName: string) {
-  const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.name, item.courseLength as number]));
-  const groups = new Map<string, { id: string; type: string; length: number; lessons: Lesson[] }>();
+  const groups = new Map<string, { id: string; type: string; typeId: string; length: number; lessons: Lesson[] }>();
   lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(studentName)).forEach(item => {
-    const length = lengths.get(item.type);
-    if (!length) return;
+    const type = getLessonTypeForLesson(item, lessonTypes);
+    const length = item.courseLengthSnapshot || type?.courseLength;
+    if (!length || !type) return;
     const id = item.courseCycleId || `legacy-single-${item.id}`;
-    if (!groups.has(id)) groups.set(id, { id, type: item.type, length, lessons: [] });
+    if (!groups.has(id)) groups.set(id, { id, type: type.name, typeId: type.id, length, lessons: [] });
     groups.get(id)!.lessons.push(item);
   });
   return Array.from(groups.values()).map(group => {
@@ -167,14 +181,15 @@ const HOUR_HEIGHT = 72;
 const COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777', '#0891B2', '#65A30D', '#EA580C', '#7C3AED', '#BE123C', '#0D9488', '#4F46E5'];
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
-const GOOGLE_SESSION_KEY = 'moto-instructor-google-session-v1';
-const API_BASE_URL = 'https://motorcycle-school-instructor-app.vercel.app';
+const GOOGLE_CONNECTED_KEY = 'instructor-pro-google-calendar-connected-v1';
+const GOOGLE_CALENDAR_ID_KEY = 'instructor-pro-google-calendar-id-v1';
+const GOOGLE_CALENDAR_SUMMARY_KEY = 'instructor-pro-google-calendar-summary-v1';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const prettyDate = (d: Date) => d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const prettyDate = (d: Date) => d.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
-const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
+const money = (value: string) => Number(value || 0).toLocaleString(getLocale());
 
 type GoogleCalendar = { id: string; summary: string; primary?: boolean; writable: boolean; timeZone?: string };
 type SyncQueueItem = { lessonId: string; operation: 'upsert' | 'delete'; lesson?: Lesson; eventId?: string };
@@ -188,11 +203,11 @@ function localDateTimeIso(date: string, time: string) {
 }
 
 type LessonCardProps = {
-  lesson: Lesson; numberLabel?: string; top: number; height: number; textColor: string; mutedColor: string;
+  lesson: Lesson; lessonTypes: LessonType[]; numberLabel?: string; top: number; height: number; textColor: string; mutedColor: string;
   onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (student: string) => void; onDragStateChange: (active: boolean) => void;
 };
 
-function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
+function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const pan = useMemo(() => Gesture.Pan()
@@ -230,7 +245,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
         <Pressable style={{flex:1}} onPress={onOpen}>
           <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
           <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
-          {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${lesson.type}` : lesson.type}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {lesson.type}</Text> : null}
+          {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${getLessonTypeLabel(lesson, lessonTypes)}` : getLessonTypeLabel(lesson, lessonTypes)}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {getLessonTypeLabel(lesson, lessonTypes)}</Text> : null}
           {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
           {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
         </Pressable>
@@ -251,11 +266,26 @@ export default function App() {
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsReady, setStudentsReady] = useState(false);
   const [schools, setSchools] = useState<School[]>([]);
-  const [lessonTypes, setLessonTypes] = useState<LessonType[]>(DEFAULT_LESSON_TYPES);
+  const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
   const [directoriesReady, setDirectoriesReady] = useState(false);
+  const [uiLanguage, setUiLanguage] = useState<UiLanguage>(getDeviceUiLanguage());
+  const [uiLanguageReady, setUiLanguageReady] = useState(false);
+  setLocale(uiLanguage);
+  useEffect(() => {
+    loadUiLanguage().then(saved => {
+      if (saved) setUiLanguage(saved);
+      setUiLanguageReady(true);
+    });
+  }, []);
+  useEffect(() => {
+    if (uiLanguageReady) saveUiLanguage(uiLanguage);
+  }, [uiLanguage, uiLanguageReady]);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [newSchoolName, setNewSchoolName] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
+  const [typeEditorVisible, setTypeEditorVisible] = useState(false);
+  const [typeEditorKind, setTypeEditorKind] = useState<'single' | 'course'>('single');
+  const [typeEditorLength, setTypeEditorLength] = useState('10');
   const [editingSchoolId, setEditingSchoolId] = useState('');
   const [schoolDraft, setSchoolDraft] = useState('');
   const [editingTypeId, setEditingTypeId] = useState('');
@@ -282,7 +312,7 @@ export default function App() {
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
+  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '' });
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voiceRecognizing, setVoiceRecognizing] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
@@ -311,7 +341,7 @@ export default function App() {
       'too-many-requests': 'Забагато запитів до сервісу розпізнавання. Зачекай хвилину й повтори.',
     };
     const code = String(event.error || 'unknown');
-    setVoiceError(`${messages[code] || 'Не вдалося розпізнати мовлення. Перевір сервіс розпізнавання та повтори.'} (код: ${code})`);
+    setVoiceError(`${t(messages[code] || 'Не вдалося розпізнати мовлення. Перевір сервіс розпізнавання та повтори.')} (${uiLanguage === 'ru' ? 'код' : uiLanguage === 'en' ? 'code' : 'код'}: ${code})`);
   });
   const [pendingNotificationAction, setPendingNotificationAction] = useState<{lessonId:string; action:string} | null>(null);
   const notificationSyncRef = useRef<Promise<void>>(Promise.resolve());
@@ -370,17 +400,17 @@ export default function App() {
       }),
     });
     Notifications.setNotificationChannelAsync('lesson-reminders', {
-      name: 'Нагадування про заняття',
+      name: t('Нагадування про заняття'),
       importance: Notifications.AndroidImportance.HIGH,
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
     }).catch(() => {});
     Notifications.setNotificationCategoryAsync('lesson_reminder', [
-      { identifier: 'completed', buttonTitle: 'Проведено', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
-      { identifier: 'no_show', buttonTitle: 'Не відбулося', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
-      { identifier: 'later', buttonTitle: 'Вирішити пізніше', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'completed', buttonTitle: t('Проведено'), options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'no_show', buttonTitle: t('Не відбулося'), options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'later', buttonTitle: t('Вирішити пізніше'), options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
     ]).catch(() => {});
-  }, []);
+  }, [uiLanguage]);
 
   useEffect(() => {
     if (Platform.OS !== 'android' || !storageReady) return;
@@ -420,8 +450,8 @@ export default function App() {
             if (!active) return;
             const id = await Notifications.scheduleNotificationAsync({
               content: {
-                title: 'Час завершити заняття',
-                body: `${item.lesson.student} · ${item.lesson.type} — позначте результат`,
+                title: t('Час завершити заняття'),
+                body: `${item.lesson.student} · ${item.lesson.type} — ${t('позначте результат')}`,
                 categoryIdentifier: 'lesson_reminder',
                 sound: 'default',
                 data: { lessonId },
@@ -432,14 +462,14 @@ export default function App() {
           }
         } else if (!notificationPermissionNoticeShown.current) {
           notificationPermissionNoticeShown.current = true;
-          Alert.alert('Нагадування вимкнені', 'Дозвольте сповіщення для Moto Instructor у налаштуваннях Android, щоб отримувати нагадування після занять.');
+          localizedAlert('Нагадування вимкнені', 'Дозвольте сповіщення для Moto Instructor у налаштуваннях Android, щоб отримувати нагадування після занять.');
         }
       }
       if (active) await AsyncStorage.setItem(LOCAL_NOTIFICATIONS_KEY, JSON.stringify(scheduled));
     };
     notificationSyncRef.current = notificationSyncRef.current.then(reconcile).catch(() => {});
     return () => { active = false; };
-  }, [lessons, storageReady]);
+  }, [lessons, storageReady, uiLanguage]);
 
   useEffect(() => {
     AsyncStorage.setItem(THEME_KEY, themeMode).catch(() => {});
@@ -517,73 +547,42 @@ export default function App() {
   }, [syncQueue.length, googleState, selectedCalendarId]);
 
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web') {
+      setGoogleState('disconnected');
+      return;
+    }
     let active = true;
-    const refreshStatus = async (sessionToken: string) => {
-      const response = await fetch(`${API_BASE_URL}/api/google/status`, {
-        headers: { Authorization: `Bearer ${sessionToken}` },
-      });
-      if (response.status === 401) {
-        await SecureStore.deleteItemAsync(GOOGLE_SESSION_KEY);
-        if (active) { setGoogleState('disconnected'); setGoogleEmail(''); }
+    const restoreConnection = async () => {
+      const connected = await AsyncStorage.getItem(GOOGLE_CONNECTED_KEY);
+      if (!active) return;
+      if (connected !== 'true') {
+        setGoogleState('disconnected');
         return;
       }
-      if (!response.ok) throw new Error('google_status_unavailable');
-      const data = await response.json();
-      if (!active) return;
-      if (data.connected) {
+      try {
+        const token = await authorizeGoogleCalendar();
+        const email = await getGoogleAccountEmail(token).catch(() => '');
+        const [calendarId, calendarSummary] = await Promise.all([
+          AsyncStorage.getItem(GOOGLE_CALENDAR_ID_KEY),
+          AsyncStorage.getItem(GOOGLE_CALENDAR_SUMMARY_KEY),
+        ]);
+        if (!active) return;
+        setGoogleEmail(email);
+        setSelectedCalendarId(calendarId || '');
+        setSelectedCalendarSummary(calendarSummary || '');
         setGoogleState('connected');
-        setGoogleEmail(typeof data.email === 'string' ? data.email : '');
-      } else {
-        await SecureStore.deleteItemAsync(GOOGLE_SESSION_KEY);
+      } catch {
+        if (!active) return;
+        await AsyncStorage.removeItem(GOOGLE_CONNECTED_KEY);
         setGoogleState('disconnected');
         setGoogleEmail('');
+        setGoogleMessage('Потрібно повторно підключити Google Calendar');
       }
     };
-    const finishAuthorization = async (url: string) => {
-      try {
-        const callback = new URL(url);
-        if (callback.protocol !== 'motoinstructor:' || callback.hostname !== 'google-auth') return;
-        const ticket = callback.searchParams.get('ticket') || '';
-        if (!ticket) throw new Error('missing_oauth_ticket');
-        setGoogleBusy(true);
-        setGoogleMessage('Завершуємо підключення…');
-        const response = await fetch(`${API_BASE_URL}/api/google/oauth/complete`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ticket }),
-        });
-        const data = await response.json();
-        if (!response.ok || typeof data.session_token !== 'string') {
-          throw new Error(typeof data.error === 'string' ? data.error : 'session_exchange_failed');
-        }
-        await SecureStore.setItemAsync(GOOGLE_SESSION_KEY, data.session_token);
-        if (!active) return;
-        await refreshStatus(data.session_token);
-        setGoogleMessage('Google Calendar успішно підключено');
-      } catch (error) {
-        if (active) {
-          setGoogleState('error');
-          setGoogleMessage(error instanceof Error ? error.message : 'Не вдалося завершити підключення');
-        }
-      } finally {
-        if (active) setGoogleBusy(false);
-      }
-    };
-    SecureStore.getItemAsync(GOOGLE_SESSION_KEY).then(async token => {
-      if (!active) return;
-      if (!token) { setGoogleState('disconnected'); return; }
-      try { await refreshStatus(token); }
-      catch {
-        if (active) {
-          setGoogleState('error');
-          setGoogleMessage('Не вдалося перевірити підключення. Перевірте інтернет і повторіть.');
-        }
-      }
+    void restoreConnection().catch(() => {
+      if (active) setGoogleState('disconnected');
     });
-    Linking.getInitialURL().then(url => { if (url) void finishAuthorization(url); }).catch(() => {});
-    const subscription = Linking.addEventListener('url', event => { void finishAuthorization(event.url); });
-    return () => { active = false; subscription.remove(); };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -592,20 +591,24 @@ export default function App() {
     const loadCalendars = async () => {
       setCalendarLoading(true);
       try {
-        const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
-        if (!token) return;
-        const response = await fetch(`${API_BASE_URL}/api/google/calendars`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'google_calendars_unavailable');
+        const token = await authorizeGoogleCalendar();
+        const calendars = await listWritableGoogleCalendars(token);
         if (!active) return;
-        const available = Array.isArray(data.calendars)
-          ? data.calendars.filter((item: GoogleCalendar) => item && typeof item.id === 'string' && typeof item.summary === 'string' && item.writable)
-          : [];
-        setGoogleCalendars(available);
-        setSelectedCalendarId(typeof data.selected_calendar_id === 'string' ? data.selected_calendar_id : '');
-        setSelectedCalendarSummary(typeof data.selected_calendar_summary === 'string' ? data.selected_calendar_summary : '');
+        setGoogleCalendars(calendars.map(item => ({
+          id: item.id,
+          summary: item.summary,
+          primary: item.primary,
+          writable: true,
+          timeZone: item.timeZone,
+        })));
+        if (selectedCalendarId && !calendars.some(item => item.id === selectedCalendarId)) {
+          setSelectedCalendarId('');
+          setSelectedCalendarSummary('');
+          await Promise.all([
+            AsyncStorage.removeItem(GOOGLE_CALENDAR_ID_KEY),
+            AsyncStorage.removeItem(GOOGLE_CALENDAR_SUMMARY_KEY),
+          ]);
+        }
       } catch {
         if (active) setGoogleMessage('Не вдалося завантажити список календарів. Перевірте інтернет і повторіть.');
       } finally {
@@ -616,84 +619,71 @@ export default function App() {
     return () => { active = false; };
   }, [googleState, calendarReloadKey]);
 
+
   useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
     let active = true;
     syncRunning.current = true;
     const flushQueue = async () => {
       try {
-        const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
-        if (!token) return;
+        const token = await authorizeGoogleCalendar();
         for (const item of syncQueue) {
           if (!active) break;
-          const payload: any = { operation: item.operation, lesson_id: item.lessonId };
           if (item.operation === 'delete') {
-            if (item.eventId) payload.event_id = item.eventId;
+            const eventId = item.eventId || googleEventIds[item.lessonId] || stableGoogleEventId(item.lessonId);
+            await deleteGoogleCalendarEvent(token, selectedCalendarId, eventId);
+            setGoogleEventIds(current => {
+              const next = { ...current };
+              delete next[item.lessonId];
+              return next;
+            });
           } else {
             if (!item.lesson) continue;
             const lesson = item.lesson;
             const start = new Date(localDateTimeIso(lesson.date, lesson.time));
             const end = new Date(start.getTime() + lesson.duration * 60000);
             const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-            payload.event = {
-              summary: [numberedLessons[lesson.id], lesson.type, lesson.student, lesson.school.trim()].filter(Boolean).join(' · '),
+            const event = {
+              summary: [numberedLessons[lesson.id], getLessonTypeLabel(lesson, lessonTypes), lesson.student, lesson.school.trim()].filter(Boolean).join(' · '),
               description: lesson.school.slice(0, 2000),
               start: { dateTime: start.toISOString(), timeZone },
               end: { dateTime: end.toISOString(), timeZone },
             };
             const knownEventId = item.eventId || googleEventIds[item.lessonId];
-            if (knownEventId) payload.event_id = knownEventId;
-          }
-          const response = await fetch(`${API_BASE_URL}/api/google/events`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            if (response.status === 401 && result.error === 'google_reauthorization_required') setGoogleMessage('Потрібно повторно підключити Google Calendar');
-            else if (response.status === 409 && result.error === 'google_calendar_not_selected') setGoogleMessage('Оберіть календар Google для синхронізації');
-            break;
-          }
-          if (item.operation === 'upsert' && typeof result.event_id === 'string') {
-            setGoogleEventIds(current => ({ ...current, [item.lessonId]: result.event_id }));
-          }
-          if (item.operation === 'delete') {
-            setGoogleEventIds(current => {
-              const next = { ...current };
-              delete next[item.lessonId];
-              return next;
-            });
+            const eventId = await upsertGoogleCalendarEvent(token, selectedCalendarId, item.lessonId, event, knownEventId);
+            setGoogleEventIds(current => ({ ...current, [item.lessonId]: eventId }));
           }
           setSyncQueue(current => current.filter(entry =>
             !(entry.lessonId === item.lessonId && entry.operation === item.operation &&
               (item.operation !== 'delete' || entry.eventId === item.eventId))
           ));
         }
-      } catch {
-        // Keep the durable queue for retry when the app returns to the foreground.
+      } catch (error) {
+        const status = (error as Error & { status?: number }).status;
+        if (active) {
+          if (status === 401) setGoogleMessage('Google відхилив запит. Повторно підключіть календар.');
+          else setGoogleMessage('Не вдалося синхронізувати заняття. Зміни залишилися в черзі й будуть повторені.');
+        }
       } finally {
         if (active) syncRunning.current = false;
       }
     };
     void flushQueue();
     return () => { active = false; syncRunning.current = false; };
-  }, [googleState, selectedCalendarId, storageReady, syncQueueReady, syncQueue, googleEventIds, syncTrigger]);
+  }, [googleState, selectedCalendarId, storageReady, syncQueueReady, syncQueue, googleEventIds, syncTrigger, lessonTypes]);
+
 
   const chooseGoogleCalendar = async (calendarId: string) => {
     setGoogleBusy(true);
     try {
-      const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
-      if (!token) throw new Error('google_not_connected');
-      const response = await fetch(`${API_BASE_URL}/api/google/calendar`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ calendar_id: calendarId }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'google_calendar_selection_failed');
-      setSelectedCalendarId(data.calendar_id);
-      setSelectedCalendarSummary(data.calendar_summary || 'Календар Google');
+      const calendar = googleCalendars.find(item => item.id === calendarId);
+      if (!calendar) throw new Error('google_calendar_not_found');
+      await Promise.all([
+        AsyncStorage.setItem(GOOGLE_CALENDAR_ID_KEY, calendar.id),
+        AsyncStorage.setItem(GOOGLE_CALENDAR_SUMMARY_KEY, calendar.summary),
+      ]);
+      setSelectedCalendarId(calendar.id);
+      setSelectedCalendarSummary(calendar.summary);
       setCalendarModalVisible(false);
       setGoogleMessage('Календар для синхронізації вибрано');
     } catch {
@@ -705,12 +695,19 @@ export default function App() {
     setGoogleBusy(true);
     setGoogleMessage('');
     try {
-      await Linking.openURL(`${API_BASE_URL}/api/google/oauth/start`);
-      setGoogleBusy(false);
-    }
-    catch {
-      setGoogleMessage('Не вдалося відкрити сторінку Google. Перевірте інтернет-з’єднання.');
-      setGoogleState('error');
+      const token = await authorizeGoogleCalendar();
+      const email = await getGoogleAccountEmail(token);
+      await AsyncStorage.setItem(GOOGLE_CONNECTED_KEY, 'true');
+      setGoogleEmail(email);
+      setGoogleState('connected');
+      setCalendarReloadKey(value => value + 1);
+      setGoogleMessage('Google Calendar успішно підключено');
+    } catch (error) {
+      setGoogleMessage(error instanceof Error && error.message.toLowerCase().includes('cancelled')
+        ? 'Підключення Google Calendar скасовано.'
+        : 'Не вдалося підключити Google Calendar. Перевірте інтернет і повторіть.');
+      setGoogleState('disconnected');
+    } finally {
       setGoogleBusy(false);
     }
   };
@@ -718,24 +715,25 @@ export default function App() {
   const disconnectGoogleCalendar = async () => {
     setGoogleBusy(true);
     try {
-      const token = await SecureStore.getItemAsync(GOOGLE_SESSION_KEY);
-      if (token) {
-        const response = await fetch(`${API_BASE_URL}/api/google/disconnect`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) throw new Error('google_disconnect_failed');
-      }
-      await SecureStore.deleteItemAsync(GOOGLE_SESSION_KEY);
+      const accessToken = await authorizeGoogleCalendar();
+      await revokeGoogleCalendarAccess(accessToken);
+      await Promise.all([
+        AsyncStorage.removeItem(GOOGLE_CONNECTED_KEY),
+        AsyncStorage.removeItem(GOOGLE_CALENDAR_ID_KEY),
+        AsyncStorage.removeItem(GOOGLE_CALENDAR_SUMMARY_KEY),
+      ]);
       setGoogleState('disconnected');
       setGoogleEmail('');
+      setGoogleCalendars([]);
+      setSelectedCalendarId('');
+      setSelectedCalendarSummary('');
       setGoogleMessage('Google Calendar відключено');
     } catch {
       setGoogleMessage('Не вдалося відключити Google Calendar. Спробуйте ще раз.');
     } finally { setGoogleBusy(false); }
   };
 
-  const studentSuggestions = useMemo(() => {
+    const studentSuggestions = useMemo(() => {
     const query = normalizeStudentName(form.student);
     if (!query) return [];
     return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
@@ -751,13 +749,13 @@ export default function App() {
       let oneOff=0;
       const courseGroups=new Map<string,Lesson[]>();
       items.forEach(item=>{
-        const course=lessonTypes.find(type=>type.name===item.type)?.courseLength;
-        if(item.type==='Пробне заняття'){labels[item.id]='Пробне';return;}
+        const course=getLessonTypeForLesson(item,lessonTypes)?.courseLength;
+        if(getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття'){labels[item.id]='Пробне';return;}
         if(course){const key=item.courseCycleId || `legacy-single-${item.id}`; if(!courseGroups.has(key)) courseGroups.set(key,[]); courseGroups.get(key)!.push(item);}
         else {oneOff++;labels[item.id]=`+${oneOff}`;}
       });
       courseGroups.forEach(group=>{
-        const length=lessonTypes.find(type=>type.name===group[0].type)?.courseLength || group.length;
+        const length=getLessonTypeForLesson(group[0],lessonTypes)?.courseLength || group.length;
         group.forEach((item,index)=>{ const lessonNumber = item.courseLessonNumber || index + 1; if(lessonNumber <= length) labels[item.id]=`${lessonNumber}/${length}`; });
       });
     });
@@ -770,7 +768,7 @@ export default function App() {
   const runStudentContactAction = async (action: 'call' | 'viber' | 'telegram') => {
     const phone = selectedStudentPhone.trim();
     if (!phone) {
-      Alert.alert('Немає номера', 'Спочатку додайте номер телефону учня.');
+      localizedAlert('Немає номера', 'Спочатку додайте номер телефону учня.');
       return;
     }
     const digits = phone.replace(/\D/g, '');
@@ -797,7 +795,7 @@ export default function App() {
         : action === 'call'
           ? 'Не вдалося відкрити застосунок для дзвінків.'
           : 'Не вдалося відкрити Telegram.';
-      Alert.alert('Не вдалося виконати дію', message);
+      localizedAlert('Не вдалося виконати дію', message);
     }
   };
   // Monthly figures follow the calendar month currently displayed and retain all historical records.
@@ -840,7 +838,7 @@ export default function App() {
         }
       }
     }
-    Alert.alert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
+    localizedAlert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
   };
 
   const openNew = (time?: string) => {
@@ -848,14 +846,14 @@ export default function App() {
     setTimeConflictDetected(false);
     setEditing(null);
     setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
-    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
+    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '' });
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(lesson);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
     setModalVisible(true);
   };
   const copyLesson = (lesson: Lesson) => {
@@ -865,28 +863,32 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
     setModalVisible(true);
   };
   const saveLesson = () => {
     const timePattern = /^(0[7-9]|1\d|2[01]):(00|15|30|45)$/;
     const duration = Number(form.duration);
     if (!form.student.trim()) {
-      Alert.alert('Потрібно вказати учня', 'Заповніть ім’я учня перед збереженням.');
+      localizedAlert('Потрібно вказати учня', 'Заповніть ім’я учня перед збереженням.');
+      return;
+    }
+    if (!form.type.trim()) {
+      localizedAlert('Потрібно обрати тип заняття', 'Спочатку створіть тип заняття в налаштуваннях довідників і виберіть його у формі.');
       return;
     }
     if (!timePattern.test(form.time)) {
-      Alert.alert('Некоректний час', 'Початок заняття має бути в межах 07:00–21:45 з кроком 15 хвилин.');
+      localizedAlert('Некоректний час', 'Початок заняття має бути в межах 07:00–21:45 з кроком 15 хвилин.');
       return;
     }
     if (!Number.isFinite(duration) || duration < 15 || duration % 15 !== 0) {
-      Alert.alert('Некоректна тривалість', 'Тривалість має бути не меншою за 15 хвилин і кратною 15.');
+      localizedAlert('Некоректна тривалість', 'Тривалість має бути не меншою за 15 хвилин і кратною 15.');
       return;
     }
     const start = minutesOf(form.time);
     const end = start + duration;
     if (end > HOUR_END * 60) {
-      Alert.alert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.');
+      localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.');
       return;
     }
     const sameDayLessons = lessons.filter(item => item.date === dateKey(selectedDate) && item.id !== editing?.id);
@@ -921,8 +923,10 @@ export default function App() {
     const normalizedName = normalizeStudentName(studentName);
     const existingStudent = students.find(item => normalizeStudentName(item.name) === normalizedName);
     const studentPhone = form.studentPhone.trim() || existingStudent?.phone || '';
-    const courseLength = lessonTypes.find(item => item.name === form.type)?.courseLength;
-    const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editing.type === form.type);
+    const selectedType = lessonTypes.find(item => item.name === form.type);
+    const courseLength = selectedType?.courseLength;
+    const editingTypeId = editing?.typeId || lessonTypes.find(item => item.name === editing?.type)?.id;
+    const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editingTypeId === selectedType?.id);
     const allStudentCycles = getCourseCycles(lessons, lessonTypes, studentName);
     const targetCycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, studentName);
     const activeCycles = targetCycles.filter(cycle => cycle.active);
@@ -931,27 +935,27 @@ export default function App() {
     const isEditingHistoricalCycle = Boolean(editingCycle && !editingCycle.active);
     const isEditingSameActiveCycle = Boolean(editingCycle?.active && editingCycle.id === (activeCycle?.id || editingCycle.id));
     if (courseLength && activeCycles.length > 1) {
-      Alert.alert('Потрібна перевірка курсів', 'У цього учня знайдено кілька незавершених циклів. Спочатку перевірте їхню історію, щоб не створити паралельний курс.');
+      localizedAlert('Потрібна перевірка курсів', 'У цього учня знайдено кілька незавершених циклів. Спочатку перевірте їхню історію, щоб не створити паралельний курс.');
       return;
     }
     if (courseLength && editingCycle?.active && activeCycle && activeCycle.id !== editingCycle.id) {
-      Alert.alert('Виявлено два активні курси', 'Не можна змінювати цей курс, доки інший активний курс учня не буде завершено.');
+      localizedAlert('Виявлено два активні курси', 'Не можна змінювати цей курс, доки інший активний курс учня не буде завершено.');
       return;
     }
-    if (form.type === 'Пробне заняття' && !['cancelled','no_show'].includes(editing?.status || 'scheduled') && lessons.some(item => item.id !== editing?.id && normalizeStudentName(item.student) === normalizedName && item.type === 'Пробне заняття' && !['cancelled','no_show'].includes(item.status || 'scheduled'))) {
-      Alert.alert('Пробне заняття вже було', 'Для одного учня можна провести лише одне пробне заняття.');
+    if (selectedType?.id === 'trial' && !['cancelled','no_show'].includes(editing?.status || 'scheduled') && lessons.some(item => item.id !== editing?.id && normalizeStudentName(item.student) === normalizedName && (getLessonTypeForLesson(item,lessonTypes)?.id === 'trial' || item.type === 'Пробне заняття') && !['cancelled','no_show'].includes(item.status || 'scheduled'))) {
+      localizedAlert('Пробне заняття вже було', 'Для одного учня можна провести лише одне пробне заняття.');
       return;
     }
-    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type !== form.type) {
-      Alert.alert('Курс ще не завершено', `У цього учня вже є активний курс «${activeCycle.type}» (${activeCycle.completed}/${activeCycle.length} проведено). Спочатку завершіть його або продовжте цей курс.`);
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.typeId !== selectedType?.id) {
+      Alert.alert(t('Курс ще не завершено'), `${t('Активний курс учня')}: ${activeCycle.type} (${activeCycle.completed}/${activeCycle.length} ${t('проведено')}). ${t('Спочатку завершіть його або продовжте цей курс.')}`);
       return;
     }
-    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type === form.type && activeCycle.planned >= activeCycle.length) {
-      Alert.alert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.typeId === selectedType?.id && activeCycle.planned >= activeCycle.length) {
+      localizedAlert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
       return;
     }
-    const lockedCycle = courseLength ? (editingKeepsCycle ? editingCycle : activeCycle?.type === form.type ? activeCycle : undefined) : undefined;
-    const effectiveType = lockedCycle?.type || form.type;
+    const lockedCycle = courseLength ? (editingKeepsCycle ? editingCycle : activeCycle?.typeId === selectedType?.id ? activeCycle : undefined) : undefined;
+    const effectiveType = lockedCycle?.type || selectedType?.name || form.type;
     const effectiveSchool = lockedCycle?.lessons[0]?.school || form.school.trim() || 'Без мотошколи';
     const courseCycleId = courseLength
       ? (editingKeepsCycle ? editing!.courseCycleId : activeCycle?.id || `course-${Date.now()}-${Math.random().toString(36).slice(2)}`)
@@ -969,8 +973,8 @@ export default function App() {
       date: dateKey(selectedDate), time: form.time, duration,
       student: studentName, studentPhone, school: effectiveSchool,
       color: editing?.color || schools.find(item => item.name === effectiveSchool)?.color || COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length],
-      type: effectiveType, price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}),
+      type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
+      status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
@@ -986,9 +990,9 @@ export default function App() {
     setModalVisible(false);
   };
   const updateLessonStatus = (lesson: Lesson, status: LessonStatus) => {
-    const names: Record<LessonStatus,string> = {scheduled:'Заплановано',completed:'Проведено',no_show:'Не відбулося',cancelled:'Скасовано',needs_confirmation:'Потребує підтвердження'};
+    const names: Record<LessonStatus,string> = {scheduled:t('Заплановано'),completed:t('Проведено'),no_show:t('Не відбулося'),cancelled:t('Скасовано'),needs_confirmation:t('Потребує підтвердження')};
     const apply=()=>{const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);};
-    if(status==='completed'||lesson.status==='completed') Alert.alert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
+    if(status==='completed'||lesson.status==='completed') localizedAlert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
   };
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -1075,7 +1079,7 @@ export default function App() {
       setVoiceStarting(false);
       setVoiceRecognizing(false);
       const detail = error instanceof Error ? error.message : String(error || '');
-      setVoiceError(`Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.${detail ? ` (${detail})` : ''}`);
+      setVoiceError(`${t('Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.')}${detail ? ` (${detail})` : ''}`);
     }
   };
   useEffect(() => {
@@ -1087,7 +1091,7 @@ export default function App() {
     setTimeConflictDetected(false);
     setForm({
       time: '09:00', duration: '60', student: '', studentPhone: '', school: '',
-      type: 'Індивідуальне заняття', price: '', rent: '', comment: '',
+      type: '', price: '', rent: '', comment: '',
       ...parsed.fields,
     });
     setVoiceError(Object.keys(parsed.fields).length
@@ -1121,8 +1125,16 @@ export default function App() {
   const addLessonType = () => {
     const name = newTypeName.trim();
     if (!name || lessonTypes.some(item => item.name.toLocaleLowerCase('uk-UA') === name.toLocaleLowerCase('uk-UA'))) return;
-    setLessonTypes(prev => [...prev, { id: `type-${Date.now()}`, name, active: true }]);
+    const courseLength = typeEditorKind === 'course' ? Math.floor(Number(typeEditorLength)) : undefined;
+    if (typeEditorKind === 'course' && (!Number.isFinite(courseLength) || courseLength! < 1 || courseLength! > 200)) {
+      localizedAlert('Некоректна кількість', 'Вкажіть кількість занять від 1 до 200.');
+      return;
+    }
+    setLessonTypes(prev => [...prev, { id: `type-${Date.now()}`, name, ...(courseLength ? { courseLength } : {}), active: true }]);
     setNewTypeName('');
+    setTypeEditorVisible(false);
+    setTypeEditorKind('single');
+    setTypeEditorLength('10');
   };
   const saveLessonTypeName = (id: string) => {
     const name = typeDraft.trim();
@@ -1143,13 +1155,13 @@ export default function App() {
             <View style={styles.logo}><Image source={require("./assets/logo_1024.png")} style={styles.logoImage} resizeMode="contain" /></View>
           </View>
           <View style={styles.headerActions}>
-            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? `Google Calendar: ${selectedCalendarSummary || 'обрати календар'}` : 'Підключити Google Calendar'} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
+            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? `Google Calendar: ${selectedCalendarSummary || t('обрати календар')}` : t('Підключити Google Calendar')} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
               {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} />}
               <Text style={[styles.googleHeaderText,{color:palette.text}]}>{googleState === 'connected' ? 'Google' : 'Google'}</Text>
               {googleState === 'connected' ? <Text style={[styles.googleHeaderChevron,{color:palette.muted}]}>⌄</Text> : null}
             </Pressable> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Налаштування довідників" style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Налаштування довідників')} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
             {/* Keep voice lesson entry available directly from the home screen. */}
             <Pressable accessibilityRole="button" accessibilityLabel={voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом'} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable>
             <Pressable style={styles.primaryButton} onPress={openNextAvailableLesson}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
@@ -1169,7 +1181,7 @@ export default function App() {
           </View>
           <View style={[styles.monthStats,{borderTopColor:palette.border}]}>
             <View style={styles.monthHeading}>
-              <Text style={[styles.monthTitle,{color:palette.text}]}>МІСЯЦЬ · {selectedDate.toLocaleDateString('uk-UA',{month:'long',year:'numeric'})}</Text>
+              <Text style={[styles.monthTitle,{color:palette.text}]}>МІСЯЦЬ · {selectedDate.toLocaleDateString(getLocale(),{month:'long',year:'numeric'})}</Text>
               <Text style={[styles.monthCounts,{color:palette.muted}]}>Проведено: {monthCompleted} · Заплановано: {monthPlanned}</Text>
             </View>
             <View style={styles.monthValues}>
@@ -1197,16 +1209,16 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={lesson} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={lesson} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
-                  Alert.alert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
+                  localizedAlert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
                   return;
                 }
                 const conflict = lessons.find(item => item.date === lesson.date && item.id !== lesson.id && newStart < minutesOf(item.time)+item.duration && newEnd > minutesOf(item.time));
                 if (conflict) {
-                  Alert.alert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
+                  localizedAlert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
                   return;
                 }
                 const moved = {...lesson, time:newTime};
@@ -1241,7 +1253,7 @@ export default function App() {
             <ScrollView style={{maxHeight:480}} showsVerticalScrollIndicator={false}>
               <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Навчання</Text>
               {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
-                <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{course.type}</Text>
+                <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{t(course.type)}</Text>
                 <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{course.completed} із {course.length} проведено · {course.completed >= course.length ? 'Завершено' : course.planned ? 'У процесі' : 'Перервано'}</Text>
                 <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
@@ -1258,13 +1270,13 @@ export default function App() {
               </View>) : <Text style={{fontSize:12,color:palette.muted,paddingVertical:10}}>Курсів поки немає.</Text>}
               <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Останні заняття</Text>
               {selectedStudentLessons.slice(-8).reverse().map(item => <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border}}>
-                <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {item.type}</Text>
+                <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {getLessonTypeLabel(item, lessonTypes)}</Text>
                 <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
                 <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
                   <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>Копіювати</Text></Pressable>
                   <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Редагувати</Text></Pressable>
-                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => Alert.alert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>Видалити</Text></Pressable>
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>Видалити</Text></Pressable>
                 </View>
               </View>)}
             </ScrollView>
@@ -1276,6 +1288,10 @@ export default function App() {
         <View style={styles.modalBackdrop}><View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
           <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИКИ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Налаштування</Text></View><Pressable onPress={() => setSettingsVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мова інтерфейсу</Text>
+            <View style={styles.directoryChoices}>
+              {([{value:'uk',label:'🇺🇦 Українська'},{value:'en',label:'🇬🇧 English'},{value:'ru',label:'🇷🇺 Русский'}] as const).map(option => <Pressable key={option.value} onPress={() => setUiLanguage(option.value)} style={[styles.directoryChoice,{borderColor:uiLanguage===option.value?'#176B55':palette.border,borderWidth:uiLanguage===option.value?2:1,backgroundColor:uiLanguage===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800'}}>{option.label}{uiLanguage===option.value?' ✓':''}</Text></Pressable>)}
+            </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мотошколи</Text>
             <View style={styles.settingsAddRow}><TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newSchoolName} onChangeText={setNewSchoolName} placeholder="Назва нової мотошколи" /><Pressable style={styles.settingsAddButton} onPress={addSchool}><Text style={styles.settingsAddText}>Додати</Text></Pressable></View>
             {schools.map(item => <View key={item.id} style={[styles.settingsItem,{borderBottomColor:palette.border}]}>
@@ -1285,14 +1301,30 @@ export default function App() {
               <Pressable onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? { ...school, active: !school.active } : school))}><Text style={styles.settingsAction}>{item.active ? 'Вимкнути' : 'Увімкнути'}</Text></Pressable>
             </View>)}
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:20}]}>Типи занять</Text>
-            <View style={styles.settingsAddRow}><TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newTypeName} onChangeText={setNewTypeName} placeholder="Новий тип заняття" /><Pressable style={styles.settingsAddButton} onPress={addLessonType}><Text style={styles.settingsAddText}>Додати</Text></Pressable></View>
-            {lessonTypes.map(item => <View key={item.id} style={[styles.settingsItem,{borderBottomColor:palette.border}]}>
-              {editingTypeId === item.id ? <TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border}]} value={typeDraft} onChangeText={setTypeDraft} /> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}{item.courseLength ? ` · ${item.courseLength} занять` : ''}{item.active ? '' : ' · неактивний'}</Text>}
+            <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Створити тип заняття</Text></Pressable>
+            {lessonTypes.length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : lessonTypes.map(item => <View key={item.id} style={[styles.settingsItem,{borderBottomColor:palette.border}]}>
+              {editingTypeId === item.id ? <TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border}]} value={typeDraft} onChangeText={setTypeDraft} /> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}{item.courseLength ? ` · Курс, ${item.courseLength} занять` : ' · Разове заняття'}{item.active ? '' : ' · неактивний'}</Text>}
               {editingTypeId === item.id ? <Pressable onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsAction}>Зберегти</Text></Pressable> : <Pressable onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={styles.settingsAction}>Змінити</Text></Pressable>}
               <Pressable onPress={() => setLessonTypes(prev => prev.map(type => type.id === item.id ? { ...type, active: !type.active } : type))}><Text style={styles.settingsAction}>{item.active ? 'Вимкнути' : 'Увімкнути'}</Text></Pressable>
             </View>)}
             <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
           </ScrollView>
+        </View></View>
+      </Modal>
+
+      <Modal visible={typeEditorVisible} transparent animationType="fade" onRequestClose={() => setTypeEditorVisible(false)}>
+        <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
+          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Новий тип заняття</Text></View><Pressable onPress={() => setTypeEditorVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
+          <Text style={[styles.fieldLabel,{color:palette.muted}]}>Назва</Text>
+          <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newTypeName} onChangeText={setNewTypeName} placeholder="Наприклад: Основний курс водіння" autoFocus />
+          <Text style={[styles.fieldLabel,{color:palette.muted,marginTop:16}]}>Формат заняття</Text>
+          <View style={styles.directoryChoices}>
+            {(['single','course'] as const).map(kind => <Pressable key={kind} style={[styles.directoryChoice,{paddingVertical:12,borderWidth:typeEditorKind===kind?2:1,borderColor:typeEditorKind===kind?'#176B55':palette.border,backgroundColor:typeEditorKind===kind?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]} onPress={() => setTypeEditorKind(kind)}>
+              <Text style={{color:typeEditorKind===kind?'#176B55':palette.text,fontWeight:'800',fontSize:13}}>{kind==='single'?'Разове заняття':'Курс'}{typeEditorKind===kind?'  ✓':''}</Text>
+            </Pressable>)}
+          </View>
+          {typeEditorKind==='course' ? <><Text style={[styles.fieldLabel,{color:palette.muted,marginTop:16}]}>Кількість занять у курсі</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={typeEditorLength} onChangeText={value=>setTypeEditorLength(value.replace(/[^0-9]/g,''))} keyboardType="number-pad" placeholder="10" /><Text style={{color:palette.muted,fontSize:11,marginTop:12}}>Індикатор курсу · {Math.max(0,Math.min(200,Number(typeEditorLength)||0))} занять</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:5,marginTop:8}}>{Array.from({length:Math.max(0,Math.min(200,Number(typeEditorLength)||0))},(_,index)=><View key={index} style={{width:10,height:10,borderRadius:5,backgroundColor:palette.border}} />)}</View></> : <Text style={{color:palette.muted,fontSize:12,marginTop:14}}>Разове заняття не має лічильника курсу.</Text>}
+          <View style={styles.modalActions}><View/><Pressable style={styles.saveButton} onPress={addLessonType}><Text style={styles.saveText}>Зберегти тип</Text></Pressable></View>
         </View></View>
       </Modal>
 
@@ -1359,7 +1391,7 @@ export default function App() {
             </View> : null}
             <Text style={styles.fieldLabel}>Тип заняття</Text>
             <View style={styles.directoryChoices}>
-              {lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => setField('type',item.name)}><Text style={{color:palette.text,fontSize:12}}>{item.name}</Text></Pressable>)}
+              {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => setField('type',item.name)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
             </View>
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
