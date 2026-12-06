@@ -56,21 +56,83 @@ jobs:
           printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > android/app/instructor-pro-release.jks
           test -s android/app/instructor-pro-release.jks
 
-      - name: Verify generated Gradle release signing configuration
+      - name: Configure permanent Gradle release signing
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'MYAPP_UPLOAD_STORE_FILE' android/app/build.gradle
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
+
+          def block_bounds(text, opening):
+              brace = text.find("{", opening)
+              if brace < 0:
+                  raise SystemExit("Could not find opening brace")
+              depth = 0
+              for index in range(brace, len(text)):
+                  if text[index] == "{":
+                      depth += 1
+                  elif text[index] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return brace, index
+              raise SystemExit("Unbalanced Gradle braces")
+
+          signing_match = re.search(r"\\bsigningConfigs\\s*\\{", source)
+          release_signing = '''
+              release {
+                  storeFile file("instructor-pro-release.jks")
+                  storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                  keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                  keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+              }
+          '''
+          if signing_match:
+              brace, close = block_bounds(source, signing_match.start())
+              source = source[:close] + release_signing + "\\n" + source[close:]
+          else:
+              build_types = re.search(r"\\bbuildTypes\\s*\\{", source)
+              if not build_types:
+                  raise SystemExit("Could not find buildTypes block")
+              source = source[:build_types.start()] + "signingConfigs {\\n" + release_signing + "\\n}\\n\\n" + source[build_types.start():]
+
+          build_types = re.search(r"\\bbuildTypes\\s*\\{", source)
+          _, build_types_close = block_bounds(source, build_types.start())
+          release_match = re.search(r"\\brelease\\s*\\{", source[build_types.start():build_types_close])
+          if not release_match:
+              raise SystemExit("Could not find release buildType")
+          release_start = build_types.start() + release_match.start()
+          _, release_close = block_bounds(source, release_start)
+          release_block = source[release_start:release_close]
+          release_block, count = re.subn(
+              r"signingConfig\\s+signingConfigs\\.\\w+",
+              "signingConfig signingConfigs.release",
+              release_block,
+              count=1
+          )
+          if count == 0:
+              release_block = re.sub(
+                  r"(release\\s*\\{)",
+                  r"\\1\\n            signingConfig signingConfigs.release",
+                  release_block,
+                  count=1
+              )
+          source = source[:release_start] + release_block + source[release_close:]
+          path.write_text(source)
+          PY
+          grep -q 'storeFile file("instructor-pro-release.jks")' android/app/build.gradle
           grep -q 'signingConfig signingConfigs.release' android/app/build.gradle
 
       - name: Build APK with Gradle (retry transient repository errors)
         working-directory: android
         shell: bash
         env:
-          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE: instructor-pro-release.jks
-          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           for attempt in 1 2 3 4; do
             echo "Gradle build attempt ${attempt}/4"
