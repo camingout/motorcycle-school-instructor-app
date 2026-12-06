@@ -9,7 +9,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
-import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
+import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
 const TextInput = (props: React.ComponentProps<typeof NativeTextInput>) => <NativeTextInput {...props} placeholder={props.placeholder ? t(props.placeholder) : props.placeholder} />;
@@ -630,8 +630,8 @@ export default function App() {
         for (const item of syncQueue) {
           if (!active) break;
           if (item.operation === 'delete') {
-            const eventId = item.eventId || googleEventIds[item.lessonId];
-            if (eventId) await deleteGoogleCalendarEvent(token, selectedCalendarId, eventId);
+            const eventId = item.eventId || googleEventIds[item.lessonId] || stableGoogleEventId(item.lessonId);
+            await deleteGoogleCalendarEvent(token, selectedCalendarId, eventId);
             setGoogleEventIds(current => {
               const next = { ...current };
               delete next[item.lessonId];
@@ -703,7 +703,7 @@ export default function App() {
       setCalendarReloadKey(value => value + 1);
       setGoogleMessage('Google Calendar успішно підключено');
     } catch (error) {
-      setGoogleMessage(error instanceof Error && error.message === 'GOOGLE_AUTH_CANCELLED'
+      setGoogleMessage(error instanceof Error && error.message.toLowerCase().includes('cancelled')
         ? 'Підключення Google Calendar скасовано.'
         : 'Не вдалося підключити Google Calendar. Перевірте інтернет і повторіть.');
       setGoogleState('disconnected');
