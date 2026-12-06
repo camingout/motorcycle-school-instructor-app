@@ -1084,7 +1084,7 @@ export default function App() {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
       student: studentName, studentPhone, school: effectiveSchool,
-      color: schools.find(item => item.name === effectiveSchool)?.color || COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length],
+      color: getSchoolColor(effectiveSchool, COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length]),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
       status: editing?.status || 'scheduled', ...(!courseLength ? { paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '' } : { paymentReceived: false, receivedAmount: '' }), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
@@ -1201,21 +1201,37 @@ export default function App() {
     setEditing(null);
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
+    const recognizedStudent = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(parsed.fields.student || ''));
+    const recognizedCourses = recognizedStudent ? getCourseCycles(lessons, lessonTypes, recognizedStudent.name).filter(course => course.active && coursePayments[course.id]?.closed !== true) : [];
     setForm({
       time: '09:00', duration: '60', student: '', studentPhone: '', school: '',
       type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '',
       ...parsed.fields,
+      ...(recognizedCourses.length === 1 ? { type: recognizedCourses[0].type, school: recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' } : recognizedCourses.length > 1 ? { type: '' } : {}),
+      ...(recognizedStudent ? { studentPhone: recognizedStudent.phone } : {}),
     });
     setVoiceError(Object.keys(parsed.fields).length
       ? 'Розпізнані дані перенесено у форму. Перевір їх перед збереженням.'
       : 'Текст розпізнано, але не вдалося визначити поля автоматично. Заповни їх вручну.');
     setModalVisible(true);
     setVoiceFinal(false);
-  }, [voiceFinal, voiceTranscript, students, schools, lessonTypes]);
+  }, [voiceFinal, voiceTranscript, students, schools, lessonTypes, lessons, coursePayments]);
   const setField = (key: keyof typeof form, value: string) => {
     if (key === 'time' || key === 'duration') { setTimeSuggestions([]); setTimeConflictDetected(false); }
     setForm(prev => ({ ...prev, [key]: value }));
   };
+  const selectExistingStudent = (student: Student) => {
+    const activeCourses = getCourseCycles(lessons, lessonTypes, student.name).filter(course => course.active && coursePayments[course.id]?.closed !== true);
+    setPhoneCountry(findPhoneCountry(student.phone));
+    setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone,
+      ...(activeCourses.length === 1 ? { type: activeCourses[0].type, school: activeCourses[0].lessons[0]?.school || prev.school } : activeCourses.length > 1 ? { type: '' } : {}),
+    }));
+  };
+  const handleLessonTypeSelect = (type: LessonType) => {
+    setForm(prev => ({ ...prev, type: type.name, ...(type.courseLength ? { price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}) }));
+  };
+  const selectedLessonType = lessonTypes.find(item => item.name === form.type);
+  const getSchoolColor = (schoolName: string, fallback: string) => schools.find(item => item.name === schoolName)?.color || fallback;
   const cycleTheme = () => setThemeMode(mode => mode === 'system' ? 'dark' : mode === 'dark' ? 'light' : 'system');
   const themeLabel = themeMode === 'system' ? 'Авто' : themeMode === 'dark' ? 'Темна' : 'Світла';
   const addSchool = () => {
@@ -1321,7 +1337,7 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:schools.find(item => item.name === lesson.school)?.color || lesson.color}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
@@ -1513,7 +1529,7 @@ export default function App() {
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
             {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
-              {studentSuggestions.map(student => <Pressable key={student.id} style={styles.studentSuggestion} onPress={() => { setPhoneCountry(findPhoneCountry(student.phone)); setForm(prev => ({...prev,student:student.name,studentPhone:student.phone})); }}>
+              {studentSuggestions.map(student => <Pressable key={student.id} style={styles.studentSuggestion} onPress={() => selectExistingStudent(student)}>
                 <Text style={[styles.studentSuggestionName,{color:palette.text}]}>{student.name}</Text>
                 {student.phone ? <Text style={[styles.studentSuggestionPhone,{color:palette.muted}]}>{student.phone}</Text> : null}
               </Pressable>)}
@@ -1538,16 +1554,18 @@ export default function App() {
             </View> : null}
             <Text style={styles.fieldLabel}>Тип заняття</Text>
             <View style={styles.directoryChoices}>
-              {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => setField('type',item.name)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
+              {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => handleLessonTypeSelect(item)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
             </View>
-            <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
-            {!lessonTypes.find(item => item.name === form.type)?.courseLength ? <View style={{marginTop:12,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10,gap:8}}>
+            {selectedLessonType && !selectedLessonType.courseLength ? <>
+              <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
+              <View style={{marginTop:12,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10,gap:8}}>
               <Pressable onPress={()=>setForm(prev=>({...prev,paymentReceived:!prev.paymentReceived,receivedAmount:prev.receivedAmount||prev.price}))} style={{flexDirection:'row',alignItems:'center',gap:9}}>
                 <View style={{width:20,height:20,borderRadius:5,borderWidth:1.5,borderColor:form.paymentReceived?'#176B55':palette.muted,backgroundColor:form.paymentReceived?'#176B55':'transparent',alignItems:'center',justifyContent:'center'}}>{form.paymentReceived?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</View>
                 <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Оплату отримано</Text>
               </Pressable>
               {form.paymentReceived ? <><Text style={styles.fieldLabel}>Фактично отримано, ₴</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.receivedAmount} onChangeText={v=>setForm(prev=>({...prev,receivedAmount:v}))} keyboardType="numeric" placeholder={form.price||'Сума оплати'} /></> : <Text style={{fontSize:10,color:palette.muted}}>Неоплачене заняття не потрапить у грошову аналітику.</Text>}
-            </View> : null}
+              </View>
+            </> : null}
             {pendingCoursePaymentWarning ? <View style={{marginTop:12,padding:11,borderRadius:9,backgroundColor:isDark?'#49351D':'#FFF4DF',borderWidth:1,borderColor:'#D97706'}}><Text style={{fontSize:12,fontWeight:'800',color:isDark?'#FBBF24':'#92400E'}}>Потрібна оплата</Text><Text style={{fontSize:11,color:palette.text,marginTop:3}}>{pendingCoursePaymentWarning} Створення заняття не блокується.</Text></View> : null}
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
