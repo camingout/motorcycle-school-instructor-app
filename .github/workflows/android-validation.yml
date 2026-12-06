@@ -36,6 +36,8 @@ jobs:
 
       - name: Check Expo project configuration
         run: npx expo-doctor
+      - name: Type-check TypeScript
+        run: npx tsc --noEmit
 
       - name: Export Android bundle
         run: npx expo export --platform android
