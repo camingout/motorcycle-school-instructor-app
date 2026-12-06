@@ -390,6 +390,7 @@ export default function App() {
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '' });
+  const [studentSuggestionDismissed, setStudentSuggestionDismissed] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voiceRecognizing, setVoiceRecognizing] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
@@ -828,9 +829,9 @@ export default function App() {
 
     const studentSuggestions = useMemo(() => {
     const query = normalizeStudentName(form.student);
-    if (!query) return [];
+    if (!query || studentSuggestionDismissed) return [];
     return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
-  }, [form.student, students]);
+  }, [form.student, students, studentSuggestionDismissed]);
   const dayLessons = useMemo(() => lessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [lessons, selectedDate]);
   const numberedLessons = useMemo(() => {
     const labels: Record<string,string> = {};
@@ -1218,9 +1219,11 @@ export default function App() {
   }, [voiceFinal, voiceTranscript, students, schools, lessonTypes, lessons, coursePayments]);
   const setField = (key: keyof typeof form, value: string) => {
     if (key === 'time' || key === 'duration') { setTimeSuggestions([]); setTimeConflictDetected(false); }
+    if (key === 'student') setStudentSuggestionDismissed(false);
     setForm(prev => ({ ...prev, [key]: value }));
   };
   const selectExistingStudent = (student: Student) => {
+    setStudentSuggestionDismissed(true);
     const activeCourses = getCourseCycles(lessons, lessonTypes, student.name).filter(course => course.active && coursePayments[course.id]?.closed !== true);
     setPhoneCountry(findPhoneCountry(student.phone));
     setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone,
