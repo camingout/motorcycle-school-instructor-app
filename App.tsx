@@ -1098,6 +1098,7 @@ export default function App() {
             </Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel="Налаштування довідників" style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
+            {/* Keep voice lesson entry available directly from the home screen. */}
             <Pressable accessibilityRole="button" accessibilityLabel="Створити заняття голосом" style={styles.homeVoiceButton} onPress={() => { openNew(); void startVoiceRecognition(); }}><Text style={styles.homeVoiceButtonText}>🎙 Голосом</Text></Pressable>
             <Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
           </View>
