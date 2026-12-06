@@ -794,7 +794,7 @@ export default function App() {
   const selectedStudentPhone = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName))?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const startingNewCourse = useMemo(() => {
     const type = lessonTypes.find(item => item.name === form.type);
-    if (!type?.courseLength || !form.student.trim()) return false;
+    if (!type?.courseLength || !form.student.trim() || editing?.courseCycleId) return false;
     const cycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, form.student);
     return !cycles.some(cycle => cycle.active && coursePayments[cycle.id]?.closed !== true);
   }, [form.type, form.student, lessons, lessonTypes, coursePayments, editing, startingNewCourse]);
@@ -999,7 +999,7 @@ export default function App() {
     }
     const lockedCycle = courseLength ? (editingKeepsCycle ? editingCycle : activeCycle?.typeId === selectedType?.id ? activeCycle : undefined) : undefined;
     const paidLessonsForNewCourse = courseLength && !lockedCycle ? Number(form.paidLessons || 0) : undefined;
-    if (paidLessonsForNewCourse !== undefined && (!Number.isInteger(paidLessonsForNewCourse) || paidLessonsForNewCourse < 0 || paidLessonsForNewCourse > courseLength)) {
+    if (paidLessonsForNewCourse !== undefined && (!Number.isInteger(paidLessonsForNewCourse) || paidLessonsForNewCourse < 0 || paidLessonsForNewCourse > (courseLength || 0))) {
       localizedAlert('Некоректна кількість', `Вкажіть кількість оплачених занять від 0 до ${courseLength}.`);
       return;
     }
