@@ -33,19 +33,68 @@ const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
-const formatUkrainianPhone = (value: string) => {
-  let digits = value.replace(/\D/g, '');
-  if (digits.startsWith('380')) digits = digits.slice(3);
-  else if (digits.startsWith('38')) digits = digits.slice(2);
-  if (digits.startsWith('0')) digits = digits.slice(1);
-  digits = digits.slice(0, 9);
-  if (!digits) return value.trim() ? '+38 (0' : '';
-  let formatted = `+38 (0${digits.slice(0, 2)}`;
-  if (digits.length >= 2) formatted += ')';
-  if (digits.length > 2) formatted += ` ${digits.slice(2, 5)}`;
-  if (digits.length > 5) formatted += `-${digits.slice(5, 7)}`;
-  if (digits.length > 7) formatted += `-${digits.slice(7, 9)}`;
-  return formatted;
+type PhoneCountry = { code: string; name: string; flag: string; length: number; groups: number[] };
+const PHONE_COUNTRIES: PhoneCountry[] = [
+  {code:'380',name:'Україна',flag:'🇺🇦',length:9,groups:[2,3,2,2]},
+  {code:'1',name:'США / Канада',flag:'🇺🇸',length:10,groups:[3,3,4]},
+  {code:'44',name:'Велика Британія',flag:'🇬🇧',length:10,groups:[4,3,3]},
+  {code:'49',name:'Німеччина',flag:'🇩🇪',length:11,groups:[3,4,4]},
+  {code:'33',name:'Франція',flag:'🇫🇷',length:9,groups:[1,2,2,2,2]},
+  {code:'48',name:'Польща',flag:'🇵🇱',length:9,groups:[3,3,3]},
+  {code:'420',name:'Чехія',flag:'🇨🇿',length:9,groups:[3,3,3]},
+  {code:'421',name:'Словаччина',flag:'🇸🇰',length:9,groups:[3,3,3]},
+  {code:'40',name:'Румунія',flag:'🇷🇴',length:10,groups:[3,3,4]},
+  {code:' мол',name:'Молдова',flag:'🇲🇩',length:8,groups:[2,3,3]},
+  {code:'39',name:'Італія',flag:'🇮🇹',length:10,groups:[3,3,4]},
+  {code:'34',name:'Іспанія',flag:'🇪🇸',length:9,groups:[3,2,2,2]},
+  {code:'351',name:'Португалія',flag:'🇵🇹',length:9,groups:[3,3,3]},
+  {code:'31',name:'Нідерланди',flag:'🇳🇱',length:9,groups:[2,3,4]},
+  {code:'32',name:'Бельгія',flag:'🇧🇪',length:9,groups:[3,2,2,2]},
+  {code:'43',name:'Австрія',flag:'🇦🇹',length:10,groups:[3,3,4]},
+  {code:'41',name:'Швейцарія',flag:'🇨🇭',length:9,groups:[2,3,4]},
+  {code:'46',name:'Швеція',flag:'🇸🇪',length:9,groups:[2,3,2,2]},
+  {code:'47',name:'Норвегія',flag:'🇳🇴',length:8,groups:[3,2,3]},
+  {code:'45',name:'Данія',flag:'🇩🇰',length:8,groups:[2,2,2,2]},
+  {code:'358',name:'Фінляндія',flag:'🇫🇮',length:10,groups:[2,4,4]},
+  {code:'370',name:'Литва',flag:'🇱🇹',length:8,groups:[3,5]},
+  {code:'371',name:'Латвія',flag:'🇱🇻',length:8,groups:[2,3,3]},
+  {code:'372',name:'Естонія',flag:'🇪🇪',length:8,groups:[4,4]},
+  {code:'7',name:'Казахстан / інші мережі +7',flag:'🇰🇿',length:10,groups:[3,3,2,2]},
+  {code:'90',name:'Туреччина',flag:'🇹🇷',length:10,groups:[3,3,2,2]},
+  {code:'971',name:'ОАЕ',flag:'🇦🇪',length:9,groups:[2,3,4]},
+  {code:'972',name:'Ізраїль',flag:'🇮🇱',length:9,groups:[2,3,4]},
+  {code:'995',name:'Грузія',flag:'🇬🇪',length:9,groups:[3,2,2,2]},
+  {code:'374',name:'Вірменія',flag:'🇦🇲',length:8,groups:[2,2,4]},
+  {code:'994',name:'Азербайджан',flag:'🇦🇿',length:9,groups:[2,3,2,2]},
+  {code:'81',name:'Японія',flag:'🇯🇵',length:10,groups:[2,4,4]},
+  {code:'82',name:'Південна Корея',flag:'🇰🇷',length:10,groups:[2,4,4]},
+  {code:'86',name:'Китай',flag:'🇨🇳',length:11,groups:[3,4,4]},
+  {code:'91',name:'Індія',flag:'🇮🇳',length:10,groups:[5,5]},
+  {code:'61',name:'Австралія',flag:'🇦🇺',length:9,groups:[3,3,3]},
+  {code:'64',name:'Нова Зеландія',flag:'🇳🇿',length:9,groups:[3,3,3]},
+  {code:'55',name:'Бразилія',flag:'🇧🇷',length:11,groups:[2,5,4]},
+  {code:'52',name:'Мексика',flag:'🇲🇽',length:10,groups:[2,4,4]},
+  {code:'27',name:'Південна Африка',flag:'🇿🇦',length:9,groups:[2,3,4]},
+  {code:'20',name:'Єгипет',flag:'🇪🇬',length:10,groups:[2,4,4]},
+];
+const formatPhone = (value: string, country: PhoneCountry) => {
+  let digits = value.replace(/\\D/g, '');
+  const dial = country.code;
+  if (digits.startsWith(dial)) digits = digits.slice(dial.length);
+  if (country.code === '380' && digits.startsWith('0')) digits = digits.slice(1);
+  digits = digits.slice(0, country.length);
+  const parts: string[] = [];
+  let offset = 0;
+  for (const size of country.groups) {
+    if (offset >= digits.length) break;
+    parts.push(digits.slice(offset, offset + size));
+    offset += size;
+  }
+  return digits ? `+${dial} ${parts.join(' ')}` : '';
+};
+const findPhoneCountry = (value: string) => {
+  const digits = value.replace(/\\D/g, '');
+  return [...PHONE_COUNTRIES].sort((a,b) => b.code.length-a.code.length).find(country => digits.startsWith(country.code)) || PHONE_COUNTRIES[0];
 };
 
 // Voice entry fills the lesson form; saving remains an explicit instructor action.
@@ -331,6 +380,9 @@ export default function App() {
   const [calendarModalVisible, setCalendarModalVisible] = useState(false);
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarReloadKey, setCalendarReloadKey] = useState(0);
+  const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>(PHONE_COUNTRIES[0]);
+  const [phoneCountryPickerVisible, setPhoneCountryPickerVisible] = useState(false);
+  const [phoneCountrySearch, setPhoneCountrySearch] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [studentCardVisible, setStudentCardVisible] = useState(false);
   const [selectedStudentName, setSelectedStudentName] = useState('');
@@ -1431,6 +1483,18 @@ export default function App() {
         </View>
       </Modal>
 
+      <Modal visible={phoneCountryPickerVisible} transparent animationType="fade" onRequestClose={() => setPhoneCountryPickerVisible(false)}>
+        <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel,maxHeight:'80%'}]}>
+          <View style={styles.modalHeader}><Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть країну</Text><Pressable onPress={() => setPhoneCountryPickerVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
+          <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text,marginBottom:10}]} value={phoneCountrySearch} onChangeText={setPhoneCountrySearch} placeholder="Пошук країни або коду" autoCapitalize="none" />
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {PHONE_COUNTRIES.filter(country => !phoneCountrySearch || country.name.toLocaleLowerCase('uk-UA').includes(phoneCountrySearch.toLocaleLowerCase('uk-UA')) || country.code.includes(phoneCountrySearch.replace(/\\D/g,''))).map(country => <Pressable key={country.code} onPress={() => { const currentDigits=form.studentPhone.replace(/\\D/g,''); const oldNational=currentDigits.startsWith(phoneCountry.code)?currentDigits.slice(phoneCountry.code.length):currentDigits; setPhoneCountry(country); setField('studentPhone',formatPhone(oldNational,country)); setPhoneCountryPickerVisible(false); }} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',justifyContent:'space-between'}}>
+              <Text style={{color:palette.text}}>{country.flag}  {country.name}</Text><Text style={{color:palette.muted}}>+{country.code}</Text>
+            </Pressable>)}
+          </ScrollView>
+        </View></View>
+      </Modal>
+
       <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
           <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>{editing ? 'РЕДАГУВАННЯ' : 'НОВЕ ЗАНЯТТЯ'}</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{editing ? 'Деталі заняття' : 'Додати до розкладу'}</Text></View><Pressable onPress={() => setModalVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
@@ -1451,7 +1515,13 @@ export default function App() {
                 {student.phone ? <Text style={[styles.studentSuggestionPhone,{color:palette.muted}]}>{student.phone}</Text> : null}
               </Pressable>)}
             </View> : null}
-            <Text style={styles.fieldLabel}>Телефон учня</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={formatUkrainianPhone(form.studentPhone)} onChangeText={v=>setField('studentPhone',formatUkrainianPhone(v))} placeholder="+38 (0__) ___-__-__" keyboardType="phone-pad" />
+            <Text style={styles.fieldLabel}>Телефон учня</Text>
+            <View style={{flexDirection:'row',gap:8,alignItems:'center'}}>
+              <Pressable onPress={() => { setPhoneCountrySearch(''); setPhoneCountryPickerVisible(true); }} style={{minHeight:48,paddingHorizontal:10,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.input,justifyContent:'center',flexDirection:'row',alignItems:'center',gap:6}}>
+                <Text style={{color:palette.text,fontSize:14}}>{phoneCountry.flag} +{phoneCountry.code} ▾</Text>
+              </Pressable>
+              <TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={formatPhone(form.studentPhone,phoneCountry).replace(`+${phoneCountry.code} `,'')} onChangeText={v=>setField('studentPhone',formatPhone(v,phoneCountry))} placeholder={phoneCountry.groups.map(n=>'•'.repeat(n)).join(' ')} keyboardType="phone-pad" />
+            </View>
             <Text style={styles.fieldLabel}>Мотошкола</Text>
             <View style={styles.directoryChoices}>
               <Pressable style={[styles.directoryChoice,{borderColor:!form.school?'#176B55':palette.border,borderWidth:!form.school?2:1,backgroundColor:!form.school?(isDark?'#176B5540':'#DDF3E9'):'transparent',opacity:!form.school?1:0.48}]} onPress={() => setField('school','')}><Text style={{color:!form.school?'#176B55':palette.muted,fontSize:12,fontWeight:!form.school?'900':'500'}}>✓ Без школи</Text></Pressable>
