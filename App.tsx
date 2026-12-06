@@ -1128,7 +1128,7 @@ export default function App() {
     setTimeConflictDetected(false);
     setForm({
       time: '09:00', duration: '60', student: '', studentPhone: '', school: '',
-      type: '', price: '', rent: '', comment: '',
+      type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '',
       ...parsed.fields,
     });
     setVoiceError(Object.keys(parsed.fields).length
