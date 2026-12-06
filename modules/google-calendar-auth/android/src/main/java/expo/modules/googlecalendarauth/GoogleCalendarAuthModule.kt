@@ -1,11 +1,9 @@
 package expo.modules.googlecalendarauth
 
-import android.accounts.Account
 import android.app.Activity
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.auth.api.identity.RevokeAccessRequest
 import com.google.android.gms.common.api.Scope
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -91,31 +89,6 @@ class GoogleCalendarAuthModule : Module() {
         .addOnFailureListener { error ->
           authorizationInProgress = false
           promise.reject("GOOGLE_AUTH_FAILED", error.message, error)
-        }
-    }
-
-    AsyncFunction("revokeAccess") { email: String, promise: Promise ->
-      val activity = appContext.currentActivity
-      if (activity == null) {
-        promise.reject("GOOGLE_AUTH_NO_ACTIVITY", "No active Android activity is available", null)
-        return@AsyncFunction
-      }
-
-      if (email.isBlank()) {
-        promise.reject("GOOGLE_AUTH_EMAIL_REQUIRED", "Google account email is required to revoke access", null)
-        return@AsyncFunction
-      }
-
-      val request = RevokeAccessRequest.builder()
-        .setAccount(Account(email, "com.google"))
-        .setScopes(requestedScopes())
-        .build()
-
-      Identity.getAuthorizationClient(activity)
-        .revokeAccess(request)
-        .addOnSuccessListener { promise.resolve(null) }
-        .addOnFailureListener { error ->
-          promise.reject("GOOGLE_AUTH_REVOKE_FAILED", error.message, error)
         }
     }
 
