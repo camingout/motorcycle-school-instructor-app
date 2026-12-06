@@ -64,6 +64,7 @@ class GoogleCalendarAuthModule : Module() {
           if (result.hasResolution()) {
             val pendingIntent = result.pendingIntent
             if (pendingIntent == null) {
+              authorizationInProgress = false
               promise.reject("GOOGLE_AUTH_NO_RESOLUTION", "Google authorization requires a resolution but did not provide one", null)
               return@addOnSuccessListener
             }
