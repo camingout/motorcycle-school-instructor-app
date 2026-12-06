@@ -7,6 +7,7 @@ import {
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
 type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 type Lesson = {
@@ -31,6 +32,73 @@ const DEFAULT_LESSON_TYPES: LessonType[] = [
 ];
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
+
+type VoiceLessonFields = Partial<{ time: string; duration: string; student: string; school: string; type: string; price: string; rent: string }>;
+function parseVoiceLessonTranscript(transcript: string, students: Student[], schools: School[], lessonTypes: LessonType[]) {
+  const text = transcript.trim();
+  const lower = text.toLocaleLowerCase('uk-UA');
+  const fields: VoiceLessonFields = {};
+  let date: string | undefined;
+  const today = new Date();
+  const nextDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (/(?:^|\s)післязавтра(?=\s|$|[,.;])/.test(lower)) nextDate.setDate(nextDate.getDate() + 2);
+  else if (/(?:^|\s)завтра(?=\s|$|[,.;])/.test(lower)) nextDate.setDate(nextDate.getDate() + 1);
+  else if (/(?:^|\s)сьогодні(?=\s|$|[,.;])/.test(lower)) nextDate.setDate(nextDate.getDate());
+  else {
+    const numericDate = lower.match(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b/);
+    const months: Record<string,number> = {січня:0,лютого:1,березня:2,квітня:3,травня:4,червня:5,липня:6,серпня:7,вересня:8,жовтня:9,листопада:10,грудня:11};
+    const namedDate = lower.match(/\b(\d{1,2})\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)(?=\s|$|[,.;])/);
+    if (numericDate) {
+      let year = numericDate[3] ? Number(numericDate[3]) : today.getFullYear();
+      if (year < 100) year += 2000;
+      nextDate.setFullYear(year, Number(numericDate[2]) - 1, Number(numericDate[1]));
+    } else if (namedDate) {
+      nextDate.setFullYear(today.getFullYear(), months[namedDate[2]], Number(namedDate[1]));
+      if (nextDate.getTime() < today.setHours(0,0,0,0)) nextDate.setFullYear(nextDate.getFullYear() + 1);
+    }
+  }
+  if (/(?:^|\s)(сьогодні|завтра|післязавтра)(?=\s|$|[,.;])/.test(lower) || /\b\d{1,2}[./]\d{1,2}/.test(lower) || /\b\d{1,2}\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)(?=\s|$|[,.;])/.test(lower)) {
+    date = `${nextDate.getFullYear()}-${String(nextDate.getMonth()+1).padStart(2,'0')}-${String(nextDate.getDate()).padStart(2,'0')}`;
+  }
+  const timePattern = /(?:^|\s)(?:о|об)\s*([01]?\d|2[0-3])(?:(?:[:.])([0-5]\d)|\s+([0-5]\d))?\s*(ранку|дня|вечора)?(?!\s*(?:занять|хв|год|днів)(?:\s|$))/;
+  const timeMatch = lower.match(timePattern);
+  if (timeMatch) {
+    let hour = Number(timeMatch[1]);
+    const minute = Number(timeMatch[2] || timeMatch[3] || 0);
+    if (timeMatch[4] === 'вечора' && hour < 12) hour += 12;
+    if (timeMatch[4] === 'ранку' && hour === 12) hour = 0;
+    if (hour >= 7 && hour <= 21 && minute % 15 === 0) fields.time = `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+  }
+  let duration: number | undefined;
+  if (/півтори\s+год/.test(lower)) duration = 90;
+  else if (/пів\s+год/.test(lower)) duration = 30;
+  else if (/дві\s+год/.test(lower)) duration = 120;
+  else {
+    const hoursAndMinutes = lower.match(/(\d+(?:[,.]\d+)?)\s*(?:год|годин|години|годину)(?:\s+(\d+)\s*(?:хв|хвилин))?/);
+    if (hoursAndMinutes) duration = Math.round(Number(hoursAndMinutes[1].replace(',','.')) * 60) + Number(hoursAndMinutes[2] || 0);
+    else {
+      const minutes = lower.match(/(\d+)\s*(?:хв|хвилин|хвилини|хвилину)(?=\s|$|[,.;])/);
+      if (minutes) duration = Number(minutes[1]);
+    }
+  }
+  if (duration && duration >= 15 && duration <= 480 && duration % 15 === 0) fields.duration = String(duration);
+  const rentMatch = lower.match(/оренд[а-яіїєґ]*(?:\s+мотоцикла)?\s*(?:[-:]|становить|за)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
+  if (rentMatch) fields.rent = rentMatch[1].replace(/\s/g,'');
+  const priceMatch = lower.match(/(?:вартість|ціна|оплата|за заняття)\s*(?:[-:]|становить)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
+  if (priceMatch) fields.price = priceMatch[1].replace(/\s/g,'');
+  const matchedStudent = students.find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  if (matchedStudent) fields.student = matchedStudent.name;
+  else {
+    const nameMatch = text.match(/(?:учень|учениця|учня|ученицю)\s+([А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*(?:\s+[А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*){0,2})(?=\s+(?:сьогодні|завтра|післязавтра|о|об|на|тривалістю|вартість|ціна|оренда|мотошкола|школа|тип|курс)(?=\s|$)|[,.;]|$)/i);
+    if (nameMatch) fields.student = nameMatch[1].trim();
+  }
+  const matchedSchool = schools.filter(item => item.active).find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  if (matchedSchool) fields.school = matchedSchool.name;
+  const matchedType = lessonTypes.filter(item => item.active).sort((a,b) => b.name.length-a.name.length).find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  if (matchedType) fields.type = matchedType.name;
+  return { fields, date };
+}
+
 
 function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[]): Lesson[] {
   const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.name, item.courseLength as number]));
@@ -214,6 +282,21 @@ export default function App() {
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [voiceRecognizing, setVoiceRecognizing] = useState(false);
+  const [voiceFinal, setVoiceFinal] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  useSpeechRecognitionEvent('start', () => { setVoiceRecognizing(true); setVoiceError(''); });
+  useSpeechRecognitionEvent('end', () => setVoiceRecognizing(false));
+  useSpeechRecognitionEvent('result', event => {
+    const recognized = event.results?.[0]?.transcript || '';
+    if (recognized) setVoiceTranscript(recognized);
+    if (event.isFinal) setVoiceFinal(true);
+  });
+  useSpeechRecognitionEvent('error', event => {
+    setVoiceRecognizing(false);
+    if (event.error !== 'aborted') setVoiceError(event.error === 'not-allowed' ? 'Немає дозволу на мікрофон. Дозволь доступ у налаштуваннях Android.' : 'Не вдалося розпізнати мовлення. Спробуй ще раз.');
+  });
   const [pendingNotificationAction, setPendingNotificationAction] = useState<{lessonId:string; action:string} | null>(null);
   const notificationSyncRef = useRef<Promise<void>>(Promise.resolve());
   const notificationPermissionAsked = useRef(false);
@@ -719,6 +802,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
+    setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
     setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
     setModalVisible(true);
   };
@@ -913,6 +997,39 @@ export default function App() {
       Animated.spring(swipeX, { toValue: 0, useNativeDriver: true }).start();
     },
   }), []);
+  const startVoiceRecognition = async () => {
+    try {
+      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+        setVoiceError('На пристрої не знайдено сервіс розпізнавання мовлення. Перевір Google Speech Services.');
+        return;
+      }
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceError('Потрібен дозвіл на використання мікрофона.');
+        return;
+      }
+      setVoiceTranscript('');
+      setVoiceFinal(false);
+      setVoiceError('');
+      const contextualStrings = [...students.map(item => item.name), ...schools.map(item => item.name), ...lessonTypes.map(item => item.name)].slice(0,100);
+      ExpoSpeechRecognitionModule.start({ lang: 'uk-UA', interimResults: true, maxAlternatives: 1, continuous: false, addsPunctuation: false, contextualStrings });
+    } catch {
+      setVoiceRecognizing(false);
+      setVoiceError('Не вдалося запустити мікрофон. Перевір дозвіл і спробуй ще раз.');
+    }
+  };
+  useEffect(() => {
+    if (!voiceFinal || !voiceTranscript.trim()) return;
+    const parsed = parseVoiceLessonTranscript(voiceTranscript, students, schools, lessonTypes);
+    if (parsed.date) setSelectedDate(new Date(parsed.date + 'T12:00:00'));
+    if (Object.keys(parsed.fields).length) {
+      setForm(prev => ({ ...prev, ...parsed.fields }));
+      setVoiceError('Розпізнані дані перенесено у форму. Перевір їх перед збереженням.');
+    } else {
+      setVoiceError('Текст розпізнано, але не вдалося визначити поля автоматично. Заповни їх вручну.');
+    }
+    setVoiceFinal(false);
+  }, [voiceFinal, voiceTranscript, students, schools, lessonTypes]);
   const setField = (key: keyof typeof form, value: string) => {
     if (key === 'time' || key === 'duration') { setTimeSuggestions([]); setTimeConflictDetected(false); }
     setForm(prev => ({ ...prev, [key]: value }));
@@ -1153,6 +1270,14 @@ export default function App() {
               <Text style={[styles.copyDateText,{color:palette.text}]}>{prettyDate(selectedDate)}</Text>
               <Pressable style={[styles.copyDateButton,{backgroundColor:palette.button}]} onPress={() => changeDay(1)}><Text style={[styles.copyDateButtonText,{color:palette.text}]}>›</Text></Pressable>
             </View>
+            {!editing ? <View style={[styles.voicePanel,{backgroundColor:palette.button,borderColor:palette.border}]}>
+              <Pressable style={[styles.voiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55'}]} onPress={() => voiceRecognizing ? ExpoSpeechRecognitionModule.stop() : startVoiceRecognition()}>
+                <Text style={styles.voiceButtonText}>{voiceRecognizing ? '■ Завершити диктування' : '🎙 Заповнити голосом'}</Text>
+              </Pressable>
+              <Text style={[styles.voiceHint,{color:palette.muted}]}>Наприклад: «Завтра о 10:00 учень Іван Петренко, 90 хвилин, індивідуальне заняття, вартість 1200 гривень».</Text>
+              {voiceTranscript ? <Text style={[styles.voiceTranscript,{color:palette.text}]}>Розпізнано: {voiceTranscript}</Text> : null}
+              {voiceError ? <Text style={[styles.voiceMessage,{color:voiceError.startsWith('Розпізнані')?'#176B55':'#B42318'}]}>{voiceError}</Text> : null}
+            </View> : null}
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
             {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
@@ -1207,7 +1332,7 @@ const styles = StyleSheet.create({
   calendarShell:{flex:1,minHeight:0,flexShrink:1,backgroundColor:'#fff',borderRadius:14,borderWidth:1,borderColor:'#E7EBF1',overflow:'hidden'},timelineScroll:{flex:1},hourRow:{position:'absolute',left:0,right:0,flexDirection:'row',alignItems:'flex-start'},hourLabel:{width:68,textAlign:'right',paddingRight:13,paddingTop:0,fontSize:11,color:'#8793A3',fontWeight:'600'},hourLine:{flex:1,borderTopWidth:1,borderTopColor:'#EDF0F4',height:1},
   lessonCard:{position:'absolute',right:12,borderLeftWidth:4,borderRadius:8,paddingHorizontal:10,paddingVertical:6,overflow:'hidden'},lessonTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},lessonTime:{fontSize:10,fontWeight:'800'},lessonSchool:{fontSize:10,color:'#5F6D7E',fontWeight:'600'},lessonStudent:{fontSize:13,fontWeight:'800',color:'#172438',marginTop:3},lessonType:{fontSize:10,color:'#536174',marginTop:2},lessonComment:{fontSize:10,color:'#64748B',marginTop:2},
   footer:{height:34,flexDirection:'row',alignItems:'center',gap:7},legendDot:{width:8,height:8,borderRadius:4,backgroundColor:'#176B55'},footerText:{fontSize:10,color:'#7C8999'},footerRight:{marginLeft:'auto',fontSize:10,color:'#A0AAB7'},
-  modalBackdrop:{flex:1,backgroundColor:'rgba(12,23,38,0.48)',justifyContent:'center',alignItems:'center',padding:16},modalCard:{width:'100%',maxWidth:480,maxHeight:'92%',backgroundColor:'#fff',borderRadius:18,padding:20},modalHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:14},modalEyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.4,color:'#176B55'},modalTitle:{fontSize:21,fontWeight:'800',color:'#172438',marginTop:3},closeButton:{fontSize:30,color:'#8390A0',paddingHorizontal:6},
+  modalBackdrop:{flex:1,backgroundColor:'rgba(12,23,38,0.48)',justifyContent:'center',alignItems:'center',padding:16},modalCard:{width:'100%',maxWidth:480,maxHeight:'92%',backgroundColor:'#fff',borderRadius:18,padding:20},voicePanel:{borderWidth:1,borderRadius:12,padding:12,marginBottom:8},voiceButton:{minHeight:48,borderRadius:10,alignItems:'center',justifyContent:'center',paddingHorizontal:14},voiceButtonText:{color:'#fff',fontSize:15,fontWeight:'800'},voiceHint:{fontSize:12,lineHeight:18,marginTop:8},voiceTranscript:{fontSize:13,lineHeight:19,marginTop:8},voiceMessage:{fontSize:12,fontWeight:'700',marginTop:6},modalHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:14},modalEyebrow:{fontSize:9,fontWeight:'800',letterSpacing:1.4,color:'#176B55'},modalTitle:{fontSize:21,fontWeight:'800',color:'#172438',marginTop:3},closeButton:{fontSize:30,color:'#8390A0',paddingHorizontal:6},
   fieldLabel:{fontSize:11,fontWeight:'700',color:'#526174',marginBottom:6,marginTop:10},input:{borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,paddingHorizontal:12,paddingVertical:10,fontSize:14,color:'#172438',backgroundColor:'#FBFCFD'},fieldRow:{flexDirection:'row',gap:12},
   studentSuggestions:{borderWidth:1,borderRadius:9,marginTop:5,overflow:'hidden'},studentSuggestion:{paddingHorizontal:12,paddingVertical:9,borderBottomWidth:1,borderBottomColor:'#E7EBF1'},studentSuggestionName:{fontSize:13,fontWeight:'700'},studentSuggestionPhone:{fontSize:11,marginTop:2},suggestionsPanel:{marginTop:12,padding:12,borderRadius:10,backgroundColor:'#EAF5F0',borderWidth:1,borderColor:'#B8DDCB'},suggestionsTitle:{fontSize:12,fontWeight:'800',color:'#174D3D'},suggestionsRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9},suggestionButton:{backgroundColor:'#176B55',paddingHorizontal:14,paddingVertical:9,borderRadius:8},suggestionText:{fontSize:13,fontWeight:'800',color:'#FFFFFF'},suggestionsHint:{fontSize:10,color:'#547467',marginTop:7},copyDateRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,borderWidth:1,borderColor:'#DDE4EC',borderRadius:9,padding:6},copyDateButton:{width:34,height:34,borderRadius:8,alignItems:'center',justifyContent:'center'},copyDateButtonText:{fontSize:24,fontWeight:'700'},copyDateText:{flex:1,textAlign:'center',fontSize:12,fontWeight:'700',textTransform:'capitalize'},historyActionButton:{minHeight:38,justifyContent:'center',alignItems:'center',paddingHorizontal:12,paddingVertical:9,borderRadius:9,borderWidth:1},editActions:{flexDirection:'row',alignItems:'center',gap:2},copyButton:{paddingHorizontal:10,paddingVertical:11,borderRadius:9,backgroundColor:'#EAF5F0'},copyButtonText:{color:'#176B55',fontWeight:'800',fontSize:12},modalActions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:16,gap:10},saveButton:{backgroundColor:'#176B55',paddingHorizontal:16,paddingVertical:12,borderRadius:10},saveText:{color:'#fff',fontWeight:'800',fontSize:12},deleteButton:{paddingHorizontal:12,paddingVertical:11},deleteText:{color:'#C2413B',fontWeight:'700',fontSize:12}
 });
