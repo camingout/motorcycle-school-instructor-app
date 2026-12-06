@@ -1469,7 +1469,7 @@ export default function App() {
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewSchoolName(''); setSchoolEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Додати мотошколу</Text></Pressable>
             {schools.map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
               <View style={styles.settingsItemHeader}>
-                <View style={{flex:1,minWidth:0,gap:4}}> <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+                <View style={{flex:1,minWidth:0,gap:4}}><View style={{flexDirection:'row',alignItems:'center',gap:8}}>
                   <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
                   {editingSchoolId === item.id ? <TextInput style={[styles.settingsEditInput,{flex:1,color:palette.text,borderColor:palette.border,backgroundColor:palette.panel,minHeight:42}]} value={schoolDraft} onChangeText={setSchoolDraft} /> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>}
                 </View>
