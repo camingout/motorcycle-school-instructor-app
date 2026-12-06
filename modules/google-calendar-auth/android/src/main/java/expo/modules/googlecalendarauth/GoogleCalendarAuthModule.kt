@@ -1,7 +1,7 @@
 package expo.modules.googlecalendarauth
 
+import android.accounts.Account
 import android.app.Activity
-import android.content.Intent
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -15,13 +15,17 @@ import expo.modules.kotlin.functions.Queues
 private const val AUTHORIZATION_REQUEST_CODE = 7351
 private const val CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
 private const val CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+private const val OPENID_SCOPE = "openid"
+private const val EMAIL_SCOPE = "email"
 
 class GoogleCalendarAuthModule : Module() {
   private var pendingAuthorizationPromise: Promise? = null
 
   private fun requestedScopes() = listOf(
     Scope(CALENDAR_EVENTS_SCOPE),
-    Scope(CALENDAR_LIST_SCOPE)
+    Scope(CALENDAR_LIST_SCOPE),
+    Scope(OPENID_SCOPE),
+    Scope(EMAIL_SCOPE)
   )
 
   private fun resolveAuthorizationResult(result: AuthorizationResult, promise: Promise) {
@@ -85,14 +89,20 @@ class GoogleCalendarAuthModule : Module() {
         }
     }.runOnQueue(Queues.MAIN)
 
-    AsyncFunction("revokeAccess") { promise: Promise ->
+    AsyncFunction("revokeAccess") { email: String, promise: Promise ->
       val activity = appContext.currentActivity
       if (activity == null) {
         promise.reject("GOOGLE_AUTH_NO_ACTIVITY", "No active Android activity is available", null)
         return@AsyncFunction
       }
 
+      if (email.isBlank()) {
+        promise.reject("GOOGLE_AUTH_EMAIL_REQUIRED", "Google account email is required to revoke access", null)
+        return@AsyncFunction
+      }
+
       val request = RevokeAccessRequest.builder()
+        .setAccount(Account(email, "com.google"))
         .setScopes(requestedScopes())
         .build()
 
