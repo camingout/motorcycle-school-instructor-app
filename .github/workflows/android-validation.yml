@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/web-calendar-and-day-swipe, feat/interface-languages, feat/payment-tracking]
   push:
-    branches: [main, feat/interface-languages, feat/payment-tracking, feat/single-directory-defaults-port]
+    branches: [main, feat/interface-languages, feat/payment-tracking, feat/single-directory-defaults-port, feat/phone-input-port]
   workflow_dispatch:
 
 concurrency:
