@@ -14,14 +14,16 @@ export const t = (value: string): string => {
   if (currentLanguage === 'uk' || !value) return value;
   const dictionary = dictionaries[currentLanguage] as Record<string, string>;
   if (dictionary[value] !== undefined) return dictionary[value];
-  const dynamicPrefixes = ['Заплановано: ', 'Проведено: ', 'МІСЯЦЬ · ', 'Перетин із заняттям о ', 'Змінити статус на «', 'У цього учня вже є активний курс «', 'Тривалість заняття: ', 'Розпізнано: ', 'Тема: ', 'Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.'];
-  for (const prefix of dynamicPrefixes) {
-    if (value.startsWith(prefix) && dictionary[prefix] !== undefined) return dictionary[prefix] + value.slice(prefix.length);
-  }
   if (value.startsWith('Тема: ') && value.endsWith('. Натисніть, щоб змінити')) {
     const suffix = '. Натисніть, щоб змінити';
     return (dictionary['Тема: '] || 'Theme: ') + value.slice('Тема: '.length, -suffix.length) + (dictionary['Натисніть, щоб змінити'] || 'Tap to change');
   }
+  const dynamicPrefixes = ['Заплановано: ', 'Проведено: ', 'МІСЯЦЬ · ', 'Перетин із заняттям о ', 'Змінити статус на «', 'У цього учня вже є активний курс «', 'Тривалість заняття: ', 'Розпізнано: ', 'Тема: ', 'Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.'];
+  for (const prefix of dynamicPrefixes) {
+    if (value.startsWith(prefix) && dictionary[prefix] !== undefined) return dictionary[prefix] + value.slice(prefix.length);
+  }
+  const durationMatch = value.match(/^(\\d{2}:\\d{2}) · (\\d+) хв$/);
+  if (durationMatch) return `${durationMatch[1]} · ${durationMatch[2]} ${currentLanguage === 'en' ? 'min' : 'мин'}`;
   if (value.startsWith('Google Calendar: ')) return value;
   return value;
 };

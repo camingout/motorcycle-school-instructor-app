@@ -180,5 +180,10 @@ const en = {
   "обрати календар": "choose a calendar",
   "Натисніть, щоб змінити": "Tap to change",
   "Без школи": "No school",
+  "На телефоні не активний сервіс розпізнавання. Увімкни «Розпізнавання мовлення та синтез мовлення» від Google (Android 13+) або застосунок Google (Android 12 і нижче).": "Speech recognition is not enabled on this phone. Enable Google's Speech Services (Android 13+) or the Google app (Android 12 and earlier).",
+  "✓ Без школи": "✓ No school",
+  "Активний курс учня": "Student's active course",
+  "проведено": "completed",
+  "Спочатку завершіть його або продовжте цей курс.": "Finish it first or continue this course.",
 } as const;
 export default en;
