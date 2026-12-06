@@ -19,7 +19,7 @@ type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs
 type Lesson = {
   id: string; date: string; time: string; duration: number; student: string;
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
-  status?: LessonStatus; courseCycleId?: string; courseLessonNumber?: number;
+  status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number;
 };
 
 type Student = { id: string; name: string; phone: string };
@@ -107,27 +107,43 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
 }
 
 
+function getLessonTypeForLesson(lesson: Lesson, lessonTypes: LessonType[]) {
+  return lessonTypes.find(item => lesson.typeId && item.id === lesson.typeId)
+    || lessonTypes.find(item => item.name === lesson.type);
+}
+function getLessonTypeLabel(lesson: Lesson, lessonTypes: LessonType[]) {
+  const type = getLessonTypeForLesson(lesson, lessonTypes);
+  return type ? t(type.name) : lesson.type;
+}
 function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[]): Lesson[] {
-  const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.name, item.courseLength as number]));
+  const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.id, item.courseLength as number]));
+  const typeByName = new Map(lessonTypes.map(item => [item.name, item]));
+  const withTypeIds = lessons.map(lesson => {
+    if (lesson.typeId) return lesson;
+    const match = typeByName.get(lesson.type);
+    return match ? { ...lesson, typeId: match.id } : lesson;
+  });
   const ownersByCycleId = new Map<string, Set<string>>();
-  lessons.forEach(lesson => {
-    if (!lengths.has(lesson.type) || !lesson.courseCycleId) return;
-    const owner = `${normalizeStudentName(lesson.student)}::${lesson.type}`;
+  withTypeIds.forEach(lesson => {
+    const typeId = lesson.typeId || typeByName.get(lesson.type)?.id;
+    if (!typeId || !lengths.has(typeId) || !lesson.courseCycleId) return;
+    const owner = `${normalizeStudentName(lesson.student)}::${typeId}`;
     if (!ownersByCycleId.has(lesson.courseCycleId)) ownersByCycleId.set(lesson.courseCycleId, new Set());
     ownersByCycleId.get(lesson.courseCycleId)!.add(owner);
   });
   const invalidCycleIds = new Set(Array.from(ownersByCycleId.entries()).filter(([,owners]) => owners.size > 1).map(([id]) => id));
   const groups = new Map<string, Lesson[]>();
-  lessons.forEach(lesson => {
-    if (!lengths.has(lesson.type) || (lesson.courseCycleId && !invalidCycleIds.has(lesson.courseCycleId))) return;
-    const key = `${normalizeStudentName(lesson.student)}::${lesson.type}`;
+  withTypeIds.forEach(lesson => {
+    const typeId = lesson.typeId || typeByName.get(lesson.type)?.id;
+    if (!typeId || !lengths.has(typeId) || (lesson.courseCycleId && !invalidCycleIds.has(lesson.courseCycleId))) return;
+    const key = `${normalizeStudentName(lesson.student)}::${typeId}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(lesson);
   });
   if (!groups.size) return lessons;
   const assignments = new Map<string, string>();
   groups.forEach((items, key) => {
-    const length = lengths.get(items[0].type)!;
+    const length = lengths.get(items[0].typeId || typeByName.get(items[0].type)?.id || '')!;
     items.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
     let cycleItems: Lesson[] = [];
     const flush = () => {
@@ -142,20 +158,20 @@ function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[])
     });
     flush();
   });
-  return lessons.map(lesson => {
+  return withTypeIds.map(lesson => {
     const cycleId = assignments.get(lesson.id);
     return cycleId ? { ...lesson, courseCycleId: cycleId } : lesson;
   });
 }
 
 function getCourseCycles(lessons: Lesson[], lessonTypes: LessonType[], studentName: string) {
-  const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.name, item.courseLength as number]));
-  const groups = new Map<string, { id: string; type: string; length: number; lessons: Lesson[] }>();
+  const groups = new Map<string, { id: string; type: string; typeId: string; length: number; lessons: Lesson[] }>();
   lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(studentName)).forEach(item => {
-    const length = lengths.get(item.type);
-    if (!length) return;
+    const type = getLessonTypeForLesson(item, lessonTypes);
+    const length = type?.courseLength;
+    if (!length || !type) return;
     const id = item.courseCycleId || `legacy-single-${item.id}`;
-    if (!groups.has(id)) groups.set(id, { id, type: item.type, length, lessons: [] });
+    if (!groups.has(id)) groups.set(id, { id, type: type.name, typeId: type.id, length, lessons: [] });
     groups.get(id)!.lessons.push(item);
   });
   return Array.from(groups.values()).map(group => {
@@ -236,7 +252,7 @@ function DraggableLessonCard({ lesson, numberLabel, top, height, textColor, mute
         <Pressable style={{flex:1}} onPress={onOpen}>
           <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
           <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
-          {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${lesson.type}` : lesson.type}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {lesson.type}</Text> : null}
+          {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${getLessonTypeLabel(lesson, lessonTypes)}` : getLessonTypeLabel(lesson, lessonTypes)}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {getLessonTypeLabel(lesson, lessonTypes)}</Text> : null}
           {height>84 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
           {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
         </Pressable>
@@ -654,7 +670,7 @@ export default function App() {
             const end = new Date(start.getTime() + lesson.duration * 60000);
             const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
             payload.event = {
-              summary: [numberedLessons[lesson.id], lesson.type, lesson.student, lesson.school.trim()].filter(Boolean).join(' · '),
+              summary: [numberedLessons[lesson.id], getLessonTypeLabel(lesson, lessonTypes), lesson.student, lesson.school.trim()].filter(Boolean).join(' · '),
               description: lesson.school.slice(0, 2000),
               start: { dateTime: start.toISOString(), timeZone },
               end: { dateTime: end.toISOString(), timeZone },
@@ -696,7 +712,7 @@ export default function App() {
     };
     void flushQueue();
     return () => { active = false; syncRunning.current = false; };
-  }, [googleState, selectedCalendarId, storageReady, syncQueueReady, syncQueue, googleEventIds, syncTrigger]);
+  }, [googleState, selectedCalendarId, storageReady, syncQueueReady, syncQueue, googleEventIds, syncTrigger, lessonTypes, uiLanguage]);
 
   const chooseGoogleCalendar = async (calendarId: string) => {
     setGoogleBusy(true);
@@ -769,13 +785,13 @@ export default function App() {
       let oneOff=0;
       const courseGroups=new Map<string,Lesson[]>();
       items.forEach(item=>{
-        const course=lessonTypes.find(type=>type.name===item.type)?.courseLength;
-        if(item.type==='Пробне заняття'){labels[item.id]='Пробне';return;}
+        const course=getLessonTypeForLesson(item,lessonTypes)?.courseLength;
+        if(getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття'){labels[item.id]='Пробне';return;}
         if(course){const key=item.courseCycleId || `legacy-single-${item.id}`; if(!courseGroups.has(key)) courseGroups.set(key,[]); courseGroups.get(key)!.push(item);}
         else {oneOff++;labels[item.id]=`+${oneOff}`;}
       });
       courseGroups.forEach(group=>{
-        const length=lessonTypes.find(type=>type.name===group[0].type)?.courseLength || group.length;
+        const length=getLessonTypeForLesson(group[0],lessonTypes)?.courseLength || group.length;
         group.forEach((item,index)=>{ const lessonNumber = item.courseLessonNumber || index + 1; if(lessonNumber <= length) labels[item.id]=`${lessonNumber}/${length}`; });
       });
     });
@@ -873,7 +889,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(lesson);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
     setModalVisible(true);
   };
   const copyLesson = (lesson: Lesson) => {
@@ -883,7 +899,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
     setModalVisible(true);
   };
   const saveLesson = () => {
@@ -939,8 +955,10 @@ export default function App() {
     const normalizedName = normalizeStudentName(studentName);
     const existingStudent = students.find(item => normalizeStudentName(item.name) === normalizedName);
     const studentPhone = form.studentPhone.trim() || existingStudent?.phone || '';
-    const courseLength = lessonTypes.find(item => item.name === form.type)?.courseLength;
-    const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editing.type === form.type);
+    const selectedType = lessonTypes.find(item => item.name === form.type);
+    const courseLength = selectedType?.courseLength;
+    const editingTypeId = editing?.typeId || lessonTypes.find(item => item.name === editing?.type)?.id;
+    const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editingTypeId === selectedType?.id);
     const allStudentCycles = getCourseCycles(lessons, lessonTypes, studentName);
     const targetCycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, studentName);
     const activeCycles = targetCycles.filter(cycle => cycle.active);
@@ -956,20 +974,20 @@ export default function App() {
       localizedAlert('Виявлено два активні курси', 'Не можна змінювати цей курс, доки інший активний курс учня не буде завершено.');
       return;
     }
-    if (form.type === 'Пробне заняття' && !['cancelled','no_show'].includes(editing?.status || 'scheduled') && lessons.some(item => item.id !== editing?.id && normalizeStudentName(item.student) === normalizedName && item.type === 'Пробне заняття' && !['cancelled','no_show'].includes(item.status || 'scheduled'))) {
+    if (selectedType?.id === 'trial' && !['cancelled','no_show'].includes(editing?.status || 'scheduled') && lessons.some(item => item.id !== editing?.id && normalizeStudentName(item.student) === normalizedName && (getLessonTypeForLesson(item,lessonTypes)?.id === 'trial' || item.type === 'Пробне заняття') && !['cancelled','no_show'].includes(item.status || 'scheduled'))) {
       localizedAlert('Пробне заняття вже було', 'Для одного учня можна провести лише одне пробне заняття.');
       return;
     }
-    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type !== form.type) {
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.typeId !== selectedType?.id) {
       Alert.alert(t('Курс ще не завершено'), `${t('Активний курс учня')}: ${activeCycle.type} (${activeCycle.completed}/${activeCycle.length} ${t('проведено')}). ${t('Спочатку завершіть його або продовжте цей курс.')}`);
       return;
     }
-    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.type === form.type && activeCycle.planned >= activeCycle.length) {
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.typeId === selectedType?.id && activeCycle.planned >= activeCycle.length) {
       localizedAlert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
       return;
     }
     const lockedCycle = courseLength ? (editingKeepsCycle ? editingCycle : activeCycle?.type === form.type ? activeCycle : undefined) : undefined;
-    const effectiveType = lockedCycle?.type || form.type;
+    const effectiveType = lockedCycle?.type || selectedType?.name || form.type;
     const effectiveSchool = lockedCycle?.lessons[0]?.school || form.school.trim() || 'Без мотошколи';
     const courseCycleId = courseLength
       ? (editingKeepsCycle ? editing!.courseCycleId : activeCycle?.id || `course-${Date.now()}-${Math.random().toString(36).slice(2)}`)
@@ -987,7 +1005,7 @@ export default function App() {
       date: dateKey(selectedDate), time: form.time, duration,
       student: studentName, studentPhone, school: effectiveSchool,
       color: editing?.color || schools.find(item => item.name === effectiveSchool)?.color || COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length],
-      type: effectiveType, price: form.price, rent: form.rent, comment: form.comment,
+      type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
       status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}),
     };
     setStudents(prev => {
@@ -1259,7 +1277,7 @@ export default function App() {
             <ScrollView style={{maxHeight:480}} showsVerticalScrollIndicator={false}>
               <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Навчання</Text>
               {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
-                <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{course.type}</Text>
+                <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{t(course.type)}</Text>
                 <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{course.completed} із {course.length} проведено · {course.completed >= course.length ? 'Завершено' : course.planned ? 'У процесі' : 'Перервано'}</Text>
                 <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
@@ -1276,7 +1294,7 @@ export default function App() {
               </View>) : <Text style={{fontSize:12,color:palette.muted,paddingVertical:10}}>Курсів поки немає.</Text>}
               <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Останні заняття</Text>
               {selectedStudentLessons.slice(-8).reverse().map(item => <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border}}>
-                <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {item.type}</Text>
+                <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {getLessonTypeLabel(item, lessonTypes)}</Text>
                 <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
                 <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
@@ -1381,7 +1399,7 @@ export default function App() {
             </View> : null}
             <Text style={styles.fieldLabel}>Тип заняття</Text>
             <View style={styles.directoryChoices}>
-              {lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => setField('type',item.name)}><Text style={{color:palette.text,fontSize:12}}>{item.name}</Text></Pressable>)}
+              {lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => setField('type',item.name)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
             </View>
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
