@@ -1573,14 +1573,14 @@ export default function App() {
             <View style={styles.directoryChoices}>
               {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => handleLessonTypeSelect(item)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
             </View>
-            {selectedLessonType && !selectedLessonType.courseLength ? <>
-              <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
-              <View style={{marginTop:12,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10,gap:8}}>
             {startingNewCourse ? <View style={{marginTop:12}}>
               <Text style={styles.fieldLabel}>Оплачено занять (із {lessonTypes.find(item => item.name === form.type)?.courseLength || 0})</Text>
               <TextInput style={styles.input} value={form.paidLessons} onChangeText={v=>setForm(prev=>({...prev,paidLessons:v.replace(/[^0-9]/g,'')}))} keyboardType="numeric" placeholder="0" />
               <Text style={{fontSize:10,color:palette.muted,marginTop:5}}>Вкажіть фактично оплачену кількість. Якщо учень лише записався — залиште 0.</Text>
             </View> : null}
+            {selectedLessonType && !selectedLessonType.courseLength ? <>
+              <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
+              <View style={{marginTop:12,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10,gap:8}}>
 
               <Pressable onPress={()=>setForm(prev=>({...prev,paymentReceived:!prev.paymentReceived,receivedAmount:prev.receivedAmount||prev.price}))} style={{flexDirection:'row',alignItems:'center',gap:9}}>
                 <View style={{width:20,height:20,borderRadius:5,borderWidth:1.5,borderColor:form.paymentReceived?'#176B55':palette.muted,backgroundColor:form.paymentReceived?'#176B55':'transparent',alignItems:'center',justifyContent:'center'}}>{form.paymentReceived?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</View>
