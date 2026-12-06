@@ -13,7 +13,7 @@ type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs
 type Lesson = {
   id: string; date: string; time: string; duration: number; student: string;
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
-  status?: LessonStatus; courseCycleId?: string;
+  status?: LessonStatus; courseCycleId?: string; courseLessonNumber?: number;
 };
 
 type Student = { id: string; name: string; phone: string };
@@ -758,7 +758,7 @@ export default function App() {
       });
       courseGroups.forEach(group=>{
         const length=lessonTypes.find(type=>type.name===group[0].type)?.courseLength || group.length;
-        group.forEach((item,index)=>{ if(index < length) labels[item.id]=`${index+1}/${length}`; });
+        group.forEach((item,index)=>{ const lessonNumber = item.courseLessonNumber || index + 1; if(lessonNumber <= length) labels[item.id]=`${lessonNumber}/${length}`; });
       });
     });
     return labels;
@@ -956,13 +956,21 @@ export default function App() {
     const courseCycleId = courseLength
       ? (editingKeepsCycle ? editing!.courseCycleId : activeCycle?.id || `course-${Date.now()}-${Math.random().toString(36).slice(2)}`)
       : undefined;
+    const existingCourseNumber = editingKeepsCycle && editing?.courseLessonNumber
+      ? editing.courseLessonNumber
+      : editingKeepsCycle && editing
+        ? Number((numberedLessons[editing.id] || '').split('/')[0]) || undefined
+        : undefined;
+    const nextCourseNumber = courseLength
+      ? (existingCourseNumber || (lockedCycle ? Math.max(0, ...lockedCycle.validLessons.map(item => item.courseLessonNumber || Number((numberedLessons[item.id] || '').split('/')[0]) || 0)) + 1 : 1))
+      : undefined;
     const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
       student: studentName, studentPhone, school: effectiveSchool,
       color: editing?.color || schools.find(item => item.name === effectiveSchool)?.color || COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length],
       type: effectiveType, price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}),
+      status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
