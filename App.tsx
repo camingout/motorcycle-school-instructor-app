@@ -27,15 +27,6 @@ type School = { id: string; name: string; color: string; active: boolean };
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
-const DEFAULT_LESSON_TYPES: LessonType[] = [
-  { id: 'trial', name: 'Пробне заняття', active: true },
-  { id: 'exam-prep', name: 'Підготовка до іспиту', active: true },
-  { id: 'individual', name: 'Індивідуальне заняття', active: true },
-  { id: 'own-motorcycle', name: 'Заняття на власному мотоциклі', active: true },
-  { id: 'course-5', name: 'Курс на 5 занять', courseLength: 5, active: true },
-  { id: 'course-10', name: 'Курс на 10 занять', courseLength: 10, active: true },
-  { id: 'course-15', name: 'Курс на 15 занять', courseLength: 15, active: true },
-];
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
 
@@ -273,7 +264,7 @@ export default function App() {
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsReady, setStudentsReady] = useState(false);
   const [schools, setSchools] = useState<School[]>([]);
-  const [lessonTypes, setLessonTypes] = useState<LessonType[]>(DEFAULT_LESSON_TYPES);
+  const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
   const [directoriesReady, setDirectoriesReady] = useState(false);
   const [uiLanguage, setUiLanguage] = useState<UiLanguage>(getDeviceUiLanguage());
   const [uiLanguageReady, setUiLanguageReady] = useState(false);
@@ -319,7 +310,7 @@ export default function App() {
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
+  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '' });
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voiceRecognizing, setVoiceRecognizing] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
@@ -885,7 +876,7 @@ export default function App() {
     setTimeConflictDetected(false);
     setEditing(null);
     setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
-    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
+    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '' });
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
@@ -910,6 +901,10 @@ export default function App() {
     const duration = Number(form.duration);
     if (!form.student.trim()) {
       localizedAlert('Потрібно вказати учня', 'Заповніть ім’я учня перед збереженням.');
+      return;
+    }
+    if (!form.type.trim()) {
+      localizedAlert('Потрібно обрати тип заняття', 'Спочатку створіть тип заняття в налаштуваннях довідників і виберіть його у формі.');
       return;
     }
     if (!timePattern.test(form.time)) {
@@ -1126,7 +1121,7 @@ export default function App() {
     setTimeConflictDetected(false);
     setForm({
       time: '09:00', duration: '60', student: '', studentPhone: '', school: '',
-      type: 'Індивідуальне заняття', price: '', rent: '', comment: '',
+      type: '', price: '', rent: '', comment: '',
       ...parsed.fields,
     });
     setVoiceError(Object.keys(parsed.fields).length
@@ -1337,7 +1332,7 @@ export default function App() {
             </View>)}
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:20}]}>Типи занять</Text>
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Створити тип заняття</Text></Pressable>
-            {lessonTypes.map(item => <View key={item.id} style={[styles.settingsItem,{borderBottomColor:palette.border}]}>
+            {lessonTypes.length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : lessonTypes.map(item => <View key={item.id} style={[styles.settingsItem,{borderBottomColor:palette.border}]}>
               {editingTypeId === item.id ? <TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border}]} value={typeDraft} onChangeText={setTypeDraft} /> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}{item.courseLength ? ` · Курс, ${item.courseLength} занять` : ' · Разове заняття'}{item.active ? '' : ' · неактивний'}</Text>}
               {editingTypeId === item.id ? <Pressable onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsAction}>Зберегти</Text></Pressable> : <Pressable onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={styles.settingsAction}>Змінити</Text></Pressable>}
               <Pressable onPress={() => setLessonTypes(prev => prev.map(type => type.id === item.id ? { ...type, active: !type.active } : type))}><Text style={styles.settingsAction}>{item.active ? 'Вимкнути' : 'Увімкнути'}</Text></Pressable>
@@ -1426,7 +1421,7 @@ export default function App() {
             </View> : null}
             <Text style={styles.fieldLabel}>Тип заняття</Text>
             <View style={styles.directoryChoices}>
-              {lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => setField('type',item.name)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
+              {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => setField('type',item.name)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
             </View>
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
