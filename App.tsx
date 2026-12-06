@@ -812,6 +812,37 @@ export default function App() {
   const monthCompleted = monthLessons.filter(item => item.status === 'completed').length;
   const monthPlanned = monthLessons.filter(item => ['scheduled', 'needs_confirmation'].includes(item.status || 'scheduled')).length;
 
+  const openNextAvailableLesson = () => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    for (let dayOffset = 0; dayOffset < 366; dayOffset++) {
+      const candidateDate = new Date(today);
+      candidateDate.setDate(today.getDate() + dayOffset);
+      const key = dateKey(candidateDate);
+      const dayLessonsForSearch = lessons.filter(item =>
+        item.date === key && !['cancelled', 'no_show'].includes(item.status || 'scheduled')
+      );
+      for (let hour = 9; hour <= 19; hour++) {
+        const start = new Date(candidateDate.getFullYear(), candidateDate.getMonth(), candidateDate.getDate(), hour, 0, 0, 0);
+        const end = new Date(start.getTime() + 60 * 60 * 1000);
+        if (start.getTime() <= now.getTime() || end.getHours() > 20 || (end.getHours() === 20 && end.getMinutes() > 0)) continue;
+        const startMinutes = hour * 60;
+        const endMinutes = startMinutes + 60;
+        const isFree = dayLessonsForSearch.every(item => {
+          const occupiedStart = minutesOf(item.time);
+          const occupiedEnd = occupiedStart + item.duration;
+          return startMinutes >= occupiedEnd || endMinutes <= occupiedStart;
+        });
+        if (isFree) {
+          setSelectedDate(candidateDate);
+          openNew(`${pad(hour)}:00`);
+          return;
+        }
+      }
+    }
+    Alert.alert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
+  };
+
   const openNew = (time?: string) => {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
@@ -1113,7 +1144,7 @@ export default function App() {
             <Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
             {/* Keep voice lesson entry available directly from the home screen. */}
             <Pressable accessibilityRole="button" accessibilityLabel={voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом'} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable>
-            <Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
+            <Pressable style={styles.primaryButton} onPress={openNextAvailableLesson}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
           </View>
         </View>
         {(voiceStarting || voiceRecognizing || voiceError) ? <View accessibilityLiveRegion="polite" style={[styles.homeVoiceStatus,{backgroundColor:voiceError?(isDark?'#3A2022':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:voiceError?'#D98B8B':'#9CCDB8'}]}>
