@@ -49,6 +49,11 @@ jobs:
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install --non-interactive
 
+      - name: Verify Google auth compatibility with Android API 23
+        run: |
+          grep -q 'play-services-auth:21.2.0' modules/google-calendar-auth/android/build.gradle
+          ! grep -R -n 'RevokeAccessRequest\|revokeAccess(email' modules/google-calendar-auth
+
       - name: Compile native Android release sources
         working-directory: android
         run: ./gradlew --no-daemon :app:compileReleaseKotlin
