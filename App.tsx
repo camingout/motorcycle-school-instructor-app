@@ -172,7 +172,6 @@ function getCourseCycles(lessons: Lesson[], lessonTypes: LessonType[], studentNa
     if (!length || !type) return;
     const id = item.courseCycleId || `legacy-single-${item.id}`;
     if (!groups.has(id)) groups.set(id, { id, type: type.name, typeId: type.id, length, lessons: [] });
-    if (!groups.has(id)) groups.set(id, { id, type: type!.name, typeId: type!.id, length: length!, lessons: [] });
     groups.get(id)!.lessons.push(item);
   });
   return Array.from(groups.values()).map(group => {
