@@ -329,7 +329,7 @@ export default function App() {
       'too-many-requests': 'Забагато запитів до сервісу розпізнавання. Зачекай хвилину й повтори.',
     };
     const code = String(event.error || 'unknown');
-    setVoiceError(`${messages[code] || 'Не вдалося розпізнати мовлення. Перевір сервіс розпізнавання та повтори.'} (код: ${code})`);
+    setVoiceError(`${t(messages[code] || 'Не вдалося розпізнати мовлення. Перевір сервіс розпізнавання та повтори.')} (${uiLanguage === 'ru' ? 'код' : uiLanguage === 'en' ? 'code' : 'код'}: ${code})`);
   });
   const [pendingNotificationAction, setPendingNotificationAction] = useState<{lessonId:string; action:string} | null>(null);
   const notificationSyncRef = useRef<Promise<void>>(Promise.resolve());
@@ -388,17 +388,17 @@ export default function App() {
       }),
     });
     Notifications.setNotificationChannelAsync('lesson-reminders', {
-      name: 'Нагадування про заняття',
+      name: t('Нагадування про заняття'),
       importance: Notifications.AndroidImportance.HIGH,
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
     }).catch(() => {});
     Notifications.setNotificationCategoryAsync('lesson_reminder', [
-      { identifier: 'completed', buttonTitle: 'Проведено', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
-      { identifier: 'no_show', buttonTitle: 'Не відбулося', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
-      { identifier: 'later', buttonTitle: 'Вирішити пізніше', options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'completed', buttonTitle: t('Проведено'), options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'no_show', buttonTitle: t('Не відбулося'), options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
+      { identifier: 'later', buttonTitle: t('Вирішити пізніше'), options: { opensAppToForeground: true, isDestructive: false, isAuthenticationRequired: false } },
     ]).catch(() => {});
-  }, []);
+  }, [uiLanguage]);
 
   useEffect(() => {
     if (Platform.OS !== 'android' || !storageReady) return;
@@ -438,8 +438,8 @@ export default function App() {
             if (!active) return;
             const id = await Notifications.scheduleNotificationAsync({
               content: {
-                title: 'Час завершити заняття',
-                body: `${item.lesson.student} · ${item.lesson.type} — позначте результат`,
+                title: t('Час завершити заняття'),
+                body: `${item.lesson.student} · ${item.lesson.type} — ${t('позначте результат')}`,
                 categoryIdentifier: 'lesson_reminder',
                 sound: 'default',
                 data: { lessonId },
@@ -457,7 +457,7 @@ export default function App() {
     };
     notificationSyncRef.current = notificationSyncRef.current.then(reconcile).catch(() => {});
     return () => { active = false; };
-  }, [lessons, storageReady]);
+  }, [lessons, storageReady, uiLanguage]);
 
   useEffect(() => {
     AsyncStorage.setItem(THEME_KEY, themeMode).catch(() => {});
@@ -1093,7 +1093,7 @@ export default function App() {
       setVoiceStarting(false);
       setVoiceRecognizing(false);
       const detail = error instanceof Error ? error.message : String(error || '');
-      setVoiceError(`Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.${detail ? ` (${detail})` : ''}`);
+      setVoiceError(`${t('Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.')}${detail ? ` (${detail})` : ''}`);
     }
   };
   useEffect(() => {
@@ -1161,13 +1161,13 @@ export default function App() {
             <View style={styles.logo}><Image source={require("./assets/logo_1024.png")} style={styles.logoImage} resizeMode="contain" /></View>
           </View>
           <View style={styles.headerActions}>
-            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? `Google Calendar: ${selectedCalendarSummary || 'обрати календар'}` : 'Підключити Google Calendar'} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
+            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? `Google Calendar: ${selectedCalendarSummary || t('обрати календар')}` : t('Підключити Google Calendar')} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
               {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} />}
               <Text style={[styles.googleHeaderText,{color:palette.text}]}>{googleState === 'connected' ? 'Google' : 'Google'}</Text>
               {googleState === 'connected' ? <Text style={[styles.googleHeaderChevron,{color:palette.muted}]}>⌄</Text> : null}
             </Pressable> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Налаштування довідників" style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Налаштування довідників')} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
             {/* Keep voice lesson entry available directly from the home screen. */}
             <Pressable accessibilityRole="button" accessibilityLabel={voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом'} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable>
             <Pressable style={styles.primaryButton} onPress={openNextAvailableLesson}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
