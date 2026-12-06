@@ -18,7 +18,7 @@ export const t = (value: string): string => {
     const suffix = '. Натисніть, щоб змінити';
     return (dictionary['Тема: '] || 'Theme: ') + value.slice('Тема: '.length, -suffix.length) + (dictionary['Натисніть, щоб змінити'] || 'Tap to change');
   }
-  const dynamicPrefixes = ['Заплановано: ', 'Проведено: ', 'МІСЯЦЬ · ', 'Перетин із заняттям о ', 'Змінити статус на «', 'У цього учня вже є активний курс «', 'Тривалість заняття: ', 'Розпізнано: ', 'Тема: ', 'Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.'];
+  const dynamicPrefixes = ['Заплановано: ', 'МІСЯЦЬ · ', 'Перетин із заняттям о ', 'Змінити статус на «', 'У цього учня вже є активний курс «', 'Розпізнано: ', 'Тема: ', 'Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.'];
   for (const prefix of dynamicPrefixes) {
     if (value.startsWith(prefix) && dictionary[prefix] !== undefined) return dictionary[prefix] + value.slice(prefix.length);
   }
