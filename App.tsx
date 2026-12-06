@@ -21,9 +21,12 @@ type Lesson = {
   id: string; date: string; time: string; duration: number; student: string;
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
+  paymentReceived?: boolean; receivedAmount?: string;
 };
 
 type Student = { id: string; name: string; phone: string };
+type CoursePayment = { paidLessons: number; closed?: boolean };
+const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean };
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
@@ -264,6 +267,9 @@ export default function App() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [lessonDragging, setLessonDragging] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
+  const [coursePayments, setCoursePayments] = useState<Record<string, CoursePayment>>({});
+  const [coursePaymentDraft, setCoursePaymentDraft] = useState('');
+  const [editingCoursePaymentId, setEditingCoursePaymentId] = useState('');
   const [studentsReady, setStudentsReady] = useState(false);
   const [schools, setSchools] = useState<School[]>([]);
   const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
@@ -312,7 +318,7 @@ export default function App() {
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '' });
+  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '' });
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voiceRecognizing, setVoiceRecognizing] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
@@ -356,6 +362,18 @@ export default function App() {
     AsyncStorage.getItem(STORAGE_KEY).then(saved => {
       if (active && saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) setLessons(parsed.map(item => ({ ...item, status: ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(item.status) ? item.status : 'scheduled' }))); }
     }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
+    AsyncStorage.getItem(COURSE_PAYMENTS_KEY).then(saved => {
+      if (!active || !saved) return;
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const normalized: Record<string, CoursePayment> = {};
+        Object.entries(parsed).forEach(([id, value]) => {
+          const item = value as Partial<CoursePayment>;
+          normalized[id] = { paidLessons: Math.max(0, Math.floor(Number(item?.paidLessons) || 0)), closed: item?.closed === true };
+        });
+        setCoursePayments(normalized);
+      }
+    }).catch(() => {});
     AsyncStorage.getItem(STUDENTS_KEY).then(async saved => {
       if (!active) return;
       if (saved) {
@@ -482,6 +500,10 @@ export default function App() {
   useEffect(() => {
     if (studentsReady) AsyncStorage.setItem(STUDENTS_KEY, JSON.stringify(students)).catch(() => {});
   }, [students, studentsReady]);
+
+  useEffect(() => {
+    AsyncStorage.setItem(COURSE_PAYMENTS_KEY, JSON.stringify(coursePayments)).catch(() => {});
+  }, [coursePayments]);
 
   useEffect(() => {
     if (!storageReady) return;
@@ -762,7 +784,12 @@ export default function App() {
     return labels;
   },[lessons,lessonTypes]);
   const selectedStudentLessons = useMemo(() => lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName)).sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)), [lessons, selectedStudentName]);
-  const studentCourses = useMemo(() => getCourseCycles(lessons, lessonTypes, selectedStudentName), [lessons, lessonTypes, selectedStudentName]);
+  const studentCourses = useMemo(() => getCourseCycles(lessons, lessonTypes, selectedStudentName).map(course => ({
+    ...course,
+    paidLessons: Math.min(course.length, Math.max(0, coursePayments[course.id]?.paidLessons ?? 0)),
+    closed: coursePayments[course.id]?.closed === true,
+    active: coursePayments[course.id]?.closed === true ? false : course.active,
+  })), [lessons, lessonTypes, selectedStudentName, coursePayments]);
   const selectedStudentPhone = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName))?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
   const runStudentContactAction = async (action: 'call' | 'viber' | 'telegram') => {
@@ -805,7 +832,7 @@ export default function App() {
     [lessons, selectedMonthKey]
   );
   // Match the existing daily finance convention: sum recorded price/rent values regardless of lesson status.
-  const monthIncome = monthLessons.reduce((sum, item) => sum + Number(item.price || 0), 0);
+  const monthIncome = monthLessons.reduce((sum, item) => sum + (item.paymentReceived === true ? Number(item.receivedAmount || item.price || 0) : 0), 0);
   const monthCosts = monthLessons.reduce((sum, item) => sum + Number(item.rent || 0), 0);
   const monthCompleted = monthLessons.filter(item => item.status === 'completed').length;
   const monthPlanned = monthLessons.filter(item => ['scheduled', 'needs_confirmation'].includes(item.status || 'scheduled')).length;
@@ -846,14 +873,14 @@ export default function App() {
     setTimeConflictDetected(false);
     setEditing(null);
     setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
-    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '' });
+    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '' });
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(lesson);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '' });
     setModalVisible(true);
   };
   const copyLesson = (lesson: Lesson) => {
@@ -863,7 +890,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '' });
     setModalVisible(true);
   };
   const saveLesson = () => {
@@ -929,7 +956,7 @@ export default function App() {
     const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editingTypeId === selectedType?.id);
     const allStudentCycles = getCourseCycles(lessons, lessonTypes, studentName);
     const targetCycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, studentName);
-    const activeCycles = targetCycles.filter(cycle => cycle.active);
+    const activeCycles = targetCycles.filter(cycle => cycle.active && coursePayments[cycle.id]?.closed !== true);
     const activeCycle = activeCycles[0];
     const editingCycle = editingKeepsCycle ? allStudentCycles.find(cycle => cycle.id === editing!.courseCycleId) : undefined;
     const isEditingHistoricalCycle = Boolean(editingCycle && !editingCycle.active);
@@ -974,7 +1001,7 @@ export default function App() {
       student: studentName, studentPhone, school: effectiveSchool,
       color: editing?.color || schools.find(item => item.name === effectiveSchool)?.color || COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length],
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
+      status: editing?.status || 'scheduled', ...(!courseLength ? { paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '' } : { paymentReceived: false, receivedAmount: '' }), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
