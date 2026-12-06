@@ -107,7 +107,7 @@ const en = {
   "Не вдалося знайти вільний годинний слот у найближчі 365 днів.": "No available one-hour slot was found in the next 365 days.",
   "Налаштування довідників": "Directory settings",
   " · неактивний": " · inactive",
-  " · неактивна": " · inactive"
+  " · неактивна": " · inactive",
   "Нагадування про заняття": "Lesson reminder",
   "Вирішити пізніше": "Decide later",
   "Без мотошколи": "No motorcycle school",
