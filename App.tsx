@@ -285,16 +285,18 @@ export default function App() {
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voiceRecognizing, setVoiceRecognizing] = useState(false);
+  const [voiceStarting, setVoiceStarting] = useState(false);
   const [voiceFinal, setVoiceFinal] = useState(false);
   const [voiceError, setVoiceError] = useState('');
-  useSpeechRecognitionEvent('start', () => { setVoiceRecognizing(true); setVoiceError(''); });
-  useSpeechRecognitionEvent('end', () => setVoiceRecognizing(false));
+  useSpeechRecognitionEvent('start', () => { setVoiceStarting(false); setVoiceRecognizing(true); setVoiceError(''); });
+  useSpeechRecognitionEvent('end', () => { setVoiceStarting(false); setVoiceRecognizing(false); });
   useSpeechRecognitionEvent('result', event => {
     const recognized = event.results?.[0]?.transcript || '';
     if (recognized) setVoiceTranscript(recognized);
     if (event.isFinal) setVoiceFinal(true);
   });
   useSpeechRecognitionEvent('error', event => {
+    setVoiceStarting(false);
     setVoiceRecognizing(false);
     if (event.error === 'aborted') return;
     const messages: Record<string, string> = {
@@ -1012,14 +1014,19 @@ export default function App() {
     },
   }), []);
   const startVoiceRecognition = async () => {
+    if (voiceStarting || voiceRecognizing) return;
+    setVoiceStarting(true);
+    setVoiceError('');
     try {
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
-        setVoiceError('На пристрої не знайдено сервіс розпізнавання мовлення. Перевір Google Speech Services.');
+        setVoiceStarting(false);
+        setVoiceError('На пристрої не знайдено сервіс розпізнавання мовлення. Перевір, чи встановлено й увімкнено Google Speech Services.');
         return;
       }
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
-        setVoiceError('Потрібен дозвіл на використання мікрофона.');
+        setVoiceStarting(false);
+        setVoiceError('Немає дозволу на мікрофон. Дозволь доступ у налаштуваннях Android і повтори спробу.');
         return;
       }
       setVoiceTranscript('');
@@ -1027,9 +1034,11 @@ export default function App() {
       setVoiceError('');
       const contextualStrings = [...students.map(item => item.name), ...schools.map(item => item.name), ...lessonTypes.map(item => item.name)].slice(0,100);
       ExpoSpeechRecognitionModule.start({ lang: 'uk-UA', interimResults: true, maxAlternatives: 1, continuous: false, addsPunctuation: false, contextualStrings });
-    } catch {
+    } catch (error) {
+      setVoiceStarting(false);
       setVoiceRecognizing(false);
-      setVoiceError('Не вдалося запустити мікрофон. Перевір дозвіл і спробуй ще раз.');
+      const detail = error instanceof Error ? error.message : String(error || '');
+      setVoiceError(`Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.${detail ? ` (${detail})` : ''}`);
     }
   };
   useEffect(() => {
@@ -1105,10 +1114,14 @@ export default function App() {
             <Pressable accessibilityRole="button" accessibilityLabel="Налаштування довідників" style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
             {/* Keep voice lesson entry available directly from the home screen. */}
-            <Pressable accessibilityRole="button" accessibilityLabel="Записати заняття голосом" style={styles.homeVoiceButton} onPress={() => { void startVoiceRecognition(); }}><Text style={styles.homeVoiceButtonText}>🎙</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом'} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable>
             <Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
           </View>
         </View>
+        {(voiceStarting || voiceRecognizing || voiceError) ? <View accessibilityLiveRegion="polite" style={[styles.homeVoiceStatus,{backgroundColor:voiceError?(isDark?'#3A2022':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:voiceError?'#D98B8B':'#9CCDB8'}]}>
+          <Text style={[styles.homeVoiceStatusTitle,{color:voiceError?'#B42318':'#176B55'}]}>{voiceError?'Не вдалося розпізнати мовлення':voiceRecognizing?'Слухаю…':'Запускаю розпізнавання…'}</Text>
+          <Text style={[styles.homeVoiceStatusText,{color:palette.text}]}>{voiceError || (voiceRecognizing?'Говори зараз, описуючи заняття. Після розпізнавання відкриється форма для перевірки.':'Зачекай сигналу запуску мікрофона.')}</Text>
+        </View> : null}
 
         <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.dateControls}>
@@ -1334,7 +1347,7 @@ const styles = StyleSheet.create({
   safe:{flex:1,height:'100%',backgroundColor:'#F4F6FA',overflow:'hidden'}, page:{flex:1,minHeight:0,overflow:'hidden',paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
   header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center'},
   logo:{width:42,height:42,borderRadius:13,overflow:'hidden',backgroundColor:'#0D1B2A',alignItems:'center',justifyContent:'center'},logoImage:{width:42,height:42},
-  primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},homeVoiceButton:{width:46,height:46,justifyContent:'center',alignItems:'center',backgroundColor:'#176B55',borderRadius:23},homeVoiceButtonText:{color:'#fff',fontSize:23,fontWeight:'900'},
+  primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},homeVoiceButton:{width:46,height:46,justifyContent:'center',alignItems:'center',backgroundColor:'#176B55',borderRadius:23},homeVoiceButtonText:{color:'#fff',fontSize:23,fontWeight:'900'},homeVoiceStatus:{borderWidth:1,borderRadius:10,paddingHorizontal:12,paddingVertical:10,marginBottom:10},homeVoiceStatusTitle:{fontSize:13,fontWeight:'900'},homeVoiceStatusText:{fontSize:12,lineHeight:17,marginTop:3},
   googleHeaderButton:{minWidth:76,height:36,maxWidth:116,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:10,borderRadius:10,borderWidth:1},googleStatusDot:{width:8,height:8,borderRadius:4},googleHeaderText:{fontSize:12,fontWeight:'800'},googleHeaderChevron:{fontSize:15,fontWeight:'800',marginTop:-3},
   settingsModalCard:{width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:'#fff',borderRadius:18,padding:20},settingsSectionTitle:{fontSize:14,fontWeight:'900',marginTop:8,marginBottom:8},settingsAddRow:{flexDirection:'row',alignItems:'center',gap:8},settingsAddButton:{backgroundColor:'#176B55',paddingHorizontal:13,paddingVertical:12,borderRadius:9},settingsAddText:{color:'#fff',fontSize:12,fontWeight:'800'},settingsItem:{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10,borderBottomWidth:1},settingsItemName:{flex:1,fontSize:12,fontWeight:'700'},settingsEditInput:{flex:1,minWidth:60,borderWidth:1,borderRadius:7,paddingHorizontal:8,paddingVertical:6,fontSize:12},settingsAction:{fontSize:10,fontWeight:'800',color:'#176B55'},settingsHint:{fontSize:11,lineHeight:16,marginTop:14},directoryChoices:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:2},directoryChoice:{flexDirection:'row',alignItems:'center',gap:6,borderWidth:1,borderRadius:8,paddingHorizontal:10,paddingVertical:8},schoolColorDot:{width:9,height:9,borderRadius:5},
   calendarModalCard:{width:'100%',maxWidth:440,maxHeight:'85%',backgroundColor:'#fff',borderRadius:18,padding:20},calendarModalHint:{fontSize:12,lineHeight:18,marginBottom:12},calendarEmpty:{fontSize:13,textAlign:'center',paddingVertical:24},calendarOption:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderWidth:1,borderRadius:10,marginBottom:8},calendarOptionTitle:{fontSize:13,fontWeight:'800'},calendarOptionMeta:{fontSize:10,marginTop:4},calendarSelected:{fontSize:18,fontWeight:'900',color:'#176B55'},calendarModalActions:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:10,gap:8},calendarDisconnectButton:{paddingHorizontal:12,paddingVertical:9,borderRadius:8,borderWidth:1},calendarDisconnectText:{fontSize:11,fontWeight:'800',color:'#C2413B'},calendarRefreshButton:{alignSelf:'flex-end',paddingHorizontal:13,paddingVertical:9,borderRadius:8,borderWidth:1},calendarRefreshText:{fontSize:11,fontWeight:'800'},
