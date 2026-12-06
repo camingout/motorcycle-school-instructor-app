@@ -33,7 +33,10 @@ export const t = (value: string): string => {
     [' · неактивний', ' · неактивний'],
   ];
   for (const [suffix, key] of suffixes) {
-    if (value.endsWith(suffix) && dictionary[key] !== undefined) return value.slice(0, -suffix.length) + dictionary[key];
+    if (value.endsWith(suffix) && dictionary[key] !== undefined) {
+      const separator = key === 'картка' ? ' · ' : key === '· Основний' ? ' ' : '';
+      return value.slice(0, -suffix.length) + separator + dictionary[key];
+    }
   }
   const courseLength = value.match(/ · (\d+) занять$/);
   if (courseLength) return value.replace(/ · (\d+) занять$/, ` · ${courseLength[1]} ${dictionary['занять']}`);
