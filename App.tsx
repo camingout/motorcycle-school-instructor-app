@@ -7,6 +7,7 @@ import {
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
 type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 type Lesson = {
@@ -31,6 +32,72 @@ const DEFAULT_LESSON_TYPES: LessonType[] = [
 ];
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
+
+type VoiceLessonFields = Partial<{ time: string; duration: string; student: string; school: string; type: string; price: string; rent: string }>;
+function parseVoiceLessonTranscript(transcript: string, students: Student[], schools: School[], lessonTypes: LessonType[]) {
+  const text = transcript.trim();
+  const lower = text.toLocaleLowerCase('uk-UA');
+  const fields: VoiceLessonFields = {};
+  let date: string | undefined;
+  const today = new Date();
+  const nextDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (/\bпіслязавтра\b/.test(lower)) nextDate.setDate(nextDate.getDate() + 2);
+  else if (/\bзавтра\b/.test(lower)) nextDate.setDate(nextDate.getDate() + 1);
+  else if (/\bсьогодні\b/.test(lower)) nextDate.setDate(nextDate.getDate());
+  else {
+    const numericDate = lower.match(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b/);
+    const months: Record<string,number> = {січня:0,лютого:1,березня:2,квітня:3,травня:4,червня:5,липня:6,серпня:7,вересня:8,жовтня:9,листопада:10,грудня:11};
+    const namedDate = lower.match(/\b(\d{1,2})\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)\b/);
+    if (numericDate) {
+      let year = numericDate[3] ? Number(numericDate[3]) : today.getFullYear();
+      if (year < 100) year += 2000;
+      nextDate.setFullYear(year, Number(numericDate[2]) - 1, Number(numericDate[1]));
+    } else if (namedDate) {
+      nextDate.setFullYear(today.getFullYear(), months[namedDate[2]], Number(namedDate[1]));
+      if (nextDate.getTime() < today.setHours(0,0,0,0)) nextDate.setFullYear(nextDate.getFullYear() + 1);
+    }
+  }
+  if (/\b(сьогодні|завтра|післязавтра)\b/.test(lower) || /\b\d{1,2}[./]\d{1,2}/.test(lower) || /\b\d{1,2}\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)\b/.test(lower)) {
+    date = `${nextDate.getFullYear()}-${String(nextDate.getMonth()+1).padStart(2,'0')}-${String(nextDate.getDate()).padStart(2,'0')}`;
+  }
+  const timeMatch = lower.match(/\b(?:о|об|на)\s*([01]?\d|2[0-3])(?:(?:[:.])([0-5]\d)|\s+([0-5]\d))?\s*(ранку|дня|вечора)?(?!\s*(?:занять|хв|год|днів))/);
+  if (timeMatch) {
+    let hour = Number(timeMatch[1]);
+    const minute = Number(timeMatch[2] || timeMatch[3] || 0);
+    if (timeMatch[4] === 'вечора' && hour < 12) hour += 12;
+    if (timeMatch[4] === 'ранку' && hour === 12) hour = 0;
+    if (hour >= 7 && hour <= 21 && minute % 15 === 0) fields.time = `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+  }
+  let duration: number | undefined;
+  if (/півтори\s+год/.test(lower)) duration = 90;
+  else if (/пів\s+год/.test(lower)) duration = 30;
+  else if (/дві\s+год/.test(lower)) duration = 120;
+  else {
+    const hoursAndMinutes = lower.match(/(\d+(?:[,.]\d+)?)\s*(?:год|годин|години|годину)(?:\s+(\d+)\s*(?:хв|хвилин))?/);
+    if (hoursAndMinutes) duration = Math.round(Number(hoursAndMinutes[1].replace(',','.')) * 60) + Number(hoursAndMinutes[2] || 0);
+    else {
+      const minutes = lower.match(/(\d+)\s*(?:хв|хвилин|хвилини|хвилину)\b/);
+      if (minutes) duration = Number(minutes[1]);
+    }
+  }
+  if (duration && duration >= 15 && duration <= 480 && duration % 15 === 0) fields.duration = String(duration);
+  const rentMatch = lower.match(/оренд\w*(?:\s+мотоцикла)?\s*(?:[-:]|становить|за)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
+  if (rentMatch) fields.rent = rentMatch[1].replace(/\s/g,'');
+  const priceMatch = lower.match(/(?:вартість|ціна|оплата|за заняття)\s*(?:[-:]|становить)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
+  if (priceMatch) fields.price = priceMatch[1].replace(/\s/g,'');
+  const matchedStudent = students.find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  if (matchedStudent) fields.student = matchedStudent.name;
+  else {
+    const nameMatch = text.match(/(?:учень|учениця|учня|ученицю)\s+([А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*(?:\s+[А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*){0,2})(?=\s+(?:сьогодні|завтра|післязавтра|о|об|на|тривалістю|вартість|ціна|оренда|мотошкола|школа|тип|курс)\b|[,.;]|$)/i);
+    if (nameMatch) fields.student = nameMatch[1].trim();
+  }
+  const matchedSchool = schools.filter(item => item.active).find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  if (matchedSchool) fields.school = matchedSchool.name;
+  const matchedType = lessonTypes.filter(item => item.active).sort((a,b) => b.name.length-a.name.length).find(item => lower.includes(item.name.toLocaleLowerCase('uk-UA')));
+  if (matchedType) fields.type = matchedType.name;
+  return { fields, date };
+}
+
 
 function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[]): Lesson[] {
   const lengths = new Map(lessonTypes.filter(item => item.courseLength).map(item => [item.name, item.courseLength as number]));
@@ -214,6 +281,21 @@ export default function App() {
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [voiceRecognizing, setVoiceRecognizing] = useState(false);
+  const [voiceFinal, setVoiceFinal] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  useSpeechRecognitionEvent('start', () => { setVoiceRecognizing(true); setVoiceError(''); });
+  useSpeechRecognitionEvent('end', () => setVoiceRecognizing(false));
+  useSpeechRecognitionEvent('result', event => {
+    const recognized = event.results?.[0]?.transcript || '';
+    if (recognized) setVoiceTranscript(recognized);
+    if (event.isFinal) setVoiceFinal(true);
+  });
+  useSpeechRecognitionEvent('error', event => {
+    setVoiceRecognizing(false);
+    if (event.error !== 'aborted') setVoiceError(event.error === 'not-allowed' ? 'Немає дозволу на мікрофон. Дозволь доступ у налаштуваннях Android.' : 'Не вдалося розпізнати мовлення. Спробуй ще раз.');
+  });
   const [pendingNotificationAction, setPendingNotificationAction] = useState<{lessonId:string; action:string} | null>(null);
   const notificationSyncRef = useRef<Promise<void>>(Promise.resolve());
   const notificationPermissionAsked = useRef(false);
@@ -719,6 +801,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
+    setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
     setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: '', type: 'Індивідуальне заняття', price: '', rent: '', comment: '' });
     setModalVisible(true);
   };
@@ -913,6 +996,39 @@ export default function App() {
       Animated.spring(swipeX, { toValue: 0, useNativeDriver: true }).start();
     },
   }), []);
+  const startVoiceRecognition = async () => {
+    try {
+      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+        setVoiceError('На пристрої не знайдено сервіс розпізнавання мовлення. Перевір Google Speech Services.');
+        return;
+      }
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceError('Потрібен дозвіл на використання мікрофона.');
+        return;
+      }
+      setVoiceTranscript('');
+      setVoiceFinal(false);
+      setVoiceError('');
+      const contextualStrings = [...students.map(item => item.name), ...schools.map(item => item.name), ...lessonTypes.map(item => item.name)].slice(0,100);
+      ExpoSpeechRecognitionModule.start({ lang: 'uk-UA', interimResults: true, maxAlternatives: 1, continuous: false, addsPunctuation: false, contextualStrings });
+    } catch {
+      setVoiceRecognizing(false);
+      setVoiceError('Не вдалося запустити мікрофон. Перевір дозвіл і спробуй ще раз.');
+    }
+  };
+  useEffect(() => {
+    if (!voiceFinal || !voiceTranscript.trim()) return;
+    const parsed = parseVoiceLessonTranscript(voiceTranscript, students, schools, lessonTypes);
+    if (parsed.date) setSelectedDate(new Date(parsed.date + 'T12:00:00'));
+    if (Object.keys(parsed.fields).length) {
+      setForm(prev => ({ ...prev, ...parsed.fields }));
+      setVoiceError('Розпізнані дані перенесено у форму. Перевір їх перед збереженням.');
+    } else {
+      setVoiceError('Текст розпізнано, але не вдалося визначити поля автоматично. Заповни їх вручну.');
+    }
+    setVoiceFinal(false);
+  }, [voiceFinal, voiceTranscript, students, schools, lessonTypes]);
   const setField = (key: keyof typeof form, value: string) => {
     if (key === 'time' || key === 'duration') { setTimeSuggestions([]); setTimeConflictDetected(false); }
     setForm(prev => ({ ...prev, [key]: value }));
@@ -1153,6 +1269,14 @@ export default function App() {
               <Text style={[styles.copyDateText,{color:palette.text}]}>{prettyDate(selectedDate)}</Text>
               <Pressable style={[styles.copyDateButton,{backgroundColor:palette.button}]} onPress={() => changeDay(1)}><Text style={[styles.copyDateButtonText,{color:palette.text}]}>›</Text></Pressable>
             </View>
+            {!editing ? <View style={[styles.voicePanel,{backgroundColor:palette.button,borderColor:palette.border}]}>
+              <Pressable style={[styles.voiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55'}]} onPress={() => voiceRecognizing ? ExpoSpeechRecognitionModule.stop() : startVoiceRecognition()}>
+                <Text style={styles.voiceButtonText}>{voiceRecognizing ? '■ Завершити диктування' : '🎙 Заповнити голосом'}</Text>
+              </Pressable>
+              <Text style={[styles.voiceHint,{color:palette.muted}]}>Наприклад: «Завтра о 10:00 учень Іван Петренко, 90 хвилин, індивідуальне заняття, вартість 1200 гривень».</Text>
+              {voiceTranscript ? <Text style={[styles.voiceTranscript,{color:palette.text}]}>Розпізнано: {voiceTranscript}</Text> : null}
+              {voiceError ? <Text style={[styles.voiceMessage,{color:voiceError.startsWith('Розпізнані')?'#176B55':'#B42318'}]}>{voiceError}</Text> : null}
+            </View> : null}
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
             {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
