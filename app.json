@@ -19,7 +19,6 @@
     },
     "android": {
       "package": "com.motoinstructor.app",
-      "label": "Instructor Pro",
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo_1024.png",
         "backgroundColor": "#071426"
