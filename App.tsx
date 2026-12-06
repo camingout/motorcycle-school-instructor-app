@@ -800,8 +800,6 @@ export default function App() {
       Alert.alert('Не вдалося виконати дію', message);
     }
   };
-  const dayIncome = dayLessons.reduce((sum, x) => sum + Number(x.price || 0), 0);
-  const dayCosts = dayLessons.reduce((sum, x) => sum + Number(x.rent || 0), 0);
   // Monthly figures follow the calendar month currently displayed and retain all historical records.
   const selectedMonthKey = `${selectedDate.getFullYear()}-${pad(selectedDate.getMonth() + 1)}`;
   const monthLessons = useMemo(
@@ -1129,13 +1127,6 @@ export default function App() {
             <View style={styles.dateTextWrap}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length}</Text></View>
             <Pressable style={styles.arrowButton} onPress={() => changeDay(1)}><Text style={styles.arrowText}>›</Text></Pressable>
             <Pressable style={[styles.todayButton,{borderColor:palette.border}]} onPress={() => setSelectedDate(new Date())}><Text style={[styles.todayText,{color:palette.text}]}>Сьогодні</Text></Pressable>
-          </View>
-          <View style={[styles.stats,{borderTopColor:palette.border}]}>
-            <View style={styles.stat}><Text style={styles.statLabel}>ДОХІД</Text><Text style={[styles.statValue,{color:palette.text}]}>{money(String(dayIncome))} ₴</Text></View>
-            <View style={styles.statDivider} />
-            <View style={styles.stat}><Text style={styles.statLabel}>ВИТРАТИ</Text><Text style={[styles.statValue,{color:palette.text}]}>{money(String(dayCosts))} ₴</Text></View>
-            <View style={styles.statDivider} />
-            <View style={styles.stat}><Text style={styles.statLabel}>ЧИСТИЙ ДОХІД</Text><Text style={[styles.statValue, {color:'#0F9D78'}]}>{money(String(dayIncome-dayCosts))} ₴</Text></View>
           </View>
           <View style={[styles.monthStats,{borderTopColor:palette.border}]}>
             <View style={styles.monthHeading}>
