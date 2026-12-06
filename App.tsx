@@ -33,6 +33,7 @@ const DEFAULT_LESSON_TYPES: LessonType[] = [
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk-UA');
 
+// Voice entry fills the lesson form; saving remains an explicit instructor action.
 type VoiceLessonFields = Partial<{ time: string; duration: string; student: string; school: string; type: string; price: string; rent: string }>;
 function parseVoiceLessonTranscript(transcript: string, students: Student[], schools: School[], lessonTypes: LessonType[]) {
   const text = transcript.trim();
