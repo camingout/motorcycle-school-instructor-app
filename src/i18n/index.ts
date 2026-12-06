@@ -22,7 +22,7 @@ export const t = (value: string): string => {
   for (const prefix of dynamicPrefixes) {
     if (value.startsWith(prefix) && dictionary[prefix] !== undefined) return dictionary[prefix] + value.slice(prefix.length);
   }
-  const durationMatch = value.match(/^(\\d{2}:\\d{2}) · (\\d+) хв$/);
+  const durationMatch = value.match(/^(\d{2}:\d{2}) · (\d+) хв$/);
   if (durationMatch) return `${durationMatch[1]} · ${durationMatch[2]} ${currentLanguage === 'en' ? 'min' : 'мин'}`;
   if (value.startsWith('Google Calendar: ')) return value;
   return value;
