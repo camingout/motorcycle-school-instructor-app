@@ -1036,12 +1036,18 @@ export default function App() {
     if (!voiceFinal || !voiceTranscript.trim()) return;
     const parsed = parseVoiceLessonTranscript(voiceTranscript, students, schools, lessonTypes);
     if (parsed.date) setSelectedDate(new Date(parsed.date + 'T12:00:00'));
-    if (Object.keys(parsed.fields).length) {
-      setForm(prev => ({ ...prev, ...parsed.fields }));
-      setVoiceError('Розпізнані дані перенесено у форму. Перевір їх перед збереженням.');
-    } else {
-      setVoiceError('Текст розпізнано, але не вдалося визначити поля автоматично. Заповни їх вручну.');
-    }
+    setEditing(null);
+    setTimeSuggestions([]);
+    setTimeConflictDetected(false);
+    setForm({
+      time: '09:00', duration: '60', student: '', studentPhone: '', school: '',
+      type: 'Індивідуальне заняття', price: '', rent: '', comment: '',
+      ...parsed.fields,
+    });
+    setVoiceError(Object.keys(parsed.fields).length
+      ? 'Розпізнані дані перенесено у форму. Перевір їх перед збереженням.'
+      : 'Текст розпізнано, але не вдалося визначити поля автоматично. Заповни їх вручну.');
+    setModalVisible(true);
     setVoiceFinal(false);
   }, [voiceFinal, voiceTranscript, students, schools, lessonTypes]);
   const setField = (key: keyof typeof form, value: string) => {
@@ -1099,7 +1105,7 @@ export default function App() {
             <Pressable accessibilityRole="button" accessibilityLabel="Налаштування довідників" style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={`Тема: ${themeLabel}. Натисніть, щоб змінити`} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
             {/* Keep voice lesson entry available directly from the home screen. */}
-            <Pressable accessibilityRole="button" accessibilityLabel="Створити заняття голосом" style={styles.homeVoiceButton} onPress={() => { openNew(); void startVoiceRecognition(); }}><Text style={styles.homeVoiceButtonText}>🎙 Голосом</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Записати заняття голосом" style={styles.homeVoiceButton} onPress={() => { void startVoiceRecognition(); }}><Text style={styles.homeVoiceButtonText}>🎙</Text></Pressable>
             <Pressable style={styles.primaryButton} onPress={() => openNew()}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
           </View>
         </View>
@@ -1286,14 +1292,8 @@ export default function App() {
               <Text style={[styles.copyDateText,{color:palette.text}]}>{prettyDate(selectedDate)}</Text>
               <Pressable style={[styles.copyDateButton,{backgroundColor:palette.button}]} onPress={() => changeDay(1)}><Text style={[styles.copyDateButtonText,{color:palette.text}]}>›</Text></Pressable>
             </View>
-            {!editing ? <View style={[styles.voicePanel,{backgroundColor:palette.button,borderColor:palette.border}]}>
-              <Pressable style={[styles.voiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55'}]} onPress={() => voiceRecognizing ? ExpoSpeechRecognitionModule.stop() : startVoiceRecognition()}>
-                <Text style={styles.voiceButtonText}>{voiceRecognizing ? '■ Завершити диктування' : '🎙 Заповнити голосом'}</Text>
-              </Pressable>
-              <Text style={[styles.voiceHint,{color:palette.muted}]}>Наприклад: «Завтра о 10:00 учень Іван Петренко, 90 хвилин, індивідуальне заняття, вартість 1200 гривень».</Text>
-              {voiceTranscript ? <Text style={[styles.voiceTranscript,{color:palette.text}]}>Розпізнано: {voiceTranscript}</Text> : null}
-              {voiceError ? <Text style={[styles.voiceMessage,{color:voiceError.startsWith('Розпізнані')?'#176B55':'#B42318'}]}>{voiceError}</Text> : null}
-            </View> : null}
+            {!editing && voiceTranscript ? <Text style={[styles.voiceTranscript,{color:palette.text}]}>Розпізнано: {voiceTranscript}</Text> : null}
+            {!editing && voiceError ? <Text style={[styles.voiceMessage,{color:voiceError.startsWith('Розпізнані')?'#176B55':'#B42318'}]}>{voiceError}</Text> : null}
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
             {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
@@ -1334,7 +1334,7 @@ const styles = StyleSheet.create({
   safe:{flex:1,height:'100%',backgroundColor:'#F4F6FA',overflow:'hidden'}, page:{flex:1,minHeight:0,overflow:'hidden',paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
   header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center'},
   logo:{width:42,height:42,borderRadius:13,overflow:'hidden',backgroundColor:'#0D1B2A',alignItems:'center',justifyContent:'center'},logoImage:{width:42,height:42},
-  primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},homeVoiceButton:{minHeight:40,justifyContent:'center',alignItems:'center',backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:9,borderRadius:10},homeVoiceButtonText:{color:'#fff',fontSize:12,fontWeight:'900'},
+  primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},homeVoiceButton:{width:46,height:46,justifyContent:'center',alignItems:'center',backgroundColor:'#176B55',borderRadius:23},homeVoiceButtonText:{color:'#fff',fontSize:23,fontWeight:'900'},
   googleHeaderButton:{minWidth:76,height:36,maxWidth:116,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:10,borderRadius:10,borderWidth:1},googleStatusDot:{width:8,height:8,borderRadius:4},googleHeaderText:{fontSize:12,fontWeight:'800'},googleHeaderChevron:{fontSize:15,fontWeight:'800',marginTop:-3},
   settingsModalCard:{width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:'#fff',borderRadius:18,padding:20},settingsSectionTitle:{fontSize:14,fontWeight:'900',marginTop:8,marginBottom:8},settingsAddRow:{flexDirection:'row',alignItems:'center',gap:8},settingsAddButton:{backgroundColor:'#176B55',paddingHorizontal:13,paddingVertical:12,borderRadius:9},settingsAddText:{color:'#fff',fontSize:12,fontWeight:'800'},settingsItem:{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:10,borderBottomWidth:1},settingsItemName:{flex:1,fontSize:12,fontWeight:'700'},settingsEditInput:{flex:1,minWidth:60,borderWidth:1,borderRadius:7,paddingHorizontal:8,paddingVertical:6,fontSize:12},settingsAction:{fontSize:10,fontWeight:'800',color:'#176B55'},settingsHint:{fontSize:11,lineHeight:16,marginTop:14},directoryChoices:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:2},directoryChoice:{flexDirection:'row',alignItems:'center',gap:6,borderWidth:1,borderRadius:8,paddingHorizontal:10,paddingVertical:8},schoolColorDot:{width:9,height:9,borderRadius:5},
   calendarModalCard:{width:'100%',maxWidth:440,maxHeight:'85%',backgroundColor:'#fff',borderRadius:18,padding:20},calendarModalHint:{fontSize:12,lineHeight:18,marginBottom:12},calendarEmpty:{fontSize:13,textAlign:'center',paddingVertical:24},calendarOption:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderWidth:1,borderRadius:10,marginBottom:8},calendarOptionTitle:{fontSize:13,fontWeight:'800'},calendarOptionMeta:{fontSize:10,marginTop:4},calendarSelected:{fontSize:18,fontWeight:'900',color:'#176B55'},calendarModalActions:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:10,gap:8},calendarDisconnectButton:{paddingHorizontal:12,paddingVertical:9,borderRadius:8,borderWidth:1},calendarDisconnectText:{fontSize:11,fontWeight:'800',color:'#C2413B'},calendarRefreshButton:{alignSelf:'flex-end',paddingHorizontal:13,paddingVertical:9,borderRadius:8,borderWidth:1},calendarRefreshText:{fontSize:11,fontWeight:'800'},
