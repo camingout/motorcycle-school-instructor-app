@@ -19,7 +19,7 @@ type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs
 type Lesson = {
   id: string; date: string; time: string; duration: number; student: string;
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
-  status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number;
+  status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
 };
 
 type Student = { id: string; name: string; phone: string };
@@ -168,10 +168,11 @@ function getCourseCycles(lessons: Lesson[], lessonTypes: LessonType[], studentNa
   const groups = new Map<string, { id: string; type: string; typeId: string; length: number; lessons: Lesson[] }>();
   lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(studentName)).forEach(item => {
     const type = getLessonTypeForLesson(item, lessonTypes);
-    const length = type?.courseLength;
+    const length = item.courseLengthSnapshot || type?.courseLength;
     if (!length || !type) return;
     const id = item.courseCycleId || `legacy-single-${item.id}`;
     if (!groups.has(id)) groups.set(id, { id, type: type.name, typeId: type.id, length, lessons: [] });
+    if (!groups.has(id)) groups.set(id, { id, type: type!.name, typeId: type!.id, length: length!, lessons: [] });
     groups.get(id)!.lessons.push(item);
   });
   return Array.from(groups.values()).map(group => {
@@ -290,6 +291,9 @@ export default function App() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [newSchoolName, setNewSchoolName] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
+  const [typeEditorVisible, setTypeEditorVisible] = useState(false);
+  const [typeEditorKind, setTypeEditorKind] = useState<'single' | 'course'>('single');
+  const [typeEditorLength, setTypeEditorLength] = useState('10');
   const [editingSchoolId, setEditingSchoolId] = useState('');
   const [schoolDraft, setSchoolDraft] = useState('');
   const [editingTypeId, setEditingTypeId] = useState('');
@@ -1006,7 +1010,7 @@ export default function App() {
       student: studentName, studentPhone, school: effectiveSchool,
       color: editing?.color || schools.find(item => item.name === effectiveSchool)?.color || COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length],
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}),
+      status: editing?.status || 'scheduled', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
@@ -1157,8 +1161,16 @@ export default function App() {
   const addLessonType = () => {
     const name = newTypeName.trim();
     if (!name || lessonTypes.some(item => item.name.toLocaleLowerCase('uk-UA') === name.toLocaleLowerCase('uk-UA'))) return;
-    setLessonTypes(prev => [...prev, { id: `type-${Date.now()}`, name, active: true }]);
+    const courseLength = typeEditorKind === 'course' ? Math.floor(Number(typeEditorLength)) : undefined;
+    if (typeEditorKind === 'course' && (!Number.isFinite(courseLength) || courseLength! < 1 || courseLength! > 200)) {
+      localizedAlert('Некоректна кількість', 'Вкажіть кількість занять від 1 до 200.');
+      return;
+    }
+    setLessonTypes(prev => [...prev, { id: `type-${Date.now()}`, name, ...(courseLength ? { courseLength } : {}), active: true }]);
     setNewTypeName('');
+    setTypeEditorVisible(false);
+    setTypeEditorKind('single');
+    setTypeEditorLength('10');
   };
   const saveLessonTypeName = (id: string) => {
     const name = typeDraft.trim();
@@ -1325,14 +1337,30 @@ export default function App() {
               <Pressable onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? { ...school, active: !school.active } : school))}><Text style={styles.settingsAction}>{item.active ? 'Вимкнути' : 'Увімкнути'}</Text></Pressable>
             </View>)}
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:20}]}>Типи занять</Text>
-            <View style={styles.settingsAddRow}><TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newTypeName} onChangeText={setNewTypeName} placeholder="Новий тип заняття" /><Pressable style={styles.settingsAddButton} onPress={addLessonType}><Text style={styles.settingsAddText}>Додати</Text></Pressable></View>
+            <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Створити тип заняття</Text></Pressable>
             {lessonTypes.map(item => <View key={item.id} style={[styles.settingsItem,{borderBottomColor:palette.border}]}>
-              {editingTypeId === item.id ? <TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border}]} value={typeDraft} onChangeText={setTypeDraft} /> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}{item.courseLength ? ` · ${item.courseLength} занять` : ''}{item.active ? '' : ' · неактивний'}</Text>}
+              {editingTypeId === item.id ? <TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border}]} value={typeDraft} onChangeText={setTypeDraft} /> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}{item.courseLength ? ` · Курс, ${item.courseLength} занять` : ' · Разове заняття'}{item.active ? '' : ' · неактивний'}</Text>}
               {editingTypeId === item.id ? <Pressable onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsAction}>Зберегти</Text></Pressable> : <Pressable onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={styles.settingsAction}>Змінити</Text></Pressable>}
               <Pressable onPress={() => setLessonTypes(prev => prev.map(type => type.id === item.id ? { ...type, active: !type.active } : type))}><Text style={styles.settingsAction}>{item.active ? 'Вимкнути' : 'Увімкнути'}</Text></Pressable>
             </View>)}
             <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
           </ScrollView>
+        </View></View>
+      </Modal>
+
+      <Modal visible={typeEditorVisible} transparent animationType="fade" onRequestClose={() => setTypeEditorVisible(false)}>
+        <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
+          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Новий тип заняття</Text></View><Pressable onPress={() => setTypeEditorVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
+          <Text style={[styles.fieldLabel,{color:palette.muted}]}>Назва</Text>
+          <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newTypeName} onChangeText={setNewTypeName} placeholder="Наприклад: Основний курс водіння" autoFocus />
+          <Text style={[styles.fieldLabel,{color:palette.muted,marginTop:16}]}>Формат заняття</Text>
+          <View style={styles.directoryChoices}>
+            {(['single','course'] as const).map(kind => <Pressable key={kind} style={[styles.directoryChoice,{paddingVertical:12,borderWidth:typeEditorKind===kind?2:1,borderColor:typeEditorKind===kind?'#176B55':palette.border,backgroundColor:typeEditorKind===kind?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]} onPress={() => setTypeEditorKind(kind)}>
+              <Text style={{color:typeEditorKind===kind?'#176B55':palette.text,fontWeight:'800',fontSize:13}}>{kind==='single'?'Разове заняття':'Курс'}{typeEditorKind===kind?'  ✓':''}</Text>
+            </Pressable>)}
+          </View>
+          {typeEditorKind==='course' ? <><Text style={[styles.fieldLabel,{color:palette.muted,marginTop:16}]}>Кількість занять у курсі</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={typeEditorLength} onChangeText={value=>setTypeEditorLength(value.replace(/[^0-9]/g,''))} keyboardType="number-pad" placeholder="10" /><Text style={{color:palette.muted,fontSize:11,marginTop:12}}>Індикатор курсу · {Math.max(0,Math.min(200,Number(typeEditorLength)||0))} занять</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:5,marginTop:8}}>{Array.from({length:Math.max(0,Math.min(200,Number(typeEditorLength)||0))},(_,index)=><View key={index} style={{width:10,height:10,borderRadius:5,backgroundColor:palette.border}} />)}</View></> : <Text style={{color:palette.muted,fontSize:12,marginTop:14}}>Разове заняття не має лічильника курсу.</Text>}
+          <View style={styles.modalActions}><View/><Pressable style={styles.saveButton} onPress={addLessonType}><Text style={styles.saveText}>Зберегти тип</Text></Pressable></View>
         </View></View>
       </Modal>
 
