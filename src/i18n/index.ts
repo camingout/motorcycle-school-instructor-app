@@ -14,7 +14,7 @@ export const t = (value: string): string => {
   if (currentLanguage === 'uk' || !value) return value;
   const dictionary = dictionaries[currentLanguage] as Record<string, string>;
   if (dictionary[value] !== undefined) return dictionary[value];
-  const dynamicPrefixes = ['Заплановано: ', 'Проведено: ', 'МІСЯЦЬ · ', 'Перетин із заняттям о ', 'Змінити статус на «'];
+  const dynamicPrefixes = ['Заплановано: ', 'Проведено: ', 'МІСЯЦЬ · ', 'Перетин із заняттям о ', 'Змінити статус на «', 'У цього учня вже є активний курс «'];
   for (const prefix of dynamicPrefixes) {
     if (value.startsWith(prefix) && dictionary[prefix] !== undefined) return dictionary[prefix] + value.slice(prefix.length);
   }

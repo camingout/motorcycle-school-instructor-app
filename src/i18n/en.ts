@@ -96,6 +96,7 @@ const en = {
   "Усі заняття курсу вже заплановані": "All course lessons are already scheduled",
   "Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.": "Cancel one lesson or mark it as a no-show before adding another.",
   "Підтвердження статусу": "Confirm status",
+  "У цього учня вже є активний курс «": "This student already has an active course “",
   "Змінити статус на «": "Change status to “",
   "Перетин із заняттям о ": "Overlaps with a lesson at ",
   "Перемістити заняття можна лише в межах 07:00–22:00.": "Lessons can only be moved within 07:00–22:00.",

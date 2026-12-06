@@ -12,7 +12,7 @@ import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguag
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
 const TextInput = (props: React.ComponentProps<typeof NativeTextInput>) => <NativeTextInput {...props} placeholder={props.placeholder ? t(props.placeholder) : props.placeholder} />;
-const localizedAlert = (title: string, message?: string, buttons?: any[]) => localizedAlert(t(title), message ? t(message) : undefined, buttons?.map(button => ({ ...button, text: button.text ? t(button.text) : button.text })));
+const localizedAlert = (title: string, message?: string, buttons?: any[]) => Alert.alert(t(title), message ? t(message) : undefined, buttons?.map(button => ({ ...button, text: button.text ? t(button.text) : button.text })));
 
 
 type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
@@ -178,7 +178,6 @@ const API_BASE_URL = 'https://motorcycle-school-instructor-app.vercel.app';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const uiLocale = getLocale();
 const prettyDate = (d: Date) => d.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 const money = (value: string) => Number(value || 0).toLocaleString(getLocale());
