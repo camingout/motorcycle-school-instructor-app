@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/web-calendar-and-day-swipe]
   push:
-    branches: [main]
+    branches: [main, feat/interface-languages]
   workflow_dispatch:
 
 concurrency:
