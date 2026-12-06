@@ -715,8 +715,8 @@ export default function App() {
   const disconnectGoogleCalendar = async () => {
     setGoogleBusy(true);
     try {
-      const email = googleEmail || await getGoogleAccountEmail(await authorizeGoogleCalendar());
-      await revokeGoogleCalendarAccess(email);
+      const accessToken = await authorizeGoogleCalendar();
+      await revokeGoogleCalendarAccess(accessToken);
       await Promise.all([
         AsyncStorage.removeItem(GOOGLE_CONNECTED_KEY),
         AsyncStorage.removeItem(GOOGLE_CALENDAR_ID_KEY),
