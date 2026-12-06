@@ -1295,12 +1295,13 @@ export default function App() {
                 <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
                     const item=course.validLessons[dotIndex];
-                    const dotColor=item?.status==='completed'?'#16A36A':dotIndex<course.paidLessons?'#2563EB':item?'#D97706':palette.border;
+                    const dotColor=item?.status==='completed'?(dotIndex<course.paidLessons?'#16A36A':'#B42318'):dotIndex<course.paidLessons?'#2563EB':item?'#D97706':palette.border;
                     return <View key={dotIndex} style={{flex:1,height:12,borderRadius:6,backgroundColor:dotColor}} />;
                   })}
                 </View>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
-                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#16A36A'}}/><Text style={{fontSize:10,color:palette.muted}}>Проведено</Text></View>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#16A36A'}}/><Text style={{fontSize:10,color:palette.muted}}>Проведено й оплачено</Text></View>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#B42318'}}/><Text style={{fontSize:10,color:palette.muted}}>Проведено без оплати</Text></View>
                   <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#2563EB'}}/><Text style={{fontSize:10,color:palette.muted}}>Оплачено наперед</Text></View>
                   <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#D97706'}}/><Text style={{fontSize:10,color:palette.muted}}>Заплановано без оплати</Text></View>
                 </View>
