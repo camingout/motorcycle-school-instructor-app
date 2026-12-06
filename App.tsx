@@ -2,12 +2,67 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator, Alert, Animated, AppState, Image, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
-  StyleSheet, Text, TextInput, View, useColorScheme
+  StyleSheet, Text as NativeText, TextInput as NativeTextInput, View, useColorScheme
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+type UiLanguage = 'uk' | 'en' | 'ru';
+const UI_LANGUAGE_KEY = 'moto-instructor-ui-language-v1';
+let activeUiLanguage: UiLanguage = 'uk';
+const UI_TRANSLATIONS: Record<string, [string, string]> = {
+  '＋ Заняття':['＋ Lesson','＋ Занятие'],'Сьогодні':['Today','Сегодня'],'Графік дня':['Daily schedule','Расписание дня'],
+  'Натисніть на заняття, щоб переглянути або змінити':['Tap a lesson to view or edit','Нажмите на занятие, чтобы посмотреть или изменить'],
+  'ДОХІД':['INCOME','ДОХОД'],'ВИТРАТИ':['EXPENSES','РАСХОДЫ'],'ЧИСТИЙ ДОХІД':['NET INCOME','ЧИСТЫЙ ДОХОД'],
+  'Проведено':['Completed','Проведено'],'Заплановано':['Scheduled','Запланировано'],'Не заплановано':['Not scheduled','Не запланировано'],
+  'Колір картки позначає мотошколу':['Card color indicates the motorcycle school','Цвет карточки обозначает мотошколу'],
+  'Дані зберігаються на цьому пристрої':['Data is stored on this device','Данные хранятся на этом устройстве'],
+  'КАРТКА УЧНЯ':['STUDENT PROFILE','КАРТОЧКА УЧЕНИКА'],'Навчання':['Training','Обучение'],'Останні заняття':['Recent lessons','Последние занятия'],
+  'Копіювати':['Copy','Копировать'],'Редагувати':['Edit','Редактировать'],'ДОВІДНИКИ':['DIRECTORIES','СПРАВОЧНИКИ'],
+  'Налаштування':['Settings','Настройки'],'Мова інтерфейсу':['Interface language','Язык интерфейса'],
+  'Мотошколи':['Motorcycle schools','Мотошколы'],'Типи занять':['Lesson types','Типы занятий'],
+  'Назва нової мотошколи':['New motorcycle school name','Название новой мотошколы'],'Новий тип заняття':['New lesson type','Новый тип занятия'],
+  'Додати':['Add','Добавить'],'Зберегти':['Save','Сохранить'],'Змінити':['Change','Изменить'],
+  'Вимкнути':['Disable','Отключить'],'Увімкнути':['Enable','Включить'],'неактивна':['inactive','неактивна'],
+  'Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.':['Inactive directories remain in old lesson history but are not offered for new lessons.','Неактивные справочники остаются в истории старых занятий, но не предлагаются для новых.'],
+  'Оберіть календар':['Choose a calendar','Выберите календар'],'Показані календарі, у які ваш акаунт може додавати події.':['Calendars where your account can add events are shown.','Показаны календари, в которые ваш аккаунт может добавлять события.'],
+  'Доступних календарів не знайдено. Спробуйте оновити список.':['No available calendars found. Try refreshing the list.','Доступные календари не найдены. Попробуйте обновить список.'],
+  'Відключити':['Disconnect','Отключить'],'Оновити список':['Refresh list','Обновить список'],'Дата нового заняття':['New lesson date','Дата нового занятия'],
+  'Учень *':['Student *','Ученик *'],'Телефон учня':['Student phone','Телефон ученика'],'Мотошкола':['Motorcycle school','Мотошкола'],
+  'Час початку':['Start time','Время начала'],'Тип заняття':['Lesson type','Тип занятия'],'Вартість, ₴':['Price, ₴','Стоимость, ₴'],
+  'Коментар':['Comment','Комментарий'],'Статус заняття':['Lesson status','Статус занятия'],'Видалити':['Delete','Удалить'],
+  'Скасувати':['Cancel','Отмена'],'Підтвердити':['Confirm','Подтвердить'],'Ні':['No','Нет'],
+  'Пробне заняття':['Trial lesson','Пробное занятие'],'Підготовка до іспиту':['Exam preparation','Подготовка к экзамену'],
+  'Індивідуальне заняття':['Individual lesson','Индивидуальное занятие'],'Заняття на власному мотоциклі':['Lesson on own motorcycle','Занятие на собственном мотоцикле'],
+  'Курс на 5 занять':['5-lesson course','Курс на 5 занятий'],'Курс на 10 занять':['10-lesson course','Курс на 10 занятий'],'Курс на 15 занять':['15-lesson course','Курс на 15 занятий'],
+  'Пробне':['Trial','Пробное'],'Разове заняття':['Single lesson','Разовое занятие'],'Не відбулося':['No-show','Не состоялось'],
+  'Скасовано':['Cancelled','Отменено'],'Потребує підтвердження':['Needs confirmation','Требует подтверждения'],
+  'Видалити заняття?':['Delete lesson?','Удалить занятие?'],'Цей запис буде видалено з історії учня.':['This entry will be deleted from the student history.','Эта запись будет удалена из истории ученика.'],
+  'Потрібно вказати учня':['Student is required','Необходимо указать ученика'],'Заповніть ім’я учня перед збереженням.':['Enter the student name before saving.','Укажите имя ученика перед сохранением.'],
+  'Некоректний час':['Invalid time','Некорректное время'],'Некоректна тривалість':['Invalid duration','Некорректная длительность'],
+  'Заняття поза графіком':['Outside schedule','Занятие вне расписания'],'Поза робочим графіком':['Outside working hours','Вне рабочего графика'],
+  'Час уже зайнятий':['Time is already occupied','Время уже занято'],'Не знайдено вільного часу':['No available time found','Свободное время не найдено'],
+  'Не вдалося виконати дію':['Action failed','Не удалось выполнить действие'],'Немає номера':['No phone number','Нет номера'],
+  'Спочатку додайте номер телефону учня.':['Add the student phone number first.','Сначала добавьте номер телефона ученика.'],
+  'Нагадування вимкнені':['Reminders are disabled','Напоминания отключены'],'Зателефонувати':['Call','Позвонить'],
+  'Відкрити Telegram':['Open Telegram','Открыть Telegram'],'Відкрити Viber':['Open Viber','Открыть Viber']
+};
+const translateUiText = (value: string) => {
+  const translated = UI_TRANSLATIONS[value];
+  return translated ? (activeUiLanguage === 'en' ? translated[0] : activeUiLanguage === 'ru' ? translated[1] : value) : value;
+};
+const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{typeof props.children === 'string' ? translateUiText(props.children) : props.children}</NativeText>;
+const TextInput = (props: React.ComponentProps<typeof NativeTextInput>) => <NativeTextInput {...props} placeholder={props.placeholder ? translateUiText(props.placeholder) : props.placeholder} />;
+const getDeviceUiLanguage = (): UiLanguage => {
+  try {
+    const locale = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase();
+    if (locale.startsWith('uk')) return 'uk';
+    if (locale.startsWith('ru')) return 'ru';
+    return 'en';
+  } catch { return 'en'; }
+};
+
 
 type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 type Lesson = {
@@ -253,6 +308,18 @@ export default function App() {
   const [schools, setSchools] = useState<School[]>([]);
   const [lessonTypes, setLessonTypes] = useState<LessonType[]>(DEFAULT_LESSON_TYPES);
   const [directoriesReady, setDirectoriesReady] = useState(false);
+  const [uiLanguage, setUiLanguage] = useState<UiLanguage>(getDeviceUiLanguage());
+  const [uiLanguageReady, setUiLanguageReady] = useState(false);
+  activeUiLanguage = uiLanguage;
+  useEffect(() => {
+    AsyncStorage.getItem(UI_LANGUAGE_KEY).then(saved => {
+      if (saved === 'uk' || saved === 'en' || saved === 'ru') setUiLanguage(saved);
+      setUiLanguageReady(true);
+    }).catch(() => setUiLanguageReady(true));
+  }, []);
+  useEffect(() => {
+    if (uiLanguageReady) AsyncStorage.setItem(UI_LANGUAGE_KEY, uiLanguage).catch(() => {});
+  }, [uiLanguage, uiLanguageReady]);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [newSchoolName, setNewSchoolName] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
@@ -1276,6 +1343,10 @@ export default function App() {
         <View style={styles.modalBackdrop}><View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
           <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИКИ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Налаштування</Text></View><Pressable onPress={() => setSettingsVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мова інтерфейсу</Text>
+            <View style={styles.directoryChoices}>
+              {([{value:'uk',label:'🇺🇦 Українська'},{value:'en',label:'🇬🇧 English'},{value:'ru',label:'🇷🇺 Русский'}] as const).map(option => <Pressable key={option.value} onPress={() => setUiLanguage(option.value)} style={[styles.directoryChoice,{borderColor:uiLanguage===option.value?'#176B55':palette.border,borderWidth:uiLanguage===option.value?2:1,backgroundColor:uiLanguage===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800'}}>{option.label}{uiLanguage===option.value?' ✓':''}</Text></Pressable>)}
+            </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мотошколи</Text>
             <View style={styles.settingsAddRow}><TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newSchoolName} onChangeText={setNewSchoolName} placeholder="Назва нової мотошколи" /><Pressable style={styles.settingsAddButton} onPress={addSchool}><Text style={styles.settingsAddText}>Додати</Text></Pressable></View>
             {schools.map(item => <View key={item.id} style={[styles.settingsItem,{borderBottomColor:palette.border}]}>
