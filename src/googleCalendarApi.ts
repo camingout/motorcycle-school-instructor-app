@@ -102,13 +102,44 @@ export async function upsertGoogleCalendarEvent(
   knownEventId?: string
 ): Promise<string> {
   const eventId = knownEventId || stableGoogleEventId(lessonId);
-  const path = `/calendars/${encodeURIComponent(calendarId)}/events${knownEventId ? `/${encodeURIComponent(eventId)}` : ''}`;
-  const result = await googleRequest<{ id: string }>(accessToken, path, {
-    method: knownEventId ? 'PUT' : 'POST',
-    body: JSON.stringify({ ...event, id: eventId }),
-  });
-  if (!result?.id) throw new Error('Google Calendar did not return an event ID');
-  return result.id;
+  const collectionPath = `/calendars/${encodeURIComponent(calendarId)}/events`;
+  const eventPath = `${collectionPath}/${encodeURIComponent(eventId)}`;
+  const body = {
+    ...event,
+    id: eventId,
+    extendedProperties: {
+      private: { instructorProLessonId: lessonId },
+    },
+  };
+
+  try {
+    const result = await googleRequest<{ id: string }>(
+      accessToken,
+      knownEventId ? eventPath : collectionPath,
+      { method: knownEventId ? 'PUT' : 'POST', body: JSON.stringify(body) }
+    );
+    if (!result?.id) throw new Error('Google Calendar did not return an event ID');
+    return result.id;
+  } catch (error) {
+    const status = (error as Error & { status?: number }).status;
+    if (!knownEventId && status === 409) {
+      const existing = await googleRequest<{
+        id: string;
+        extendedProperties?: { private?: { instructorProLessonId?: string } };
+      }>(accessToken, eventPath);
+      if (existing.extendedProperties?.private?.instructorProLessonId === lessonId) {
+        return existing.id;
+      }
+    }
+    if (knownEventId && status === 404) {
+      const recreated = await googleRequest<{ id: string }>(accessToken, collectionPath, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      if (recreated?.id) return recreated.id;
+    }
+    throw error;
+  }
 }
 
 export async function deleteGoogleCalendarEvent(
