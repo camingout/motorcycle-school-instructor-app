@@ -955,6 +955,7 @@ export default function App() {
     setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
     const activeSchools = schools.filter(item => item.active);
     const activeTypes = lessonTypes.filter(item => item.active);
+    setPhoneCountry(PHONE_COUNTRIES[0]);
     setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: activeSchools.length === 1 ? activeSchools[0].name : '', type: activeTypes.length === 1 ? activeTypes[0].name : '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '' });
     setModalVisible(true);
   };
@@ -973,6 +974,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
+    setPhoneCountry(findPhoneCountry(lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || ''));
     setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '' });
     setModalVisible(true);
   };
@@ -1489,7 +1491,7 @@ export default function App() {
           <View style={styles.modalHeader}><Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть країну</Text><Pressable onPress={() => setPhoneCountryPickerVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text,marginBottom:10}]} value={phoneCountrySearch} onChangeText={setPhoneCountrySearch} placeholder="Пошук країни або коду" autoCapitalize="none" />
           <ScrollView keyboardShouldPersistTaps="handled">
-            {PHONE_COUNTRIES.filter(country => !phoneCountrySearch || country.name.toLocaleLowerCase('uk-UA').includes(phoneCountrySearch.toLocaleLowerCase('uk-UA')) || country.code.includes(phoneCountrySearch.replace(/\\D/g,''))).map(country => <Pressable key={country.code} onPress={() => { const currentDigits=form.studentPhone.replace(/\\D/g,''); const oldNational=currentDigits.startsWith(phoneCountry.code)?currentDigits.slice(phoneCountry.code.length):currentDigits; setPhoneCountry(country); setField('studentPhone',formatPhone(oldNational,country)); setPhoneCountryPickerVisible(false); }} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',justifyContent:'space-between'}}>
+            {PHONE_COUNTRIES.filter(country => !phoneCountrySearch || country.name.toLocaleLowerCase('uk-UA').includes(phoneCountrySearch.toLocaleLowerCase('uk-UA')) || country.code.includes(phoneCountrySearch.replace(/\\D/g,''))).map(country => <Pressable key={country.code} onPress={() => { const currentDigits=form.studentPhone.replace(/\\D/g,''); const oldNational=currentDigits.startsWith(phoneCountry.code)?currentDigits.slice(phoneCountry.code.length):currentDigits; const national=phoneCountry.code==='380' && oldNational.startsWith('0')?oldNational.slice(1):oldNational; setPhoneCountry(country); setField('studentPhone',formatPhone(national,country)); setPhoneCountryPickerVisible(false); }} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',justifyContent:'space-between'}}>
               <Text style={{color:palette.text}}>{country.flag}  {country.name}</Text><Text style={{color:palette.muted}}>+{country.code}</Text>
             </Pressable>)}
           </ScrollView>
