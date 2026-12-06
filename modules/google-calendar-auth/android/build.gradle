@@ -1,8 +1,14 @@
 apply plugin: 'com.android.library'
-apply plugin: 'expo-module-gradle-plugin'
 
 group = 'expo.modules.googlecalendarauth'
 version = '1.0.0'
+
+def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
+apply from: expoModulesCorePlugin
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+useDefaultAndroidSdkVersions()
+useExpoPublishing()
 
 android {
   namespace "expo.modules.googlecalendarauth"
