@@ -227,7 +227,8 @@ const API_BASE_URL = 'https://motorcycle-school-instructor-app.vercel.app';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const prettyDate = (d: Date) => d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const uiLocale = activeUiLanguage === 'uk' ? 'uk-UA' : activeUiLanguage === 'ru' ? 'ru-RU' : 'en-US';
+const prettyDate = (d: Date) => d.toLocaleDateString(uiLocale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 const money = (value: string) => Number(value || 0).toLocaleString('uk-UA');
 
@@ -1236,7 +1237,7 @@ export default function App() {
           </View>
           <View style={[styles.monthStats,{borderTopColor:palette.border}]}>
             <View style={styles.monthHeading}>
-              <Text style={[styles.monthTitle,{color:palette.text}]}>МІСЯЦЬ · {selectedDate.toLocaleDateString('uk-UA',{month:'long',year:'numeric'})}</Text>
+              <Text style={[styles.monthTitle,{color:palette.text}]}>МІСЯЦЬ · {selectedDate.toLocaleDateString(uiLocale,{month:'long',year:'numeric'})}</Text>
               <Text style={[styles.monthCounts,{color:palette.muted}]}>Проведено: {monthCompleted} · Заплановано: {monthPlanned}</Text>
             </View>
             <View style={styles.monthValues}>
