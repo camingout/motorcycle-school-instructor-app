@@ -15,6 +15,13 @@
       "when": 1796644085184,
       "tag": "0001_google_calendar_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796653326000,
+      "tag": "0002_google_oauth_transactions",
+      "breakpoints": true
     }
   ]
 }
