@@ -94,14 +94,18 @@ export async function verifyGoogleIdToken(
   const audiences = Array.isArray(audience) ? audience : [audience];
   const expiry = claims.exp;
   const issuedAt = claims.iat;
+  const notBefore = claims.nbf;
+  const authorizedParty = claims.azp;
 
   if (
     (issuer !== "https://accounts.google.com" && issuer !== "accounts.google.com") ||
     !audiences.includes(expectedAudience) ||
+    (audiences.length > 1 && authorizedParty !== expectedAudience) ||
     typeof expiry !== "number" ||
     expiry <= nowSeconds ||
     typeof issuedAt !== "number" ||
     issuedAt > nowSeconds + 60 ||
+    (typeof notBefore === "number" && notBefore > nowSeconds + 60) ||
     typeof claims.sub !== "string" ||
     !claims.sub ||
     typeof claims.email !== "string" ||
