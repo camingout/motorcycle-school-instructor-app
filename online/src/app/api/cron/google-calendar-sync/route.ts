@@ -14,8 +14,9 @@ const headers = { "Cache-Control": "private, no-store, max-age=0" };
 function authorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
   const header = request.headers.get("authorization") ?? "";
-  if (!secret || !header.startsWith("Bearer ")) return false;
-  const supplied = Buffer.from(header.slice(7));
+  const match = /^Bearer ([^\\s]+)$/i.exec(header);
+  if (!secret || !match) return false;
+  const supplied = Buffer.from(match[1]);
   const expected = Buffer.from(secret);
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
@@ -71,8 +72,26 @@ export async function GET(request: Request) {
     const scope: GoogleCalendarInstructorScope = { userId: first.userId, organizationId: first.organizationId, instructorId: first.instructorId };
     let stored;
     try { stored = await getActiveGoogleCalendarConnection(scope); }
-    catch { skipped += items.length; continue; }
-    if (!stored || !stored.connection.calendarId) { skipped += items.length; continue; }
+    catch {
+      const retryAt = new Date(Date.now() + 5 * 60_000);
+      for (const candidate of items) {
+        await db.update(lessonCalendarSync).set({
+          nextAttemptAt: retryAt, lastErrorCode: "connection_unavailable", updatedAt: new Date(),
+        }).where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending")));
+      }
+      failed += items.length;
+      continue;
+    }
+    if (!stored || stored.connection.id !== connectionId || !stored.connection.calendarId) {
+      const retryAt = new Date(Date.now() + 5 * 60_000);
+      for (const candidate of items) {
+        await db.update(lessonCalendarSync).set({
+          nextAttemptAt: retryAt, lastErrorCode: "connection_unavailable", updatedAt: new Date(),
+        }).where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending")));
+      }
+      skipped += items.length;
+      continue;
+    }
 
     let accessToken: string;
     try { accessToken = await refreshGoogleAccessToken({ refreshToken: stored.refreshToken, clientId, clientSecret }); }
