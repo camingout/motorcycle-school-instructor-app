@@ -5,7 +5,6 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 
 let client: ReturnType<typeof postgres> | undefined;
-let database: ReturnType<typeof drizzle<typeof schema>> | undefined;
 
 function getClient() {
   const connectionString = process.env.DATABASE_URL;
@@ -23,7 +22,13 @@ function getClient() {
   return client;
 }
 
+function createDatabase() {
+  return drizzle(getClient(), { schema });
+}
+
+let database: ReturnType<typeof createDatabase> | undefined;
+
 export function getDb() {
-  database ??= drizzle(getClient(), { schema });
+  database ??= createDatabase();
   return database;
 }
