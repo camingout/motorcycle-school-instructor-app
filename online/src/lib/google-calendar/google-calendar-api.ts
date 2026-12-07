@@ -129,3 +129,57 @@ export async function listGoogleWritableCalendars(
 
   throw new GoogleCalendarProviderError("Google calendar list exceeded pagination limit", "pagination_limit", true);
 }
+
+export type GoogleCalendarLessonEvent = {
+  summary: string;
+  description?: string;
+  startsAt: Date;
+  endsAt: Date;
+  timeZone: string;
+};
+
+async function readEventResponse(response: Response): Promise<{ id?: string }> {
+  if (!response.ok) throw await readProviderError(response);
+  if (response.status === 204) return {};
+  return await response.json() as { id?: string };
+}
+
+/** Creates or updates one event in the explicitly selected writable calendar. */
+export async function upsertGoogleCalendarLessonEvent(input: {
+  accessToken: string;
+  calendarId: string;
+  eventId?: string | null;
+  event: GoogleCalendarLessonEvent;
+}): Promise<string> {
+  const base = new URL("https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(input.calendarId) + "/events");
+  const method = input.eventId ? "PATCH" : "POST";
+  const url = input.eventId ? new URL(base.toString() + "/" + encodeURIComponent(input.eventId)) : base;
+  const response = await fetch(url, {
+    method,
+    headers: { Authorization: "Bearer " + input.accessToken, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      summary: input.event.summary,
+      description: input.event.description,
+      start: { dateTime: input.event.startsAt.toISOString(), timeZone: input.event.timeZone },
+      end: { dateTime: input.event.endsAt.toISOString(), timeZone: input.event.timeZone },
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = await readEventResponse(response);
+  if (typeof body.id !== "string" || !body.id) throw new GoogleCalendarProviderError("Google event response is invalid", "invalid_response", true);
+  return body.id;
+}
+
+/** Deletes a previously synchronized event; an already-missing event is success. */
+export async function deleteGoogleCalendarLessonEvent(input: { accessToken: string; calendarId: string; eventId: string }): Promise<void> {
+  const url = new URL("https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(input.calendarId) + "/events/" + encodeURIComponent(input.eventId));
+  const response = await fetch(url, {
+    method: "DELETE",
+    headers: { Authorization: "Bearer " + input.accessToken, Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (response.status === 404 || response.status === 410 || response.status === 204) return;
+  if (!response.ok) throw await readProviderError(response);
+}
