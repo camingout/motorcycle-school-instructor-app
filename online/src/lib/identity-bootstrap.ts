@@ -65,13 +65,30 @@ export async function bootstrapGoogleIdentity(identity: GoogleIdentity) {
       }
     }
 
-    const [membership] = await tx
+    const [activeMembership] = await tx
       .select({ id: organizationMembers.id })
       .from(organizationMembers)
-      .where(eq(organizationMembers.userId, user.id))
+      .where(
+        and(
+          eq(organizationMembers.userId, user.id),
+          eq(organizationMembers.status, "active"),
+        ),
+      )
       .limit(1);
 
-    if (!membership) {
+    const [existingMembership] = activeMembership
+      ? [activeMembership]
+      : await tx
+          .select({ id: organizationMembers.id })
+          .from(organizationMembers)
+          .where(eq(organizationMembers.userId, user.id))
+          .limit(1);
+
+    if (!activeMembership && existingMembership) {
+      throw new Error("Google identity has no active organization membership");
+    }
+
+    if (!activeMembership) {
       const [organization] = await tx
         .insert(organizations)
         .values({
@@ -98,6 +115,6 @@ export async function bootstrapGoogleIdentity(identity: GoogleIdentity) {
       });
     }
 
-    return { userId: user.id, createdOrganization: !membership };
+    return { userId: user.id, createdOrganization: !activeMembership };
   });
 }
