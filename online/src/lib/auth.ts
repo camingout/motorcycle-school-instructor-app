@@ -17,7 +17,8 @@ export const authOptions: NextAuthOptions = {
     async signIn({ profile, account }) {
       if (account?.provider !== "google" || !adminEmail) return false;
       const email = (profile?.email ?? "").toLowerCase();
-      return Boolean(email && email === adminEmail && profile?.email_verified === true);
+      const emailVerified = (profile as { email_verified?: boolean } | undefined)?.email_verified === true;
+      return Boolean(email && email === adminEmail && emailVerified);
     },
     async session({ session, token }) {
       if (session.user && token.email) session.user.email = token.email;
