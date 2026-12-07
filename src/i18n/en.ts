@@ -238,6 +238,7 @@ const en = {
   "Фактично отримано, ₴": "Amount received, ₴",
   "Неоплачене заняття не потрапить у грошову аналітику.": "Unpaid lessons are not included in financial analytics.",
   "Є неоплачені заняття": "There are unpaid lessons",
+  "Обрати дату": "Select date",
   "Активна": "Active",
   "Неактивна": "Inactive",
 } as const;
