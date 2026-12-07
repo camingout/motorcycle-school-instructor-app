@@ -88,6 +88,34 @@ export const instructors = pgTable("instructors", {
   index("idx_instructors_org_active").on(t.organizationId, t.isActive),
 ]);
 
+
+export const googleCalendarConnections = pgTable("google_calendar_connections", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  authorizedByUserId: uuid("authorized_by_user_id").notNull(),
+  provider: text("provider").notNull().default("google"),
+  googleSubject: text("google_subject").notNull(),
+  googleEmail: text("google_email").notNull(),
+  refreshTokenCiphertext: text("refresh_token_ciphertext").notNull(),
+  encryptionKeyVersion: text("encryption_key_version").notNull(),
+  calendarId: text("calendar_id"),
+  calendarSummary: text("calendar_summary"),
+  status: text("status").notNull().default("active"),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
+  lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "google_calendar_connections_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "google_calendar_connections_authorized_by_user_id_fkey", columns: [t.authorizedByUserId], foreignColumns: [users.id] }),
+  unique("google_calendar_connections_organization_id_id_key").on(t.organizationId, t.id),
+  unique("google_calendar_connections_organization_id_instructor_id_provider_key").on(t.organizationId, t.instructorId, t.provider),
+  index("idx_google_calendar_connections_org_instructor_status").on(t.organizationId, t.instructorId, t.status),
+  check("google_calendar_connections_provider_check", sql`${t.provider} = 'google'`),
+  check("google_calendar_connections_status_check", sql`${t.status} in ('active', 'reauthorization_required', 'disconnected')`),
+]);
+
 export const organizationInvites = pgTable("organization_invites", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
@@ -233,6 +261,33 @@ export const lessons = pgTable("lessons", {
   check("lessons_lesson_number_check", sql`${t.lessonNumber} > 0`),
   check("lessons_price_amount_check", sql`${t.priceAmount} >= 0`),
   check("lessons_status_check", sql`${t.status} in ('scheduled', 'completed', 'cancelled', 'no_show')`),
+]);
+
+
+export const lessonCalendarSync = pgTable("lesson_calendar_sync", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  lessonId: uuid("lesson_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  connectionId: uuid("connection_id").notNull(),
+  providerEventId: text("provider_event_id"),
+  desiredAction: text("desired_action").notNull().default("upsert"),
+  syncStatus: text("sync_status").notNull().default("pending"),
+  attemptCount: integer("attempt_count").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  lastErrorCode: text("last_error_code"),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "lesson_calendar_sync_organization_id_lesson_id_fkey", columns: [t.organizationId, t.lessonId], foreignColumns: [lessons.organizationId, lessons.id] }),
+  foreignKey({ name: "lesson_calendar_sync_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "lesson_calendar_sync_organization_id_connection_id_fkey", columns: [t.organizationId, t.connectionId], foreignColumns: [googleCalendarConnections.organizationId, googleCalendarConnections.id] }),
+  unique("lesson_calendar_sync_organization_id_lesson_id_connection_id_key").on(t.organizationId, t.lessonId, t.connectionId),
+  index("idx_lesson_calendar_sync_pending").on(t.organizationId, t.syncStatus, t.nextAttemptAt),
+  check("lesson_calendar_sync_desired_action_check", sql`${t.desiredAction} in ('upsert', 'delete')`),
+  check("lesson_calendar_sync_sync_status_check", sql`${t.syncStatus} in ('pending', 'synced', 'failed')`),
+  check("lesson_calendar_sync_attempt_count_check", sql`${t.attemptCount} >= 0`),
 ]);
 
 export const payments = pgTable("payments", {
