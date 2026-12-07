@@ -136,3 +136,6 @@ jobs:
 
       - name: Run tenant isolation integration test against disposable PostgreSQL
         run: npm run test:tenant-db
+
+      - name: Run Google Calendar queue concurrency tests against disposable PostgreSQL
+        run: npm run test:sync-queue
