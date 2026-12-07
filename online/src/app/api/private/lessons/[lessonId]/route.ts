@@ -32,6 +32,8 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const auth = await authorizedContext();
   if ("response" in auth) return auth.response;
+  const instructorId = auth.context.instructorId;
+  if (!instructorId) return error("Active instructor profile required", 403);
   const { lessonId } = await routeContext.params;
   if (!UUID.test(lessonId)) return error("Lesson not found", 404);
   let body: Record<string, unknown>;
@@ -61,7 +63,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
 
   const [updated] = await getDb().update(lessons).set(patch).where(and(
     eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
-    eq(lessons.instructorId, auth.context.instructorId), isNull(lessons.deletedAt),
+    eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
   )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
   if (!updated) return error("Lesson not found", 404);
   return NextResponse.json({ lesson: updated }, { headers });
@@ -78,7 +80,7 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
     deletedAt: now, status: "cancelled", updatedAt: now,
   }).where(and(
     eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
-    eq(lessons.instructorId, auth.context.instructorId), isNull(lessons.deletedAt),
+    eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
   )).returning({ id: lessons.id });
   if (!deleted) return error("Lesson not found", 404);
   return NextResponse.json({ deleted: true, lessonId: deleted.id }, { headers });
