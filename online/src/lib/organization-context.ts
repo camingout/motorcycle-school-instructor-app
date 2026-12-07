@@ -12,6 +12,14 @@ import {
 } from "@/lib/db/schema";
 import { hasOrganizationRole, isActiveMembership, type OrganizationRole } from "@/lib/tenant-policy";
 
+export type AvailableOrganization = {
+  organizationId: string;
+  organizationName: string;
+  organizationType: string;
+  role: OrganizationRole;
+  instructorId: string | null;
+};
+
 export type OrganizationContext = {
   userId: string;
   email: string;
@@ -20,6 +28,57 @@ export type OrganizationContext = {
   role: OrganizationRole;
   instructorId: string | null;
 };
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Returns only organizations where this authenticated internal user currently
+ * has an active membership. The userId must come from the server-side session,
+ * never from request input.
+ */
+export async function getAvailableOrganizations(userId: string): Promise<AvailableOrganization[]> {
+  if (!UUID_PATTERN.test(userId)) return [];
+
+  const memberships = await getDb()
+    .select({
+      organizationId: organizations.id,
+      organizationName: organizations.name,
+      organizationType: organizations.organizationType,
+      role: organizationMembers.role,
+      membershipStatus: organizationMembers.status,
+      instructorId: instructors.id,
+      organizationCreatedAt: organizations.createdAt,
+    })
+    .from(organizationMembers)
+    .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
+    .leftJoin(
+      instructors,
+      and(
+        eq(instructors.userId, organizationMembers.userId),
+        eq(instructors.organizationId, organizations.id),
+        eq(instructors.isActive, true),
+      ),
+    )
+    .where(
+      and(
+        eq(organizationMembers.userId, userId),
+        eq(organizationMembers.status, "active"),
+        isNull(organizations.deletedAt),
+      ),
+    )
+    .orderBy(asc(organizations.createdAt));
+
+  return memberships
+    .filter(
+      (membership) =>
+        isActiveMembership(membership.membershipStatus) &&
+        hasOrganizationRole(membership.role),
+    )
+    .map(({ membershipStatus: _membershipStatus, organizationCreatedAt: _createdAt, ...membership }) => ({
+      ...membership,
+      role: membership.role as OrganizationRole,
+    }));
+}
 
 export async function getCurrentOrganizationContext(): Promise<OrganizationContext | null> {
   const session = await getServerSession(authOptions);
