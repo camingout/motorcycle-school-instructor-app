@@ -1,6 +1,6 @@
 # Google Calendar integration design
 
-Status: implementation in progress; Connect route and OAuth callback implemented; callback validation needs CI review  
+Status: implementation in progress; OAuth Connect/callback and authenticated calendar listing/selection routes implemented; CI validation pending  
 Date: 2026-12-07  
 Target branch: `feat/instructor-pro-online-foundation`
 
