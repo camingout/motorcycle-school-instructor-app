@@ -132,20 +132,21 @@ Organization selection is now explicit for users with multiple active membership
 
 ## 6. Lesson synchronization
 
-All lesson writes happen in the online service database first. Within the same database transaction as a lesson mutation, write/update a sync-outbox row. A worker or protected internal job processes pending rows.
+All lesson writes happen in the online service database first. Within the same database transaction as a lesson create/update/delete, write or update the sync-outbox row for every active configured connection. A worker or protected internal job processes pending rows. If the transaction fails, neither the lesson mutation nor its outbox update commits.
 
 For `upsert`:
 - Load the lesson by both `lesson_id` and the server-derived `organization_id`; require the lesson's instructor to match the connected instructor.
 - Derive event title, description, start/end, and timezone on the server from persisted lesson/student/course data and organization timezone.
 - Use a deterministic Google event ID derived from a stable lesson UUID using Google's allowed event-ID character set, or persist and reuse the first provider event ID. Never accept an arbitrary event ID from a client.
-- Include a private app marker containing the stable lesson ID and tenant identifier (opaque IDs only, no student phone/email).
-- Insert if no event exists; update only if the marker matches this connection/lesson. Treat an already-existing matching deterministic event as an idempotent retry.
+- Include private extended properties containing the stable lesson ID, tenant ID, and connection ID (opaque IDs only, no student phone/email).
+- Before every update or delete, GET the provider event and require an exact match for all private ownership markers. Use the event ETag with If-Match on mutation to avoid overwriting a concurrently changed event.
+- Insert if no event exists; on deterministic-ID conflict, fetch and verify the existing event before recovery. Marker mismatch is a permanent failure; never patch or delete an unowned event.
 - Mark sync complete only after Google confirms success.
 
 For `delete` / cancellation:
 - Prefer deleting or marking the event cancelled according to product behavior; decide this explicitly before implementation.
 - Only mutate an event whose private marker matches the expected lesson and connection.
-- A missing event is an idempotent success.
+- A missing event is an idempotent success. Before deletion, fetch and verify the same private lesson/tenant/connection marker; a marker mismatch is a permanent failure.
 
 Retries:
 - Retry network errors, rate limits, and provider 5xx with bounded exponential backoff and jitter.
@@ -220,3 +221,12 @@ The protected worker endpoint is implemented at `GET /api/cron/google-calendar-s
 - Returns aggregate counts only; no student details or credentials are returned.
 
 The endpoint is not yet scheduled by Vercel and no deployment secret has been created. Add `CRON_SECRET` to the deployment secret store and configure the Vercel Cron schedule only after the worker passes CI and a deliberate deployment approval. The existing user-triggered sync endpoint remains separate and organization/instructor scoped.
+
+
+## 6.2 Disconnect and transactional outbox hardening
+
+- The authenticated `DELETE /api/private/google-calendar/connection` route is scoped to the current user's own active instructor profile.
+- It attempts Google refresh-token revocation, but always completes the local disconnect even if Google's revocation endpoint is unavailable.
+- Local disconnect marks the connection `disconnected`, clears the selected calendar, replaces the stored ciphertext with a non-secret revocation sentinel, and marks outstanding sync rows failed with `connection_disconnected`. Existing Google events are intentionally left untouched.
+- Lesson create, update, cancellation, and deletion now mutate the lesson and enqueue its Calendar outbox row(s) in the same PostgreSQL transaction.
+- Event updates and deletes first fetch the Google event and verify its private `instructorPro`, `organizationId`, `lessonId`, and `connectionId` markers. ETags are passed as `If-Match` on mutations.
