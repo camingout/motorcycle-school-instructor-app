@@ -149,26 +149,48 @@ export async function upsertGoogleCalendarLessonEvent(input: {
   accessToken: string;
   calendarId: string;
   eventId?: string | null;
+  /** Stable Google event ID derived from the local sync row; required for safe create retries. */
+  idempotencyKey?: string;
   event: GoogleCalendarLessonEvent;
 }): Promise<string> {
   const base = new URL("https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(input.calendarId) + "/events");
-  const method = input.eventId ? "PATCH" : "POST";
-  const url = input.eventId ? new URL(base.toString() + "/" + encodeURIComponent(input.eventId)) : base;
-  const response = await fetch(url, {
-    method,
-    headers: { Authorization: "Bearer " + input.accessToken, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      summary: input.event.summary,
-      description: input.event.description,
-      start: { dateTime: input.event.startsAt.toISOString(), timeZone: input.event.timeZone },
-      end: { dateTime: input.event.endsAt.toISOString(), timeZone: input.event.timeZone },
-    }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
-  });
-  const body = await readEventResponse(response);
-  if (typeof body.id !== "string" || !body.id) throw new GoogleCalendarProviderError("Google event response is invalid", "invalid_response", true);
-  return body.id;
+  const body = {
+    summary: input.event.summary,
+    description: input.event.description,
+    start: { dateTime: input.event.startsAt.toISOString(), timeZone: input.event.timeZone },
+    end: { dateTime: input.event.endsAt.toISOString(), timeZone: input.event.timeZone },
+  };
+  const updateUrl = (eventId: string) => new URL(base.toString() + "/" + encodeURIComponent(eventId));
+  const request = (url: URL, method: "POST" | "PATCH", payload: Record<string, unknown>) =>
+    fetch(url, {
+      method,
+      headers: { Authorization: "Bearer " + input.accessToken, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+
+  if (input.eventId) {
+    const response = await request(updateUrl(input.eventId), "PATCH", body);
+    const result = await readEventResponse(response);
+    if (typeof result.id !== "string" || !result.id) throw new GoogleCalendarProviderError("Google event response is invalid", "invalid_response", true);
+    return result.id;
+  }
+
+  if (!input.idempotencyKey || !/^[a-v0-9]{5,1024}$/.test(input.idempotencyKey)) {
+    throw new GoogleCalendarProviderError("A valid stable Google event ID is required for event creation", "missing_idempotency_key", false);
+  }
+  const response = await request(base, "POST", { id: input.idempotencyKey, ...body });
+  if (response.status === 409) {
+    // A prior POST may have succeeded while its response was lost. Update the same deterministic ID.
+    const recovered = await request(updateUrl(input.idempotencyKey), "PATCH", body);
+    const result = await readEventResponse(recovered);
+    if (typeof result.id !== "string" || !result.id) throw new GoogleCalendarProviderError("Google event recovery response is invalid", "invalid_response", true);
+    return result.id;
+  }
+  const result = await readEventResponse(response);
+  if (typeof result.id !== "string" || !result.id) throw new GoogleCalendarProviderError("Google event response is invalid", "invalid_response", true);
+  return result.id;
 }
 
 /** Deletes a previously synchronized event; an already-missing event is success. */
