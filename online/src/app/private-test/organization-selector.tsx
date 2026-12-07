@@ -45,10 +45,10 @@ export function OrganizationSelector({
         <h1>Оберіть організацію</h1>
         <p>Ваш обліковий запис має доступ до кількох організацій. Виберіть, з якою працювати зараз.</p>
         <form onSubmit={handleSubmit}>
-          <label htmlFor="active-organization">Організація</label>
+          <label className="field-label" htmlFor="active-organization">Організація</label>
           <select
             id="active-organization"
-            className="field"
+            className="field-control"
             value={organizationId}
             onChange={(event) => setOrganizationId(event.target.value)}
             disabled={isSaving}
@@ -59,7 +59,7 @@ export function OrganizationSelector({
               </option>
             ))}
           </select>
-          {error ? <p role="alert" className="form-error">{error}</p> : null}
+          {error ? <p role="alert" className="status muted">{error}</p> : null}
           <button className="button" type="submit" disabled={isSaving || !organizationId}>
             {isSaving ? "Застосовуємо…" : "Продовжити"}
           </button>
