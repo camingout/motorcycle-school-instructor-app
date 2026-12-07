@@ -10,6 +10,7 @@ import {
 import {
   GOOGLE_OAUTH_TRANSACTION_TTL_MS,
   createGoogleCodeChallenge,
+  hashGoogleOAuthState,
   type GoogleOAuthParameters,
 } from "./oauth-pkce";
 import {
@@ -49,10 +50,15 @@ export async function createGoogleOAuthTransaction(
   scope: GoogleOAuthTransactionScope,
   parameters: GoogleOAuthParameters,
 ): Promise<string> {
-  if (!/^[a-f0-9]{64}$/.test(parameters.stateHash)) {
+  if (
+    !/^[a-f0-9]{64}$/.test(parameters.stateHash) ||
+    hashGoogleOAuthState(parameters.state) !== parameters.stateHash
+  ) {
     throw new Error("Malformed Google OAuth state hash");
   }
-  createGoogleCodeChallenge(parameters.codeVerifier);
+  if (createGoogleCodeChallenge(parameters.codeVerifier) !== parameters.codeChallenge) {
+    throw new Error("Google OAuth PKCE challenge does not match its verifier");
+  }
 
   const now = Date.now();
   const expiresAt = parameters.expiresAt.getTime();
@@ -109,6 +115,7 @@ export async function createGoogleOAuthTransaction(
     })
     .returning({ id: googleOAuthTransactions.id });
 
+  if (!created) throw new Error("Google OAuth transaction could not be persisted");
   return created.id;
 }
 
@@ -152,6 +159,11 @@ export async function consumeGoogleOAuthTransaction(
     });
 
   if (!consumed) return null;
+
+  const ciphertextKeyVersion = consumed.codeVerifierCiphertext.split(".")[0]?.slice(1);
+  if (ciphertextKeyVersion !== consumed.encryptionKeyVersion) {
+    throw new Error("Google OAuth transaction encryption key version mismatch");
+  }
 
   const aad = getTransactionAad(scope, consumed.stateHash);
   const codeVerifier = decryptGoogleSecret(
