@@ -64,7 +64,9 @@ export async function GET(request: Request) {
   }
   let processed = 0, synced = 0, failed = 0, skipped = 0;
 
-  for (const [connectionId, items] of groups) {
+  const groupEntries = Array.from(groups.entries());
+  for (let groupIndex = 0; groupIndex < groupEntries.length; groupIndex += 1) {
+    const [connectionId, items] = groupEntries[groupIndex];
     const first = items[0];
     const scope: GoogleCalendarInstructorScope = { userId: first.userId, organizationId: first.organizationId, instructorId: first.instructorId };
     let stored;
