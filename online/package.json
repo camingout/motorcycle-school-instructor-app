@@ -11,7 +11,8 @@
     "db:check": "drizzle-kit check",
     "typecheck": "tsc --noEmit",
     "test:auth": "node --experimental-strip-types --test scripts/*.test.ts",
-    "test:db:connection": "node scripts/db-connectivity-check.mjs"
+    "test:db:connection": "node scripts/db-connectivity-check.mjs",
+    "test:tenant-db": "node --experimental-strip-types --test scripts/organization-repository.integration.test.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.44.7",
