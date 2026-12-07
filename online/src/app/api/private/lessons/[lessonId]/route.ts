@@ -73,6 +73,8 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
   if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const auth = await authorizedContext();
   if ("response" in auth) return auth.response;
+  const instructorId = auth.context.instructorId;
+  if (!instructorId) return error("Active instructor profile required", 403);
   const { lessonId } = await routeContext.params;
   if (!UUID.test(lessonId)) return error("Lesson not found", 404);
   const now = new Date();
