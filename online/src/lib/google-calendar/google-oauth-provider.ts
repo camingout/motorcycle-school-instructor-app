@@ -2,12 +2,9 @@ import "server-only";
 
 import { createPublicKey, verify as verifySignature } from "node:crypto";
 
-type GoogleJwk = {
+type GoogleJwk = JsonWebKey & {
   kid?: string;
-  kty?: string;
-  alg?: string;
   use?: string;
-  [key: string]: unknown;
 };
 
 type GoogleTokenResponse = {
