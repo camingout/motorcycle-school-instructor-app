@@ -24,7 +24,7 @@ type Lesson = {
   paymentReceived?: boolean; receivedAmount?: string;
 };
 
-type Student = { id: string; name: string; phone: string };
+type Student = { id: string; name: string; phone: string; telegram?: string };
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean };
@@ -392,6 +392,11 @@ export default function App() {
   const [modalVisible, setModalVisible] = useState(false);
   const [studentCardVisible, setStudentCardVisible] = useState(false);
   const [studentsListVisible, setStudentsListVisible] = useState(false);
+  const [studentEditorVisible, setStudentEditorVisible] = useState(false);
+  const [editingStudentId, setEditingStudentId] = useState('');
+  const [studentNameDraft, setStudentNameDraft] = useState('');
+  const [studentPhoneDraft, setStudentPhoneDraft] = useState('');
+  const [studentTelegramDraft, setStudentTelegramDraft] = useState('');
   const [selectedStudentName, setSelectedStudentName] = useState('');
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
@@ -457,7 +462,7 @@ export default function App() {
       if (!active) return;
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setStudents(parsed.filter(item => item && typeof item.name === 'string').map(item => ({ id: String(item.id || normalizeStudentName(item.name)), name: item.name, phone: typeof item.phone === 'string' ? item.phone : '' })));
+        if (Array.isArray(parsed)) setStudents(parsed.filter(item => item && typeof item.name === 'string').map(item => ({ id: String(item.id || normalizeStudentName(item.name)), name: item.name, phone: typeof item.phone === 'string' ? item.phone : '', telegram: typeof item.telegram === 'string' ? item.telegram : '' })));
       } else {
         const storedLessons = await AsyncStorage.getItem(STORAGE_KEY);
         if (!active || !storedLessons) return;
@@ -877,7 +882,9 @@ export default function App() {
     closed: coursePayments[course.id]?.closed === true || course.completed >= course.length,
     active: !(coursePayments[course.id]?.closed === true || course.completed >= course.length),
   })), [lessons, lessonTypes, selectedStudentName, coursePayments]);
-  const selectedStudentPhone = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName))?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
+  const selectedStudent = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName));
+  const selectedStudentPhone = selectedStudent?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
+  const selectedStudentTelegram = selectedStudent?.telegram || '';
   const startingNewCourse = useMemo(() => {
     const type = lessonTypes.find(item => item.name === form.type);
     if (!type?.courseLength || !form.student.trim() || editing?.courseCycleId) return false;
@@ -915,10 +922,60 @@ export default function App() {
     setPhoneCountry(findPhoneCountry(student.phone));
     setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone, ...(activeCourse ? { type: activeCourse.type } : {}) }));
   };
+  const closeStudentEditor = () => {
+    setStudentEditorVisible(false);
+    setStudentsListVisible(true);
+  };
+  const openStudentEditor = (student: Student) => {
+    setStudentsListVisible(false);
+    setEditingStudentId(student.id);
+    setStudentNameDraft(student.name);
+    setStudentPhoneDraft(student.phone);
+    setStudentTelegramDraft(student.telegram || '');
+    setStudentEditorVisible(true);
+  };
+  const saveStudentEdits = () => {
+    const current = students.find(item => item.id === editingStudentId);
+    const name = studentNameDraft.trim().replace(/\s+/g, ' ');
+    const phone = studentPhoneDraft.trim();
+    const telegram = studentTelegramDraft.trim().replace(/^@+/, '');
+    if (!current || !name) {
+      localizedAlert('Не вказано ім’я', 'Вкажіть ім’я та прізвище учня.');
+      return;
+    }
+    if (students.some(item => item.id !== editingStudentId && normalizeStudentName(item.name) === normalizeStudentName(name))) {
+      localizedAlert('Такий учень уже є', 'У довіднику вже існує учень із таким ім’ям.');
+      return;
+    }
+    if (telegram && !/^[A-Za-z0-9_]{5,32}$/.test(telegram)) {
+      localizedAlert('Некоректний Telegram нікнейм', 'Вкажіть нікнейм довжиною 5–32 символи: латинські літери, цифри або підкреслення.');
+      return;
+    }
+    setStudents(prev => prev.map(item => item.id === editingStudentId ? { ...item, name, phone, telegram } : item));
+    setLessons(prev => prev.map(lesson => normalizeStudentName(lesson.student) === normalizeStudentName(current.name) ? { ...lesson, student: name, studentPhone: phone } : lesson));
+    setSelectedStudentName(prev => normalizeStudentName(prev) === normalizeStudentName(current.name) ? name : prev);
+    setStudentEditorVisible(false);
+    setStudentsListVisible(true);
+  };
+  const confirmDeleteStudent = (student: Student) => {
+    localizedAlert('Видалити учня з довідника?', `Учня «${student.name}» буде видалено лише з довідника. Усі заняття та історія залишаться без змін.`, [
+      { text: 'Скасувати', style: 'cancel' },
+      { text: 'Видалити', style: 'destructive', onPress: () => setStudents(prev => prev.filter(item => item.id !== student.id)) },
+    ]);
+  };
   const runStudentContactAction = async (action: 'call' | 'viber' | 'telegram') => {
     const phone = selectedStudentPhone.trim();
+    const telegram = selectedStudentTelegram.trim().replace(/^@+/, '');
+    if (action === 'telegram' && telegram) {
+      try {
+        await Linking.openURL(`https://t.me/${telegram}`);
+      } catch {
+        localizedAlert('Не вдалося відкрити Telegram', 'Перевірте нікнейм та наявність Telegram.');
+      }
+      return;
+    }
     if (!phone) {
-      localizedAlert('Немає номера', 'Спочатку додайте номер телефону учня.');
+      localizedAlert('Немає номера', 'Спочатку додайте номер телефону учня або Telegram нікнейм.');
       return;
     }
     const digits = phone.replace(/\D/g, '');
@@ -929,8 +986,6 @@ export default function App() {
         return;
       }
       if (action === 'viber') {
-        // Do not gate custom schemes with canOpenURL: Android package visibility can report false
-        // even when the target app is installed.
         await Linking.openURL(`viber://chat?number=${encodeURIComponent(internationalPhone)}`);
         return;
       }
@@ -939,7 +994,7 @@ export default function App() {
       } catch {
         await Linking.openURL(`https://t.me/+${digits}`);
       }
-    } catch (error) {
+    } catch {
       const message = action === 'viber'
         ? 'Не вдалося відкрити Viber. Перевірте, чи він оновлений і чи дозволено відкривати посилання.'
         : action === 'call'
@@ -1138,7 +1193,7 @@ export default function App() {
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
-      const record = { id: index >= 0 ? prev[index].id : normalizedName, name: studentName, phone: studentPhone };
+      const record = { ...(index >= 0 ? prev[index] : {}), id: index >= 0 ? prev[index].id : normalizedName, name: studentName, phone: studentPhone, telegram: index >= 0 ? (prev[index].telegram || '') : '' };
       return index >= 0 ? prev.map((item, i) => i === index ? record : item) : [...prev, record];
     });
     setLessons(prev => editing ? prev.map(x => x.id === editing.id ? lesson : x) : [...prev, lesson]);
@@ -1500,19 +1555,50 @@ export default function App() {
                 const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true||course.completed>=course.length}));
                 const active=cycles.filter(course=>!course.closed);
                 const oneOffCount=lessons.filter(item=>normalizeStudentName(item.student)===normalizeStudentName(student.name)&&!getLessonTypeForLesson(item,lessonTypes)?.courseLength&&getLessonTypeForLesson(item,lessonTypes)?.id!=='trial'&&item.type!=='Пробне заняття'&&!['cancelled','no_show'].includes(item.status||'scheduled')).length;
-                return <Pressable key={student.id} onPress={()=>openStudentLessonForm(student)} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
+                return <View key={student.id} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
                   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-                    <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:palette.text}}>{student.name}</Text><Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{student.phone||'Телефон не вказано'}</Text></View>
-                    <Text style={{fontSize:11,fontWeight:'800',color:'#176B55'}}>＋ Записати</Text>
+                    <Pressable onPress={()=>openStudentLessonForm(student)} style={{flex:1,minWidth:0}}>
+                      <Text style={{fontSize:14,fontWeight:'900',color:palette.text}}>{student.name}</Text>
+                      <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{student.phone||'Телефон не вказано'}</Text>
+                      {student.telegram ? <Text style={{fontSize:10,color:'#176B55',marginTop:2}}>Telegram: @{student.telegram.replace(/^@+/, '')}</Text> : null}
+                    </Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('Редагувати учня')} onPress={()=>openStudentEditor(student)} style={{width:38,height:38,borderWidth:1,borderColor:palette.border,borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:palette.button}}>
+                      <Text style={{fontSize:18,color:palette.text}}>✎</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('Видалити учня')} onPress={()=>confirmDeleteStudent(student)} style={{width:38,height:38,borderWidth:1,borderColor:'#C2413B',borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:isDark?'#3A2424':'#FDECEC'}}>
+                      <Text style={{fontSize:17,color:'#C2413B'}}>⌫</Text>
+                    </Pressable>
                   </View>
-                  <View style={{marginTop:6,gap:3}}>
+                  <Pressable onPress={()=>openStudentLessonForm(student)} style={{marginTop:6,gap:3}}>
                     {active.length ? active.map(course=><Text key={course.id} style={{fontSize:10,color:palette.muted}}>{course.type} · {course.completed}/{course.length} проведено · {course.planned} заплановано · {course.paidLessons} оплачено</Text>) : <Text style={{fontSize:10,color:palette.muted}}>{oneOffCount ? `Разові заняття: ${oneOffCount}` : cycles.length ? 'Активного курсу немає' : 'Курсів ще немає'}</Text>}
-                  </View>
-                </Pressable>;
+                  </Pressable>
+                </View>;
               })}
               {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Учні з’являтимуться тут після першого запису на заняття.</Text> : null}
             </ScrollView>
             <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:12}}><Pressable style={styles.settingsAddButton} onPress={()=>{setStudentsListVisible(false);openNew();}}><Text style={styles.settingsAddText}>＋ {t('Новий учень')}</Text></Pressable></View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={studentEditorVisible} transparent animationType="fade" onRequestClose={closeStudentEditor}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard,{backgroundColor:palette.panel,maxWidth:420}]}>
+            <View style={styles.modalHeader}>
+              <View><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Редагувати учня</Text></View>
+              <Pressable onPress={closeStudentEditor}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+            </View>
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Ім’я та прізвище</Text>
+            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={studentNameDraft} onChangeText={setStudentNameDraft} placeholder="Ім’я та прізвище" autoCapitalize="words" />
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Телефон</Text>
+            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={studentPhoneDraft} onChangeText={setStudentPhoneDraft} placeholder="+380…" keyboardType="phone-pad" />
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Telegram (нікнейм)</Text>
+            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={studentTelegramDraft} onChangeText={setStudentTelegramDraft} placeholder="@username" autoCapitalize="none" autoCorrect={false} />
+            <Text style={{fontSize:10,color:palette.muted,marginTop:6}}>Якщо Telegram нікнейм не вказано, кнопка Telegram використовуватиме номер телефону.</Text>
+            <View style={[styles.modalActions,{justifyContent:'flex-end'}]}>
+              <Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={closeStudentEditor}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>{t('Скасувати')}</Text></Pressable>
+              <Pressable style={styles.saveButton} onPress={saveStudentEdits}><Text style={styles.saveText}>{t('Зберегти')}</Text></Pressable>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1529,7 +1615,7 @@ export default function App() {
                 ['call','☎','Зателефонувати'],
                 ['viber','V','Відкрити Viber'],
                 ['telegram','➤','Відкрити Telegram'],
-              ] as const).map(([action,glyph,label]) => <Pressable key={action} accessibilityRole="button" accessibilityLabel={t(label)} disabled={!selectedStudentPhone} onPress={() => void runStudentContactAction(action)} style={{flex:1,height:44,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',opacity:selectedStudentPhone?1:0.4}}>
+              ] as const).map(([action,glyph,label]) => <Pressable key={action} accessibilityRole="button" accessibilityLabel={t(label)} disabled={action === 'telegram' ? (!selectedStudentPhone && !selectedStudentTelegram) : !selectedStudentPhone} onPress={() => void runStudentContactAction(action)} style={{flex:1,height:44,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',opacity:(action === 'telegram' ? (selectedStudentPhone || selectedStudentTelegram) : selectedStudentPhone)?1:0.4}}>
                 <Text style={{fontSize:20,fontWeight:'700',color:palette.text}}>{glyph}</Text>
               </Pressable>)}
             </View>
