@@ -852,13 +852,13 @@ export default function App() {
       let oneOff=0;
       const courseGroups=new Map<string,Lesson[]>();
       items.forEach(item=>{
-        const course=getLessonTypeForLesson(item,lessonTypes)?.courseLength;
+        const course=item.courseLengthSnapshot || getLessonTypeForLesson(item,lessonTypes)?.courseLength;
         if(getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття'){labels[item.id]='Пробне';return;}
         if(course){const key=item.courseCycleId || `legacy-single-${item.id}`; if(!courseGroups.has(key)) courseGroups.set(key,[]); courseGroups.get(key)!.push(item);}
         else {oneOff++;labels[item.id]=`+${oneOff}`;}
       });
       courseGroups.forEach(group=>{
-        const length=getLessonTypeForLesson(group[0],lessonTypes)?.courseLength || group.length;
+        const length=group[0].courseLengthSnapshot || getLessonTypeForLesson(group[0],lessonTypes)?.courseLength || group.length;
         group.forEach((item,index)=>{ const lessonNumber = item.courseLessonNumber || index + 1; if(lessonNumber <= length) labels[item.id]=`${lessonNumber}/${length}`; });
       });
     });
@@ -887,6 +887,20 @@ export default function App() {
     const nextNumber = active ? active.planned + 1 : 1;
     return nextNumber > paid ? `Це заняття №${nextNumber}, але оплачено лише ${paid} із ${type.courseLength}.` : '';
   }, [form.type, form.student, lessons, lessonTypes, coursePayments, editing]);
+  const extendCourse = (courseId: string, alsoPay: boolean) => {
+    const course = studentCourses.find(item => item.id === courseId);
+    if (!course || course.closed) return;
+    const nextLength = course.length + 1;
+    setLessons(prev => prev.map(lesson => lesson.courseCycleId === courseId
+      ? { ...lesson, courseLengthSnapshot: nextLength }
+      : lesson));
+    if (alsoPay) {
+      setCoursePayments(prev => ({ ...prev, [courseId]: {
+        ...prev[courseId],
+        paidLessons: Math.min(nextLength, Math.max(0, prev[courseId]?.paidLessons ?? 0) + 1),
+      }}));
+    }
+  };
   const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
   const openStudentLessonForm = (student: Student) => {
     const activeCourse = getCourseCycles(lessons, lessonTypes, student.name).find(course => course.active && coursePayments[course.id]?.closed !== true);
@@ -1532,6 +1546,10 @@ export default function App() {
                   <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#D97706'}}/><Text style={{fontSize:10,color:palette.muted}}>Заплановано без оплати</Text></View>
                 </View>
                 {!course.closed ? <View style={{marginTop:10,gap:8}}>
+                  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+                    <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,false)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ Додати 1 заняття</Text></Pressable>
+                    <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,true)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ Додати й оплатити</Text></Pressable>
+                  </View>
                   {editingCoursePaymentId===course.id ? <View style={{gap:7}}>
                     <Text style={{fontSize:11,color:palette.muted}}>Додати оплачені заняття</Text>
                     <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
