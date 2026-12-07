@@ -28,7 +28,7 @@ type Student = { id: string; name: string; phone: string };
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean };
-type LessonType = { id: string; name: string; courseLength?: number; active: boolean };
+type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
@@ -600,7 +600,7 @@ export default function App() {
       if (savedTypes) {
         const parsed = JSON.parse(savedTypes);
         if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
-          id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false,
+          id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true,
         })));
       }
       setDirectoriesReady(true);
@@ -1292,6 +1292,28 @@ export default function App() {
     setTypeEditorKind('single');
     setTypeEditorLength('10');
   };
+  const deleteSchool = (school: School) => {
+    const used = lessons.some(lesson => lesson.school === school.name);
+    localizedAlert('Видалити мотошколу?', used ? 'Школа вже є в історії занять. Її буде прибрано з довідника, але старі заняття залишаться без змін.' : 'Цю мотошколу буде видалено.', [
+      { text: 'Скасувати', style: 'cancel' },
+      { text: 'Видалити', style: 'destructive', onPress: () => {
+        setSchools(prev => prev.filter(item => item.id !== school.id));
+        if (form.school === school.name) setForm(prev => ({ ...prev, school: '' }));
+        if (editingSchoolId === school.id) { setEditingSchoolId(''); setSchoolDraft(''); }
+      } },
+    ]);
+  };
+  const deleteLessonType = (type: LessonType) => {
+    const used = lessons.some(lesson => lesson.typeId === type.id || (!lesson.typeId && lesson.type === type.name));
+    localizedAlert('Видалити тип заняття?', used ? 'Тип уже використовується в історії. Його буде приховано з довідника, а заняття, номери та прогрес курсів збережуться.' : 'Цей тип заняття буде видалено.', [
+      { text: 'Скасувати', style: 'cancel' },
+      { text: 'Видалити', style: 'destructive', onPress: () => {
+        setLessonTypes(prev => used ? prev.map(item => item.id === type.id ? { ...item, archived: true, active: false } : item) : prev.filter(item => item.id !== type.id));
+        if (form.type === type.name) setForm(prev => ({ ...prev, type: '' }));
+        if (editingTypeId === type.id) { setEditingTypeId(''); setTypeDraft(''); }
+      } },
+    ]);
+  };
   const saveLessonTypeName = (id: string) => {
     const name = typeDraft.trim();
     if (name && !lessonTypes.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
@@ -1479,12 +1501,13 @@ export default function App() {
               <View style={styles.settingsItemDivider} />
               <View style={styles.settingsItemActions}>
                 {editingSchoolId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  Зберегти</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingSchoolId(item.id); setSchoolDraft(item.name); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  Змінити</Text></Pressable>}
+                <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteSchool(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  Видалити</Text></Pressable>
                 <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? { ...school, active: !school.active } : school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? '⏻  Вимкнути' : '✓  Увімкнути'}</Text></Pressable>
               </View>
             </View>)}
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:20}]}>Типи занять</Text>
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Створити тип заняття</Text></Pressable>
-            {lessonTypes.length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : lessonTypes.map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
+            {lessonTypes.filter(item => !item.archived).length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : lessonTypes.filter(item => !item.archived).map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
               <View style={styles.settingsItemHeader}>
                 <View style={{flex:1,minWidth:0,gap:4}}>
                   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
@@ -1496,6 +1519,7 @@ export default function App() {
               <View style={styles.settingsItemDivider} />
               <View style={styles.settingsItemActions}>
                 {editingTypeId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsSaveActionText}>✓  Зберегти</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  Змінити</Text></Pressable>}
+                <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteLessonType(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  Видалити</Text></Pressable>
                 <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setLessonTypes(prev => prev.map(type => type.id === item.id ? { ...type, active: !type.active } : type))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? '⏻  Вимкнути' : '✓  Увімкнути'}</Text></Pressable>
               </View>
             </View>)}
