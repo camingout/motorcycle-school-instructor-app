@@ -154,6 +154,7 @@ export async function GET(request: Request) {
         await db.update(lessonCalendarSync).set({ providerEventId, syncStatus: "synced", nextAttemptAt: null, lastErrorCode: null, lastSyncedAt: new Date(), updatedAt: new Date() }).where(and(
           eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
           eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
+          eq(lessonCalendarSync.nextAttemptAt, leaseUntil),
         ));
         synced += 1;
       } catch (cause) {
@@ -163,6 +164,7 @@ export async function GET(request: Request) {
         await db.update(lessonCalendarSync).set({ syncStatus: retryable ? "pending" : "failed", nextAttemptAt: retryable ? new Date(Date.now() + delayMinutes * 60_000) : null, lastErrorCode: code, updatedAt: new Date() }).where(and(
           eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
           eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
+          eq(lessonCalendarSync.nextAttemptAt, leaseUntil),
         ));
         failed += 1;
       }
