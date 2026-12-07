@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { findAvailableOrganization, resolveActiveOrganizationId } from "@/lib/tenant-policy";
 import {
   ACTIVE_ORGANIZATION_COOKIE,
   getActiveOrganizationCookieOptions,
@@ -30,12 +31,10 @@ export async function GET() {
   const organizations = await getAvailableOrganizationsForCurrentUser();
   const cookieStore = await cookies();
   const cookieOrganizationId = cookieStore.get(ACTIVE_ORGANIZATION_COOKIE)?.value;
-  const selectedOrganizationId =
-    organizations.length === 1
-      ? organizations[0].organizationId
-      : organizations.some((organization) => organization.organizationId === cookieOrganizationId)
-        ? cookieOrganizationId
-        : null;
+  const selectedOrganizationId = resolveActiveOrganizationId(
+    organizations,
+    cookieOrganizationId,
+  );
 
   return NextResponse.json(
     { organizations, selectedOrganizationId },
@@ -70,7 +69,7 @@ export async function POST(request: Request) {
   }
 
   const organizations = await getAvailableOrganizationsForCurrentUser();
-  const selected = organizations.find((organization) => organization.organizationId === organizationId);
+  const selected = findAvailableOrganization(organizations, organizationId);
   if (!selected) {
     return NextResponse.json({ error: "Organization access denied" }, { status: 403 });
   }
