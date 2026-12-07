@@ -1,11 +1,12 @@
 import "server-only";
 
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   googleOAuthTransactions,
   instructors,
   organizationMembers,
+  organizations,
 } from "@/lib/db/schema";
 import {
   GOOGLE_OAUTH_TRANSACTION_TTL_MS,
@@ -81,8 +82,10 @@ export async function createGoogleOAuthTransaction(
         eq(instructors.userId, organizationMembers.userId),
       ),
     )
+    .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
     .where(and(
       eq(organizationMembers.organizationId, scope.organizationId),
+      isNull(organizations.deletedAt),
       eq(organizationMembers.userId, scope.userId),
       eq(organizationMembers.status, "active"),
       eq(instructors.id, scope.instructorId),
@@ -144,7 +147,10 @@ export async function consumeGoogleOAuthTransaction(
         inner join ${instructors}
           on ${instructors.organizationId} = ${organizationMembers.organizationId}
           and ${instructors.userId} = ${organizationMembers.userId}
-        where ${organizationMembers.organizationId} = ${googleOAuthTransactions.organizationId}
+        inner join ${organizations}
+          on ${organizations.id} = ${organizationMembers.organizationId}
+        where ${organizations.deletedAt} is null
+          and ${organizationMembers.organizationId} = ${googleOAuthTransactions.organizationId}
           and ${organizationMembers.userId} = ${googleOAuthTransactions.userId}
           and ${organizationMembers.status} = 'active'
           and ${instructors.id} = ${googleOAuthTransactions.instructorId}
