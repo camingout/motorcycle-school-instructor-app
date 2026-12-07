@@ -463,6 +463,6 @@ export const schemaMigrations = pgTable("schema_migrations", {
   name: text("name").notNull(),
   appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
 });
-// CI validation 7
+// CI validation 8
 
 // CI validation: OAuth migration newline check
