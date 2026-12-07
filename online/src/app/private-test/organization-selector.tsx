@@ -6,11 +6,18 @@ import type { AvailableOrganization } from "@/lib/organization-context";
 
 export function OrganizationSelector({
   organizations,
+  selectedOrganizationId,
 }: {
   organizations: AvailableOrganization[];
+  selectedOrganizationId?: string | null;
 }) {
   const router = useRouter();
-  const [organizationId, setOrganizationId] = useState(organizations[0]?.organizationId ?? "");
+  const initialOrganizationId = organizations.some(
+    (organization) => organization.organizationId === selectedOrganizationId,
+  )
+    ? selectedOrganizationId!
+    : organizations[0]?.organizationId ?? "";
+  const [organizationId, setOrganizationId] = useState(initialOrganizationId);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
