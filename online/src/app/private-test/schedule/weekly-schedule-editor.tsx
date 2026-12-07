@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LessonsCalendarPanel } from "./lessons-calendar-panel";
 
 type Period = { start: string; end: string };
 type Day = { enabled: boolean; periods: Period[]; breaks: Period[] };
@@ -191,6 +192,8 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       {calendarMessage && <p className="google-calendar-message" role="status">{calendarMessage}</p>}
       <p className="google-calendar-note">Поки що підключення та вибір календаря налаштовуються окремо від синхронізації занять. Автоматичне створення подій буде додано на наступному етапі.</p>
     </section>
+
+    <LessonsCalendarPanel />
 
     <section className="schedule-card">
       <div className="schedule-card-title"><div><h2>Робочі дні та години</h2><p>Для одного дня можна додати кілька робочих проміжків і перерв</p></div></div>
