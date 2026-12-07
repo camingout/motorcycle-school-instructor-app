@@ -139,3 +139,6 @@ jobs:
 
       - name: Run Google Calendar queue concurrency tests against disposable PostgreSQL
         run: npm run test:sync-queue
+
+      - name: Run Google Calendar provider lifecycle tests
+        run: npm run test:google-calendar-api
