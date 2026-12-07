@@ -92,7 +92,10 @@ export async function GET(request: Request) {
       typeof tokenResponse.refresh_token !== "string" ||
       !tokenResponse.refresh_token ||
       typeof tokenResponse.access_token !== "string" ||
-      typeof tokenResponse.id_token !== "string"
+      typeof tokenResponse.id_token !== "string" ||
+      typeof tokenResponse.scope !== "string" ||
+      !tokenResponse.scope.split(" ").includes("https://www.googleapis.com/auth/calendar.events") ||
+      !tokenResponse.scope.split(" ").includes("https://www.googleapis.com/auth/calendar.calendarlist.readonly")
     ) {
       return redirectToSettings(request, "error");
     }
