@@ -29,6 +29,7 @@ test("builds a Google authorization URL with fixed callback and required scopes"
     `https://instructor.example${GOOGLE_CALENDAR_CALLBACK_PATH}`,
   );
   assert.equal(result.searchParams.get("state"), parameters.state);
+  assert.equal(result.searchParams.get("nonce"), parameters.state);
   assert.equal(result.searchParams.get("code_challenge"), parameters.codeChallenge);
   assert.equal(result.searchParams.get("code_challenge_method"), "S256");
   assert.equal(result.searchParams.get("response_type"), "code");
@@ -57,6 +58,7 @@ test("rejects untrusted application URL components and missing client ID", () =>
     "https://user:pass@instructor.example",
     "https://instructor.example/any?host=attacker",
     "https://instructor.example/#fragment",
+    "https://instructor.example.evil.test",
   ]) {
     assert.throws(() => buildGoogleAuthorizationUrl({
       clientId: "client-id",
