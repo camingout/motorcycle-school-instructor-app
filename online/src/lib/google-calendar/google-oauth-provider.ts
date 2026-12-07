@@ -60,10 +60,11 @@ function decodeBase64UrlJson(value: string): Record<string, unknown> {
 export async function verifyGoogleIdToken(
   idToken: string,
   expectedAudience: string,
+  expectedNonce: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<VerifiedGoogleIdentity> {
   const parts = idToken.split(".");
-  if (parts.length !== 3 || !expectedAudience) {
+  if (parts.length !== 3 || !expectedAudience || !expectedNonce) {
     throw new Error("Google ID token is malformed");
   }
 
@@ -97,6 +98,7 @@ export async function verifyGoogleIdToken(
   if (
     (issuer !== "https://accounts.google.com" && issuer !== "accounts.google.com") ||
     !audiences.includes(expectedAudience) ||
+    claims.nonce !== expectedNonce ||
     (audiences.length > 1 && authorizedParty !== expectedAudience) ||
     typeof expiry !== "number" ||
     expiry <= nowSeconds ||
