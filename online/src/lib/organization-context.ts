@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
@@ -8,9 +9,12 @@ import {
   instructors,
   organizationMembers,
   organizations,
-  users,
 } from "@/lib/db/schema";
-import { hasOrganizationRole, isActiveMembership, type OrganizationRole } from "@/lib/tenant-policy";
+import { hasOrganizationRole, type OrganizationRole } from "@/lib/tenant-policy";
+
+export const ACTIVE_ORGANIZATION_COOKIE = "instructor_pro_active_org";
+const ACTIVE_ORGANIZATION_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type AvailableOrganization = {
   organizationId: string;
@@ -29,13 +33,7 @@ export type OrganizationContext = {
   instructorId: string | null;
 };
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * Returns only organizations where this authenticated internal user currently
- * has an active membership. The userId must come from the server-side session,
- * never from request input.
- */
+/** Reads memberships for the authenticated user; never accepts an ID from the request. */
 export async function getAvailableOrganizationsForCurrentUser(): Promise<AvailableOrganization[]> {
   const session = await getServerSession(authOptions);
   const userId = session?.user?.id;
@@ -47,9 +45,7 @@ export async function getAvailableOrganizationsForCurrentUser(): Promise<Availab
       organizationName: organizations.name,
       organizationType: organizations.organizationType,
       role: organizationMembers.role,
-      membershipStatus: organizationMembers.status,
       instructorId: instructors.id,
-      organizationCreatedAt: organizations.createdAt,
     })
     .from(organizationMembers)
     .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
@@ -67,65 +63,75 @@ export async function getAvailableOrganizationsForCurrentUser(): Promise<Availab
         eq(organizationMembers.status, "active"),
         isNull(organizations.deletedAt),
       ),
-    )
-    .orderBy(asc(organizations.createdAt));
+    );
 
   return memberships
-    .filter(
-      (membership) =>
-        isActiveMembership(membership.membershipStatus) &&
-        hasOrganizationRole(membership.role),
-    )
-    .map(({ membershipStatus: _membershipStatus, organizationCreatedAt: _createdAt, ...membership }) => ({
+    .filter((membership) => hasOrganizationRole(membership.role))
+    .map((membership) => ({
       ...membership,
       role: membership.role as OrganizationRole,
     }));
 }
 
+/**
+ * Resolves the active tenant from a signed-in user's current memberships.
+ * A single membership is unambiguous and can be used automatically.
+ * Multiple memberships require a valid server-set HttpOnly selection cookie.
+ */
 export async function getCurrentOrganizationContext(): Promise<OrganizationContext | null> {
   const session = await getServerSession(authOptions);
+  const userId = session?.user?.id;
   const email = session?.user?.email?.trim().toLowerCase();
-  if (!email) return null;
+  if (!userId || !email || !UUID_PATTERN.test(userId)) return null;
 
+  const available = await getAvailableOrganizationsForCurrentUser();
+  if (available.length === 0) return null;
+
+  const cookieStore = await cookies();
+  const requestedOrganizationId = cookieStore.get(ACTIVE_ORGANIZATION_COOKIE)?.value;
+  const organizationId =
+    available.length === 1
+      ? available[0].organizationId
+      : requestedOrganizationId;
+
+  if (!organizationId || !UUID_PATTERN.test(organizationId)) return null;
+  if (!available.some((organization) => organization.organizationId === organizationId)) {
+    return null;
+  }
+
+  // Re-check membership and organization status at resolution time. Cookie contents
+  // are only a selector, never proof of authorization.
   const [membership] = await getDb()
     .select({
-      userId: users.id,
-      email: users.email,
+      userId: organizationMembers.userId,
+      email: session.user.email,
       organizationId: organizations.id,
       organizationName: organizations.name,
       role: organizationMembers.role,
-      membershipStatus: organizationMembers.status,
       instructorId: instructors.id,
     })
-    .from(users)
-    .innerJoin(organizationMembers, eq(organizationMembers.userId, users.id))
+    .from(organizationMembers)
     .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
     .leftJoin(
       instructors,
       and(
-        eq(instructors.userId, users.id),
+        eq(instructors.userId, organizationMembers.userId),
         eq(instructors.organizationId, organizations.id),
         eq(instructors.isActive, true),
       ),
     )
     .where(
       and(
-        eq(users.email, email),
+        eq(organizationMembers.userId, userId),
+        eq(organizationMembers.organizationId, organizationId),
         eq(organizationMembers.status, "active"),
         isNull(organizations.deletedAt),
       ),
     )
-    .orderBy(asc(organizations.createdAt))
     .limit(1);
 
-  if (
-    !membership ||
-    !isActiveMembership(membership.membershipStatus) ||
-    !hasOrganizationRole(membership.role)
-  ) return null;
-
-  const { membershipStatus: _membershipStatus, ...context } = membership;
-  return { ...context, role: membership.role as OrganizationRole };
+  if (!membership || !hasOrganizationRole(membership.role)) return null;
+  return { ...membership, role: membership.role as OrganizationRole };
 }
 
 export async function requireOrganizationContext(
@@ -135,4 +141,13 @@ export async function requireOrganizationContext(
   if (!context || !hasOrganizationRole(context.role, allowedRoles)) return null;
   return context;
 }
-// CI validation: available organizations lookup
+
+export function getActiveOrganizationCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: ACTIVE_ORGANIZATION_COOKIE_MAX_AGE,
+  };
+}
