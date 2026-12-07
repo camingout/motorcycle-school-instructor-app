@@ -104,6 +104,24 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     }
   }
 
+  async function disconnectGoogleCalendar() {
+    if (!window.confirm("Відключити Google Calendar? Події, які вже створені в календарі, залишаться там.")) return;
+    setCalendarBusy(true);
+    setCalendarMessage("");
+    try {
+      const response = await fetch("/api/private/google-calendar/connection", { method: "DELETE" });
+      if (!response.ok) throw new Error("Could not disconnect Google Calendar");
+      setGoogleCalendars([]);
+      setSelectedCalendarId("");
+      setGoogleCalendarStatus("disconnected");
+      setCalendarMessage("Google Calendar відключено. Раніше створені події залишилися у вашому календарі.");
+    } catch {
+      setCalendarMessage("Не вдалося відключити Google Calendar. Спробуйте ще раз.");
+    } finally {
+      setCalendarBusy(false);
+    }
+  }
+
   function updateDay(dayKey: string, patch: Partial<Day>) {
     setSchedule(current => ({ ...current, [dayKey]: { ...current[dayKey], ...patch } }));
     setSaved(false);
@@ -186,11 +204,14 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
           <option value="">{googleCalendars.length ? "Оберіть календар" : "Немає доступних календарів"}</option>
           {googleCalendars.map(calendar => <option key={calendar.id} value={calendar.id}>{calendar.summary}{calendar.primary ? " (основний)" : ""}</option>)}
         </select>
-        <form method="post" action="/api/private/google-calendar/connect"><button className="button secondary" type="submit">Перепідключити акаунт</button></form>
+        <div className="google-calendar-actions">
+          <form method="post" action="/api/private/google-calendar/connect"><button className="button secondary" type="submit">Перепідключити акаунт</button></form>
+          <button className="button secondary" type="button" disabled={calendarBusy} onClick={() => void disconnectGoogleCalendar()}>{calendarBusy ? "Виконується…" : "Відключити Google Calendar"}</button>
+        </div>
       </>}
       {googleCalendarStatus === "error" && <><p className="google-calendar-error">Не вдалося завантажити стан Google Calendar. Перевірте підключення та спробуйте оновити сторінку.</p><button className="button secondary" type="button" onClick={() => window.location.reload()}>Оновити</button></>}
       {calendarMessage && <p className="google-calendar-message" role="status">{calendarMessage}</p>}
-      <p className="google-calendar-note">Поки що підключення та вибір календаря налаштовуються окремо від синхронізації занять. Автоматичне створення подій буде додано на наступному етапі.</p>
+      <p className="google-calendar-note">Синхронізація одностороння: заняття з Instructor Pro передаються до вибраного Google Calendar. Зміни в Google Calendar не переносяться назад.</p>
     </section>
 
     <LessonsCalendarPanel />
