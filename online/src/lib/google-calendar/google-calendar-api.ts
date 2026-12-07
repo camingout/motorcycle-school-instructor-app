@@ -143,6 +143,12 @@ export async function listGoogleWritableCalendars(
   throw new GoogleCalendarProviderError("Google calendar list exceeded pagination limit", "pagination_limit", true);
 }
 
+export type GoogleCalendarLessonOwnership = {
+  organizationId: string;
+  lessonId: string;
+  connectionId: string;
+};
+
 export type GoogleCalendarLessonEvent = {
   summary: string;
   description?: string;
@@ -151,67 +157,147 @@ export type GoogleCalendarLessonEvent = {
   timeZone: string;
 };
 
-async function readEventResponse(response: Response): Promise<{ id?: string }> {
-  if (!response.ok) throw await readProviderError(response);
-  if (response.status === 204) return {};
-  return await response.json() as { id?: string };
+type GoogleCalendarEventResource = {
+  id?: string;
+  etag?: string;
+  extendedProperties?: { private?: Record<string, string> };
+};
+
+function ownershipMatches(resource: GoogleCalendarEventResource, ownership: GoogleCalendarLessonOwnership) {
+  const marker = resource.extendedProperties?.private;
+  return marker?.instructorPro === "1" &&
+    marker.organizationId === ownership.organizationId &&
+    marker.lessonId === ownership.lessonId &&
+    marker.connectionId === ownership.connectionId;
 }
 
-/** Creates or updates one event in the explicitly selected writable calendar. */
+async function getGoogleEvent(input: {
+  accessToken: string; calendarId: string; eventId: string;
+}): Promise<{ response: Response; resource: GoogleCalendarEventResource | null }> {
+  const url = new URL("https://www.googleapis.com/calendar/v3/calendars/" +
+    encodeURIComponent(input.calendarId) + "/events/" + encodeURIComponent(input.eventId));
+  const response = await fetch(url, {
+    headers: { Authorization: "Bearer " + input.accessToken, Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (response.status === 404 || response.status === 410) return { response, resource: null };
+  if (!response.ok) throw await readProviderError(response);
+  return { response, resource: await response.json() as GoogleCalendarEventResource };
+}
+
+function eventPayload(event: GoogleCalendarLessonEvent, ownership: GoogleCalendarLessonOwnership) {
+  return {
+    summary: event.summary,
+    description: event.description,
+    start: { dateTime: event.startsAt.toISOString(), timeZone: event.timeZone },
+    end: { dateTime: event.endsAt.toISOString(), timeZone: event.timeZone },
+    extendedProperties: {
+      private: {
+        instructorPro: "1",
+        organizationId: ownership.organizationId,
+        lessonId: ownership.lessonId,
+        connectionId: ownership.connectionId,
+      },
+    },
+  };
+}
+
+async function mutateGoogleEvent(input: {
+  accessToken: string; calendarId: string; eventId: string;
+  method: "POST" | "PATCH"; payload?: Record<string, unknown>; etag?: string;
+}): Promise<GoogleCalendarEventResource> {
+  const base = new URL("https://www.googleapis.com/calendar/v3/calendars/" +
+    encodeURIComponent(input.calendarId) + "/events");
+  const url = input.method === "POST" ? base : new URL(base.toString() + "/" + encodeURIComponent(input.eventId));
+  const headers: Record<string, string> = {
+    Authorization: "Bearer " + input.accessToken,
+    Accept: "application/json",
+  };
+  if (input.payload) headers["Content-Type"] = "application/json";
+  if (input.etag) headers["If-Match"] = input.etag;
+  const response = await fetch(url, {
+    method: input.method,
+    headers,
+    ...(input.payload ? { body: JSON.stringify(input.payload) } : {}),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw await readProviderError(response);
+  if (response.status === 204) return { id: input.eventId };
+  return await response.json() as GoogleCalendarEventResource;
+}
+
+/** Creates or updates only the event carrying the exact private lesson/tenant/connection marker. */
 export async function upsertGoogleCalendarLessonEvent(input: {
   accessToken: string;
   calendarId: string;
   eventId?: string | null;
-  /** Stable Google event ID derived from the local sync row; required for safe create retries. */
-  idempotencyKey?: string;
+  idempotencyKey: string;
+  ownership: GoogleCalendarLessonOwnership;
   event: GoogleCalendarLessonEvent;
 }): Promise<string> {
-  const base = new URL("https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(input.calendarId) + "/events");
-  const body = {
-    summary: input.event.summary,
-    description: input.event.description,
-    start: { dateTime: input.event.startsAt.toISOString(), timeZone: input.event.timeZone },
-    end: { dateTime: input.event.endsAt.toISOString(), timeZone: input.event.timeZone },
-  };
-  const updateUrl = (eventId: string) => new URL(base.toString() + "/" + encodeURIComponent(eventId));
-  const request = (url: URL, method: "POST" | "PATCH", payload: Record<string, unknown>) =>
-    fetch(url, {
-      method,
-      headers: { Authorization: "Bearer " + input.accessToken, "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(payload),
-      cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
-    });
+  if (!input.idempotencyKey || !/^[a-v0-9]{5,1024}$/.test(input.idempotencyKey)) {
+    throw new GoogleCalendarProviderError("A valid stable Google event ID is required", "missing_idempotency_key", false);
+  }
+  const payload = eventPayload(input.event, input.ownership);
+  const candidateId = input.eventId || input.idempotencyKey;
 
   if (input.eventId) {
-    const response = await request(updateUrl(input.eventId), "PATCH", body);
-    const result = await readEventResponse(response);
-    if (typeof result.id !== "string" || !result.id) throw new GoogleCalendarProviderError("Google event response is invalid", "invalid_response", true);
-    return result.id;
+    const existing = await getGoogleEvent({ accessToken: input.accessToken, calendarId: input.calendarId, eventId: input.eventId });
+    if (existing.resource) {
+      if (!ownershipMatches(existing.resource, input.ownership)) {
+        throw new GoogleCalendarProviderError("Google event ownership marker does not match", "event_marker_mismatch", false);
+      }
+      const updated = await mutateGoogleEvent({
+        accessToken: input.accessToken, calendarId: input.calendarId, eventId: input.eventId,
+        method: "PATCH", payload, etag: existing.resource.etag,
+      });
+      if (typeof updated.id !== "string" || !updated.id) throw new GoogleCalendarProviderError("Google event response is invalid", "invalid_response", true);
+      return updated.id;
+    }
   }
 
-  if (!input.idempotencyKey || !/^[a-v0-9]{5,1024}$/.test(input.idempotencyKey)) {
-    throw new GoogleCalendarProviderError("A valid stable Google event ID is required for event creation", "missing_idempotency_key", false);
-  }
-  const response = await request(base, "POST", { id: input.idempotencyKey, ...body });
-  if (response.status === 409) {
-    // A prior POST may have succeeded while its response was lost. Update the same deterministic ID.
-    const recovered = await request(updateUrl(input.idempotencyKey), "PATCH", body);
-    const result = await readEventResponse(recovered);
-    if (typeof result.id !== "string" || !result.id) throw new GoogleCalendarProviderError("Google event recovery response is invalid", "invalid_response", true);
-    return result.id;
-  }
-  const result = await readEventResponse(response);
-  if (typeof result.id !== "string" || !result.id) throw new GoogleCalendarProviderError("Google event response is invalid", "invalid_response", true);
-  return result.id;
+  const created = await mutateGoogleEvent({
+    accessToken: input.accessToken, calendarId: input.calendarId, eventId: candidateId,
+    method: "POST", payload: { id: input.idempotencyKey, ...payload },
+  }).catch(async (cause: unknown) => {
+    if (!(cause instanceof GoogleCalendarProviderError) || cause.code !== "http_409") throw cause;
+    const existing = await getGoogleEvent({ accessToken: input.accessToken, calendarId: input.calendarId, eventId: input.idempotencyKey });
+    if (!existing.resource) throw cause;
+    if (!ownershipMatches(existing.resource, input.ownership)) {
+      throw new GoogleCalendarProviderError("Google event ownership marker does not match", "event_marker_mismatch", false);
+    }
+    return mutateGoogleEvent({
+      accessToken: input.accessToken, calendarId: input.calendarId, eventId: input.idempotencyKey,
+      method: "PATCH", payload, etag: existing.resource.etag,
+    });
+  });
+  if (typeof created.id !== "string" || !created.id) throw new GoogleCalendarProviderError("Google event response is invalid", "invalid_response", true);
+  return created.id;
 }
 
-/** Deletes a previously synchronized event; an already-missing event is success. */
-export async function deleteGoogleCalendarLessonEvent(input: { accessToken: string; calendarId: string; eventId: string }): Promise<void> {
-  const url = new URL("https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(input.calendarId) + "/events/" + encodeURIComponent(input.eventId));
+/** Deletes only an event whose private ownership marker matches this local lesson and connection. */
+export async function deleteGoogleCalendarLessonEvent(input: {
+  accessToken: string;
+  calendarId: string;
+  eventId: string;
+  ownership: GoogleCalendarLessonOwnership;
+}): Promise<void> {
+  const existing = await getGoogleEvent(input);
+  if (!existing.resource) return;
+  if (!ownershipMatches(existing.resource, input.ownership)) {
+    throw new GoogleCalendarProviderError("Google event ownership marker does not match", "event_marker_mismatch", false);
+  }
+  const url = new URL("https://www.googleapis.com/calendar/v3/calendars/" +
+    encodeURIComponent(input.calendarId) + "/events/" + encodeURIComponent(input.eventId));
   const response = await fetch(url, {
     method: "DELETE",
-    headers: { Authorization: "Bearer " + input.accessToken, Accept: "application/json" },
+    headers: {
+      Authorization: "Bearer " + input.accessToken,
+      Accept: "application/json",
+      ...(existing.resource.etag ? { "If-Match": existing.resource.etag } : {}),
+    },
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   });
