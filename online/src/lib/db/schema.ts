@@ -362,7 +362,7 @@ export const auditLogs = pgTable("audit_logs", {
 }, (t) => [
   foreignKey({ name: "audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
   foreignKey({ name: "audit_logs_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
-  index("idx_audit_logs_org_created").on(t.organizationId, t.createdAt.desc()),
+  index("idx_audit_logs_org_created").on(t.organizationId, t.createdAt.desc().nullsFirst()),
 ]);
 
 export const syncRecords = pgTable("sync_records", {
