@@ -135,3 +135,4 @@ export async function requireOrganizationContext(
   if (!context || !hasOrganizationRole(context.role, allowedRoles)) return null;
   return context;
 }
+// CI validation: available organizations lookup
