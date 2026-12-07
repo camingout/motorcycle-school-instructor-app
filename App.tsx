@@ -865,6 +865,12 @@ export default function App() {
     return labels;
   },[lessons,lessonTypes]);
   const selectedStudentLessons = useMemo(() => lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName)).sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)), [lessons, selectedStudentName]);
+  const selectedStudentOneOffLessons = useMemo(() => selectedStudentLessons
+    .filter(item => !getLessonTypeForLesson(item, lessonTypes)?.courseLength
+      && getLessonTypeForLesson(item, lessonTypes)?.id !== 'trial'
+      && item.type !== 'Пробне заняття'
+      && !['cancelled', 'no_show'].includes(item.status || 'scheduled')),
+  [selectedStudentLessons, lessonTypes]);
   const studentCourses = useMemo(() => getCourseCycles(lessons, lessonTypes, selectedStudentName).map(course => ({
     ...course,
     paidLessons: Math.min(course.length, Math.max(0, coursePayments[course.id]?.paidLessons ?? 0)),
@@ -1566,6 +1572,24 @@ export default function App() {
                   <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,alignSelf:'flex-start'}]} onPress={() => localizedAlert('Закрити курс?','Після закриття можна буде розпочати наступний курс. Історія цього курсу збережеться.',[{text:'Скасувати',style:'cancel'},{text:'Закрити курс',onPress:()=>setCoursePayments(prev=>({...prev,[course.id]:{...prev[course.id],paidLessons:course.paidLessons,closed:true}}))}])}><Text style={{fontSize:11,fontWeight:'800',color:palette.text}}>Закрити курс</Text></Pressable>
                 </View> : null}
               </View>) : <Text style={{fontSize:12,color:palette.muted,paddingVertical:10}}>Курсів поки немає.</Text>}
+              {selectedStudentOneOffLessons.length ? <>
+                <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Разові заняття · {selectedStudentOneOffLessons.length}</Text>
+                <View style={{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:8}}>
+                  {selectedStudentOneOffLessons.map(item => {
+                    const completed=item.status==='completed';
+                    const paid=item.paymentReceived===true;
+                    const color=completed?(paid?'#16A36A':'#B42318'):(paid?'#2563EB':'#D97706');
+                    const statusLabel=completed?(paid?'Оплачено':'Не оплачено'):(paid?'Оплачено наперед':'Заплановано');
+                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Разове заняття ${numberedLessons[item.id]||''}, ${statusLabel}`} onPress={()=>openEdit(item)} style={{flexGrow:1,flexBasis:'21%',minWidth:76,paddingVertical:9,paddingHorizontal:7,borderRadius:9,backgroundColor:color,alignItems:'center',justifyContent:'center'}}>
+                      <Text style={{fontSize:14,fontWeight:'900',color:'#FFFFFF'}}>{numberedLessons[item.id]||'Заняття'}</Text>
+                      <Text style={{fontSize:9,fontWeight:'700',color:'#FFFFFF',textAlign:'center',marginTop:2}}>{statusLabel}</Text>
+                    </Pressable>;
+                  })}
+                </View>
+                <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:9}}>
+                  {([['#16A36A','Проведено й оплачено'],['#B42318','Проведено без оплати'],['#2563EB','Оплачено наперед'],['#D97706','Заплановано без оплати']] as [string,string][]).map(([color,label])=><View key={label} style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:color}}/><Text style={{fontSize:10,color:palette.muted}}>{label}</Text></View>)}
+                </View>
+              </> : null}
               <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Останні заняття</Text>
               {selectedStudentLessons.slice(-8).reverse().map(item => <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border}}>
                 <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {getLessonTypeLabel(item, lessonTypes)}</Text>
