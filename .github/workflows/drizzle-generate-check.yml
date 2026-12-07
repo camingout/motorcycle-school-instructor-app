@@ -88,7 +88,9 @@ jobs:
       - name: Probe schema and verify CHECK equivalence
         run: |
           npx drizzle-kit generate --config=drizzle.generate-probe.config.ts --name=schema_drift_probe
-          node scripts/verify-check-constraints.mjs drizzle-generation-test/meta/0000_snapshot.json drizzle-generation-probe/meta/0001_snapshot.json
+          generated_snapshot="$(find drizzle-generation-probe/meta -maxdepth 1 -type f -name '*_snapshot.json' | sort | tail -n 1)"
+          test -n "$generated_snapshot"
+          node scripts/verify-check-constraints.mjs drizzle-generation-test/meta/0000_snapshot.json "$generated_snapshot"
 
       - name: Generate migration in isolated directory
         run: npx drizzle-kit generate --config=drizzle.generate-test.config.ts --name=schema_drift_check
