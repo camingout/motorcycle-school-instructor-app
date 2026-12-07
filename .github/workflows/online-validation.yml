@@ -44,6 +44,9 @@ jobs:
       - name: TypeScript validation
         run: npm run typecheck
 
+      - name: Google admin sign-in policy tests
+        run: npm run test:auth
+
       - name: Next.js production build
         env:
           NEXTAUTH_URL: https://example.invalid
