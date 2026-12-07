@@ -89,7 +89,7 @@ export async function GET(request: Request) {
       for (const candidate of items) {
         await db.update(lessonCalendarSync).set({
           nextAttemptAt: retryAt, lastErrorCode: "connection_unavailable", updatedAt: new Date(),
-        }).where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending")));
+        }).where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending"), eq(lessonCalendarSync.updatedAt, candidate.queueUpdatedAt)));
       }
       skipped += items.length;
       continue;
@@ -108,7 +108,7 @@ export async function GET(request: Request) {
             nextAttemptAt: retryAt,
             lastErrorCode: cause instanceof GoogleCalendarProviderError ? cause.code.slice(0, 120) : "token_refresh_error",
             updatedAt: new Date(),
-          }).where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending")));
+          }).where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending"), eq(lessonCalendarSync.updatedAt, candidate.queueUpdatedAt)));
         }
       }
       failed += items.length; continue;
@@ -127,7 +127,7 @@ export async function GET(request: Request) {
         .innerJoin(lessons, and(eq(lessons.id, lessonCalendarSync.lessonId), eq(lessons.organizationId, lessonCalendarSync.organizationId)))
         .innerJoin(students, and(eq(students.id, lessons.studentId), eq(students.organizationId, lessons.organizationId)))
         .innerJoin(organizations, and(eq(organizations.id, lessonCalendarSync.organizationId), isNull(organizations.deletedAt)))
-        .where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending")));
+        .where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending"), eq(lessonCalendarSync.updatedAt, candidate.queueUpdatedAt)));
       if (!item) { skipped += 1; continue; }
 
       const claimAt = new Date();
