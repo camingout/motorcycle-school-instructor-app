@@ -26,7 +26,7 @@ test("generates the RFC 7636 S256 challenge", () => {
   const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
   assert.equal(
     createGoogleCodeChallenge(verifier),
-    "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSter6U",
+    "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
   );
 });
 
