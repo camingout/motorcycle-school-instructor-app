@@ -80,7 +80,7 @@ export const instructors = pgTable("instructors", {
   updatedAt: updatedAt(),
 }, (t) => [
   unique("instructors_organization_id_user_id_key").on(t.organizationId, t.userId),
-  unique("instructors_organization_id_id_key").on(t.id, t.organizationId),
+  unique("instructors_organization_id_id_key").on(t.organizationId, t.id),
   index("idx_instructors_org_active").on(t.organizationId, t.isActive),
 ]);
 
@@ -112,10 +112,10 @@ export const students = pgTable("students", {
   updatedAt: updatedAt(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [
-  unique("students_organization_id_id_key").on(t.id, t.organizationId),
+  unique("students_organization_id_id_key").on(t.organizationId, t.id),
   index("idx_students_org_name").on(t.organizationId, t.fullName),
   index("idx_students_org_phone").on(t.organizationId, t.phone),
-  foreignKey({ name: "students_organization_id_primary_instructor_id_fkey", columns: [t.organizationId, t.primaryInstructorId], foreignColumns: [instructors.id, instructors.organizationId] }),
+  foreignKey({ name: "students_organization_id_primary_instructor_id_fkey", columns: [t.organizationId, t.primaryInstructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
   check("students_status_check", sql`${t.status} in ('active', 'paused', 'completed', 'archived')`),
 ]);
 
@@ -131,7 +131,7 @@ export const lessonTypes = pgTable("lesson_types", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
-  unique("lesson_types_organization_id_id_key").on(t.id, t.organizationId),
+  unique("lesson_types_organization_id_id_key").on(t.organizationId, t.id),
   unique("lesson_types_organization_id_name_key").on(t.organizationId, t.name),
   check("lesson_types_default_duration_minutes_check", sql`${t.defaultDurationMinutes} > 0`),
   check("lesson_types_price_amount_check", sql`${t.priceAmount} >= 0`),
@@ -150,8 +150,8 @@ export const courseTemplates = pgTable("course_templates", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
-  unique("course_templates_organization_id_id_key").on(t.id, t.organizationId),
-  foreignKey({ name: "course_templates_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.id, lessonTypes.organizationId] }),
+  unique("course_templates_organization_id_id_key").on(t.organizationId, t.id),
+  foreignKey({ name: "course_templates_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }),
   check("course_templates_total_lessons_check", sql`${t.totalLessons} > 0`),
   check("course_templates_price_amount_check", sql`${t.priceAmount} >= 0`),
 ]);
@@ -173,11 +173,11 @@ export const studentCourses = pgTable("student_courses", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
-  unique("student_courses_organization_id_id_key").on(t.id, t.organizationId),
+  unique("student_courses_organization_id_id_key").on(t.organizationId, t.id),
   index("idx_courses_student_status").on(t.organizationId, t.studentId, t.status),
-  foreignKey({ name: "student_courses_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.id, students.organizationId] }),
-  foreignKey({ name: "student_courses_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.id, instructors.organizationId] }),
-  foreignKey({ name: "student_courses_organization_id_course_template_id_fkey", columns: [t.organizationId, t.courseTemplateId], foreignColumns: [courseTemplates.id, courseTemplates.organizationId] }),
+  foreignKey({ name: "student_courses_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
+  foreignKey({ name: "student_courses_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "student_courses_organization_id_course_template_id_fkey", columns: [t.organizationId, t.courseTemplateId], foreignColumns: [courseTemplates.organizationId, courseTemplates.id] }),
   check("student_courses_check", sql`${t.completedLessons} <= ${t.totalLessons}`),
   check("student_courses_completed_lessons_check", sql`${t.completedLessons} >= 0`),
   check("student_courses_total_lessons_check", sql`${t.totalLessons} > 0`),
@@ -208,13 +208,13 @@ export const lessons = pgTable("lessons", {
   updatedAt: updatedAt(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [
-  unique("lessons_organization_id_id_key").on(t.id, t.organizationId),
+  unique("lessons_organization_id_id_key").on(t.organizationId, t.id),
   index("idx_lessons_instructor_start").on(t.organizationId, t.instructorId, t.startsAt),
   index("idx_lessons_student_start").on(t.organizationId, t.studentId, t.startsAt),
-  foreignKey({ name: "lessons_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.id, students.organizationId] }),
-  foreignKey({ name: "lessons_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.id, instructors.organizationId] }),
-  foreignKey({ name: "lessons_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.id, studentCourses.organizationId] }),
-  foreignKey({ name: "lessons_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.id, lessonTypes.organizationId] }),
+  foreignKey({ name: "lessons_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
+  foreignKey({ name: "lessons_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "lessons_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.organizationId, studentCourses.id] }),
+  foreignKey({ name: "lessons_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }),
   check("lessons_check", sql`${t.endsAt} > ${t.startsAt}`),
   check("lessons_check1", sql`(${t.lessonNumber} is null and ${t.courseTotalSnapshot} is null) or (${t.lessonNumber} is not null and ${t.courseTotalSnapshot} is not null)`),
   check("lessons_course_total_snapshot_check", sql`${t.courseTotalSnapshot} > 0`),
@@ -239,9 +239,9 @@ export const payments = pgTable("payments", {
   createdAt: createdAt(),
 }, (t) => [
   index("idx_payments_student_paid").on(t.organizationId, t.studentId, t.paidAt),
-  foreignKey({ name: "payments_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.id, students.organizationId] }),
-  foreignKey({ name: "payments_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.id, studentCourses.organizationId] }),
-  foreignKey({ name: "payments_organization_id_lesson_id_fkey", columns: [t.organizationId, t.lessonId], foreignColumns: [lessons.id, lessons.organizationId] }),
+  foreignKey({ name: "payments_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
+  foreignKey({ name: "payments_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.organizationId, studentCourses.id] }),
+  foreignKey({ name: "payments_organization_id_lesson_id_fkey", columns: [t.organizationId, t.lessonId], foreignColumns: [lessons.organizationId, lessons.id] }),
   check("payments_amount_check", sql`${t.amount} > 0`),
   check("payments_payment_method_check", sql`${t.paymentMethod} in ('cash', 'card', 'bank_transfer', 'online', 'other')`),
   check("payments_status_check", sql`${t.status} in ('pending', 'paid', 'refunded', 'cancelled')`),
@@ -258,8 +258,8 @@ export const weeklySchedules = pgTable("weekly_schedules", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
-  unique("weekly_schedules_organization_id_id_key").on(t.id, t.organizationId),
-  foreignKey({ name: "weekly_schedules_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.id, instructors.organizationId] }),
+  unique("weekly_schedules_organization_id_id_key").on(t.organizationId, t.id),
+  foreignKey({ name: "weekly_schedules_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
 ]);
 
 export const scheduleIntervals = pgTable("schedule_intervals", {
@@ -273,7 +273,7 @@ export const scheduleIntervals = pgTable("schedule_intervals", {
   createdAt: createdAt(),
 }, (t) => [
   index("idx_schedule_intervals_weekly_day").on(t.weeklyScheduleId, t.dayOfWeek),
-  foreignKey({ name: "schedule_intervals_organization_id_weekly_schedule_id_fkey", columns: [t.organizationId, t.weeklyScheduleId], foreignColumns: [weeklySchedules.id, weeklySchedules.organizationId] }),
+  foreignKey({ name: "schedule_intervals_organization_id_weekly_schedule_id_fkey", columns: [t.organizationId, t.weeklyScheduleId], foreignColumns: [weeklySchedules.organizationId, weeklySchedules.id] }),
   check("schedule_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
   check("schedule_intervals_day_of_week_check", sql`${t.dayOfWeek} between 0 and 6`),
   check("schedule_intervals_interval_type_check", sql`${t.intervalType} in ('work', 'break')`),
@@ -289,10 +289,10 @@ export const scheduleOverrides = pgTable("schedule_overrides", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
-  unique("schedule_overrides_organization_id_id_key").on(t.id, t.organizationId),
+  unique("schedule_overrides_organization_id_id_key").on(t.organizationId, t.id),
   unique("schedule_overrides_organization_id_instructor_id_override_d_key").on(t.organizationId, t.instructorId, t.overrideDate),
   index("idx_schedule_overrides_instructor_date").on(t.organizationId, t.instructorId, t.overrideDate),
-  foreignKey({ name: "schedule_overrides_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.id, instructors.organizationId] }),
+  foreignKey({ name: "schedule_overrides_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
 ]);
 
 export const scheduleOverrideIntervals = pgTable("schedule_override_intervals", {
@@ -304,7 +304,7 @@ export const scheduleOverrideIntervals = pgTable("schedule_override_intervals", 
   endsAt: time("ends_at").notNull(),
   createdAt: createdAt(),
 }, (t) => [
-  foreignKey({ name: "schedule_override_intervals_organization_id_schedule_overr_fkey", columns: [t.organizationId, t.scheduleOverrideId], foreignColumns: [scheduleOverrides.id, scheduleOverrides.organizationId] }),
+  foreignKey({ name: "schedule_override_intervals_organization_id_schedule_overr_fkey", columns: [t.organizationId, t.scheduleOverrideId], foreignColumns: [scheduleOverrides.organizationId, scheduleOverrides.id] }),
   check("schedule_override_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
   check("schedule_override_intervals_interval_type_check", sql`${t.intervalType} in ('work', 'break')`),
 ]);
@@ -327,8 +327,8 @@ export const bookingRequests = pgTable("booking_requests", {
   updatedAt: updatedAt(),
 }, (t) => [
   index("idx_booking_requests_instructor_status").on(t.organizationId, t.instructorId, t.status, t.startsAt),
-  foreignKey({ name: "booking_requests_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.id, instructors.organizationId] }),
-  foreignKey({ name: "booking_requests_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.id, students.organizationId] }),
+  foreignKey({ name: "booking_requests_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "booking_requests_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
   check("booking_requests_duration_minutes_check", sql`${t.durationMinutes} in (60, 90, 120)`),
   check("booking_requests_status_check", sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled', 'expired')`),
 ]);
