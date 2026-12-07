@@ -38,6 +38,8 @@ export const t = (value: string): string => {
       return value.slice(0, -suffix.length) + separator + dictionary[key];
     }
   }
+  const paidLessons = value.match(/^Оплачено занять \(із (\d+)\)$/);
+  if (paidLessons) return `${dictionary['Оплачено занять'] || 'Paid lessons'} (${currentLanguage === 'en' ? 'of' : 'из'} ${paidLessons[1]})`;
   const courseLength = value.match(/ · (\d+) занять$/);
   if (courseLength) return value.replace(/ · (\d+) занять$/, ` · ${courseLength[1]} ${dictionary['занять']}`);
   const durationMatch = value.match(/^(\d{2}:\d{2}) · (\d+) хв$/);
