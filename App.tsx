@@ -1376,7 +1376,7 @@ export default function App() {
             <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
             {/* Keep voice lesson entry available directly from the home screen. */}
             <Pressable accessibilityRole="button" accessibilityLabel={voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом'} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Відкрити список учнів" style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,minHeight:36,paddingHorizontal:10}]} onPress={() => setStudentsListVisible(true)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Учні</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Відкрити список учнів')} style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,minHeight:36,paddingHorizontal:10}]} onPress={() => setStudentsListVisible(true)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Учні</Text></Pressable>
             <Pressable style={styles.primaryButton} onPress={openNextAvailableLesson}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
           </View>
         </View>
@@ -1388,9 +1388,9 @@ export default function App() {
         <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.dateControls}>
             <Pressable style={[styles.arrowButton,{backgroundColor:palette.button}]} onPress={() => changeDay(-1)}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
-            <Pressable style={styles.dateTextWrap} onPress={openDatePicker} accessibilityRole="button" accessibilityLabel="Відкрити календар вибору дати"><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}  ▦</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length} · Обрати дату</Text></Pressable>
+            <Pressable style={styles.dateTextWrap} onPress={openDatePicker} accessibilityRole="button" accessibilityLabel={t('Відкрити календар вибору дати')}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}  ▦</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length} · Обрати дату</Text></Pressable>
             <Pressable style={styles.arrowButton} onPress={() => changeDay(1)}><Text style={styles.arrowText}>›</Text></Pressable>
-            <Pressable style={[styles.todayButton,{borderColor:palette.border}]} onPress={() => setSelectedDate(new Date())}><Text style={[styles.todayText,{color:palette.text}]}>Сьогодні</Text></Pressable>
+            <Pressable style={[styles.todayButton,{borderColor:palette.border}]} onPress={() => setSelectedDate(new Date())}><Text style={[styles.todayText,{color:palette.text}]}>{t('Сьогодні')}</Text></Pressable>
           </View>
           <View style={[styles.monthStats,{borderTopColor:palette.border}]}>
             <View style={styles.monthHeading}>
@@ -1413,9 +1413,9 @@ export default function App() {
                 <Pressable onPress={() => setDatePickerVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
               </View>
               <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Попередній місяць" onPress={() => changeCalendarMonth(-1)} style={[styles.arrowButton,{backgroundColor:palette.button}]}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('Попередній місяць')} onPress={() => changeCalendarMonth(-1)} style={[styles.arrowButton,{backgroundColor:palette.button}]}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
                 <Text style={{fontSize:16,fontWeight:'900',color:palette.text,textTransform:'capitalize'}}>{calendarMonth.toLocaleDateString(getLocale(),{month:'long',year:'numeric'})}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="Наступний місяць" onPress={() => changeCalendarMonth(1)} style={[styles.arrowButton,{backgroundColor:palette.button}]}><Text style={[styles.arrowText,{color:palette.text}]}>›</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('Наступний місяць')} onPress={() => changeCalendarMonth(1)} style={[styles.arrowButton,{backgroundColor:palette.button}]}><Text style={[styles.arrowText,{color:palette.text}]}>›</Text></Pressable>
               </View>
               <View style={{flexDirection:'row',marginBottom:6}}>
                 {['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(day => <Text key={day} style={{width:'14.2857%',textAlign:'center',fontSize:11,fontWeight:'800',color:palette.muted,paddingVertical:7}}>{day}</Text>)}
@@ -1512,7 +1512,7 @@ export default function App() {
               })}
               {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Учні з’являтимуться тут після першого запису на заняття.</Text> : null}
             </ScrollView>
-            <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:12}}><Pressable style={styles.settingsAddButton} onPress={()=>{setStudentsListVisible(false);openNew();}}><Text style={styles.settingsAddText}>＋ Новий учень</Text></Pressable></View>
+            <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:12}}><Pressable style={styles.settingsAddButton} onPress={()=>{setStudentsListVisible(false);openNew();}}><Text style={styles.settingsAddText}>＋ {t('Новий учень')}</Text></Pressable></View>
           </View>
         </View>
       </Modal>
@@ -1529,7 +1529,7 @@ export default function App() {
                 ['call','☎','Зателефонувати'],
                 ['viber','V','Відкрити Viber'],
                 ['telegram','➤','Відкрити Telegram'],
-              ] as const).map(([action,glyph,label]) => <Pressable key={action} accessibilityRole="button" accessibilityLabel={label} disabled={!selectedStudentPhone} onPress={() => void runStudentContactAction(action)} style={{flex:1,height:44,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',opacity:selectedStudentPhone?1:0.4}}>
+              ] as const).map(([action,glyph,label]) => <Pressable key={action} accessibilityRole="button" accessibilityLabel={t(label)} disabled={!selectedStudentPhone} onPress={() => void runStudentContactAction(action)} style={{flex:1,height:44,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',opacity:selectedStudentPhone?1:0.4}}>
                 <Text style={{fontSize:20,fontWeight:'700',color:palette.text}}>{glyph}</Text>
               </Pressable>)}
             </View>
@@ -1553,23 +1553,23 @@ export default function App() {
                 </View>
                 {!course.closed ? <View style={{marginTop:10,gap:8}}>
                   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-                    <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,false)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ Додати 1 заняття</Text></Pressable>
-                    <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,true)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ Додати й оплатити</Text></Pressable>
+                    <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,false)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ {t('Додати 1 заняття')}</Text></Pressable>
+                    <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,true)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ {t('Додати й оплатити')}</Text></Pressable>
                   </View>
                   {editingCoursePaymentId===course.id ? <View style={{gap:7}}>
-                    <Text style={{fontSize:11,color:palette.muted}}>Додати оплачені заняття</Text>
+                    <Text style={{fontSize:11,color:palette.muted}}>{t('Додати оплачені заняття')}</Text>
                     <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-                      <TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={coursePaymentDraft} onChangeText={setCoursePaymentDraft} keyboardType="numeric" placeholder="Кількість занять" />
+                      <TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={coursePaymentDraft} onChangeText={setCoursePaymentDraft} keyboardType="numeric" placeholder={t('Кількість занять')} />
                       <Pressable style={styles.settingsAddButton} onPress={() => {
                         const amount=Math.floor(Number(coursePaymentDraft));
                         if(!Number.isFinite(amount)||amount<1){localizedAlert('Некоректна кількість','Вкажіть кількість оплачених занять більше нуля.');return;}
                         setCoursePayments(prev=>({...prev,[course.id]:{...prev[course.id],paidLessons:Math.min(course.length,course.paidLessons+amount)}}));
                         setCoursePaymentDraft('');setEditingCoursePaymentId('');
-                      }}><Text style={styles.settingsAddText}>Зберегти</Text></Pressable>
+                      }}><Text style={styles.settingsAddText}>{t('Зберегти')}</Text></Pressable>
                     </View>
-                    <Pressable onPress={()=>{setEditingCoursePaymentId('');setCoursePaymentDraft('');}}><Text style={{fontSize:11,color:palette.muted}}>Скасувати</Text></Pressable>
-                  </View> : <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,alignSelf:'flex-start'}]} onPress={()=>{setEditingCoursePaymentId(course.id);setCoursePaymentDraft('');}}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ Додати оплату</Text></Pressable>}
-                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,alignSelf:'flex-start'}]} onPress={() => localizedAlert('Закрити курс?','Після закриття можна буде розпочати наступний курс. Історія цього курсу збережеться.',[{text:'Скасувати',style:'cancel'},{text:'Закрити курс',onPress:()=>setCoursePayments(prev=>({...prev,[course.id]:{...prev[course.id],paidLessons:course.paidLessons,closed:true}}))}])}><Text style={{fontSize:11,fontWeight:'800',color:palette.text}}>Закрити курс</Text></Pressable>
+                    <Pressable onPress={()=>{setEditingCoursePaymentId('');setCoursePaymentDraft('');}}><Text style={{fontSize:11,color:palette.muted}}>{t('Скасувати')}</Text></Pressable>
+                  </View> : <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,alignSelf:'flex-start'}]} onPress={()=>{setEditingCoursePaymentId(course.id);setCoursePaymentDraft('');}}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ {t('Додати оплату')}</Text></Pressable>}
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,alignSelf:'flex-start'}]} onPress={() => localizedAlert('Закрити курс?','Після закриття можна буде розпочати наступний курс. Історія цього курсу збережеться.',[{text:'Скасувати',style:'cancel'},{text:'Закрити курс',onPress:()=>setCoursePayments(prev=>({...prev,[course.id]:{...prev[course.id],paidLessons:course.paidLessons,closed:true}}))}])}><Text style={{fontSize:11,fontWeight:'800',color:palette.text}}>{t('Закрити курс')}</Text></Pressable>
                 </View> : null}
               </View>) : <Text style={{fontSize:12,color:palette.muted,paddingVertical:10}}>Курсів поки немає.</Text>}
               {selectedStudentOneOffLessons.length ? <>
@@ -1596,9 +1596,9 @@ export default function App() {
                 <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
                 <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
-                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>Копіювати</Text></Pressable>
-                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Редагувати</Text></Pressable>
-                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>Видалити</Text></Pressable>
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>{t('Копіювати')}</Text></Pressable>
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Редагувати')}</Text></Pressable>
+                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
                 </View>
               </View>)}
             </ScrollView>
@@ -1615,7 +1615,7 @@ export default function App() {
               {([{value:'uk',flag:'🇺🇦',code:'UA'},{value:'en',flag:'🇬🇧',code:'EN'},{value:'ru',flag:'🇷🇺',code:'RU'}] as const).map(option => <Pressable key={option.value} onPress={() => setUiLanguage(option.value)} style={[styles.directoryChoice,{flex:1,justifyContent:'center',paddingHorizontal:8,borderColor:uiLanguage===option.value?'#176B55':palette.border,borderWidth:uiLanguage===option.value?2:1,backgroundColor:uiLanguage===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800',textAlign:'center'}}>{option.flag}  {option.code}</Text></Pressable>)}
             </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мотошколи</Text>
-            <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewSchoolName(''); setSchoolColorDraft(SCHOOL_COLORS[0]); setSchoolEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Додати мотошколу</Text></Pressable>
+            <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewSchoolName(''); setSchoolColorDraft(SCHOOL_COLORS[0]); setSchoolEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ {t('Додати мотошколу')}</Text></Pressable>
             {schools.map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
               <View style={styles.settingsItemHeader}>
                 <View style={{flex:1,minWidth:0,gap:4}}><View style={{flexDirection:'row',alignItems:'center',gap:8}}>
@@ -1627,13 +1627,13 @@ export default function App() {
               </View>
               <View style={styles.settingsItemDivider} />
               <View style={styles.settingsItemActions}>
-                {editingSchoolId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  Зберегти</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingSchoolId(item.id); setSchoolDraft(item.name); setSchoolColorDraft(item.color); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  Змінити</Text></Pressable>}
-                <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteSchool(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  Видалити</Text></Pressable>
-                <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? { ...school, active: !school.active } : school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? '⏻  Вимкнути' : '✓  Увімкнути'}</Text></Pressable>
+                {editingSchoolId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingSchoolId(item.id); setSchoolDraft(item.name); setSchoolColorDraft(item.color); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {t('Змінити')}</Text></Pressable>}
+                <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteSchool(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  {t('Видалити')}</Text></Pressable>
+                <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? { ...school, active: !school.active } : school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? `⏻  ${t('Вимкнути')}` : `✓  ${t('Увімкнути')}`}</Text></Pressable>
               </View>
             </View>)}
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:20}]}>Типи занять</Text>
-            <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Створити тип заняття</Text></Pressable>
+            <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ {t('Створити тип заняття')}</Text></Pressable>
             {lessonTypes.filter(item => !item.archived).length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : lessonTypes.filter(item => !item.archived).map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
               <View style={styles.settingsItemHeader}>
                 <View style={{flex:1,minWidth:0,gap:4}}>
@@ -1662,7 +1662,7 @@ export default function App() {
           <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newSchoolName} onChangeText={setNewSchoolName} placeholder="Наприклад: Мотошкола" autoFocus returnKeyType="done" onSubmitEditing={addSchool} />
           <Text style={[styles.fieldLabel,{color:palette.muted,marginTop:16}]}>Колір мотошколи</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:4}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={`Колір ${color}`} onPress={() => setSchoolColorDraft(color)} style={{width:34,height:34,borderRadius:18,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:schoolColorDraft===color?palette.text:palette.border,alignItems:'center',justifyContent:'center'}}>{schoolColorDraft===color?<Text style={{color:'#fff',fontSize:16,fontWeight:'900'}}>✓</Text>:null}</Pressable>)}</View>
-          <View style={styles.modalActions}><Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>Скасувати</Text></Pressable><Pressable style={styles.saveButton} onPress={addSchool}><Text style={styles.saveText}>Зберегти мотошколу</Text></Pressable></View>
+          <View style={styles.modalActions}><Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>Скасувати</Text></Pressable><Pressable style={styles.saveButton} onPress={addSchool}><Text style={styles.saveText}>{t('Зберегти мотошколу')}</Text></Pressable></View>
         </View></View>
       </Modal>
 
@@ -1678,7 +1678,7 @@ export default function App() {
             </Pressable>)}
           </View>
           {typeEditorKind==='course' ? <><Text style={[styles.fieldLabel,{color:palette.muted,marginTop:16}]}>Кількість занять у курсі</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={typeEditorLength} onChangeText={value=>setTypeEditorLength(value.replace(/[^0-9]/g,''))} keyboardType="number-pad" placeholder="10" /><Text style={{color:palette.muted,fontSize:11,marginTop:12}}>Індикатор курсу · {Math.max(0,Math.min(200,Number(typeEditorLength)||0))} занять</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:5,marginTop:8}}>{Array.from({length:Math.max(0,Math.min(200,Number(typeEditorLength)||0))},(_,index)=><View key={index} style={{width:10,height:10,borderRadius:5,backgroundColor:palette.border}} />)}</View></> : <Text style={{color:palette.muted,fontSize:12,marginTop:14}}>Разове заняття не має лічильника курсу.</Text>}
-          <View style={styles.modalActions}><View/><Pressable style={styles.saveButton} onPress={addLessonType}><Text style={styles.saveText}>Зберегти тип</Text></Pressable></View>
+          <View style={styles.modalActions}><View/><Pressable style={styles.saveButton} onPress={addLessonType}><Text style={styles.saveText}>{t('Зберегти тип')}</Text></Pressable></View>
         </View></View>
       </Modal>
 
@@ -1702,9 +1702,9 @@ export default function App() {
                 </Pressable>)}
               </ScrollView>}
             <View style={styles.calendarModalActions}>
-              {googleState === 'connected' ? <Pressable style={[styles.calendarDisconnectButton,{borderColor:palette.border}]} onPress={disconnectGoogleCalendar} disabled={googleBusy}><Text style={styles.calendarDisconnectText}>Відключити</Text></Pressable> : null}
+              {googleState === 'connected' ? <Pressable style={[styles.calendarDisconnectButton,{borderColor:palette.border}]} onPress={disconnectGoogleCalendar} disabled={googleBusy}><Text style={styles.calendarDisconnectText}>{t('Відключити')}</Text></Pressable> : null}
               <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}>
-                <Text style={[styles.calendarRefreshText,{color:palette.text}]}>Оновити список</Text>
+                <Text style={[styles.calendarRefreshText,{color:palette.text}]}>{t('Оновити список')}</Text>
               </Pressable>
             </View>
           </View>
@@ -1776,7 +1776,7 @@ export default function App() {
 
               <Pressable onPress={()=>setForm(prev=>({...prev,paymentReceived:!prev.paymentReceived,receivedAmount:prev.receivedAmount||prev.price}))} style={{flexDirection:'row',alignItems:'center',gap:9}}>
                 <View style={{width:20,height:20,borderRadius:5,borderWidth:1.5,borderColor:form.paymentReceived?'#176B55':palette.muted,backgroundColor:form.paymentReceived?'#176B55':'transparent',alignItems:'center',justifyContent:'center'}}>{form.paymentReceived?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</View>
-                <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Оплату отримано</Text>
+                <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Оплату отримано')}</Text>
               </Pressable>
               {form.paymentReceived ? <><Text style={styles.fieldLabel}>Фактично отримано, ₴</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.receivedAmount} onChangeText={v=>setForm(prev=>({...prev,receivedAmount:v}))} keyboardType="numeric" placeholder={form.price||'Сума оплати'} /></> : <Text style={{fontSize:10,color:palette.muted}}>Неоплачене заняття не потрапить у грошову аналітику.</Text>}
               </View>
@@ -1784,8 +1784,8 @@ export default function App() {
             {pendingCoursePaymentWarning ? <View style={{marginTop:12,padding:11,borderRadius:9,backgroundColor:isDark?'#49351D':'#FFF4DF',borderWidth:1,borderColor:'#D97706'}}><Text style={{fontSize:12,fontWeight:'800',color:isDark?'#FBBF24':'#92400E'}}>Є неоплачені заняття</Text><Text style={{fontSize:11,color:palette.text,marginTop:3}}>{pendingCoursePaymentWarning} Запис на заняття не блокується.</Text></View> : null}
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
-          {editing ? <View style={{marginTop:12}}><Text style={styles.fieldLabel}>Статус заняття</Text><View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>{([['scheduled','Заплановано'],['completed','Проведено'],['no_show','Не відбулося'],['cancelled','Скасовано'],['needs_confirmation','Потребує підтвердження']] as [LessonStatus,string][]).map(([status,label])=><Pressable key={status} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:(editing.status||'scheduled')===status?palette.button:'transparent'}]} onPress={()=>updateLessonStatus(editing,status)}><Text style={{color:palette.text,fontSize:11}}>{label}</Text></Pressable>)}</View></View>:null}
-          <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>Видалити</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>Копіювати</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>Зберегти заняття</Text></Pressable></View>
+          {editing ? <View style={{marginTop:12}}><Text style={styles.fieldLabel}>Статус заняття</Text><View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>{([['scheduled','Заплановано'],['completed','Проведено'],['no_show','Не відбулося'],['cancelled','Скасовано'],['needs_confirmation','Потребує підтвердження']] as [LessonStatus,string][]).map(([status,label])=><Pressable key={status} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:(editing.status||'scheduled')===status?palette.button:'transparent'}]} onPress={()=>updateLessonStatus(editing,status)}><Text style={{color:palette.text,fontSize:11}}>{t(label)}</Text></Pressable>)}</View></View>:null}
+          <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>{t('Видалити')}</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>{t('Копіювати')}</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>{t('Зберегти заняття')}</Text></Pressable></View>
         </View></View>
       </Modal>
     </SafeAreaView>
