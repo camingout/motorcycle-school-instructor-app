@@ -5,11 +5,14 @@ import { useEffect, useState } from "react";
 type Period = { start: string; end: string };
 type Day = { enabled: boolean; periods: Period[]; breaks: Period[] };
 type Schedule = Record<string, Day>;
+type DateOverrides = Record<string, boolean>;
 
 const days = [
   ["monday", "Понеділок"], ["tuesday", "Вівторок"], ["wednesday", "Середа"],
   ["thursday", "Четвер"], ["friday", "П’ятниця"], ["saturday", "Субота"], ["sunday", "Неділя"],
 ] as const;
+const weekdayKeys = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
 
 const defaults: Schedule = Object.fromEntries(days.map(([key], index) => [
   key,
@@ -17,9 +20,19 @@ const defaults: Schedule = Object.fromEntries(days.map(([key], index) => [
 ]));
 
 const storageKey = "instructor-pro-weekly-schedule-demo";
+const exceptionsStorageKey = "instructor-pro-schedule-date-overrides-demo";
+
+function dateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 export function WeeklyScheduleEditor() {
   const [schedule, setSchedule] = useState<Schedule>(defaults);
+  const [dateOverrides, setDateOverrides] = useState<DateOverrides>({});
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [duration, setDuration] = useState("60");
   const [buffer, setBuffer] = useState("15");
   const [minimumNotice, setMinimumNotice] = useState("3");
@@ -37,6 +50,8 @@ export function WeeklyScheduleEditor() {
         if (data.minimumNotice) setMinimumNotice(data.minimumNotice);
         if (data.bookingHorizon) setBookingHorizon(data.bookingHorizon);
       }
+      const rawOverrides = window.localStorage.getItem(exceptionsStorageKey);
+      if (rawOverrides) setDateOverrides(JSON.parse(rawOverrides));
     } catch { /* Ignore invalid demo data and keep defaults. */ }
   }, []);
 
@@ -61,10 +76,49 @@ export function WeeklyScheduleEditor() {
     updateDay(dayKey, { [kind]: day[kind].filter((_, i) => i !== index) });
   }
 
+  function baseWorking(date: Date) {
+    const dayKey = weekdayKeys[date.getDay()];
+    return schedule[dayKey]?.enabled ?? false;
+  }
+
+  function isWorking(date: Date) {
+    const key = dateKey(date);
+    return dateOverrides[key] ?? baseWorking(date);
+  }
+
+  function toggleDate(date: Date) {
+    const key = dateKey(date);
+    setDateOverrides(current => {
+      const next = { ...current };
+      next[key] = !(current[key] ?? baseWorking(date));
+      return next;
+    });
+    setSaved(false);
+  }
+
+  function resetDate(date: Date) {
+    setDateOverrides(current => {
+      const next = { ...current };
+      delete next[dateKey(date)];
+      return next;
+    });
+    setSaved(false);
+  }
+
   function save() {
     window.localStorage.setItem(storageKey, JSON.stringify({ schedule, duration, buffer, minimumNotice, bookingHorizon }));
+    window.localStorage.setItem(exceptionsStorageKey, JSON.stringify(dateOverrides));
     setSaved(true);
   }
+
+  const firstWeekday = (month.getDay() + 6) % 7;
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const calendarCells: Array<Date | null> = [
+    ...Array.from({ length: firstWeekday }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, index) => new Date(month.getFullYear(), month.getMonth(), index + 1)),
+  ];
+  while (calendarCells.length % 7 !== 0) calendarCells.push(null);
+  const monthLabel = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(month);
 
   return <div className="schedule-page">
     <a className="back" href="/private-test">← До приватної зони</a>
@@ -112,6 +166,42 @@ export function WeeklyScheduleEditor() {
     </section>
 
     <section className="schedule-card">
+      <div className="schedule-card-title">
+        <div><h2>Календар на окремі дати</h2><p>Натисніть на дату, щоб увімкнути або вимкнути робочий день</p></div>
+      </div>
+      <div className="month-toolbar">
+        <button type="button" className="month-nav" aria-label="Попередній місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
+        <strong>{monthLabel}</strong>
+        <button type="button" className="month-nav" aria-label="Наступний місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
+      </div>
+      <div className="month-calendar">
+        {weekdays.map(day => <span className="month-weekday" key={day}>{day}</span>)}
+        {calendarCells.map((date, index) => {
+          if (!date) return <span className="month-empty" key={`empty-${index}`} />;
+          const key = dateKey(date);
+          const overridden = Object.prototype.hasOwnProperty.call(dateOverrides, key);
+          const working = isWorking(date);
+          return <button
+            type="button"
+            key={key}
+            className={`month-day ${working ? "is-working" : "is-off"} ${overridden ? "is-overridden" : ""}`}
+            aria-label={`${date.toLocaleDateString("uk-UA")}: ${working ? "робочий день" : "вихідний"}. Натисніть, щоб перемкнути`}
+            aria-pressed={working}
+            onClick={() => toggleDate(date)}
+            onContextMenu={event => { event.preventDefault(); resetDate(date); }}
+            title={overridden ? "Індивідуальна зміна. Натисніть правою кнопкою, щоб скинути" : "Відповідає тижневому шаблону"}
+          >{date.getDate()}</button>;
+        })}
+      </div>
+      <div className="month-legend">
+        <span><i className="legend-dot working-dot" /> Робочий</span>
+        <span><i className="legend-dot off-dot" /> Вихідний</span>
+        <span><i className="legend-dot override-dot" /> Змінений вручну</span>
+      </div>
+      <p className="calendar-help">Зміни окремих дат мають пріоритет над тижневим шаблоном. Щоб скасувати виняток, натисніть на дату правою кнопкою миші або скористайтеся скиданням у наступному етапі для сенсорного екрана.</p>
+    </section>
+
+    <section className="schedule-card">
       <h2>Правила онлайн-запису</h2>
       <p className="schedule-help">Ці параметри впливають на те, які вільні години побачить учень</p>
       <div className="rules-grid">
@@ -126,6 +216,6 @@ export function WeeklyScheduleEditor() {
       <button type="button" className="button" onClick={save}>Зберегти графік</button>
       {saved && <span className="saved-note">✓ Збережено на цьому пристрої</span>}
     </div>
-    <p className="schedule-demo-note">Демонстраційний режим: налаштування поки зберігаються лише в браузері цього пристрою. Вони ще не передаються в онлайн-сервіс і не змінюють реальну доступність запису.</p>
+    <p className="schedule-demo-note">Демонстраційний режим: тижневий графік і винятки для дат поки зберігаються лише в браузері цього пристрою. Вони ще не передаються в онлайн-сервіс і не змінюють реальну доступність запису.</p>
   </div>;
 }
