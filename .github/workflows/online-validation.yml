@@ -76,3 +76,26 @@ jobs:
             git commit -m "Add Instructor Pro Online package lockfile"
             git push origin HEAD:feat/instructor-pro-online-foundation
           fi
+
+  test-neon-connection:
+    name: Read-only test Neon connectivity
+    runs-on: ubuntu-latest
+    env:
+      NEON_DATABASE_URL_TEST: ${{ secrets.NEON_DATABASE_URL_TEST }}
+    defaults:
+      run:
+        working-directory: online
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check test database connection (read-only)
+        run: npm run test:db:connection
