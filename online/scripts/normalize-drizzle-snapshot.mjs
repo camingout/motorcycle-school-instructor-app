@@ -83,7 +83,7 @@ try {
     }
 
     for (const [name, uniqueConstraint] of Object.entries(table.uniqueConstraints ?? {})) {
-      const actual = constraints.get(name);
+      const actual = constraints.get(schemaName + "." + tableName + "." + name);
       if (!actual || actual.constraint_type !== "u") {
         throw new Error(`Could not match unique constraint ${snapshotTableKey}.${name} to PostgreSQL catalog`);
       }
