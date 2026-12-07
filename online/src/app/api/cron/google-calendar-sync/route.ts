@@ -122,8 +122,8 @@ export async function GET(request: Request) {
           if (providerEventId) await deleteGoogleCalendarLessonEvent({ accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId });
           providerEventId = null;
         } else {
-          const courseLabel = item.courseName && item.lessonNumber && item.courseTotal ? `\\nКурс: ${item.courseName} (${item.lessonNumber}/${item.courseTotal})` : "";
-          const description = [`Учень: ${item.studentName}`, `Тип: ${item.lessonTypeName}`, `Статус: ${item.status}`, item.notes ? `Примітка: ${item.notes}` : "", courseLabel].filter(Boolean).join("\\n");
+          const courseLabel = item.courseName && item.lessonNumber && item.courseTotal ? `\nКурс: ${item.courseName} (${item.lessonNumber}/${item.courseTotal})` : "";
+          const description = [`Учень: ${item.studentName}`, `Тип: ${item.lessonTypeName}`, `Статус: ${item.status}`, item.notes ? `Примітка: ${item.notes}` : "", courseLabel].filter(Boolean).join("\n");
           providerEventId = await upsertGoogleCalendarLessonEvent({
             accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId,
             event: { summary: `${item.studentName} — ${item.lessonTypeName}`, description, startsAt: item.startsAt, endsAt: item.endsAt, timeZone: item.timezone },
