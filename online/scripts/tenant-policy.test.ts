@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findAvailableOrganization, hasOrganizationRole, isActiveMembership, resolveActiveOrganizationId } from "../src/lib/tenant-policy.ts";
+import {
+  findAvailableOrganization,
+  hasOrganizationRole,
+  isActiveMembership,
+  resolveActiveOrganizationId,
+} from "../src/lib/tenant-policy.ts";
 
 test("only active memberships grant access", () => {
   assert.equal(isActiveMembership("active"), true);
@@ -44,8 +49,11 @@ test("multiple organizations require an explicit available selection", () => {
 });
 
 test("a stale or foreign organization cookie is rejected", () => {
-  const userAOrganizations = [{ organizationId: "org-a" }];
-  assert.equal(resolveActiveOrganizationId(userAOrganizations, "org-b"), "org-a");
+  const userAOrganizations = [
+    { organizationId: "org-a" },
+    { organizationId: "org-c" },
+  ];
+  assert.equal(resolveActiveOrganizationId(userAOrganizations, "org-b"), null);
   assert.equal(findAvailableOrganization(userAOrganizations, "org-b"), null);
 });
 
