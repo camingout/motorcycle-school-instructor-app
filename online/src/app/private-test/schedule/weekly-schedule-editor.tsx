@@ -105,6 +105,12 @@ export function WeeklyScheduleEditor() {
     setSaved(false);
   }
 
+  function resetMonthOverrides() {
+    const prefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-`;
+    setDateOverrides(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))));
+    setSaved(false);
+  }
+
   function save() {
     window.localStorage.setItem(storageKey, JSON.stringify({ schedule, duration, buffer, minimumNotice, bookingHorizon }));
     window.localStorage.setItem(exceptionsStorageKey, JSON.stringify(dateOverrides));
@@ -174,6 +180,7 @@ export function WeeklyScheduleEditor() {
         <strong>{monthLabel}</strong>
         <button type="button" className="month-nav" aria-label="Наступний місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
       </div>
+      <button type="button" className="reset-month" onClick={resetMonthOverrides}>Скинути зміни цього місяця</button>
       <div className="month-calendar">
         {weekdays.map(day => <span className="month-weekday" key={day}>{day}</span>)}
         {calendarCells.map((date, index) => {
