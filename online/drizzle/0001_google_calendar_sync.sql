@@ -25,7 +25,7 @@ ALTER TABLE "google_calendar_connections" ADD CONSTRAINT "google_calendar_connec
 --> statement-breakpoint
 ALTER TABLE "google_calendar_connections" ADD CONSTRAINT "google_calendar_connections_organization_id_id_key" UNIQUE ("organization_id", "id");
 --> statement-breakpoint
-ALTER TABLE "google_calendar_connections" ADD CONSTRAINT "google_calendar_connections_organization_id_instructor_id_provider_key" UNIQUE ("organization_id", "instructor_id", "provider");
+ALTER TABLE "google_calendar_connections" ADD CONSTRAINT "gcal_conn_org_instructor_provider_key" UNIQUE ("organization_id", "instructor_id", "provider");
 --> statement-breakpoint
 CREATE INDEX "idx_google_calendar_connections_org_instructor_status" ON "google_calendar_connections" USING btree ("organization_id", "instructor_id", "status");
 --> statement-breakpoint
@@ -55,6 +55,6 @@ ALTER TABLE "lesson_calendar_sync" ADD CONSTRAINT "lesson_calendar_sync_organiza
 --> statement-breakpoint
 ALTER TABLE "lesson_calendar_sync" ADD CONSTRAINT "lesson_calendar_sync_organization_id_connection_id_fkey" FOREIGN KEY ("organization_id", "connection_id") REFERENCES "public"."google_calendar_connections"("organization_id", "id");
 --> statement-breakpoint
-ALTER TABLE "lesson_calendar_sync" ADD CONSTRAINT "lesson_calendar_sync_organization_id_lesson_id_connection_id_key" UNIQUE ("organization_id", "lesson_id", "connection_id");
+ALTER TABLE "lesson_calendar_sync" ADD CONSTRAINT "lesson_cal_sync_org_lesson_connection_key" UNIQUE ("organization_id", "lesson_id", "connection_id");
 --> statement-breakpoint
 CREATE INDEX "idx_lesson_calendar_sync_pending" ON "lesson_calendar_sync" USING btree ("organization_id", "sync_status", "next_attempt_at");
