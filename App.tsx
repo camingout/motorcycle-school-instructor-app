@@ -249,6 +249,8 @@ const HOUR_START = 7;
 const HOUR_END = 22;
 const HOUR_HEIGHT = 72;
 const COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777', '#0891B2', '#65A30D', '#EA580C', '#7C3AED', '#BE123C', '#0D9488', '#4F46E5'];
+const SCHOOL_COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777', '#0891B2', '#475569', '#92400E'];
+const DEFAULT_LESSON_COLOR = '#64748B';
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
 const GOOGLE_CONNECTED_KEY = 'instructor-pro-google-calendar-connected-v1';
@@ -365,6 +367,7 @@ export default function App() {
   const [typeEditorLength, setTypeEditorLength] = useState('10');
   const [editingSchoolId, setEditingSchoolId] = useState('');
   const [schoolDraft, setSchoolDraft] = useState('');
+  const [schoolColorDraft, setSchoolColorDraft] = useState(SCHOOL_COLORS[0]);
   const [editingTypeId, setEditingTypeId] = useState('');
   const [typeDraft, setTypeDraft] = useState('');
   const [storageReady, setStorageReady] = useState(false);
@@ -1109,7 +1112,7 @@ export default function App() {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
       student: studentName, studentPhone, school: effectiveSchool,
-      color: getSchoolColor(effectiveSchool, editing?.color || COLORS[lessons.filter(x => x.school === effectiveSchool).length % COLORS.length]),
+      color: getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
       status: editing?.status || 'scheduled', ...(!courseLength ? { paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '' } : { paymentReceived: false, receivedAmount: '' }), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
@@ -1263,7 +1266,7 @@ export default function App() {
     setForm(prev => ({ ...prev, type: type.name, ...(type.courseLength ? { price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}) }));
   };
   const selectedLessonType = lessonTypes.find(item => item.name === form.type);
-  const getSchoolColor = (schoolName: string, fallback: string) => schools.find(item => item.name === schoolName)?.color || fallback;
+  const getSchoolColor = (schoolName: string, fallback: string) => schoolName ? (schools.find(item => item.name === schoolName)?.color || fallback) : DEFAULT_LESSON_COLOR;
   const cycleTheme = () => setThemeMode(mode => mode === 'system' ? 'dark' : mode === 'dark' ? 'light' : 'system');
   const themeLabel = themeMode === 'system' ? 'Авто' : themeMode === 'dark' ? 'Темна' : 'Світла';
   const addSchool = () => {
@@ -1276,19 +1279,18 @@ export default function App() {
       localizedAlert('Така мотошкола вже є', 'Змініть назву або відредагуйте наявний запис.');
       return;
     }
-    const used = new Set(schools.map(item => item.color));
-    const color = COLORS.find(value => !used.has(value)) || COLORS[schools.length % COLORS.length];
-    setSchools(prev => [...prev, { id: `school-${Date.now()}`, name, color, active: true }]);
+    setSchools(prev => [...prev, { id: `school-${Date.now()}`, name, color: schoolColorDraft, active: true }]);
     setNewSchoolName('');
     setSchoolEditorVisible(false);
   };
   const saveSchoolName = (id: string) => {
     const name = schoolDraft.trim();
     if (name && !schools.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
-      setSchools(prev => prev.map(item => item.id === id ? { ...item, name } : item));
+      setSchools(prev => prev.map(item => item.id === id ? { ...item, name, color: schoolColorDraft } : item));
     }
     setEditingSchoolId('');
     setSchoolDraft('');
+    setSchoolColorDraft(SCHOOL_COLORS[0]);
   };
   const addLessonType = () => {
     const name = newTypeName.trim();
@@ -1571,19 +1573,19 @@ export default function App() {
               {([{value:'uk',flag:'🇺🇦',code:'UA'},{value:'en',flag:'🇬🇧',code:'EN'},{value:'ru',flag:'🇷🇺',code:'RU'}] as const).map(option => <Pressable key={option.value} onPress={() => setUiLanguage(option.value)} style={[styles.directoryChoice,{flex:1,justifyContent:'center',paddingHorizontal:8,borderColor:uiLanguage===option.value?'#176B55':palette.border,borderWidth:uiLanguage===option.value?2:1,backgroundColor:uiLanguage===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800',textAlign:'center'}}>{option.flag}  {option.code}</Text></Pressable>)}
             </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мотошколи</Text>
-            <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewSchoolName(''); setSchoolEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Додати мотошколу</Text></Pressable>
+            <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewSchoolName(''); setSchoolColorDraft(SCHOOL_COLORS[0]); setSchoolEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ Додати мотошколу</Text></Pressable>
             {schools.map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
               <View style={styles.settingsItemHeader}>
                 <View style={{flex:1,minWidth:0,gap:4}}><View style={{flexDirection:'row',alignItems:'center',gap:8}}>
                   <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
-                  {editingSchoolId === item.id ? <TextInput style={[styles.settingsEditInput,{flex:1,color:palette.text,borderColor:palette.border,backgroundColor:palette.panel,minHeight:42}]} value={schoolDraft} onChangeText={setSchoolDraft} /> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>}
+                  {editingSchoolId === item.id ? <View style={{flex:1,gap:8}}><TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border,backgroundColor:palette.panel,minHeight:42}]} value={schoolDraft} onChangeText={setSchoolDraft} /><View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={`Колір ${color}`} onPress={() => setSchoolColorDraft(color)} style={{width:27,height:27,borderRadius:14,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:schoolColorDraft===color?palette.text:palette.border,alignItems:'center',justifyContent:'center'}}>{schoolColorDraft===color?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</Pressable>)}</View></View> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>}
                 </View>
                   <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>{item.active ? 'Активна' : 'Неактивна'}</Text></View>
                 </View>
               </View>
               <View style={styles.settingsItemDivider} />
               <View style={styles.settingsItemActions}>
-                {editingSchoolId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  Зберегти</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingSchoolId(item.id); setSchoolDraft(item.name); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  Змінити</Text></Pressable>}
+                {editingSchoolId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  Зберегти</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingSchoolId(item.id); setSchoolDraft(item.name); setSchoolColorDraft(item.color); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  Змінити</Text></Pressable>}
                 <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteSchool(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  Видалити</Text></Pressable>
                 <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? { ...school, active: !school.active } : school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? '⏻  Вимкнути' : '✓  Увімкнути'}</Text></Pressable>
               </View>
@@ -1616,6 +1618,8 @@ export default function App() {
           <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Нова мотошкола</Text></View><Pressable onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <Text style={[styles.fieldLabel,{color:palette.muted}]}>Назва мотошколи</Text>
           <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newSchoolName} onChangeText={setNewSchoolName} placeholder="Наприклад: Мотошкола" autoFocus returnKeyType="done" onSubmitEditing={addSchool} />
+          <Text style={[styles.fieldLabel,{color:palette.muted,marginTop:16}]}>Колір мотошколи</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:4}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={`Колір ${color}`} onPress={() => setSchoolColorDraft(color)} style={{width:34,height:34,borderRadius:18,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:schoolColorDraft===color?palette.text:palette.border,alignItems:'center',justifyContent:'center'}}>{schoolColorDraft===color?<Text style={{color:'#fff',fontSize:16,fontWeight:'900'}}>✓</Text>:null}</Pressable>)}</View>
           <View style={styles.modalActions}><Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>Скасувати</Text></Pressable><Pressable style={styles.saveButton} onPress={addSchool}><Text style={styles.saveText}>Зберегти мотошколу</Text></Pressable></View>
         </View></View>
       </Modal>
