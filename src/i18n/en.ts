@@ -209,5 +209,7 @@ const en = {
   "Відкрити список учнів": "Open student list",
   "Оплату отримано": "Payment received",
 
+  "Учні": "Students",
+  "Колір": "Color",
 } as const;
 export default en;
