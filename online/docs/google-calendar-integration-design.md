@@ -206,3 +206,17 @@ Required before enabling the feature:
 - No direct Google API calls from the browser.
 - No inbound sync from Google to Instructor Pro.
 - No production migrations, secrets changes, OAuth console changes, Vercel changes, or deployment as part of this design step.
+
+
+## 6.1 Background outbox worker
+
+The protected worker endpoint is implemented at `GET /api/cron/google-calendar-sync`:
+
+- Requires `Authorization: Bearer <CRON_SECRET>`; the secret is compared using a constant-time comparison.
+- Selects only due `pending` outbox rows whose connection is active and has a selected calendar.
+- Revalidates the connection's authorizing user against an active organization membership and the same active instructor profile; deleted organizations are excluded.
+- Processes a bounded batch, claims each row with a conditional update/lease, and stores only normalized provider error codes.
+- Uses bounded retry delays; revoked refresh credentials move the connection to `reauthorization_required`.
+- Returns aggregate counts only; no student details or credentials are returned.
+
+The endpoint is not yet scheduled by Vercel and no deployment secret has been created. Add `CRON_SECRET` to the deployment secret store and configure the Vercel Cron schedule only after the worker passes CI and a deliberate deployment approval. The existing user-triggered sync endpoint remains separate and organization/instructor scoped.
