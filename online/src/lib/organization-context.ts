@@ -64,7 +64,7 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
   ) return null;
 
   const { membershipStatus: _membershipStatus, ...context } = membership;
-  return context;
+  return { ...context, role: membership.role as OrganizationRole };
 }
 
 export async function requireOrganizationContext(
