@@ -61,6 +61,7 @@ const indexQuery = `
         'asc', (COALESCE(opt.option, 0) & 1) = 0,
         'nulls', CASE WHEN (COALESCE(opt.option, 0) & 2) <> 0 THEN 'first' ELSE 'last' END,
         'opclass', opc.opcname,
+        'opclassIsDefault', opc.opcdefault,
         'isExpression', key.attnum = 0
       )
       FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ord)
@@ -130,7 +131,11 @@ try {
       if (!actual) {
         throw new Error(`Could not match index ${snapshotTableKey}.${name} to PostgreSQL catalog`);
       }
-      index.columns = actual.columns;
+      index.columns = actual.columns.map(({ opclassIsDefault, ...column }) => {
+        // Drizzle omits PostgreSQL's implicit default operator classes from schema snapshots.
+        if (opclassIsDefault) delete column.opclass;
+        return column;
+      });
       index.method = actual.method;
       index.isUnique = actual.is_unique;
       index.with = actual.with_options;
