@@ -10,7 +10,7 @@ import {
   organizationMembers,
   organizations,
 } from "@/lib/db/schema";
-import { hasOrganizationRole, type OrganizationRole } from "@/lib/tenant-policy";
+import { hasOrganizationRole, resolveActiveOrganizationId, type OrganizationRole } from "@/lib/tenant-policy";
 
 export const ACTIVE_ORGANIZATION_COOKIE = "instructor_pro_active_org";
 const ACTIVE_ORGANIZATION_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
@@ -89,15 +89,9 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
 
   const cookieStore = await cookies();
   const requestedOrganizationId = cookieStore.get(ACTIVE_ORGANIZATION_COOKIE)?.value;
-  const organizationId =
-    available.length === 1
-      ? available[0].organizationId
-      : requestedOrganizationId;
+  const organizationId = resolveActiveOrganizationId(available, requestedOrganizationId);
 
   if (!organizationId || !UUID_PATTERN.test(organizationId)) return null;
-  if (!available.some((organization) => organization.organizationId === organizationId)) {
-    return null;
-  }
 
   // Re-check membership and organization status at resolution time. Cookie contents
   // are only a selector, never proof of authorization.
