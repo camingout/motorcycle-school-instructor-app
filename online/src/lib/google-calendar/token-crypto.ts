@@ -31,7 +31,7 @@ export function encryptGoogleRefreshToken(
 ): EncryptedGoogleToken {
   if (!refreshToken) throw new Error("Google refresh token must not be empty");
   if (key.length !== KEY_LENGTH) throw new Error("Google token encryption key must be 32 bytes");
-  if (!/^\\d+$/.test(version)) throw new Error("Unsupported Google token encryption key version");
+  if (!/^\d+$/.test(version)) throw new Error("Unsupported Google token encryption key version");
 
   const iv = randomBytes(IV_LENGTH);
   const cipher = createCipheriv(ALGORITHM, key, iv);
@@ -60,7 +60,7 @@ export function decryptGoogleRefreshToken(
 
   if (
     extra.length > 0 ||
-    !/^\\d+$/.test(version) ||
+    !/^\d+$/.test(version) ||
     !ivEncoded ||
     !tagEncoded ||
     !ciphertextEncoded
