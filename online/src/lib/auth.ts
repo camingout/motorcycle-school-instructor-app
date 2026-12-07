@@ -1,7 +1,8 @@
 import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
+import { isAllowedAdminGoogleSignIn } from "./auth-policy";
 
-const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+const adminEmail = process.env.ADMIN_EMAIL;
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -15,10 +16,13 @@ export const authOptions: NextAuthOptions = {
   pages: { signIn: "/sign-in" },
   callbacks: {
     async signIn({ profile, account }) {
-      if (account?.provider !== "google" || !adminEmail) return false;
-      const email = (profile?.email ?? "").toLowerCase();
       const emailVerified = (profile as { email_verified?: boolean } | undefined)?.email_verified === true;
-      return Boolean(email && email === adminEmail && emailVerified);
+      return isAllowedAdminGoogleSignIn({
+        provider: account?.provider,
+        email: profile?.email,
+        emailVerified,
+        adminEmail,
+      });
     },
     async session({ session, token }) {
       if (session.user && token.email) session.user.email = token.email;
