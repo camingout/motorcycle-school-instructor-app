@@ -121,7 +121,7 @@ jobs:
 
           # Reconstruct the OAuth transaction schema snapshot from the commit that
           # introduced its Drizzle definition, using the committed 0001 snapshot as parent.
-          git show 79fe8b152175e3032656ffc118788fef92c26a16:online/src/lib/db/schema.ts > src/lib/db/schema.oauth-baseline.ts
+          git show dd214bfb1bcd713a4e10b43a5ba265782b962333:online/src/lib/db/schema.ts > src/lib/db/schema.oauth-baseline.ts
           mkdir -p drizzle-oauth-baseline/meta
           cp drizzle-calendar-baseline/meta/0001_snapshot.json drizzle-oauth-baseline/meta/0001_snapshot.json
           cat > drizzle-oauth-baseline/meta/_journal.json <<'EOF'
