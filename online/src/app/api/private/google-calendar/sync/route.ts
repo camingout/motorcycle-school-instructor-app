@@ -36,8 +36,9 @@ export async function POST(request: Request) {
   const db = getDb();
   const now = new Date();
   const candidates = await db.select({
-    syncId: lessonCalendarSync.id, connectionId: lessonCalendarSync.connectionId,
-    providerEventId: lessonCalendarSync.providerEventId, desiredAction: lessonCalendarSync.desiredAction,
+    syncId: lessonCalendarSync.id, queueUpdatedAt: lessonCalendarSync.updatedAt,
+    connectionId: lessonCalendarSync.connectionId, providerEventId: lessonCalendarSync.providerEventId,
+    desiredAction: lessonCalendarSync.desiredAction,
     attemptCount: lessonCalendarSync.attemptCount, lessonId: lessons.id,
     lessonTypeName: lessons.lessonTypeNameSnapshot, courseName: lessons.courseNameSnapshot,
     lessonNumber: lessons.lessonNumber, courseTotal: lessons.courseTotalSnapshot,
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
       attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, nextAttemptAt: leaseUntil, updatedAt: claimAt,
     }).where(and(
       eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
+      eq(lessonCalendarSync.updatedAt, item.queueUpdatedAt),
       or(isNull(lessonCalendarSync.nextAttemptAt), lte(lessonCalendarSync.nextAttemptAt, claimAt)),
     )).returning({ id: lessonCalendarSync.id, attemptCount: lessonCalendarSync.attemptCount });
     if (!claimed) continue;
