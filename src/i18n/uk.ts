@@ -211,5 +211,8 @@ const uk = {
 
   "Учні": "Учні",
   "Колір": "Колір",
+  "Разові заняття: ": "Разові заняття: ",
+  "Колір ": "Колір ",
+  "Google Calendar: ": "Google Calendar: ",
 } as const;
 export default uk;
