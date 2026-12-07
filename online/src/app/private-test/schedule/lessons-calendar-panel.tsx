@@ -1,0 +1,188 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+type Student = { id: string; fullName: string; phone: string | null };
+type Lesson = {
+  id: string; studentId: string; studentName: string; lessonTypeName: string;
+  durationMinutes: number; startsAt: string; endsAt: string; status: string; notes: string | null;
+};
+
+function localInputValue(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+function monthRange(date: Date) {
+  const from = new Date(date.getFullYear(), date.getMonth(), 1);
+  const to = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+  return { from: from.toISOString(), to: to.toISOString() };
+}
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("uk-UA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+}
+const statusLabels: Record<string, string> = {
+  scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано", no_show: "Не прийшов",
+};
+
+export function LessonsCalendarPanel() {
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [startsAt, setStartsAt] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
+  const [duration, setDuration] = useState("60");
+  const [lessonTypeName, setLessonTypeName] = useState("Практичне заняття");
+  const [notes, setNotes] = useState("");
+  const [editingId, setEditingId] = useState("");
+  const [editStart, setEditStart] = useState("");
+  const [editDuration, setEditDuration] = useState("60");
+
+  const range = useMemo(() => monthRange(month), [month]);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [lessonResponse, studentResponse] = await Promise.all([
+        fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`, { cache: "no-store" }),
+        fetch("/api/private/students", { cache: "no-store" }),
+      ]);
+      if (!lessonResponse.ok || !studentResponse.ok) throw new Error("Не вдалося завантажити заняття або список учнів.");
+      const [lessonData, studentData] = await Promise.all([lessonResponse.json(), studentResponse.json()]);
+      setLessons(lessonData.lessons ?? []);
+      setStudents(studentData.students ?? []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Помилка завантаження.");
+    } finally {
+      setLoading(false);
+    }
+  }, [range]);
+  useEffect(() => { void load(); }, [load]);
+
+  async function createLesson(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!studentId || !startsAt) { setError("Оберіть учня та час заняття."); return; }
+    setBusy(true); setError(""); setMessage("");
+    const start = new Date(startsAt);
+    const end = new Date(start.getTime() + Number(duration) * 60_000);
+    try {
+      const response = await fetch("/api/private/lessons", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId, startsAt: start.toISOString(), endsAt: end.toISOString(),
+          durationMinutes: Number(duration), lessonTypeName, notes: notes || null,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Не вдалося створити заняття.");
+      setNotes("");
+      setMessage("Заняття додано.");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Помилка збереження."); }
+    finally { setBusy(false); }
+  }
+
+  function beginEdit(lesson: Lesson) {
+    setEditingId(lesson.id);
+    setEditStart(localInputValue(new Date(lesson.startsAt)));
+    setEditDuration(String(lesson.durationMinutes));
+  }
+  async function saveEdit(lesson: Lesson) {
+    const start = new Date(editStart);
+    if (!Number.isFinite(start.getTime())) { setError("Перевірте дату й час."); return; }
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/private/lessons/${lesson.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startsAt: start.toISOString(),
+          endsAt: new Date(start.getTime() + Number(editDuration) * 60_000).toISOString(),
+          durationMinutes: Number(editDuration),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Не вдалося оновити заняття.");
+      setEditingId(""); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Помилка оновлення."); }
+    finally { setBusy(false); }
+  }
+  async function changeStatus(lesson: Lesson, status: string) {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/private/lessons/${lesson.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Не вдалося змінити статус.");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Помилка зміни статусу."); }
+    finally { setBusy(false); }
+  }
+  async function deleteLesson(lesson: Lesson) {
+    if (!window.confirm(`Скасувати заняття з учнем «${lesson.studentName}»?`)) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/private/lessons/${lesson.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Не вдалося скасувати заняття.");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Помилка скасування."); }
+    finally { setBusy(false); }
+  }
+
+  const monthLabel = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(month);
+  return <section className="schedule-card" aria-labelledby="lessons-calendar-title">
+    <div className="schedule-card-title">
+      <div><h2 id="lessons-calendar-title">Календар занять</h2><p>Заняття зберігаються на сервері та доступні після входу з іншого пристрою</p></div>
+    </div>
+    <form onSubmit={createLesson} style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--border, #ddd)", borderRadius: 12, marginBottom: 20 }}>
+      <h3 style={{ margin: 0 }}>Додати заняття</h3>
+      <label>Учень
+        <select required value={studentId} onChange={e => setStudentId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
+          <option value="">Оберіть учня</option>
+          {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
+        </select>
+      </label>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+        <label>Дата й час<input required type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <label>Тривалість<select value={duration} onChange={e => setDuration(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}><option value="60">60 хв</option><option value="90">90 хв</option><option value="120">120 хв</option></select></label>
+      </div>
+      <label>Тип заняття<input value={lessonTypeName} maxLength={160} onChange={e => setLessonTypeName(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+      <label>Примітка<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+      <div><button className="button" type="submit" disabled={busy || students.length === 0}>{busy ? "Збереження…" : "Додати заняття"}</button></div>
+      {students.length === 0 && !loading && <p className="schedule-help">У цій організації поки немає активних учнів. Спочатку потрібно додати учня до довідника.</p>}
+    </form>
+    <div className="month-toolbar">
+      <button type="button" className="month-nav" aria-label="Попередній місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
+      <strong>{monthLabel}</strong>
+      <button type="button" className="month-nav" aria-label="Наступний місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
+    </div>
+    {error && <p role="alert" className="google-calendar-error">{error}</p>}
+    {message && <p role="status" className="google-calendar-message">{message}</p>}
+    {loading ? <p>Завантаження занять…</p> : lessons.length === 0 ? <p className="schedule-help">На цей місяць занять немає.</p> : <div style={{ display: "grid", gap: 10 }}>
+      {lessons.map(lesson => <article key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <strong>{lesson.studentName}</strong><span>{statusLabels[lesson.status] ?? lesson.status}</span>
+        </div>
+        <div>{formatDate(lesson.startsAt)} · {lesson.durationMinutes} хв</div>
+        <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
+        {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
+          <label>Початок<input type="datetime-local" value={editStart} onChange={e => setEditStart(e.target.value)} /></label>
+          <label>Тривалість<select value={editDuration} onChange={e => setEditDuration(e.target.value)}><option value="60">60 хв</option><option value="90">90 хв</option><option value="120">120 хв</option></select></label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="button" type="button" disabled={busy} onClick={() => void saveEdit(lesson)}>Зберегти</button>
+            <button className="button secondary" type="button" onClick={() => setEditingId("")}>Скасувати</button>
+          </div>
+        </div> : <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="button secondary" type="button" disabled={busy || lesson.status === "cancelled"} onClick={() => beginEdit(lesson)}>Перенести</button>
+          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "completed")}>Проведено</button>}
+          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "no_show")}>Не прийшов</button>}
+          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void deleteLesson(lesson)}>Скасувати заняття</button>}
+        </div>}
+      </article>)}
+    </div>}
+  </section>;
+}
