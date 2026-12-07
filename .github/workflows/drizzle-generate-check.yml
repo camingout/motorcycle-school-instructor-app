@@ -78,6 +78,44 @@ jobs:
           npx drizzle-kit generate --config=drizzle.generate-baseline.config.ts --name=baseline
           test -s drizzle-baseline/meta/0000_snapshot.json
 
+          # Reconstruct the next historical snapshot from the schema version that
+          # introduced Google Calendar, using the baseline snapshot as its parent.
+          git show 36d532a8869fc5ec14fe73a948ce3efd13df6501:online/src/lib/db/schema.ts > src/lib/db/schema.calendar-baseline.ts
+          mkdir -p drizzle-calendar-baseline/meta
+          cp drizzle-baseline/meta/0000_snapshot.json drizzle-calendar-baseline/meta/0000_snapshot.json
+          cat > drizzle-calendar-baseline/meta/_journal.json <<'EOF'
+          {
+            "version": "7",
+            "dialect": "postgresql",
+            "entries": [
+              {
+                "idx": 0,
+                "version": "7",
+                "when": 1796630400000,
+                "tag": "0000_baseline",
+                "breakpoints": true
+              }
+            ]
+          }
+          EOF
+          cat > drizzle.generate-calendar-baseline.config.ts <<'EOF'
+          import { defineConfig } from "drizzle-kit";
+
+          export default defineConfig({
+            schema: "./src/lib/db/schema.calendar-baseline.ts",
+            out: "./drizzle-calendar-baseline",
+            dialect: "postgresql",
+            dbCredentials: {
+              // Historical snapshot generation is local and must not connect to a database.
+              url: "postgres://drizzle:drizzle@127.0.0.1:5432/drizzle",
+            },
+            strict: true,
+            verbose: true,
+          });
+          EOF
+          npx drizzle-kit generate --config=drizzle.generate-calendar-baseline.config.ts --name=google_calendar_sync
+          test -s drizzle-calendar-baseline/meta/0001_snapshot.json
+
       - name: Prepare isolated baseline snapshot
         run: |
           test -s drizzle-introspection/meta/0000_snapshot.json
@@ -85,6 +123,7 @@ jobs:
           mkdir -p drizzle-generation-probe/meta drizzle-generation-test/meta
           cp drizzle-introspection/meta/0000_snapshot.json drizzle-generation-probe/meta/0000_snapshot.json
           cp drizzle-baseline/meta/0000_snapshot.json drizzle-generation-test/meta/0000_snapshot.json
+          cp drizzle-calendar-baseline/meta/0001_snapshot.json drizzle-generation-test/meta/0001_snapshot.json
           cp drizzle/meta/_journal.json drizzle-generation-probe/meta/_journal.json
           cp drizzle/meta/_journal.json drizzle-generation-test/meta/_journal.json
           cat > drizzle.generate-probe.config.ts <<'EOF'
