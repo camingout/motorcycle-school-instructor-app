@@ -11,6 +11,8 @@ import {
 const connectionString = process.env.TENANT_TEST_DATABASE_URL;
 
 test("organization repository enforces real PostgreSQL tenant isolation", { skip: !connectionString }, async () => {
+  if (!connectionString) return;
+
   const sql = postgres(connectionString, {
     max: 1,
     connect_timeout: 10,
