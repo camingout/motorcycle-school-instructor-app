@@ -17,3 +17,5 @@ export async function GET() {
     organizationId: context.organizationId,
   }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
 }
+
+// CI validation: private API tenant isolation
