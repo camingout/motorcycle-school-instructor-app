@@ -22,7 +22,9 @@ test("uses a fresh IV for each encryption", () => {
 test("rejects ciphertext modified after encryption", () => {
   const encrypted = encryptGoogleRefreshToken("refresh-token-secret", key);
   const [version, iv, tag, ciphertext] = encrypted.split(".");
-  const changed = `${version}.${iv}.${tag}.${ciphertext.slice(0, -1)}A`;
+  const ciphertextBytes = Buffer.from(ciphertext, "base64url");
+  ciphertextBytes[0] ^= 0x01;
+  const changed = `${version}.${iv}.${tag}.${ciphertextBytes.toString("base64url")}`;
   assert.throws(() => decryptGoogleRefreshToken(changed, () => key));
 });
 
