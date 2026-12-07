@@ -185,5 +185,13 @@ const en = {
   "Активний курс учня": "Student's active course",
   "проведено": "completed",
   "Спочатку завершіть його або продовжте цей курс.": "Finish it first or continue this course.",
+  "Разові заняття · ": "One-off lessons · ",
+  "Разове заняття": "One-off lesson",
+  "Оплачено": "Paid",
+  "Не оплачено": "Unpaid",
+  "Проведено й оплачено": "Completed & paid",
+  "Проведено без оплати": "Completed, unpaid",
+  "Оплачено наперед": "Paid in advance",
+  "Заплановано без оплати": "Scheduled, unpaid",
 } as const;
 export default en;
