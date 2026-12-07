@@ -33,6 +33,10 @@ export function LessonsCalendarPanel() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [studentId, setStudentId] = useState("");
+  const [addingStudent, setAddingStudent] = useState(false);
+  const [newStudentName, setNewStudentName] = useState("");
+  const [newStudentPhone, setNewStudentPhone] = useState("");
+  const [newStudentEmail, setNewStudentEmail] = useState("");
   const [startsAt, setStartsAt] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
   const [duration, setDuration] = useState("60");
   const [lessonTypeName, setLessonTypeName] = useState("Практичне заняття");
@@ -61,6 +65,24 @@ export function LessonsCalendarPanel() {
     }
   }, [range]);
   useEffect(() => { void load(); }, [load]);
+
+  async function createStudent() {
+    if (!newStudentName.trim()) { setError("Вкажіть ім’я учня."); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/students", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fullName: newStudentName, phone: newStudentPhone, email: newStudentEmail }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Не вдалося додати учня.");
+      setStudents(current => [...current, data.student].sort((a, b) => a.fullName.localeCompare(b.fullName, "uk")));
+      setStudentId(data.student.id);
+      setNewStudentName(""); setNewStudentPhone(""); setNewStudentEmail("");
+      setAddingStudent(false); setMessage("Учня додано до списку.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Помилка додавання учня."); }
+    finally { setBusy(false); }
+  }
 
   async function createLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -146,6 +168,18 @@ export function LessonsCalendarPanel() {
           {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
         </select>
       </label>
+      <div>
+        <button type="button" className="button secondary" onClick={() => setAddingStudent(value => !value)}>
+          {addingStudent ? "Скасувати додавання учня" : "+ Новий учень"}
+        </button>
+      </div>
+      {addingStudent && <div style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--border, #ddd)", borderRadius: 10 }}>
+        <strong>Новий учень</strong>
+        <label>Ім’я та прізвище<input required value={newStudentName} maxLength={160} onChange={e => setNewStudentName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <label>Телефон<input type="tel" value={newStudentPhone} maxLength={40} onChange={e => setNewStudentPhone(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <label>Email<input type="email" value={newStudentEmail} maxLength={254} onChange={e => setNewStudentEmail(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <div><button type="button" className="button" disabled={busy || !newStudentName.trim()} onClick={() => void createStudent()}>Зберегти учня</button></div>
+      </div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
         <label>Дата й час<input required type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
         <label>Тривалість<select value={duration} onChange={e => setDuration(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}><option value="60">60 хв</option><option value="90">90 хв</option><option value="120">120 хв</option></select></label>
@@ -153,7 +187,7 @@ export function LessonsCalendarPanel() {
       <label>Тип заняття<input value={lessonTypeName} maxLength={160} onChange={e => setLessonTypeName(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <label>Примітка<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <div><button className="button" type="submit" disabled={busy || students.length === 0}>{busy ? "Збереження…" : "Додати заняття"}</button></div>
-      {students.length === 0 && !loading && <p className="schedule-help">У цій організації поки немає активних учнів. Спочатку потрібно додати учня до довідника.</p>}
+      {students.length === 0 && !loading && <p className="schedule-help">Додайте першого учня кнопкою «Новий учень» вище.</p>}
     </form>
     <div className="month-toolbar">
       <button type="button" className="month-nav" aria-label="Попередній місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
