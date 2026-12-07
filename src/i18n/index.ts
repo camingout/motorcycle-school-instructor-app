@@ -44,7 +44,6 @@ export const t = (value: string): string => {
   if (courseLength) return value.replace(/ · (\d+) занять$/, ` · ${courseLength[1]} ${dictionary['занять']}`);
   const durationMatch = value.match(/^(\d{2}:\d{2}) · (\d+) хв$/);
   if (durationMatch) return `${durationMatch[1]} · ${durationMatch[2]} ${currentLanguage === 'en' ? 'min' : 'мин'}`;
-  if (value.startsWith('Оплачено занять (із ') && value.endsWith(')')) return (dictionary['Оплачено занять'] || 'Paid lessons') + value.slice('Оплачено занять'.length);
   return value;
 };
 export const getDeviceUiLanguage = (): UiLanguage => {
