@@ -62,12 +62,17 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   }
   if (Object.keys(patch).length === 1) return error("No supported changes provided", 400);
 
-  const [updated] = await getDb().update(lessons).set(patch).where(and(
-    eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
-    eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
-  )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
+  const db = getDb();
+  const updated = await db.transaction(async (tx) => {
+    const [lesson] = await tx.update(lessons).set(patch).where(and(
+      eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
+      eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
+    )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
+    if (!lesson) return null;
+    await enqueueLessonCalendarSync({ organizationId: auth.context.organizationId, instructorId, lessonId, desiredAction: lesson.status === "cancelled" ? "delete" : "upsert" }, tx);
+    return lesson;
+  });
   if (!updated) return error("Lesson not found", 404);
-  await enqueueLessonCalendarSync({ organizationId: auth.context.organizationId, instructorId, lessonId, desiredAction: updated.status === "cancelled" ? "delete" : "upsert" });
   return NextResponse.json({ lesson: updated }, { headers });
 }
 
@@ -80,13 +85,18 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
   const { lessonId } = await routeContext.params;
   if (!UUID.test(lessonId)) return error("Lesson not found", 404);
   const now = new Date();
-  const [deleted] = await getDb().update(lessons).set({
-    deletedAt: now, status: "cancelled", updatedAt: now,
-  }).where(and(
-    eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
-    eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
-  )).returning({ id: lessons.id });
+  const db = getDb();
+  const deleted = await db.transaction(async (tx) => {
+    const [lesson] = await tx.update(lessons).set({
+      deletedAt: now, status: "cancelled", updatedAt: now,
+    }).where(and(
+      eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
+      eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
+    )).returning({ id: lessons.id });
+    if (!lesson) return null;
+    await enqueueLessonCalendarSync({ organizationId: auth.context.organizationId, instructorId, lessonId, desiredAction: "delete" }, tx);
+    return lesson;
+  });
   if (!deleted) return error("Lesson not found", 404);
-  await enqueueLessonCalendarSync({ organizationId: auth.context.organizationId, instructorId, lessonId, desiredAction: "delete" });
   return NextResponse.json({ deleted: true, lessonId: deleted.id }, { headers });
 }
