@@ -151,3 +151,5 @@ export function getActiveOrganizationCookieOptions() {
     maxAge: ACTIVE_ORGANIZATION_COOKIE_MAX_AGE,
   };
 }
+
+// CI validation: secure organization selection
