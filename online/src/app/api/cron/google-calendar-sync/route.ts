@@ -115,8 +115,9 @@ export async function GET(request: Request) {
 
     for (const candidate of items) {
       const [item] = await db.select({
-        syncId: lessonCalendarSync.id, providerEventId: lessonCalendarSync.providerEventId,
-        desiredAction: lessonCalendarSync.desiredAction, attemptCount: lessonCalendarSync.attemptCount,
+        syncId: lessonCalendarSync.id, queueUpdatedAt: lessonCalendarSync.updatedAt,
+        providerEventId: lessonCalendarSync.providerEventId, desiredAction: lessonCalendarSync.desiredAction,
+        attemptCount: lessonCalendarSync.attemptCount,
         lessonId: lessons.id, lessonTypeName: lessons.lessonTypeNameSnapshot, courseName: lessons.courseNameSnapshot,
         lessonNumber: lessons.lessonNumber, courseTotal: lessons.courseTotalSnapshot, startsAt: lessons.startsAt,
         endsAt: lessons.endsAt, status: lessons.status, notes: lessons.notes, deletedAt: lessons.deletedAt,
@@ -133,6 +134,7 @@ export async function GET(request: Request) {
       const [claimed] = await db.update(lessonCalendarSync).set({
         attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, nextAttemptAt: leaseUntil, updatedAt: claimAt,
       }).where(and(eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
+        eq(lessonCalendarSync.updatedAt, item.queueUpdatedAt),
         or(isNull(lessonCalendarSync.nextAttemptAt), lte(lessonCalendarSync.nextAttemptAt, claimAt))))
         .returning({ id: lessonCalendarSync.id, attemptCount: lessonCalendarSync.attemptCount });
       if (!claimed) { skipped += 1; continue; }
