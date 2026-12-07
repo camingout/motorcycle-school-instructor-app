@@ -81,6 +81,9 @@ jobs:
           # Reconstruct the next historical snapshot from the schema version that
           # introduced Google Calendar, using the baseline snapshot as its parent.
           git show 36d532a8869fc5ec14fe73a948ce3efd13df6501:online/src/lib/db/schema.ts > src/lib/db/schema.calendar-baseline.ts
+          # Match the constraint names used by the committed 0001 SQL migration.
+          sed -i 's/google_calendar_connections_organization_id_instructor_id_provider_key/gcal_conn_org_instructor_provider_key/' src/lib/db/schema.calendar-baseline.ts
+          sed -i 's/lesson_calendar_sync_organization_id_lesson_id_connection_id_key/lesson_cal_sync_org_lesson_connection_key/' src/lib/db/schema.calendar-baseline.ts
           mkdir -p drizzle-calendar-baseline/meta
           cp drizzle-baseline/meta/0000_snapshot.json drizzle-calendar-baseline/meta/0000_snapshot.json
           cat > drizzle-calendar-baseline/meta/_journal.json <<'EOF'
