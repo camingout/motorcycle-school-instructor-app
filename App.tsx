@@ -33,6 +33,8 @@ const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+const lessonProgressUnits = (lesson: Lesson) => Math.round((lesson.duration / 60) * 10) / 10;
+const formatCourseUnits = (value: number) => Number(value.toFixed(1)).toLocaleString(undefined, { maximumFractionDigits: 1 });
 type PhoneCountry = { code: string; name: string; flag: string; length: number; groups: number[] };
 const PHONE_COUNTRIES: PhoneCountry[] = [
   {code:'380',name:'Україна',flag:'🇺🇦',length:9,groups:[2,3,2,2]},
@@ -239,8 +241,9 @@ function getCourseCycles(lessons: Lesson[], lessonTypes: LessonType[], studentNa
   return Array.from(groups.values()).map(group => {
     const ordered = group.lessons.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
     const validLessons = ordered.filter(item => !['cancelled','no_show'].includes(item.status || 'scheduled'));
-    const completed = validLessons.filter(item => item.status === 'completed').length;
-    return { ...group, lessons: ordered, validLessons, completed, planned: validLessons.length, active: completed < group.length };
+    const completed = validLessons.filter(item => item.status === 'completed').reduce((total, item) => total + lessonProgressUnits(item), 0);
+    const planned = validLessons.reduce((total, item) => total + lessonProgressUnits(item), 0);
+    return { ...group, lessons: ordered, validLessons, completed: Math.round(completed * 10) / 10, planned: Math.round(planned * 10) / 10, active: completed < group.length };
   });
 }
 
@@ -865,7 +868,11 @@ export default function App() {
       });
       courseGroups.forEach(group=>{
         const length=group[0].courseLengthSnapshot || getLessonTypeForLesson(group[0],lessonTypes)?.courseLength || group.length;
-        group.forEach((item,index)=>{ const lessonNumber = item.courseLessonNumber || index + 1; if(lessonNumber <= length) labels[item.id]=`${lessonNumber}/${length}`; });
+        let progress = 0;
+        group.forEach(item=>{
+          progress = Math.round((progress + lessonProgressUnits(item)) * 10) / 10;
+          if(progress <= length) labels[item.id]=`${formatCourseUnits(progress)}/${length}`;
+        });
       });
     });
     return labels;
@@ -898,8 +905,8 @@ export default function App() {
     const cycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, form.student);
     const active = cycles.find(item => item.active && coursePayments[item.id]?.closed !== true);
     const paid = active ? Math.min(active.length, coursePayments[active.id]?.paidLessons || 0) : 0;
-    const nextNumber = active ? active.planned + 1 : 1;
-    return nextNumber > paid ? `Це заняття №${nextNumber}, але оплачено лише ${paid} із ${type.courseLength}.` : '';
+    const nextNumber = Math.round(((active ? active.planned : 0) + Number(form.duration || 60) / 60) * 10) / 10;
+    return nextNumber > paid ? `Це заняття доведе прогрес до ${formatCourseUnits(nextNumber)}, але оплачено лише ${paid} із ${type.courseLength}.` : '';
   }, [form.type, form.student, lessons, lessonTypes, coursePayments, editing]);
   const extendCourse = (courseId: string, alsoPay: boolean) => {
     const course = studentCourses.find(item => item.id === courseId);
@@ -1176,7 +1183,7 @@ export default function App() {
       Alert.alert(t('Курс ще не завершено'), `${t('Активний курс учня')}: ${activeCycle.type} (${activeCycle.completed}/${activeCycle.length} ${t('проведено')}). ${t('Спочатку завершіть його або продовжте цей курс.')}`);
       return;
     }
-    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.typeId === selectedType?.id && activeCycle.planned >= activeCycle.length) {
+    if (courseLength && activeCycle && !isEditingSameActiveCycle && !isEditingHistoricalCycle && activeCycle.typeId === selectedType?.id && activeCycle.planned + duration / 60 > activeCycle.length) {
       localizedAlert('Усі заняття курсу вже заплановані', 'Скасуйте або позначте як такі, що не відбулися, одне із занять, перш ніж додавати ще одне.');
       return;
     }
