@@ -45,6 +45,14 @@ export function LessonsCalendarPanel() {
   const [editStart, setEditStart] = useState("");
   const [editDuration, setEditDuration] = useState("60");
 
+  async function triggerCalendarSync() {
+    try {
+      await fetch("/api/private/google-calendar/sync", { method: "POST" });
+    } catch {
+      // Lesson persistence remains authoritative; queued sync can be retried later.
+    }
+  }
+
   const range = useMemo(() => monthRange(month), [month]);
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,6 +110,7 @@ export function LessonsCalendarPanel() {
       if (!response.ok) throw new Error(data.error ?? "Не вдалося створити заняття.");
       setNotes("");
       setMessage("Заняття додано.");
+      await triggerCalendarSync();
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Помилка збереження."); }
     finally { setBusy(false); }
@@ -127,7 +136,7 @@ export function LessonsCalendarPanel() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Не вдалося оновити заняття.");
-      setEditingId(""); await load();
+      setEditingId(""); await triggerCalendarSync(); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Помилка оновлення."); }
     finally { setBusy(false); }
   }
@@ -139,6 +148,7 @@ export function LessonsCalendarPanel() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Не вдалося змінити статус.");
+      await triggerCalendarSync();
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Помилка зміни статусу."); }
     finally { setBusy(false); }
@@ -150,6 +160,7 @@ export function LessonsCalendarPanel() {
       const response = await fetch(`/api/private/lessons/${lesson.id}`, { method: "DELETE" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Не вдалося скасувати заняття.");
+      await triggerCalendarSync();
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Помилка скасування."); }
     finally { setBusy(false); }
