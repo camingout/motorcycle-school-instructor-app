@@ -38,4 +38,4 @@ test("rejects malformed payloads and empty plaintext", () => {
   assert.throws(() => decryptGoogleRefreshToken("not-a-token", () => key));
   assert.throws(() => encryptGoogleRefreshToken("", key));
 });
-// CI validation 2
+// CI validation 3
