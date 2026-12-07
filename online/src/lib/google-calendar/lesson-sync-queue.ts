@@ -42,6 +42,7 @@ export async function enqueueLessonCalendarSync(input: {
       set: {
         desiredAction: input.desiredAction,
         syncStatus: "pending",
+        attemptCount: 0,
         nextAttemptAt: new Date(),
         lastErrorCode: null,
         updatedAt: new Date(),
