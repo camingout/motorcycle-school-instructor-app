@@ -4,8 +4,8 @@ import {
   instructors,
   organizationMembers,
   organizations,
-} from "./db/schema";
-import { hasOrganizationRole, type OrganizationRole } from "./tenant-policy";
+} from "./db/schema.ts";
+import { hasOrganizationRole, type OrganizationRole } from "./tenant-policy.ts";
 
 type Database = ReturnType<typeof getDb>;
 
