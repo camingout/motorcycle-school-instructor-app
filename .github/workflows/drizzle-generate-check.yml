@@ -55,12 +55,34 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Generate historical baseline snapshot
+        run: |
+          git show 570ca752e00c887fbade01b6d0e4872d84dfd7a4:online/src/lib/db/schema.ts > src/lib/db/schema.baseline.ts
+          cat > drizzle.generate-baseline.config.ts <<'EOF'
+          import { defineConfig } from "drizzle-kit";
+
+          export default defineConfig({
+            schema: "./src/lib/db/schema.baseline.ts",
+            out: "./drizzle-baseline",
+            dialect: "postgresql",
+            dbCredentials: {
+              // Snapshot generation is local and must not connect to any database.
+              url: "postgres://drizzle:drizzle@127.0.0.1:5432/drizzle",
+            },
+            strict: true,
+            verbose: true,
+          });
+          EOF
+          npx drizzle-kit generate --config=drizzle.generate-baseline.config.ts --name=baseline
+          test -s drizzle-baseline/meta/0000_snapshot.json
+
       - name: Prepare isolated baseline snapshot
         run: |
           test -s drizzle-introspection/meta/0000_snapshot.json
+          test -s drizzle-baseline/meta/0000_snapshot.json
           mkdir -p drizzle-generation-probe/meta drizzle-generation-test/meta
           cp drizzle-introspection/meta/0000_snapshot.json drizzle-generation-probe/meta/0000_snapshot.json
-          cp drizzle-introspection/meta/0000_snapshot.json drizzle-generation-test/meta/0000_snapshot.json
+          cp drizzle-baseline/meta/0000_snapshot.json drizzle-generation-test/meta/0000_snapshot.json
           cp drizzle/meta/_journal.json drizzle-generation-probe/meta/_journal.json
           cp drizzle/meta/_journal.json drizzle-generation-test/meta/_journal.json
           cat > drizzle.generate-probe.config.ts <<'EOF'
