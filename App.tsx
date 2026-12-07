@@ -388,6 +388,7 @@ export default function App() {
   const [phoneCountrySearch, setPhoneCountrySearch] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [studentCardVisible, setStudentCardVisible] = useState(false);
+  const [studentsListVisible, setStudentsListVisible] = useState(false);
   const [selectedStudentName, setSelectedStudentName] = useState('');
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
@@ -884,6 +885,13 @@ export default function App() {
     return nextNumber > paid ? `Це заняття №${nextNumber}, але оплачено лише ${paid} із ${type.courseLength}.` : '';
   }, [form.type, form.student, lessons, lessonTypes, coursePayments, editing]);
   const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
+  const openStudentLessonForm = (student: Student) => {
+    const activeCourse = getCourseCycles(lessons, lessonTypes, student.name).find(course => course.active && coursePayments[course.id]?.closed !== true);
+    setStudentsListVisible(false);
+    openNew();
+    setPhoneCountry(findPhoneCountry(student.phone));
+    setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone, ...(activeCourse ? { type: activeCourse.type } : {}) }));
+  };
   const runStudentContactAction = async (action: 'call' | 'viber' | 'telegram') => {
     const phone = selectedStudentPhone.trim();
     if (!phone) {
@@ -1346,6 +1354,7 @@ export default function App() {
             <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
             {/* Keep voice lesson entry available directly from the home screen. */}
             <Pressable accessibilityRole="button" accessibilityLabel={voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом'} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Відкрити список учнів" style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,minHeight:36,paddingHorizontal:10}]} onPress={() => setStudentsListVisible(true)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Учні</Text></Pressable>
             <Pressable style={styles.primaryButton} onPress={openNextAvailableLesson}><Text style={styles.primaryButtonText}>＋ Заняття</Text></Pressable>
           </View>
         </View>
@@ -1456,6 +1465,35 @@ export default function App() {
         </Animated.View>
         <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>Дані зберігаються на цьому пристрої</Text></View>
       </View>
+
+      <Modal visible={studentsListVisible} transparent animationType="fade" onRequestClose={() => setStudentsListVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.settingsModalCard,{backgroundColor:palette.panel,maxHeight:'85%'}]}>
+            <View style={styles.modalHeader}>
+              <View style={{flex:1}}><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Учні ({students.length})</Text></View>
+              <Pressable onPress={() => setStudentsListVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {students.slice().sort((a,b)=>a.name.localeCompare(b.name,getLocale())).map(student => {
+                const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true||course.completed>=course.length}));
+                const active=cycles.filter(course=>!course.closed);
+                const oneOffCount=lessons.filter(item=>normalizeStudentName(item.student)===normalizeStudentName(student.name)&&!getLessonTypeForLesson(item,lessonTypes)?.courseLength&&getLessonTypeForLesson(item,lessonTypes)?.id!=='trial'&&item.type!=='Пробне заняття'&&!['cancelled','no_show'].includes(item.status||'scheduled')).length;
+                return <Pressable key={student.id} onPress={()=>openStudentLessonForm(student)} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
+                  <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+                    <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:palette.text}}>{student.name}</Text><Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{student.phone||'Телефон не вказано'}</Text></View>
+                    <Text style={{fontSize:11,fontWeight:'800',color:'#176B55'}}>＋ Записати</Text>
+                  </View>
+                  <View style={{marginTop:6,gap:3}}>
+                    {active.length ? active.map(course=><Text key={course.id} style={{fontSize:10,color:palette.muted}}>{course.type} · {course.completed}/{course.length} проведено · {course.planned} заплановано · {course.paidLessons} оплачено</Text>) : <Text style={{fontSize:10,color:palette.muted}}>{oneOffCount ? `Разові заняття: ${oneOffCount}` : cycles.length ? 'Активного курсу немає' : 'Курсів ще немає'}</Text>}
+                  </View>
+                </Pressable>;
+              })}
+              {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Учні з’являтимуться тут після першого запису на заняття.</Text> : null}
+            </ScrollView>
+            <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:12}}><Pressable style={styles.settingsAddButton} onPress={()=>{setStudentsListVisible(false);openNew();}}><Text style={styles.settingsAddText}>＋ Новий учень</Text></Pressable></View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={studentCardVisible} transparent animationType="fade" onRequestClose={() => setStudentCardVisible(false)}>
         <View style={styles.modalBackdrop}>
