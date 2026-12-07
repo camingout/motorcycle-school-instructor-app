@@ -1,0 +1,70 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import type { AvailableOrganization } from "@/lib/organization-context";
+
+export function OrganizationSelector({
+  organizations,
+}: {
+  organizations: AvailableOrganization[];
+}) {
+  const router = useRouter();
+  const [organizationId, setOrganizationId] = useState(organizations[0]?.organizationId ?? "");
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!organizationId || isSaving) return;
+
+    setIsSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/organizations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ organizationId }),
+      });
+      if (!response.ok) {
+        const result = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(result?.error ?? "Не вдалося вибрати організацію.");
+      }
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <main className="shell narrow">
+      <a className="back" href="/">← Instructor Pro</a>
+      <section className="panel">
+        <span className="eyebrow">ВИБІР РОБОЧОГО ПРОСТОРУ</span>
+        <h1>Оберіть організацію</h1>
+        <p>Ваш обліковий запис має доступ до кількох організацій. Виберіть, з якою працювати зараз.</p>
+        <form onSubmit={handleSubmit}>
+          <label htmlFor="active-organization">Організація</label>
+          <select
+            id="active-organization"
+            className="field"
+            value={organizationId}
+            onChange={(event) => setOrganizationId(event.target.value)}
+            disabled={isSaving}
+          >
+            {organizations.map((organization) => (
+              <option key={organization.organizationId} value={organization.organizationId}>
+                {organization.organizationName} · {organization.role}
+              </option>
+            ))}
+          </select>
+          {error ? <p role="alert" className="form-error">{error}</p> : null}
+          <button className="button" type="submit" disabled={isSaving || !organizationId}>
+            {isSaving ? "Застосовуємо…" : "Продовжити"}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
