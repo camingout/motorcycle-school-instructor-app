@@ -13,6 +13,7 @@ on:
       - "online/drizzle.introspect.config.ts"
       - "online/package.json"
       - "online/scripts/normalize-drizzle-snapshot.mjs"
+      - "online/scripts/verify-check-constraints.mjs"
 
 permissions:
   contents: read
@@ -48,9 +49,26 @@ jobs:
       - name: Prepare isolated baseline snapshot
         run: |
           test -s drizzle-introspection/meta/0000_snapshot.json
-          mkdir -p drizzle-generation-test/meta
+          mkdir -p drizzle-generation-probe/meta drizzle-generation-test/meta
+          cp drizzle-introspection/meta/0000_snapshot.json drizzle-generation-probe/meta/0000_snapshot.json
           cp drizzle-introspection/meta/0000_snapshot.json drizzle-generation-test/meta/0000_snapshot.json
+          cp drizzle/meta/_journal.json drizzle-generation-probe/meta/_journal.json
           cp drizzle/meta/_journal.json drizzle-generation-test/meta/_journal.json
+          cat > drizzle.generate-probe.config.ts <<'EOF'
+          import { defineConfig } from "drizzle-kit";
+
+          export default defineConfig({
+            schema: "./src/lib/db/schema.ts",
+            out: "./drizzle-generation-probe",
+            dialect: "postgresql",
+            dbCredentials: {
+              // generate compares local schema and snapshots; it must not connect to a database.
+              url: "postgres://drizzle:drizzle@127.0.0.1:5432/drizzle",
+            },
+            strict: true,
+            verbose: true,
+          });
+          EOF
           cat > drizzle.generate-test.config.ts <<'EOF'
           import { defineConfig } from "drizzle-kit";
 
@@ -66,6 +84,11 @@ jobs:
             verbose: true,
           });
           EOF
+
+      - name: Probe schema and verify CHECK equivalence
+        run: |
+          npx drizzle-kit generate --config=drizzle.generate-probe.config.ts --name=schema_drift_probe
+          node scripts/verify-check-constraints.mjs drizzle-generation-test/meta/0000_snapshot.json drizzle-generation-probe/meta/0001_snapshot.json
 
       - name: Generate migration in isolated directory
         run: npx drizzle-kit generate --config=drizzle.generate-test.config.ts --name=schema_drift_check
