@@ -76,7 +76,7 @@ export async function verifyGoogleIdToken(
   }
 
   const keys = await getGoogleSigningKeys();
-  const jwk = keys.find((key) => key.kid === header.kid && key.kty === "RSA" && key.use === "sig");
+  const jwk = keys.find((key) => key.kid === header.kid && key.kty === "RSA" && key.use === "sig" && (key.alg === undefined || key.alg === "RS256"));
   if (!jwk) throw new Error("Google ID token signing key was not found");
 
   const publicKey = createPublicKey({ key: jwk, format: "jwk" });
