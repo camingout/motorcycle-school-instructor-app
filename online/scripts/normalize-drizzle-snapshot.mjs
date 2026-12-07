@@ -56,7 +56,10 @@ try {
 
   const snapshot = JSON.parse(snapshotText);
   const constraints = new Map(
-    catalog.map((row) => [row.constraint_name, row]),
+    catalog.map((row) => [
+      row.table_schema + "." + row.table_name + "." + row.constraint_name,
+      row,
+    ]),
   );
 
   let foreignKeysUpdated = 0;
@@ -67,7 +70,7 @@ try {
     if (schemaName !== "public") continue;
 
     for (const [name, foreignKey] of Object.entries(table.foreignKeys ?? {})) {
-      const actual = constraints.get(name);
+      const actual = constraints.get(schemaName + "." + tableName + "." + name);
       if (!actual || actual.constraint_type !== "f") {
         throw new Error(`Could not match foreign key ${snapshotTableKey}.${name} to PostgreSQL catalog`);
       }
