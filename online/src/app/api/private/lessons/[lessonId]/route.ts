@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { getCurrentOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { lessons } from "@/lib/db/schema";
+import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,6 +67,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
   )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
   if (!updated) return error("Lesson not found", 404);
+  await enqueueLessonCalendarSync({ organizationId: auth.context.organizationId, instructorId, lessonId, desiredAction: updated.status === "cancelled" ? "delete" : "upsert" });
   return NextResponse.json({ lesson: updated }, { headers });
 }
 
@@ -85,5 +87,6 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
     eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
   )).returning({ id: lessons.id });
   if (!deleted) return error("Lesson not found", 404);
+  await enqueueLessonCalendarSync({ organizationId: auth.context.organizationId, instructorId, lessonId, desiredAction: "delete" });
   return NextResponse.json({ deleted: true, lessonId: deleted.id }, { headers });
 }
