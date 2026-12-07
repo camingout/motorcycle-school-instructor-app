@@ -12,5 +12,5 @@ export default async function ScheduleSettingsPage() {
     redirect(organizations.length > 1 ? "/private-test/organizations" : "/sign-in");
   }
 
-  return <main className="shell"><WeeklyScheduleEditor organizationId={context.organizationId} /></main>;
+  return <main className="shell"><WeeklyScheduleEditor key={context.organizationId} organizationId={context.organizationId} /></main>;
 }
