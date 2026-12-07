@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { googleCalendarConnections, lessonCalendarSync } from "@/lib/db/schema";
 
@@ -19,8 +19,7 @@ export async function enqueueLessonCalendarSync(input: {
     eq(googleCalendarConnections.instructorId, input.instructorId),
     eq(googleCalendarConnections.provider, "google"),
     eq(googleCalendarConnections.status, "active"),
-    // A connection without a selected writable calendar is not sync-ready.
-    // calendarId is checked by the worker before provider calls as well.
+    isNotNull(googleCalendarConnections.calendarId),
   ));
   if (!connections.length) return 0;
 
