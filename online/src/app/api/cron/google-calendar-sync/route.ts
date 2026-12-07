@@ -75,8 +75,18 @@ export async function GET(request: Request) {
     let accessToken: string;
     try { accessToken = await refreshGoogleAccessToken({ refreshToken: stored.refreshToken, clientId, clientSecret }); }
     catch (cause) {
-      if (cause instanceof GoogleCalendarProviderError && cause.code === "invalid_grant") {
+      const invalidGrant = cause instanceof GoogleCalendarProviderError && cause.code === "invalid_grant";
+      if (invalidGrant) {
         await db.update(googleCalendarConnections).set({ status: "reauthorization_required", updatedAt: new Date() }).where(eq(googleCalendarConnections.id, connectionId));
+      } else {
+        const retryAt = new Date(Date.now() + 5 * 60_000);
+        for (const candidate of items) {
+          await db.update(lessonCalendarSync).set({
+            nextAttemptAt: retryAt,
+            lastErrorCode: cause instanceof GoogleCalendarProviderError ? cause.code.slice(0, 120) : "token_refresh_error",
+            updatedAt: new Date(),
+          }).where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending")));
+        }
       }
       failed += items.length; continue;
     }
