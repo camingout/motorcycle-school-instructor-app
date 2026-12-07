@@ -52,6 +52,7 @@ export function buildGoogleAuthorizationUrl({
     response_type: "code",
     scope: GOOGLE_CALENDAR_OAUTH_SCOPES.join(" "),
     state: parameters.state,
+    nonce: parameters.state,
     code_challenge: parameters.codeChallenge,
     code_challenge_method: "S256",
     access_type: "offline",
