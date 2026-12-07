@@ -8,22 +8,55 @@ import { students } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-export async function GET() {
+const headers = { "Cache-Control": "private, no-store, max-age=0" };
+function error(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status, headers });
+}
+function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
+}
+async function authorizedContext() {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user?.id) return { response: error("Unauthorized", 401) } as const;
   const context = await getCurrentOrganizationContext();
   if (!context || context.userId !== session.user.id || !context.instructorId) {
-    return NextResponse.json({ error: "Active instructor profile required" }, { status: 403 });
+    return { response: error("Active instructor profile required", 403) } as const;
   }
+  return { context } as const;
+}
+
+export async function GET() {
+  const auth = await authorizedContext();
+  if ("response" in auth) return auth.response;
   const rows = await getDb().select({
     id: students.id, fullName: students.fullName, phone: students.phone,
   }).from(students).where(and(
-    eq(students.organizationId, context.organizationId),
+    eq(students.organizationId, auth.context.organizationId),
     eq(students.status, "active"),
     isNull(students.deletedAt),
   )).orderBy(asc(students.fullName));
-  return NextResponse.json({ students: rows }, {
-    headers: { "Cache-Control": "private, no-store, max-age=0" },
-  });
+  return NextResponse.json({ students: rows }, { headers });
+}
+
+export async function POST(request: Request) {
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
+  const auth = await authorizedContext();
+  if ("response" in auth) return auth.response;
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+  const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
+  const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!fullName || fullName.length > 160 || phone.length > 40 || email.length > 254 ||
+      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return error("Перевірте ім’я, телефон та email учня.", 400);
+  }
+  const [created] = await getDb().insert(students).values({
+    organizationId: auth.context.organizationId,
+    primaryInstructorId: auth.context.instructorId,
+    fullName, phone: phone || null, email: email || null,
+  }).returning({ id: students.id, fullName: students.fullName, phone: students.phone });
+  return NextResponse.json({ student: created }, { status: 201, headers });
 }
