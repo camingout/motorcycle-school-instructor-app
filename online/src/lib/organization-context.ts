@@ -160,3 +160,4 @@ export function getActiveOrganizationCookieOptions() {
 // CI validation: secure organization selection
 // CI validation: organization context typing fix
 // CI validation: organization selector
+// CI validation: preserve active organization selection
