@@ -1,5 +1,5 @@
 import type { OrganizationContext } from "../organization-context";
-import { hasOrganizationRole, type OrganizationRole } from "../tenant-policy";
+import { hasOrganizationRole } from "../tenant-policy.ts";
 
 export type GoogleCalendarInstructorScope = {
   userId: string;
@@ -37,8 +37,3 @@ export function resolveGoogleCalendarInstructorScope(
   };
 }
 
-export const GOOGLE_CALENDAR_SELF_SERVICE_ROLES: readonly OrganizationRole[] = [
-  "owner",
-  "admin",
-  "instructor",
-];
