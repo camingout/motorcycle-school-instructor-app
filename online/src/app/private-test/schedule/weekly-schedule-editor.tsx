@@ -6,6 +6,7 @@ type Period = { start: string; end: string };
 type Day = { enabled: boolean; periods: Period[]; breaks: Period[] };
 type Schedule = Record<string, Day>;
 type DateOverrides = Record<string, boolean>;
+type GoogleCalendar = { id: string; summary: string; primary: boolean };
 
 const days = [
   ["monday", "Понеділок"], ["tuesday", "Вівторок"], ["wednesday", "Середа"],
@@ -38,6 +39,11 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
   const [bookingHorizon, setBookingHorizon] = useState("14");
   const [saved, setSaved] = useState(false);
   const [confirmMonthReset, setConfirmMonthReset] = useState(false);
+  const [googleCalendars, setGoogleCalendars] = useState<GoogleCalendar[]>([]);
+  const [googleCalendarStatus, setGoogleCalendarStatus] = useState<"loading" | "disconnected" | "connected" | "error">("loading");
+  const [selectedCalendarId, setSelectedCalendarId] = useState("");
+  const [calendarBusy, setCalendarBusy] = useState(false);
+  const [calendarMessage, setCalendarMessage] = useState("");
 
   useEffect(() => {
     try {
@@ -54,6 +60,48 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       if (rawOverrides) setDateOverrides(JSON.parse(rawOverrides));
     } catch { /* Ignore invalid demo data and keep defaults. */ }
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadGoogleCalendars() {
+      try {
+        const response = await fetch("/api/private/google-calendar/calendars", { cache: "no-store" });
+        if (cancelled) return;
+        if (response.status === 404) { setGoogleCalendarStatus("disconnected"); return; }
+        if (!response.ok) throw new Error("Google Calendar unavailable");
+        const data = await response.json();
+        setGoogleCalendars(data.calendars ?? []);
+        setSelectedCalendarId(data.selectedCalendarId ?? "");
+        setGoogleCalendarStatus("connected");
+      } catch {
+        if (!cancelled) setGoogleCalendarStatus("error");
+      }
+    }
+    void loadGoogleCalendars();
+    const result = new URLSearchParams(window.location.search).get("googleCalendar");
+    if (result === "connected") setCalendarMessage("Google-акаунт успішно підключено. Оберіть календар для занять.");
+    if (result === "error") setCalendarMessage("Не вдалося підключити Google Calendar. Спробуйте ще раз.");
+    return () => { cancelled = true; };
+  }, []);
+
+  async function selectGoogleCalendar(calendarId: string) {
+    setSelectedCalendarId(calendarId);
+    setCalendarBusy(true);
+    setCalendarMessage("");
+    try {
+      const response = await fetch("/api/private/google-calendar/calendar", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ calendarId }),
+      });
+      if (!response.ok) throw new Error("Could not save calendar");
+      setCalendarMessage("Календар для синхронізації збережено.");
+    } catch {
+      setCalendarMessage("Не вдалося зберегти вибір. Оновіть сторінку та спробуйте ще раз.");
+    } finally {
+      setCalendarBusy(false);
+    }
+  }
 
   function updateDay(dayKey: string, patch: Partial<Day>) {
     setSchedule(current => ({ ...current, [dayKey]: { ...current[dayKey], ...patch } }));
@@ -125,6 +173,24 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       <h1>Графік роботи</h1>
       <p>Постійний тижневий шаблон. Він діє для всіх майбутніх дат, доки ви не зміните налаштування.</p>
     </header>
+
+    <section className="schedule-card google-calendar-card">
+      <div className="schedule-card-title"><div><h2>Google Calendar</h2><p>Оберіть календар, у який надалі синхронізуватимуться заняття</p></div></div>
+      {googleCalendarStatus === "loading" && <p className="google-calendar-muted">Перевіряємо підключення…</p>}
+      {googleCalendarStatus === "disconnected" && <><p className="google-calendar-muted">Google-акаунт ще не підключено.</p><form method="post" action="/api/private/google-calendar/connect"><button className="button" type="submit">Підключити Google Calendar</button></form></>}
+      {googleCalendarStatus === "connected" && <>
+        <div className="google-calendar-connected"><span className="dot" /> Google Calendar підключено</div>
+        <label className="google-calendar-label" htmlFor="google-calendar-select">Календар для занять</label>
+        <select id="google-calendar-select" className="google-calendar-select" value={selectedCalendarId} disabled={calendarBusy || googleCalendars.length === 0} onChange={event => void selectGoogleCalendar(event.target.value)}>
+          <option value="">{googleCalendars.length ? "Оберіть календар" : "Немає доступних календарів"}</option>
+          {googleCalendars.map(calendar => <option key={calendar.id} value={calendar.id}>{calendar.summary}{calendar.primary ? " (основний)" : ""}</option>)}
+        </select>
+        <form method="post" action="/api/private/google-calendar/connect"><button className="button secondary" type="submit">Перепідключити акаунт</button></form>
+      </>}
+      {googleCalendarStatus === "error" && <><p className="google-calendar-error">Не вдалося завантажити стан Google Calendar. Перевірте підключення та спробуйте оновити сторінку.</p><button className="button secondary" type="button" onClick={() => window.location.reload()}>Оновити</button></>}
+      {calendarMessage && <p className="google-calendar-message" role="status">{calendarMessage}</p>}
+      <p className="google-calendar-note">Поки що підключення та вибір календаря налаштовуються окремо від синхронізації занять. Автоматичне створення подій буде додано на наступному етапі.</p>
+    </section>
 
     <section className="schedule-card">
       <div className="schedule-card-title"><div><h2>Робочі дні та години</h2><p>Для одного дня можна додати кілька робочих проміжків і перерв</p></div></div>
