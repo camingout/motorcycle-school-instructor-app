@@ -104,6 +104,7 @@ export async function POST(request: Request) {
       }).where(and(
         eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
         eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
+          eq(lessonCalendarSync.nextAttemptAt, leaseUntil),
       ));
       synced += 1;
     } catch (cause) {
@@ -116,6 +117,7 @@ export async function POST(request: Request) {
       }).where(and(
         eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
         eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
+          eq(lessonCalendarSync.nextAttemptAt, leaseUntil),
       ));
       failed += 1;
     }
