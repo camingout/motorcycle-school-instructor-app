@@ -16,7 +16,7 @@ function decodeKey(encodedKey: string, version: string): Buffer {
 }
 
 export function getGoogleTokenEncryptionKey(version = "1"): Buffer {
-  if (!/^\\d+$/.test(version)) {
+  if (!/^\d+$/.test(version)) {
     throw new Error("Unsupported Google token encryption key version");
   }
   const envName = `GOOGLE_TOKEN_ENCRYPTION_KEY_V${version}`;
@@ -36,7 +36,7 @@ export function encryptGoogleSecret(
 ): EncryptedGoogleToken {
   if (!plaintext) throw new Error("Google secret must not be empty");
   if (key.length !== KEY_LENGTH) throw new Error("Google token encryption key must be 32 bytes");
-  if (!/^\\d+$/.test(version)) throw new Error("Unsupported Google token encryption key version");
+  if (!/^\d+$/.test(version)) throw new Error("Unsupported Google token encryption key version");
 
   const iv = randomBytes(IV_LENGTH);
   const cipher = createCipheriv(ALGORITHM, key, iv);
@@ -68,7 +68,7 @@ export function decryptGoogleSecret(
 
   if (
     extra.length > 0 ||
-    !/^\\d+$/.test(version) ||
+    !/^\d+$/.test(version) ||
     !ivEncoded ||
     !tagEncoded ||
     !ciphertextEncoded
