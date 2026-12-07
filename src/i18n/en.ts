@@ -208,5 +208,6 @@ const en = {
   "Відкрити календар вибору дати": "Open date picker",
   "Відкрити список учнів": "Open student list",
   "Оплату отримано": "Payment received",
+
 } as const;
 export default en;
