@@ -1580,7 +1580,7 @@ export default function App() {
                     const paid=item.paymentReceived===true;
                     const color=completed?(paid?'#16A36A':'#B42318'):(paid?'#2563EB':'#D97706');
                     const statusLabel=completed?(paid?'Оплачено':'Не оплачено'):(paid?'Оплачено наперед':'Заплановано');
-                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Разове заняття ${numberedLessons[item.id]||''}, ${statusLabel}`} onPress={()=>openEdit(item)} style={{flexGrow:1,flexBasis:'21%',minWidth:76,paddingVertical:9,paddingHorizontal:7,borderRadius:9,backgroundColor:color,alignItems:'center',justifyContent:'center'}}>
+                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Разове заняття')} ${numberedLessons[item.id]||''}, ${t(statusLabel)}`} onPress={()=>openEdit(item)} style={{flexGrow:1,flexBasis:'21%',minWidth:76,paddingVertical:9,paddingHorizontal:7,borderRadius:9,backgroundColor:color,alignItems:'center',justifyContent:'center'}}>
                       <Text style={{fontSize:14,fontWeight:'900',color:'#FFFFFF'}}>{numberedLessons[item.id]||'Заняття'}</Text>
                       <Text style={{fontSize:9,fontWeight:'700',color:'#FFFFFF',textAlign:'center',marginTop:2}}>{statusLabel}</Text>
                     </Pressable>;
