@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent } from "react";
 
 const demoSlots = ["09:00", "10:30", "12:00", "14:00", "15:30", "17:00"];
 const durations = [60, 90, 120];
@@ -28,7 +28,7 @@ export default function BookingForm() {
         <div className="choice-row">
           {durations.map((minutes) => (
             <button key={minutes} type="button" className={duration === minutes ? "choice active" : "choice"} onClick={() => { setDuration(minutes); setSlot(""); setSubmitted(false); }}>
-              {minutes / 60} {minutes === 60 ? "година" : "години"}
+              {minutes === 60 ? "1 год" : minutes === 90 ? "1,5 год" : "2 год"}
             </button>
           ))}
         </div>
