@@ -70,3 +70,4 @@ export const authOptions: NextAuthOptions = {
     },
   },
 };
+// CI validation: internal user ID session
