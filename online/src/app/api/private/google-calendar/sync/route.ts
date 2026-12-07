@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getCurrentOrganizationContext } from "@/lib/organization-context";
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     .where(and(
       eq(lessonCalendarSync.organizationId, scope.organizationId),
       eq(lessonCalendarSync.instructorId, scope.instructorId),
-      eq(lessonCalendarSync.syncStatus, "pending"),
+      inArray(lessonCalendarSync.syncStatus, ["pending", "failed"]),
       or(isNull(lessonCalendarSync.nextAttemptAt), lte(lessonCalendarSync.nextAttemptAt, now)),
     )).orderBy(asc(lessonCalendarSync.createdAt)).limit(10);
 
@@ -79,9 +79,9 @@ export async function POST(request: Request) {
     const claimAt = new Date();
     const leaseUntil = new Date(claimAt.getTime() + 2 * 60_000);
     const [claimed] = await db.update(lessonCalendarSync).set({
-      attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, nextAttemptAt: leaseUntil, updatedAt: claimAt,
+      attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, syncStatus: "pending", nextAttemptAt: leaseUntil, lastErrorCode: null, updatedAt: claimAt,
     }).where(and(
-      eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
+      eq(lessonCalendarSync.id, item.syncId), inArray(lessonCalendarSync.syncStatus, ["pending", "failed"]),
       eq(lessonCalendarSync.updatedAt, item.queueUpdatedAt),
       or(isNull(lessonCalendarSync.nextAttemptAt), lte(lessonCalendarSync.nextAttemptAt, claimAt)),
     )).returning({ id: lessonCalendarSync.id, attemptCount: lessonCalendarSync.attemptCount });
