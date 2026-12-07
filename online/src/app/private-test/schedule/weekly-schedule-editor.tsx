@@ -19,9 +19,6 @@ const defaults: Schedule = Object.fromEntries(days.map(([key], index) => [
   { enabled: index < 5, periods: [{ start: "09:00", end: "18:00" }], breaks: index < 5 ? [{ start: "13:00", end: "14:00" }] : [] },
 ]));
 
-const storageKey = "instructor-pro-weekly-schedule-demo";
-const exceptionsStorageKey = "instructor-pro-schedule-date-overrides-demo";
-
 function dateKey(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -29,7 +26,9 @@ function dateKey(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-export function WeeklyScheduleEditor() {
+export function WeeklyScheduleEditor({ organizationId }: { organizationId: string }) {
+  const storageKey = `instructor-pro-weekly-schedule-demo:${organizationId}`;
+  const exceptionsStorageKey = `instructor-pro-schedule-date-overrides-demo:${organizationId}`;
   const [schedule, setSchedule] = useState<Schedule>(defaults);
   const [dateOverrides, setDateOverrides] = useState<DateOverrides>({});
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
