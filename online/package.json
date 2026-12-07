@@ -5,17 +5,23 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:check": "drizzle-kit check"
   },
   "dependencies": {
+    "drizzle-orm": "^0.44.7",
     "next": "16.5.0",
     "next-auth": "4.24.11",
+    "postgres": "^3.4.7",
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },
   "devDependencies": {
     "@types/node": "^20",
     "@types/react": "^19",
+    "drizzle-kit": "^0.31.7",
     "typescript": "^5"
   },
   "engines": {
