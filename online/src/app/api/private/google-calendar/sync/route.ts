@@ -102,27 +102,27 @@ export async function POST(request: Request) {
           event: { summary: `${item.studentName} — ${item.lessonTypeName}`, description, startsAt: item.startsAt, endsAt: item.endsAt, timeZone: item.timezone },
         });
       }
-      await db.update(lessonCalendarSync).set({
+      const [completed] = await db.update(lessonCalendarSync).set({
         providerEventId, syncStatus: "synced", nextAttemptAt: null, lastErrorCode: null, lastSyncedAt: new Date(), updatedAt: new Date(),
       }).where(and(
         eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
         eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
           eq(lessonCalendarSync.nextAttemptAt, leaseUntil),
-      ));
-      synced += 1;
+      )).returning({ id: lessonCalendarSync.id });
+      if (completed) synced += 1;
     } catch (cause) {
       const retryable = cause instanceof GoogleCalendarProviderError ? cause.retryable : true;
       const code = cause instanceof GoogleCalendarProviderError ? cause.code.slice(0, 120) : "sync_error";
-      const delayMinutes = Math.min(6 * 60, 2 ** Math.min(item.attemptCount + 1, 8));
-      await db.update(lessonCalendarSync).set({
+      const delayMinutes = Math.min(6 * 60, 2 ** Math.min(claimed.attemptCount, 8));
+      const [recordedFailure] = await db.update(lessonCalendarSync).set({
         syncStatus: retryable ? "pending" : "failed", nextAttemptAt: retryable ? new Date(Date.now() + delayMinutes * 60_000) : null,
         lastErrorCode: code, updatedAt: new Date(),
       }).where(and(
         eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
         eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
           eq(lessonCalendarSync.nextAttemptAt, leaseUntil),
-      ));
-      failed += 1;
+      )).returning({ id: lessonCalendarSync.id });
+      if (recordedFailure) failed += 1;
     }
   }
   return NextResponse.json({ processed: synced + failed, synced, failed }, { headers });
