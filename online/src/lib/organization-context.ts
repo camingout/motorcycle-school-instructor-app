@@ -103,8 +103,6 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
   // are only a selector, never proof of authorization.
   const [membership] = await getDb()
     .select({
-      userId: organizationMembers.userId,
-      email,
       organizationId: organizations.id,
       organizationName: organizations.name,
       role: organizationMembers.role,
@@ -131,7 +129,14 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
     .limit(1);
 
   if (!membership || !hasOrganizationRole(membership.role)) return null;
-  return { ...membership, role: membership.role as OrganizationRole };
+  return {
+    userId,
+    email,
+    organizationId: membership.organizationId,
+    organizationName: membership.organizationName,
+    role: membership.role as OrganizationRole,
+    instructorId: membership.instructorId,
+  };
 }
 
 export async function requireOrganizationContext(
