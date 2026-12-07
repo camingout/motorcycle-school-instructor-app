@@ -10,7 +10,7 @@ import {
   organizations,
   users,
 } from "@/lib/db/schema";
-import { hasOrganizationRole, type OrganizationRole } from "@/lib/tenant-policy";
+import { hasOrganizationRole, isActiveMembership, type OrganizationRole } from "@/lib/tenant-policy";
 
 export type OrganizationContext = {
   userId: string;
@@ -33,6 +33,7 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
       organizationId: organizations.id,
       organizationName: organizations.name,
       role: organizationMembers.role,
+      membershipStatus: organizationMembers.status,
       instructorId: instructors.id,
     })
     .from(users)
@@ -56,12 +57,14 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
     .orderBy(asc(organizations.createdAt))
     .limit(1);
 
-  if (!membership || !hasOrganizationRole(membership.role)) return null;
+  if (
+    !membership ||
+    !isActiveMembership(membership.membershipStatus) ||
+    !hasOrganizationRole(membership.role)
+  ) return null;
 
-  return {
-    ...membership,
-    role: membership.role,
-  };
+  const { membershipStatus: _membershipStatus, ...context } = membership;
+  return context;
 }
 
 export async function requireOrganizationContext(
