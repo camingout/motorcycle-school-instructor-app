@@ -100,7 +100,7 @@ export async function GET(request: Request) {
       return redirectToSettings(request, "error");
     }
 
-    const identity = await verifyGoogleIdToken(tokenResponse.id_token, clientId);
+    const identity = await verifyGoogleIdToken(tokenResponse.id_token, clientId, state);
     const aad = [
       "google-calendar-refresh-token",
       "v1",
