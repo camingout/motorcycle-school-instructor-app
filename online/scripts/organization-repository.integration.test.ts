@@ -85,9 +85,10 @@ test("organization repository enforces real PostgreSQL tenant isolation", { skip
       userAOrganizations.map((item) => item.organizationId).sort(),
       [orgA, sharedOrg].sort(),
     );
-    assert.equal(userAOrganizations[0].organizationName, "School A");
-    assert.equal(userAOrganizations[0].role, "owner");
-    assert.equal(userAOrganizations[0].instructorId, "40000000-0000-4000-8000-000000000001");
+    const schoolA = userAOrganizations.find((item) => item.organizationId === orgA);
+    assert.equal(schoolA?.organizationName, "School A");
+    assert.equal(schoolA?.role, "owner");
+    assert.equal(schoolA?.instructorId, "40000000-0000-4000-8000-000000000001");
 
     const userBOrganizations = await listAvailableOrganizationsForUser(db, userB);
     assert.deepEqual(userBOrganizations.map((item) => item.organizationId), [orgB]);
