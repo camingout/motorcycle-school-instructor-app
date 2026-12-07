@@ -1,0 +1,89 @@
+name: Check Drizzle migration generation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/instructor-pro-online-foundation
+    paths:
+      - ".github/workflows/drizzle-generate-check.yml"
+      - "online/src/lib/db/schema.ts"
+      - "online/drizzle.config.ts"
+      - "online/drizzle/**"
+      - "online/drizzle.introspect.config.ts"
+      - "online/package.json"
+
+permissions:
+  contents: read
+
+jobs:
+  check-schema-drift:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: online
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Introspect test database (read-only)
+        env:
+          NEON_DATABASE_URL_TEST: ${{ secrets.NEON_DATABASE_URL_TEST }}
+        run: npx drizzle-kit pull --config=drizzle.introspect.config.ts
+
+      - name: Prepare isolated baseline snapshot
+        run: |
+          test -s drizzle-introspection/meta/0000_snapshot.json
+          mkdir -p drizzle-generation-test/meta
+          cp drizzle-introspection/meta/0000_snapshot.json drizzle-generation-test/meta/0000_snapshot.json
+          cp drizzle/meta/_journal.json drizzle-generation-test/meta/_journal.json
+          cat > drizzle.generate-test.config.ts <<'EOF'
+          import { defineConfig } from "drizzle-kit";
+
+          export default defineConfig({
+            schema: "./src/lib/db/schema.ts",
+            out: "./drizzle-generation-test",
+            dialect: "postgresql",
+            dbCredentials: {
+              // generate compares local schema and snapshots; it must not connect to a database.
+              url: "postgres://drizzle:drizzle@127.0.0.1:5432/drizzle",
+            },
+            strict: true,
+            verbose: true,
+          });
+          EOF
+
+      - name: Generate migration in isolated directory
+        run: npx drizzle-kit generate --config=drizzle.generate-test.config.ts --name=schema_drift_check
+
+      - name: Reject unexpected migration SQL
+        run: |
+          if find drizzle-generation-test -maxdepth 1 -type f -name '*.sql' -print -quit | grep -q .; then
+            echo "::error::Drizzle detected schema differences. Generated SQL is shown below for review; no migration was applied."
+            for file in drizzle-generation-test/*.sql; do
+              if [ -f "$file" ]; then
+                echo "===== $file ====="
+                cat "$file"
+              fi
+            done
+            exit 1
+          fi
+          echo "No schema drift detected. No migration SQL was generated."
+
+      - name: Upload isolated generation output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drizzle-generation-check
+          path: |
+            online/drizzle-generation-test/
+          if-no-files-found: ignore
+          retention-days: 7
