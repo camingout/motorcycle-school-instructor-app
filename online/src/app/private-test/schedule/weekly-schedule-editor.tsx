@@ -48,7 +48,7 @@ export function WeeklyScheduleEditor() {
   function updatePeriod(dayKey: string, kind: "periods" | "breaks", index: number, patch: Partial<Period>) {
     const day = schedule[dayKey];
     const next = day[kind].map((period, i) => i === index ? { ...period, ...patch } : period);
-    updateDay(dayKey, { [kind]: next });
+    updateDay(dayKey, kind === "periods" ? { periods: next } : { breaks: next });
   }
 
   function addPeriod(dayKey: string, kind: "periods" | "breaks") {
