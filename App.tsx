@@ -330,6 +330,8 @@ export default function App() {
   const isDark = themeMode === 'dark' || (themeMode === 'system' && systemColorScheme === 'dark');
   const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const swipeX = useRef(new Animated.Value(0)).current;
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [lessonDragging, setLessonDragging] = useState(false);
@@ -1165,6 +1167,8 @@ export default function App() {
     setModalVisible(false);
   };
   const changeDay = (delta: number) => setSelectedDate(d => { const next = new Date(d); next.setDate(next.getDate() + delta); return next; });
+  const openDatePicker = () => { setCalendarMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)); setDatePickerVisible(true); };
+  const changeCalendarMonth = (delta: number) => setCalendarMonth(month => new Date(month.getFullYear(), month.getMonth() + delta, 1));
   const daySwipePan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
       Math.abs(gesture.dx) > 18 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.25,
@@ -1353,7 +1357,7 @@ export default function App() {
         <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
           <View style={styles.dateControls}>
             <Pressable style={[styles.arrowButton,{backgroundColor:palette.button}]} onPress={() => changeDay(-1)}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
-            <View style={styles.dateTextWrap}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length}</Text></View>
+            <Pressable style={styles.dateTextWrap} onPress={openDatePicker} accessibilityRole="button" accessibilityLabel="Відкрити календар вибору дати"><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}  ▦</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length} · Обрати дату</Text></Pressable>
             <Pressable style={styles.arrowButton} onPress={() => changeDay(1)}><Text style={styles.arrowText}>›</Text></Pressable>
             <Pressable style={[styles.todayButton,{borderColor:palette.border}]} onPress={() => setSelectedDate(new Date())}><Text style={[styles.todayText,{color:palette.text}]}>Сьогодні</Text></Pressable>
           </View>
@@ -1369,6 +1373,47 @@ export default function App() {
             </View>
           </View>
         </View>
+
+        <Modal visible={datePickerVisible} transparent animationType="fade" onRequestClose={() => setDatePickerVisible(false)}>
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalCard,{backgroundColor:palette.panel,maxWidth:380}]}>
+              <View style={styles.modalHeader}>
+                <View><Text style={styles.modalEyebrow}>КАЛЕНДАР</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть дату</Text></View>
+                <Pressable onPress={() => setDatePickerVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+              </View>
+              <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Попередній місяць" onPress={() => changeCalendarMonth(-1)} style={[styles.arrowButton,{backgroundColor:palette.button}]}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
+                <Text style={{fontSize:16,fontWeight:'900',color:palette.text,textTransform:'capitalize'}}>{calendarMonth.toLocaleDateString(getLocale(),{month:'long',year:'numeric'})}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Наступний місяць" onPress={() => changeCalendarMonth(1)} style={[styles.arrowButton,{backgroundColor:palette.button}]}><Text style={[styles.arrowText,{color:palette.text}]}>›</Text></Pressable>
+              </View>
+              <View style={{flexDirection:'row',marginBottom:6}}>
+                {['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(day => <Text key={day} style={{width:'14.2857%',textAlign:'center',fontSize:11,fontWeight:'800',color:palette.muted,paddingVertical:7}}>{day}</Text>)}
+              </View>
+              <View style={{flexDirection:'row',flexWrap:'wrap'}}>
+                {Array.from({length:42},(_,index) => {
+                  const firstDayOffset=(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1).getDay()+6)%7;
+                  const dayNumber=index-firstDayOffset+1;
+                  const daysInMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,0).getDate();
+                  if(dayNumber<1||dayNumber>daysInMonth) return <View key={index} style={{width:'14.2857%',height:43}} />;
+                  const date=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),dayNumber);
+                  const selected=dateKey(date)===dateKey(selectedDate);
+                  const today=dateKey(date)===dateKey(new Date());
+                  const hasLessons=lessons.some(item=>item.date===dateKey(date));
+                  return <Pressable key={index} accessibilityRole="button" accessibilityLabel={date.toLocaleDateString(getLocale())} onPress={() => { setSelectedDate(date); setDatePickerVisible(false); }} style={{width:'14.2857%',height:43,alignItems:'center',justifyContent:'center'}}>
+                    <View style={{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',backgroundColor:selected?'#176B55':'transparent',borderWidth:today&&!selected?1.5:0,borderColor:'#176B55'}}>
+                      <Text style={{fontSize:13,fontWeight:selected||today?'900':'500',color:selected?'#FFFFFF':palette.text}}>{dayNumber}</Text>
+                    </View>
+                    {hasLessons?<View style={{position:'absolute',bottom:1,width:4,height:4,borderRadius:2,backgroundColor:selected?'#FFFFFF':'#176B55'}}/>:null}
+                  </Pressable>;
+                })}
+              </View>
+              <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:12,gap:8}}>
+                <Pressable onPress={() => { const today=new Date(); setSelectedDate(today); setCalendarMonth(new Date(today.getFullYear(),today.getMonth(),1)); setDatePickerVisible(false); }} style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Сьогодні</Text></Pressable>
+                <Text style={{fontSize:10,color:palette.muted}}>Крапка — є заняття</Text>
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
         <Animated.View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border,transform:[{translateX:swipeX}]}]}>
