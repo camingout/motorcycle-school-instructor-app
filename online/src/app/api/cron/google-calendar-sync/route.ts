@@ -4,6 +4,7 @@ import { and, asc, eq, isNull, isNotNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { googleCalendarConnections, lessonCalendarSync, lessons, organizations, organizationMembers, instructors, students } from "@/lib/db/schema";
 import { getActiveGoogleCalendarConnection } from "@/lib/google-calendar/connection-storage";
+import { googleCalendarEventId } from "@/lib/google-calendar/google-calendar-event-id";
 import { deleteGoogleCalendarLessonEvent, GoogleCalendarProviderError, refreshGoogleAccessToken, upsertGoogleCalendarLessonEvent } from "@/lib/google-calendar/google-calendar-api";
 import type { GoogleCalendarInstructorScope } from "@/lib/google-calendar/authorization";
 
@@ -148,7 +149,7 @@ export async function GET(request: Request) {
           const description = [`Учень: ${item.studentName}`, `Тип: ${item.lessonTypeName}`, `Статус: ${item.status}`, item.notes ? `Примітка: ${item.notes}` : "", courseLabel].filter(Boolean).join("\n");
           providerEventId = await upsertGoogleCalendarLessonEvent({
             accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId,
-            idempotencyKey: `ip${item.syncId.replace(/-/g, "")}`,
+            idempotencyKey: googleCalendarEventId(item.syncId),
             event: { summary: `${item.studentName} — ${item.lessonTypeName}`, description, startsAt: item.startsAt, endsAt: item.endsAt, timeZone: item.timezone },
           });
         }
