@@ -1,6 +1,6 @@
 # Google Calendar integration design
 
-Status: design baseline; implementation not started  
+Status: implementation in progress; Connect route implemented, callback pending  
 Date: 2026-12-07  
 Target branch: `feat/instructor-pro-online-foundation`
 
@@ -127,7 +127,7 @@ The route layer must derive `user_id`, `organization_id`, and `instructor_id` fr
 
 Current authorization boundary: this first implementation permits a user to connect only the active instructor profile linked to that same user. Owner/admin delegation to connect another instructor's Google account is intentionally not enabled until the school policy is explicitly defined.
 
-Before adding connect/callback routes, resolve organization selection for users with multiple active memberships. The current `getCurrentOrganizationContext()` helper selects the earliest active organization rather than an explicitly selected tenant; that behavior must not silently choose a tenant for a security-sensitive OAuth operation.
+Organization selection is now explicit for users with multiple active memberships. `getCurrentOrganizationContext()` uses the server-set HttpOnly organization-selection cookie and revalidates the membership and organization on each request. The Connect route refuses to proceed when there is no unambiguous active organization context.
 
 
 ## 6. Lesson synchronization
@@ -192,10 +192,12 @@ Required before enabling the feature:
 
 1. Add schema definitions and migration files only; inspect generated SQL and run schema/type checks. Do not apply migrations to production.
 2. Add crypto/token service and OAuth transaction storage; unit-test encryption, decryption, tamper detection, state, and PKCE.
-3. Add authenticated connection and calendar-selection routes.
-4. Add transactional lesson outbox writes and an idempotent sync processor.
-5. Add UI for connect/status/calendar selection/disconnect and sync health.
-6. Run CI and isolated test-branch validation. Only consider production migration after explicit approval.
+3. Connect route implemented: authenticated same-origin POST, self-owned active instructor scope, server-side state/PKCE transaction, short-lived HttpOnly state cookie, fixed callback URI, and redirect to Google. Callback/token exchange and calendar-selection routes remain pending.
+4. Add the OAuth callback, token verification/exchange, and encrypted connection persistence.
+5. Add authenticated calendar-selection routes.
+6. Add transactional lesson outbox writes and an idempotent sync processor.
+7. Add UI for connect/status/calendar selection/disconnect and sync health.
+8. Run CI and isolated test-branch validation. Only consider production migration after explicit approval.
 
 ## 10. Explicit non-goals
 
