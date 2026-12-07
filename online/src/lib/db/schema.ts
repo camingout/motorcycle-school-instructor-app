@@ -54,13 +54,15 @@ export const users = pgTable("users", {
 
 export const organizationMembers = pgTable("organization_members", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
-  userId: uuid("user_id").notNull().references(() => users.id),
+  organizationId: uuid("organization_id").notNull(),
+  userId: uuid("user_id").notNull(),
   role: text("role").notNull(),
   status: text("status").notNull().default("active"),
   joinedAt: timestamp("joined_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
+  foreignKey({ name: "organization_members_user_id_fkey", columns: [t.userId], foreignColumns: [users.id] }),
+  foreignKey({ name: "organization_members_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("organization_members_organization_id_user_id_key").on(t.organizationId, t.userId),
   index("idx_members_user").on(t.userId, t.status),
   check("organization_members_role_check", sql`${t.role} in ('owner', 'admin', 'instructor')`),
@@ -69,8 +71,8 @@ export const organizationMembers = pgTable("organization_members", {
 
 export const instructors = pgTable("instructors", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
-  userId: uuid("user_id").references(() => users.id),
+  organizationId: uuid("organization_id").notNull(),
+  userId: uuid("user_id"),
   displayName: text("display_name").notNull(),
   phone: text("phone"),
   email: text("email"),
@@ -79,6 +81,8 @@ export const instructors = pgTable("instructors", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
+  foreignKey({ name: "instructors_user_id_fkey", columns: [t.userId], foreignColumns: [users.id] }),
+  foreignKey({ name: "instructors_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("instructors_organization_id_user_id_key").on(t.organizationId, t.userId),
   unique("instructors_organization_id_id_key").on(t.organizationId, t.id),
   index("idx_instructors_org_active").on(t.organizationId, t.isActive),
@@ -86,22 +90,24 @@ export const instructors = pgTable("instructors", {
 
 export const organizationInvites = pgTable("organization_invites", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   email: text("email").notNull(),
   role: text("role").notNull(),
   tokenHash: text("token_hash").notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
-  createdByUserId: uuid("created_by_user_id").references(() => users.id),
+  createdByUserId: uuid("created_by_user_id"),
   createdAt: createdAt(),
 }, (t) => [
+  foreignKey({ name: "organization_invites_created_by_user_id_fkey", columns: [t.createdByUserId], foreignColumns: [users.id] }),
+  foreignKey({ name: "organization_invites_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("organization_invites_token_hash_key").on(t.tokenHash),
   check("organization_invites_role_check", sql`${t.role} in ('admin', 'instructor')`),
 ]);
 
 export const students = pgTable("students", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   primaryInstructorId: uuid("primary_instructor_id"),
   fullName: text("full_name").notNull(),
   phone: text("phone"),
@@ -112,6 +118,7 @@ export const students = pgTable("students", {
   updatedAt: updatedAt(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [
+  foreignKey({ name: "students_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("students_organization_id_id_key").on(t.organizationId, t.id),
   index("idx_students_org_name").on(t.organizationId, t.fullName),
   index("idx_students_org_phone").on(t.organizationId, t.phone),
@@ -121,7 +128,7 @@ export const students = pgTable("students", {
 
 export const lessonTypes = pgTable("lesson_types", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   name: text("name").notNull(),
   description: text("description"),
   defaultDurationMinutes: integer("default_duration_minutes"),
@@ -131,6 +138,7 @@ export const lessonTypes = pgTable("lesson_types", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
+  foreignKey({ name: "lesson_types_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("lesson_types_organization_id_id_key").on(t.organizationId, t.id),
   unique("lesson_types_organization_id_name_key").on(t.organizationId, t.name),
   check("lesson_types_default_duration_minutes_check", sql`${t.defaultDurationMinutes} > 0`),
@@ -139,7 +147,7 @@ export const lessonTypes = pgTable("lesson_types", {
 
 export const courseTemplates = pgTable("course_templates", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   lessonTypeId: uuid("lesson_type_id"),
   name: text("name").notNull(),
   totalLessons: integer("total_lessons").notNull(),
@@ -150,6 +158,7 @@ export const courseTemplates = pgTable("course_templates", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
+  foreignKey({ name: "course_templates_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("course_templates_organization_id_id_key").on(t.organizationId, t.id),
   foreignKey({ name: "course_templates_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }),
   check("course_templates_total_lessons_check", sql`${t.totalLessons} > 0`),
@@ -158,7 +167,7 @@ export const courseTemplates = pgTable("course_templates", {
 
 export const studentCourses = pgTable("student_courses", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   studentId: uuid("student_id").notNull(),
   instructorId: uuid("instructor_id").notNull(),
   courseTemplateId: uuid("course_template_id"),
@@ -173,6 +182,7 @@ export const studentCourses = pgTable("student_courses", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
+  foreignKey({ name: "student_courses_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("student_courses_organization_id_id_key").on(t.organizationId, t.id),
   index("idx_courses_student_status").on(t.organizationId, t.studentId, t.status),
   foreignKey({ name: "student_courses_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
@@ -187,7 +197,7 @@ export const studentCourses = pgTable("student_courses", {
 
 export const lessons = pgTable("lessons", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   studentId: uuid("student_id").notNull(),
   instructorId: uuid("instructor_id").notNull(),
   studentCourseId: uuid("student_course_id"),
@@ -208,6 +218,7 @@ export const lessons = pgTable("lessons", {
   updatedAt: updatedAt(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [
+  foreignKey({ name: "lessons_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("lessons_organization_id_id_key").on(t.organizationId, t.id),
   index("idx_lessons_instructor_start").on(t.organizationId, t.instructorId, t.startsAt),
   index("idx_lessons_student_start").on(t.organizationId, t.studentId, t.startsAt),
@@ -226,7 +237,7 @@ export const lessons = pgTable("lessons", {
 
 export const payments = pgTable("payments", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   studentId: uuid("student_id").notNull(),
   studentCourseId: uuid("student_course_id"),
   lessonId: uuid("lesson_id"),
@@ -238,6 +249,7 @@ export const payments = pgTable("payments", {
   notes: text("notes"),
   createdAt: createdAt(),
 }, (t) => [
+  foreignKey({ name: "payments_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   index("idx_payments_student_paid").on(t.organizationId, t.studentId, t.paidAt),
   foreignKey({ name: "payments_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
   foreignKey({ name: "payments_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.organizationId, studentCourses.id] }),
@@ -249,7 +261,7 @@ export const payments = pgTable("payments", {
 
 export const weeklySchedules = pgTable("weekly_schedules", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   instructorId: uuid("instructor_id").notNull(),
   name: text("name").notNull().default("Основний графік"),
   timezone: text("timezone").notNull().default("Europe/Kyiv"),
@@ -258,13 +270,14 @@ export const weeklySchedules = pgTable("weekly_schedules", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
+  foreignKey({ name: "weekly_schedules_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("weekly_schedules_organization_id_id_key").on(t.organizationId, t.id),
   foreignKey({ name: "weekly_schedules_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
 ]);
 
 export const scheduleIntervals = pgTable("schedule_intervals", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   weeklyScheduleId: uuid("weekly_schedule_id").notNull(),
   dayOfWeek: smallint("day_of_week").notNull(),
   intervalType: text("interval_type").notNull(),
@@ -272,6 +285,7 @@ export const scheduleIntervals = pgTable("schedule_intervals", {
   endsAt: time("ends_at").notNull(),
   createdAt: createdAt(),
 }, (t) => [
+  foreignKey({ name: "schedule_intervals_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   index("idx_schedule_intervals_weekly_day").on(t.weeklyScheduleId, t.dayOfWeek),
   foreignKey({ name: "schedule_intervals_organization_id_weekly_schedule_id_fkey", columns: [t.organizationId, t.weeklyScheduleId], foreignColumns: [weeklySchedules.organizationId, weeklySchedules.id] }),
   check("schedule_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
@@ -281,7 +295,7 @@ export const scheduleIntervals = pgTable("schedule_intervals", {
 
 export const scheduleOverrides = pgTable("schedule_overrides", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   instructorId: uuid("instructor_id").notNull(),
   overrideDate: date("override_date").notNull(),
   isWorkingDay: boolean("is_working_day").notNull(),
@@ -289,6 +303,7 @@ export const scheduleOverrides = pgTable("schedule_overrides", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
+  foreignKey({ name: "schedule_overrides_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("schedule_overrides_organization_id_id_key").on(t.organizationId, t.id),
   unique("schedule_overrides_organization_id_instructor_id_override_d_key").on(t.organizationId, t.instructorId, t.overrideDate),
   index("idx_schedule_overrides_instructor_date").on(t.organizationId, t.instructorId, t.overrideDate),
@@ -297,13 +312,14 @@ export const scheduleOverrides = pgTable("schedule_overrides", {
 
 export const scheduleOverrideIntervals = pgTable("schedule_override_intervals", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   scheduleOverrideId: uuid("schedule_override_id").notNull(),
   intervalType: text("interval_type").notNull(),
   startsAt: time("starts_at").notNull(),
   endsAt: time("ends_at").notNull(),
   createdAt: createdAt(),
 }, (t) => [
+  foreignKey({ name: "schedule_override_intervals_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   foreignKey({ name: "schedule_override_intervals_organization_id_schedule_overr_fkey", columns: [t.organizationId, t.scheduleOverrideId], foreignColumns: [scheduleOverrides.organizationId, scheduleOverrides.id] }),
   check("schedule_override_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
   check("schedule_override_intervals_interval_type_check", sql`${t.intervalType} in ('work', 'break')`),
@@ -311,7 +327,7 @@ export const scheduleOverrideIntervals = pgTable("schedule_override_intervals", 
 
 export const bookingRequests = pgTable("booking_requests", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   instructorId: uuid("instructor_id").notNull(),
   studentId: uuid("student_id"),
   studentName: text("student_name").notNull(),
@@ -326,6 +342,7 @@ export const bookingRequests = pgTable("booking_requests", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
+  foreignKey({ name: "booking_requests_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   index("idx_booking_requests_instructor_status").on(t.organizationId, t.instructorId, t.status, t.startsAt),
   foreignKey({ name: "booking_requests_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
   foreignKey({ name: "booking_requests_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
@@ -335,20 +352,22 @@ export const bookingRequests = pgTable("booking_requests", {
 
 export const auditLogs = pgTable("audit_logs", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
-  actorUserId: uuid("actor_user_id").references(() => users.id),
+  organizationId: uuid("organization_id").notNull(),
+  actorUserId: uuid("actor_user_id"),
   action: text("action").notNull(),
   entityType: text("entity_type").notNull(),
   entityId: uuid("entity_id"),
   details: jsonb("details").notNull().default({}),
   createdAt: createdAt(),
 }, (t) => [
+  foreignKey({ name: "audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
+  foreignKey({ name: "audit_logs_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   index("idx_audit_logs_org_created").on(t.organizationId, t.createdAt.desc()),
 ]);
 
 export const syncRecords = pgTable("sync_records", {
   id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  organizationId: uuid("organization_id").notNull(),
   deviceId: text("device_id").notNull(),
   entityType: text("entity_type").notNull(),
   entityId: uuid("entity_id").notNull(),
@@ -359,6 +378,7 @@ export const syncRecords = pgTable("sync_records", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
+  foreignKey({ name: "sync_records_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("sync_records_organization_id_device_id_entity_type_entity_i_key").on(t.organizationId, t.deviceId, t.entityType, t.entityId),
   index("idx_sync_records_device_status").on(t.organizationId, t.deviceId, t.syncStatus),
   check("sync_records_sync_status_check", sql`${t.syncStatus} in ('pending', 'synced', 'failed', 'conflict')`),
