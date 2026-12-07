@@ -127,12 +127,12 @@ export async function GET(request: Request) {
         .where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending")));
       if (!item) { skipped += 1; continue; }
 
-      const nowClaim = new Date();
+      const claimAt = new Date();
       const [claimed] = await db.update(lessonCalendarSync).set({
-        attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, nextAttemptAt: new Date(Date.now() + 2 * 60_000), updatedAt: nowClaim,
+        attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, nextAttemptAt: new Date(Date.now() + 2 * 60_000), updatedAt: claimAt,
       }).where(and(eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
-        or(isNull(lessonCalendarSync.nextAttemptAt), lte(lessonCalendarSync.nextAttemptAt, nowClaim))))
-        .returning({ id: lessonCalendarSync.id });
+        or(isNull(lessonCalendarSync.nextAttemptAt), lte(lessonCalendarSync.nextAttemptAt, claimAt))))
+        .returning({ id: lessonCalendarSync.id, attemptCount: lessonCalendarSync.attemptCount });
       if (!claimed) { skipped += 1; continue; }
       processed += 1;
 
@@ -147,16 +147,23 @@ export async function GET(request: Request) {
           const description = [`Учень: ${item.studentName}`, `Тип: ${item.lessonTypeName}`, `Статус: ${item.status}`, item.notes ? `Примітка: ${item.notes}` : "", courseLabel].filter(Boolean).join("\n");
           providerEventId = await upsertGoogleCalendarLessonEvent({
             accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId,
+            idempotencyKey: `ip${item.syncId.replace(/-/g, "")}`,
             event: { summary: `${item.studentName} — ${item.lessonTypeName}`, description, startsAt: item.startsAt, endsAt: item.endsAt, timeZone: item.timezone },
           });
         }
-        await db.update(lessonCalendarSync).set({ providerEventId, syncStatus: "synced", nextAttemptAt: null, lastErrorCode: null, lastSyncedAt: new Date(), updatedAt: new Date() }).where(eq(lessonCalendarSync.id, item.syncId));
+        await db.update(lessonCalendarSync).set({ providerEventId, syncStatus: "synced", nextAttemptAt: null, lastErrorCode: null, lastSyncedAt: new Date(), updatedAt: new Date() }).where(and(
+          eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
+          eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
+        ));
         synced += 1;
       } catch (cause) {
         const retryable = cause instanceof GoogleCalendarProviderError ? cause.retryable : true;
         const code = cause instanceof GoogleCalendarProviderError ? cause.code.slice(0, 120) : "sync_error";
         const delayMinutes = Math.min(360, 2 ** Math.min(item.attemptCount + 1, 8));
-        await db.update(lessonCalendarSync).set({ syncStatus: retryable ? "pending" : "failed", nextAttemptAt: retryable ? new Date(Date.now() + delayMinutes * 60_000) : null, lastErrorCode: code, updatedAt: new Date() }).where(eq(lessonCalendarSync.id, item.syncId));
+        await db.update(lessonCalendarSync).set({ syncStatus: retryable ? "pending" : "failed", nextAttemptAt: retryable ? new Date(Date.now() + delayMinutes * 60_000) : null, lastErrorCode: code, updatedAt: new Date() }).where(and(
+          eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
+          eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
+        ));
         failed += 1;
       }
     }
