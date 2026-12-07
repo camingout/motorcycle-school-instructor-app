@@ -123,7 +123,7 @@ The PKCE verifier is encrypted with the existing versioned Google secret key. AE
 
 Consumption is a single conditional SQL `DELETE ... RETURNING` operation constrained by all three scope IDs, the state hash, expiry, active membership, and active instructor ownership. Concurrent callbacks therefore cannot both obtain the verifier. A failed decryption still leaves the transaction consumed (fail closed). Expired rows can be removed by the bounded cleanup helper.
 
-The route layer must derive `user_id`, `organization_id`, and `instructor_id` from the authenticated server-side organization context. It must also compare the callback state with the Secure, HttpOnly, SameSite=Lax state cookie before consuming the server-side record. No scope identifier may be trusted from callback query parameters.
+The route layer must derive `user_id`, `organization_id`, and `instructor_id` from the authenticated server-side organization context. It must also compare the callback state with the Secure, HttpOnly, SameSite=Lax state cookie before consuming the server-side record. No scope identifier may be trusted from callback query parameters. The authorization request also sends an OIDC nonce bound to the one-time state value, and the callback rejects an ID token whose signed `nonce` claim does not match it.
 
 Current authorization boundary: this first implementation permits a user to connect only the active instructor profile linked to that same user. Owner/admin delegation to connect another instructor's Google account is intentionally not enabled until the school policy is explicitly defined.
 
