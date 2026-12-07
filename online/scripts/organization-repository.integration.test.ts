@@ -50,13 +50,15 @@ test("organization repository enforces real PostgreSQL tenant isolation", { skip
     const userB = "10000000-0000-4000-8000-000000000002";
     const orgA = "20000000-0000-4000-8000-000000000001";
     const orgB = "20000000-0000-4000-8000-000000000002";
-    const deletedOrg = "20000000-0000-4000-8000-000000000003";
-    const suspendedOrg = "20000000-0000-4000-8000-000000000004";
+    const sharedOrg = "20000000-0000-4000-8000-000000000003";
+    const deletedOrg = "20000000-0000-4000-8000-000000000004";
+    const suspendedOrg = "20000000-0000-4000-8000-000000000005";
 
     await sql`
       INSERT INTO organizations (id, name, organization_type) VALUES
         (${orgA}, 'School A', 'school'),
-        (${orgB}, 'School B', 'school')
+        (${orgB}, 'School B', 'school'),
+        (${sharedOrg}, 'Shared School', 'school')
     `;
     await sql`
       INSERT INTO organizations (id, name, organization_type, deleted_at) VALUES
@@ -67,8 +69,9 @@ test("organization repository enforces real PostgreSQL tenant isolation", { skip
       INSERT INTO organization_members (id, organization_id, user_id, role, status) VALUES
         ('30000000-0000-4000-8000-000000000001', ${orgA}, ${userA}, 'owner', 'active'),
         ('30000000-0000-4000-8000-000000000002', ${orgB}, ${userB}, 'admin', 'active'),
-        ('30000000-0000-4000-8000-000000000003', ${deletedOrg}, ${userA}, 'admin', 'active'),
-        ('30000000-0000-4000-8000-000000000004', ${suspendedOrg}, ${userA}, 'instructor', 'suspended')
+        ('30000000-0000-4000-8000-000000000003', ${sharedOrg}, ${userA}, 'instructor', 'active'),
+        ('30000000-0000-4000-8000-000000000004', ${deletedOrg}, ${userA}, 'admin', 'active'),
+        ('30000000-0000-4000-8000-000000000005', ${suspendedOrg}, ${userA}, 'instructor', 'suspended')
     `;
     await sql`
       INSERT INTO instructors (id, organization_id, user_id, is_active) VALUES
@@ -78,7 +81,10 @@ test("organization repository enforces real PostgreSQL tenant isolation", { skip
 
     const db = drizzle(sql, { schema });
     const userAOrganizations = await listAvailableOrganizationsForUser(db, userA);
-    assert.deepEqual(userAOrganizations.map((item) => item.organizationId), [orgA]);
+    assert.deepEqual(
+      userAOrganizations.map((item) => item.organizationId).sort(),
+      [orgA, sharedOrg].sort(),
+    );
     assert.equal(userAOrganizations[0].organizationName, "School A");
     assert.equal(userAOrganizations[0].role, "owner");
     assert.equal(userAOrganizations[0].instructorId, "40000000-0000-4000-8000-000000000001");
@@ -86,10 +92,12 @@ test("organization repository enforces real PostgreSQL tenant isolation", { skip
     const userBOrganizations = await listAvailableOrganizationsForUser(db, userB);
     assert.deepEqual(userBOrganizations.map((item) => item.organizationId), [orgB]);
     assert.equal(userAOrganizations.some((item) => item.organizationId === orgB), false);
+    assert.equal(userAOrganizations.some((item) => item.organizationId === sharedOrg), true);
 
     assert.equal(await findActiveOrganizationMembership(db, userA, orgB), null);
     assert.equal(await findActiveOrganizationMembership(db, userA, deletedOrg), null);
     assert.equal((await findActiveOrganizationMembership(db, userA, orgA))?.organizationId, orgA);
+    assert.equal((await findActiveOrganizationMembership(db, userA, sharedOrg))?.organizationId, sharedOrg);
   } finally {
     await sql.unsafe(`DROP SCHEMA IF EXISTS ${testSchema} CASCADE`);
     await sql.end({ timeout: 5 });
