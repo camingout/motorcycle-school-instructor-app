@@ -1,10 +1,16 @@
 import { redirect } from "next/navigation";
-import { getCurrentOrganizationContext } from "@/lib/organization-context";
+import {
+  getAvailableOrganizationsForCurrentUser,
+  getCurrentOrganizationContext,
+} from "@/lib/organization-context";
 import { WeeklyScheduleEditor } from "./weekly-schedule-editor";
 
 export default async function ScheduleSettingsPage() {
   const context = await getCurrentOrganizationContext();
-  if (!context) redirect("/sign-in");
+  if (!context) {
+    const organizations = await getAvailableOrganizationsForCurrentUser();
+    redirect(organizations.length > 1 ? "/private-test/organizations" : "/sign-in");
+  }
 
   return <main className="shell"><WeeklyScheduleEditor /></main>;
 }
