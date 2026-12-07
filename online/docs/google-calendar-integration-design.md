@@ -105,6 +105,31 @@ Do not put access tokens in either table. Access tokens are short-lived and shou
 
 OAuth transaction state must be single-use, short-lived (about 10 minutes), and deleted/consumed atomically on callback. Redirect destinations must be fixed same-origin paths, not caller-provided arbitrary URLs.
 
+### 5.1 OAuth transaction persistence
+
+The transaction table is `google_oauth_transactions` (migration `0002_google_oauth_transactions.sql`):
+
+- `id`: UUID primary key.
+- `organization_id`, `instructor_id`, `user_id`: required scope.
+- `state_hash`: unique lowercase SHA-256 hex digest; the raw OAuth state is never persisted.
+- `code_verifier_ciphertext`: AES-256-GCM encrypted PKCE verifier.
+- `encryption_key_version`: server-side key version used for the verifier.
+- `expires_at`: required expiry, capped at the 10-minute transaction TTL.
+- `created_at`: creation timestamp.
+
+Tenant integrity is enforced with composite foreign keys to the instructor and organization membership. The transaction service additionally requires the membership to remain active and the instructor to remain active and linked to the initiating user.
+
+The PKCE verifier is encrypted with the existing versioned Google secret key. AES-GCM additional authenticated data binds the ciphertext to the transaction scope and state hash, so moving ciphertext between users, instructors, organizations, or state records causes decryption to fail.
+
+Consumption is a single conditional SQL `DELETE ... RETURNING` operation constrained by all three scope IDs, the state hash, expiry, active membership, and active instructor ownership. Concurrent callbacks therefore cannot both obtain the verifier. A failed decryption still leaves the transaction consumed (fail closed). Expired rows can be removed by the bounded cleanup helper.
+
+The route layer must derive `user_id`, `organization_id`, and `instructor_id` from the authenticated server-side organization context. It must also compare the callback state with the Secure, HttpOnly, SameSite=Lax state cookie before consuming the server-side record. No scope identifier may be trusted from callback query parameters.
+
+Current authorization boundary: this first implementation permits a user to connect only the active instructor profile linked to that same user. Owner/admin delegation to connect another instructor's Google account is intentionally not enabled until the school policy is explicitly defined.
+
+Before adding connect/callback routes, resolve organization selection for users with multiple active memberships. The current `getCurrentOrganizationContext()` helper selects the earliest active organization rather than an explicitly selected tenant; that behavior must not silently choose a tenant for a security-sensitive OAuth operation.
+
+
 ## 6. Lesson synchronization
 
 All lesson writes happen in the online service database first. Within the same database transaction as a lesson mutation, write/update a sync-outbox row. A worker or protected internal job processes pending rows.
