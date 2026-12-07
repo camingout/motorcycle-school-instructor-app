@@ -145,7 +145,7 @@ export async function GET(request: Request) {
         const shouldDelete = item.desiredAction === "delete" || item.deletedAt !== null || item.status === "cancelled";
         let providerEventId = item.providerEventId;
         if (shouldDelete) {
-          if (providerEventId) await deleteGoogleCalendarLessonEvent({ accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId, ownership: { organizationId: item.organizationId, lessonId: item.lessonId, connectionId } });
+          if (providerEventId) await deleteGoogleCalendarLessonEvent({ accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId, ownership: { organizationId: first.organizationId, lessonId: item.lessonId, connectionId } });
           providerEventId = null;
         } else {
           const courseLabel = item.courseName && item.lessonNumber && item.courseTotal ? `\nКурс: ${item.courseName} (${item.lessonNumber}/${item.courseTotal})` : "";
