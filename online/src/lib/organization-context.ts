@@ -8,7 +8,7 @@ import {
   findActiveOrganizationMembership,
   listAvailableOrganizationsForUser,
 } from "@/lib/organization-repository";
-import { resolveActiveOrganizationId, type OrganizationRole } from "@/lib/tenant-policy";
+import { hasOrganizationRole, resolveActiveOrganizationId, type OrganizationRole } from "@/lib/tenant-policy";
 
 export const ACTIVE_ORGANIZATION_COOKIE = "instructor_pro_active_org";
 const ACTIVE_ORGANIZATION_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
