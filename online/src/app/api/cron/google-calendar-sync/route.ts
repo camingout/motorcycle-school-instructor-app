@@ -32,7 +32,8 @@ export async function GET(request: Request) {
   const now = new Date();
   // Only active, self-authorized connections with a selected calendar and a live tenant/instructor are eligible.
   const due = await db.select({
-    syncId: lessonCalendarSync.id, connectionId: lessonCalendarSync.connectionId,
+    syncId: lessonCalendarSync.id, queueUpdatedAt: lessonCalendarSync.updatedAt,
+    connectionId: lessonCalendarSync.connectionId,
     organizationId: lessonCalendarSync.organizationId, instructorId: lessonCalendarSync.instructorId,
     userId: googleCalendarConnections.authorizedByUserId,
   }).from(lessonCalendarSync)
@@ -78,7 +79,7 @@ export async function GET(request: Request) {
       for (const candidate of items) {
         await db.update(lessonCalendarSync).set({
           nextAttemptAt: retryAt, lastErrorCode: "connection_unavailable", updatedAt: new Date(),
-        }).where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending")));
+        }).where(and(eq(lessonCalendarSync.id, candidate.syncId), eq(lessonCalendarSync.syncStatus, "pending"), eq(lessonCalendarSync.updatedAt, candidate.queueUpdatedAt)));
       }
       failed += items.length;
       continue;
