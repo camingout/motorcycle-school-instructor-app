@@ -40,3 +40,5 @@ export function resolveActiveOrganizationId(
   return findAvailableOrganization(availableOrganizations, requestedOrganizationId)
     ?.organizationId ?? null;
 }
+
+// CI validation: tenant-scoped organization selection
