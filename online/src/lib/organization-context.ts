@@ -1,16 +1,14 @@
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import {
-  instructors,
-  organizationMembers,
-  organizations,
-} from "@/lib/db/schema";
-import { hasOrganizationRole, resolveActiveOrganizationId, type OrganizationRole } from "@/lib/tenant-policy";
+  findActiveOrganizationMembership,
+  listAvailableOrganizationsForUser,
+} from "@/lib/organization-repository";
+import { resolveActiveOrganizationId, type OrganizationRole } from "@/lib/tenant-policy";
 
 export const ACTIVE_ORGANIZATION_COOKIE = "instructor_pro_active_org";
 const ACTIVE_ORGANIZATION_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
@@ -39,38 +37,7 @@ export async function getAvailableOrganizationsForCurrentUser(): Promise<Availab
   const userId = session?.user?.id;
   if (!userId || !UUID_PATTERN.test(userId)) return [];
 
-  const memberships = await getDb()
-    .select({
-      organizationId: organizations.id,
-      organizationName: organizations.name,
-      organizationType: organizations.organizationType,
-      role: organizationMembers.role,
-      instructorId: instructors.id,
-    })
-    .from(organizationMembers)
-    .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
-    .leftJoin(
-      instructors,
-      and(
-        eq(instructors.userId, organizationMembers.userId),
-        eq(instructors.organizationId, organizations.id),
-        eq(instructors.isActive, true),
-      ),
-    )
-    .where(
-      and(
-        eq(organizationMembers.userId, userId),
-        eq(organizationMembers.status, "active"),
-        isNull(organizations.deletedAt),
-      ),
-    );
-
-  return memberships
-    .filter((membership) => hasOrganizationRole(membership.role))
-    .map((membership) => ({
-      ...membership,
-      role: membership.role as OrganizationRole,
-    }));
+  return listAvailableOrganizationsForUser(getDb(), userId);
 }
 
 /**
@@ -95,40 +62,19 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
 
   // Re-check membership and organization status at resolution time. Cookie contents
   // are only a selector, never proof of authorization.
-  const [membership] = await getDb()
-    .select({
-      organizationId: organizations.id,
-      organizationName: organizations.name,
-      role: organizationMembers.role,
-      instructorId: instructors.id,
-    })
-    .from(organizationMembers)
-    .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
-    .leftJoin(
-      instructors,
-      and(
-        eq(instructors.userId, organizationMembers.userId),
-        eq(instructors.organizationId, organizations.id),
-        eq(instructors.isActive, true),
-      ),
-    )
-    .where(
-      and(
-        eq(organizationMembers.userId, userId),
-        eq(organizationMembers.organizationId, organizationId),
-        eq(organizationMembers.status, "active"),
-        isNull(organizations.deletedAt),
-      ),
-    )
-    .limit(1);
+  const membership = await findActiveOrganizationMembership(
+    getDb(),
+    userId,
+    organizationId,
+  );
 
-  if (!membership || !hasOrganizationRole(membership.role)) return null;
+  if (!membership) return null;
   return {
     userId,
     email,
     organizationId: membership.organizationId,
     organizationName: membership.organizationName,
-    role: membership.role as OrganizationRole,
+    role: membership.role,
     instructorId: membership.instructorId,
   };
 }
