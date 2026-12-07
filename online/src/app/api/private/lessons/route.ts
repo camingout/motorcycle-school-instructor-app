@@ -64,6 +64,7 @@ export async function POST(request: Request) {
   if (!session?.user?.id) return error("Unauthorized", 401);
   const context = await getCurrentOrganizationContext();
   if (!context || context.userId !== session.user.id || !context.instructorId) return error("Active instructor profile required", 403);
+  const instructorId = context.instructorId;
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
@@ -119,7 +120,7 @@ export async function POST(request: Request) {
   const ends = new Date(endsAt);
   const created = await db.transaction(async (tx) => {
     const [lesson] = await tx.insert(lessons).values({
-      organizationId: context.organizationId, instructorId: context.instructorId,
+      organizationId: context.organizationId, instructorId: instructorId,
       studentId, studentCourseId, lessonTypeId, lessonTypeNameSnapshot: typeName,
       courseNameSnapshot: course?.nameSnapshot ?? null,
       lessonNumber: course ? course.completedLessons + 1 : null,
@@ -127,7 +128,7 @@ export async function POST(request: Request) {
       durationMinutes: Number(durationMinutes), startsAt: starts, endsAt: ends,
       status, notes, priceAmount,
     }).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status });
-    await enqueueLessonCalendarSync({ organizationId: context.organizationId, instructorId: context.instructorId, lessonId: lesson.id, desiredAction: "upsert" }, tx);
+    await enqueueLessonCalendarSync({ organizationId: context.organizationId, instructorId: instructorId, lessonId: lesson.id, desiredAction: "upsert" }, tx);
     return lesson;
   });
   return NextResponse.json({ lesson: created }, { status: 201, headers });
