@@ -163,6 +163,8 @@ jobs:
           EOF
           npx drizzle-kit generate --config=drizzle.generate-oauth-baseline.config.ts --name=google_oauth_transactions
           test -s drizzle-oauth-baseline/meta/0002_snapshot.json
+          # Drizzle may omit the final newline; normalize both files before comparing SQL content.
+          node -e 'const fs = require("node:fs"); for (const file of ["drizzle/0002_google_oauth_transactions.sql", "drizzle-oauth-baseline/0002_google_oauth_transactions.sql"]) { const content = fs.readFileSync(file, "utf8").replace(/\\n+$/, "") + "\\n"; fs.writeFileSync(file, content); }'
           diff -u drizzle/0002_google_oauth_transactions.sql drizzle-oauth-baseline/0002_google_oauth_transactions.sql
 
       - name: Prepare isolated baseline snapshot
