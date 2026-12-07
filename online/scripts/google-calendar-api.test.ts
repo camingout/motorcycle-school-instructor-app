@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   deleteGoogleCalendarLessonEvent,
   GoogleCalendarProviderError,
+  listGoogleWritableCalendars,
   refreshGoogleAccessToken,
   upsertGoogleCalendarLessonEvent,
 } from "../src/lib/google-calendar/google-calendar-api.ts";
@@ -99,4 +100,66 @@ test("recognizes revoked Google refresh tokens as invalid_grant", async t => {
     refreshGoogleAccessToken({ refreshToken: "revoked", clientId: "client", clientSecret: "secret" }),
     (error: unknown) => error instanceof GoogleCalendarProviderError && !error.retryable && error.code === "invalid_grant",
   );
+});
+
+
+test("refreshes an access token using the stored refresh token without exposing it in the result", async t => {
+  t.mock.method(globalThis, "fetch", async (url: URL, init?: RequestInit) => {
+    assert.equal(url.toString(), "https://oauth2.googleapis.com/token");
+    assert.equal(init?.method, "POST");
+    const body = new URLSearchParams(String(init?.body));
+    assert.equal(body.get("grant_type"), "refresh_token");
+    assert.equal(body.get("refresh_token"), "stored-refresh-token");
+    assert.equal(body.get("client_id"), "client-id");
+    assert.equal(body.get("client_secret"), "client-secret");
+    return Response.json({ access_token: "short-lived-access-token", expires_in: 3600 });
+  });
+  const token = await refreshGoogleAccessToken({
+    refreshToken: "stored-refresh-token",
+    clientId: "client-id",
+    clientSecret: "client-secret",
+  });
+  assert.equal(token, "short-lived-access-token");
+});
+
+test("lists only calendars where the connected account has owner or writer access", async t => {
+  t.mock.method(globalThis, "fetch", async (url: URL, init?: RequestInit) => {
+    assert.match(url.toString(), /calendarList\\?/);
+    assert.equal((init?.headers as Record<string, string>).Authorization, "Bearer access-token");
+    return Response.json({
+      items: [
+        { id: "primary", summary: "My calendar", primary: true, accessRole: "owner" },
+        { id: "team", summary: "Team calendar", primary: false, accessRole: "writer" },
+        { id: "read-only", summary: "Read only", primary: false, accessRole: "reader" },
+        { id: "free-busy", summary: "Free busy", primary: false, accessRole: "freeBusyReader" },
+        { summary: "Malformed calendar", accessRole: "owner" },
+      ],
+    });
+  });
+  const calendars = await listGoogleWritableCalendars("access-token");
+  assert.deepEqual(calendars, [
+    { id: "primary", summary: "My calendar", primary: true, accessRole: "owner" },
+    { id: "team", summary: "Team calendar", primary: false, accessRole: "writer" },
+  ]);
+});
+
+test("follows calendar-list pagination and returns writable calendars from later pages", async t => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (url: URL) => {
+    calls += 1;
+    if (calls === 1) {
+      assert.equal(new URL(url).searchParams.get("maxResults"), "250");
+      return Response.json({
+        items: [{ id: "first", summary: "First", accessRole: "owner" }],
+        nextPageToken: "page-2",
+      });
+    }
+    assert.equal(new URL(url).searchParams.get("pageToken"), "page-2");
+    return Response.json({
+      items: [{ id: "second", summary: "Second", accessRole: "writer" }],
+    });
+  });
+  const calendars = await listGoogleWritableCalendars("access-token");
+  assert.equal(calls, 2);
+  assert.deepEqual(calendars.map(calendar => calendar.id), ["first", "second"]);
 });
