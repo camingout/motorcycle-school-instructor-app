@@ -1517,7 +1517,7 @@ export default function App() {
           </View>
         </Modal>
 
-        <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття, щоб переглянути або змінити</Text></View>
+        <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття для деталей</Text></View>
         <Animated.View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border,transform:[{translateX:swipeX}]}]}>
           <ScrollView style={styles.timelineScroll} scrollEnabled={!lessonDragging} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
             {Array.from({length:(HOUR_END-HOUR_START)*4}, (_,i) => {
