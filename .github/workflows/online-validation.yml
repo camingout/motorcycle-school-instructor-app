@@ -99,3 +99,40 @@ jobs:
 
       - name: Check test database connection (read-only)
         run: npm run test:db:connection
+
+  tenant-isolation-integration:
+    name: PostgreSQL tenant isolation integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tenant_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tenant_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: online
+    env:
+      TENANT_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/tenant_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run tenant isolation integration test against disposable PostgreSQL
+        run: npm run test:tenant-db
