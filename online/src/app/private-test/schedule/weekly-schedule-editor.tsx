@@ -38,6 +38,7 @@ export function WeeklyScheduleEditor() {
   const [minimumNotice, setMinimumNotice] = useState("3");
   const [bookingHorizon, setBookingHorizon] = useState("14");
   const [saved, setSaved] = useState(false);
+  const [confirmMonthReset, setConfirmMonthReset] = useState(false);
 
   useEffect(() => {
     try {
@@ -96,19 +97,11 @@ export function WeeklyScheduleEditor() {
     setSaved(false);
   }
 
-  function resetDate(date: Date) {
-    setDateOverrides(current => {
-      const next = { ...current };
-      delete next[dateKey(date)];
-      return next;
-    });
-    setSaved(false);
-  }
-
   function resetMonthOverrides() {
     const prefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-`;
     setDateOverrides(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))));
     setSaved(false);
+    setConfirmMonthReset(false);
   }
 
   function save() {
@@ -180,7 +173,17 @@ export function WeeklyScheduleEditor() {
         <strong>{monthLabel}</strong>
         <button type="button" className="month-nav" aria-label="Наступний місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
       </div>
-      <button type="button" className="reset-month" onClick={resetMonthOverrides}>Скинути зміни цього місяця</button>
+      {!confirmMonthReset ? (
+        <button type="button" className="reset-month" onClick={() => setConfirmMonthReset(true)}>Скинути зміни цього місяця</button>
+      ) : (
+        <div className="reset-month-confirm" role="group" aria-label="Підтвердження скидання змін місяця">
+          <p>Повернути всі дати цього місяця до звичайного тижневого графіка?</p>
+          <div>
+            <button type="button" className="reset-cancel" onClick={() => setConfirmMonthReset(false)}>Ні, залишити</button>
+            <button type="button" className="reset-confirm" onClick={resetMonthOverrides}>Так, скинути</button>
+          </div>
+        </div>
+      )}
       <div className="month-calendar">
         {weekdays.map(day => <span className="month-weekday" key={day}>{day}</span>)}
         {calendarCells.map((date, index) => {
@@ -195,8 +198,6 @@ export function WeeklyScheduleEditor() {
             aria-label={`${date.toLocaleDateString("uk-UA")}: ${working ? "робочий день" : "вихідний"}. Натисніть, щоб перемкнути`}
             aria-pressed={working}
             onClick={() => toggleDate(date)}
-            onContextMenu={event => { event.preventDefault(); resetDate(date); }}
-            title={overridden ? "Індивідуальна зміна. Натисніть правою кнопкою, щоб скинути" : "Відповідає тижневому шаблону"}
           >{date.getDate()}</button>;
         })}
       </div>
@@ -205,7 +206,7 @@ export function WeeklyScheduleEditor() {
         <span><i className="legend-dot off-dot" /> Вихідний</span>
         <span><i className="legend-dot override-dot" /> Змінений вручну</span>
       </div>
-      <p className="calendar-help">Зміни окремих дат мають пріоритет над тижневим шаблоном. Щоб скасувати виняток, натисніть на дату правою кнопкою миші або скористайтеся скиданням у наступному етапі для сенсорного екрана.</p>
+      <p className="calendar-help">Зміни окремих дат мають пріоритет над тижневим шаблоном. Кольорова дата означає робочий день, сіра — вихідний, золота крапка — дату, змінену вручну. Щоб повернути всі дати місяця до тижневого шаблону, натисніть «Скинути зміни цього місяця».</p>
     </section>
 
     <section className="schedule-card">
