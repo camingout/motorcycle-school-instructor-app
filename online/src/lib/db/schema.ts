@@ -264,6 +264,385 @@ export const lessons = pgTable("lessons", {
 ]);
 
 
+export const googleOAuthTransactions = pgTable("google_oauth_transactions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  stateHash: text("state_hash").notNull(),
+  codeVerifierCiphertext: text("code_verifier_ciphertext").notNull(),
+  encryptionKeyVersion: text("encryption_key_version").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "google_oauth_transactions_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "google_oauth_transactions_organization_id_user_id_fkey", columns: [t.organizationId, t.userId], foreignColumns: [organizationMembers.organizationId, organizationMembers.userId] }),
+  unique("google_oauth_transactions_state_hash_key").on(t.stateHash),
+  index("idx_google_oauth_transactions_expires_at").on(t.expiresAt),
+  check("google_oauth_transactions_state_hash_check", sql`length(${t.stateHash}) = 64 and ${t.stateHash} ~ '^[0-9a-f]{64}
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  lessonId: uuid("lesson_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  connectionId: uuid("connection_id").notNull(),
+  providerEventId: text("provider_event_id"),
+  desiredAction: text("desired_action").notNull().default("upsert"),
+  syncStatus: text("sync_status").notNull().default("pending"),
+  attemptCount: integer("attempt_count").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  lastErrorCode: text("last_error_code"),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "lesson_calendar_sync_organization_id_lesson_id_fkey", columns: [t.organizationId, t.lessonId], foreignColumns: [lessons.organizationId, lessons.id] }),
+  foreignKey({ name: "lesson_calendar_sync_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "lesson_calendar_sync_organization_id_connection_id_fkey", columns: [t.organizationId, t.connectionId], foreignColumns: [googleCalendarConnections.organizationId, googleCalendarConnections.id] }),
+  unique("lesson_cal_sync_org_lesson_connection_key").on(t.organizationId, t.lessonId, t.connectionId),
+  index("idx_lesson_calendar_sync_pending").on(t.organizationId, t.syncStatus, t.nextAttemptAt),
+  check("lesson_calendar_sync_desired_action_check", sql`${t.desiredAction} in ('upsert', 'delete')`),
+  check("lesson_calendar_sync_sync_status_check", sql`${t.syncStatus} in ('pending', 'synced', 'failed')`),
+  check("lesson_calendar_sync_attempt_count_check", sql`${t.attemptCount} >= 0`),
+]);
+
+export const payments = pgTable("payments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  studentId: uuid("student_id").notNull(),
+  studentCourseId: uuid("student_course_id"),
+  lessonId: uuid("lesson_id"),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  currency: char("currency", { length: 3 }).notNull().default("UAH"),
+  paymentMethod: text("payment_method"),
+  status: text("status").notNull().default("paid"),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  notes: text("notes"),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "payments_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  index("idx_payments_student_paid").on(t.organizationId, t.studentId, t.paidAt),
+  foreignKey({ name: "payments_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
+  foreignKey({ name: "payments_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.organizationId, studentCourses.id] }),
+  foreignKey({ name: "payments_organization_id_lesson_id_fkey", columns: [t.organizationId, t.lessonId], foreignColumns: [lessons.organizationId, lessons.id] }),
+  check("payments_amount_check", sql`${t.amount} > 0`),
+  check("payments_payment_method_check", sql`${t.paymentMethod} in ('cash', 'card', 'bank_transfer', 'online', 'other')`),
+  check("payments_status_check", sql`${t.status} in ('pending', 'paid', 'refunded', 'cancelled')`),
+]);
+
+export const weeklySchedules = pgTable("weekly_schedules", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  name: text("name").notNull().default("Основний графік"),
+  timezone: text("timezone").notNull().default("Europe/Kyiv"),
+  isActive: boolean("is_active").notNull().default(true),
+  effectiveFrom: date("effective_from").notNull().default(sql`CURRENT_DATE`),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "weekly_schedules_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("weekly_schedules_organization_id_id_key").on(t.organizationId, t.id),
+  foreignKey({ name: "weekly_schedules_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+]);
+
+export const scheduleIntervals = pgTable("schedule_intervals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  weeklyScheduleId: uuid("weekly_schedule_id").notNull(),
+  dayOfWeek: smallint("day_of_week").notNull(),
+  intervalType: text("interval_type").notNull(),
+  startsAt: time("starts_at").notNull(),
+  endsAt: time("ends_at").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "schedule_intervals_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  index("idx_schedule_intervals_weekly_day").on(t.weeklyScheduleId, t.dayOfWeek),
+  foreignKey({ name: "schedule_intervals_organization_id_weekly_schedule_id_fkey", columns: [t.organizationId, t.weeklyScheduleId], foreignColumns: [weeklySchedules.organizationId, weeklySchedules.id] }),
+  check("schedule_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
+  check("schedule_intervals_day_of_week_check", sql`${t.dayOfWeek} between 0 and 6`),
+  check("schedule_intervals_interval_type_check", sql`${t.intervalType} in ('work', 'break')`),
+]);
+
+export const scheduleOverrides = pgTable("schedule_overrides", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  overrideDate: date("override_date").notNull(),
+  isWorkingDay: boolean("is_working_day").notNull(),
+  note: text("note"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "schedule_overrides_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("schedule_overrides_organization_id_id_key").on(t.organizationId, t.id),
+  unique("schedule_overrides_organization_id_instructor_id_override_d_key").on(t.organizationId, t.instructorId, t.overrideDate),
+  index("idx_schedule_overrides_instructor_date").on(t.organizationId, t.instructorId, t.overrideDate),
+  foreignKey({ name: "schedule_overrides_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+]);
+
+export const scheduleOverrideIntervals = pgTable("schedule_override_intervals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  scheduleOverrideId: uuid("schedule_override_id").notNull(),
+  intervalType: text("interval_type").notNull(),
+  startsAt: time("starts_at").notNull(),
+  endsAt: time("ends_at").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "schedule_override_intervals_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  foreignKey({ name: "schedule_override_intervals_organization_id_schedule_overr_fkey", columns: [t.organizationId, t.scheduleOverrideId], foreignColumns: [scheduleOverrides.organizationId, scheduleOverrides.id] }),
+  check("schedule_override_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
+  check("schedule_override_intervals_interval_type_check", sql`${t.intervalType} in ('work', 'break')`),
+]);
+
+export const bookingRequests = pgTable("booking_requests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  studentId: uuid("student_id"),
+  studentName: text("student_name").notNull(),
+  studentPhone: text("student_phone").notNull(),
+  studentEmail: text("student_email"),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  status: text("status").notNull().default("pending"),
+  studentMessage: text("student_message"),
+  instructorNote: text("instructor_note"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "booking_requests_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  index("idx_booking_requests_instructor_status").on(t.organizationId, t.instructorId, t.status, t.startsAt),
+  foreignKey({ name: "booking_requests_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "booking_requests_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
+  check("booking_requests_duration_minutes_check", sql`${t.durationMinutes} in (60, 90, 120)`),
+  check("booking_requests_status_check", sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled', 'expired')`),
+]);
+
+export const auditLogs = pgTable("audit_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  actorUserId: uuid("actor_user_id"),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: uuid("entity_id"),
+  details: jsonb("details").notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
+  foreignKey({ name: "audit_logs_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  index("idx_audit_logs_org_created").on(t.organizationId, t.createdAt.desc().nullsFirst()),
+]);
+
+export const syncRecords = pgTable("sync_records", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  deviceId: text("device_id").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  syncStatus: text("sync_status").notNull().default("pending"),
+  localUpdatedAt: timestamp("local_updated_at", { withTimezone: true }),
+  serverUpdatedAt: timestamp("server_updated_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "sync_records_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("sync_records_organization_id_device_id_entity_type_entity_i_key").on(t.organizationId, t.deviceId, t.entityType, t.entityId),
+  index("idx_sync_records_device_status").on(t.organizationId, t.deviceId, t.syncStatus),
+  check("sync_records_sync_status_check", sql`${t.syncStatus} in ('pending', 'synced', 'failed', 'conflict')`),
+]);
+
+export const schemaMigrations = pgTable("schema_migrations", {
+  version: text("version").primaryKey(),
+  name: text("name").notNull(),
+  appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
+});
+`),
+  check("google_oauth_transactions_encryption_key_version_check", sql`${t.encryptionKeyVersion} ~ '^[0-9]+
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  lessonId: uuid("lesson_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  connectionId: uuid("connection_id").notNull(),
+  providerEventId: text("provider_event_id"),
+  desiredAction: text("desired_action").notNull().default("upsert"),
+  syncStatus: text("sync_status").notNull().default("pending"),
+  attemptCount: integer("attempt_count").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  lastErrorCode: text("last_error_code"),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "lesson_calendar_sync_organization_id_lesson_id_fkey", columns: [t.organizationId, t.lessonId], foreignColumns: [lessons.organizationId, lessons.id] }),
+  foreignKey({ name: "lesson_calendar_sync_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "lesson_calendar_sync_organization_id_connection_id_fkey", columns: [t.organizationId, t.connectionId], foreignColumns: [googleCalendarConnections.organizationId, googleCalendarConnections.id] }),
+  unique("lesson_cal_sync_org_lesson_connection_key").on(t.organizationId, t.lessonId, t.connectionId),
+  index("idx_lesson_calendar_sync_pending").on(t.organizationId, t.syncStatus, t.nextAttemptAt),
+  check("lesson_calendar_sync_desired_action_check", sql`${t.desiredAction} in ('upsert', 'delete')`),
+  check("lesson_calendar_sync_sync_status_check", sql`${t.syncStatus} in ('pending', 'synced', 'failed')`),
+  check("lesson_calendar_sync_attempt_count_check", sql`${t.attemptCount} >= 0`),
+]);
+
+export const payments = pgTable("payments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  studentId: uuid("student_id").notNull(),
+  studentCourseId: uuid("student_course_id"),
+  lessonId: uuid("lesson_id"),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  currency: char("currency", { length: 3 }).notNull().default("UAH"),
+  paymentMethod: text("payment_method"),
+  status: text("status").notNull().default("paid"),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  notes: text("notes"),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "payments_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  index("idx_payments_student_paid").on(t.organizationId, t.studentId, t.paidAt),
+  foreignKey({ name: "payments_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
+  foreignKey({ name: "payments_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.organizationId, studentCourses.id] }),
+  foreignKey({ name: "payments_organization_id_lesson_id_fkey", columns: [t.organizationId, t.lessonId], foreignColumns: [lessons.organizationId, lessons.id] }),
+  check("payments_amount_check", sql`${t.amount} > 0`),
+  check("payments_payment_method_check", sql`${t.paymentMethod} in ('cash', 'card', 'bank_transfer', 'online', 'other')`),
+  check("payments_status_check", sql`${t.status} in ('pending', 'paid', 'refunded', 'cancelled')`),
+]);
+
+export const weeklySchedules = pgTable("weekly_schedules", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  name: text("name").notNull().default("Основний графік"),
+  timezone: text("timezone").notNull().default("Europe/Kyiv"),
+  isActive: boolean("is_active").notNull().default(true),
+  effectiveFrom: date("effective_from").notNull().default(sql`CURRENT_DATE`),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "weekly_schedules_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("weekly_schedules_organization_id_id_key").on(t.organizationId, t.id),
+  foreignKey({ name: "weekly_schedules_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+]);
+
+export const scheduleIntervals = pgTable("schedule_intervals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  weeklyScheduleId: uuid("weekly_schedule_id").notNull(),
+  dayOfWeek: smallint("day_of_week").notNull(),
+  intervalType: text("interval_type").notNull(),
+  startsAt: time("starts_at").notNull(),
+  endsAt: time("ends_at").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "schedule_intervals_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  index("idx_schedule_intervals_weekly_day").on(t.weeklyScheduleId, t.dayOfWeek),
+  foreignKey({ name: "schedule_intervals_organization_id_weekly_schedule_id_fkey", columns: [t.organizationId, t.weeklyScheduleId], foreignColumns: [weeklySchedules.organizationId, weeklySchedules.id] }),
+  check("schedule_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
+  check("schedule_intervals_day_of_week_check", sql`${t.dayOfWeek} between 0 and 6`),
+  check("schedule_intervals_interval_type_check", sql`${t.intervalType} in ('work', 'break')`),
+]);
+
+export const scheduleOverrides = pgTable("schedule_overrides", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  overrideDate: date("override_date").notNull(),
+  isWorkingDay: boolean("is_working_day").notNull(),
+  note: text("note"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "schedule_overrides_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("schedule_overrides_organization_id_id_key").on(t.organizationId, t.id),
+  unique("schedule_overrides_organization_id_instructor_id_override_d_key").on(t.organizationId, t.instructorId, t.overrideDate),
+  index("idx_schedule_overrides_instructor_date").on(t.organizationId, t.instructorId, t.overrideDate),
+  foreignKey({ name: "schedule_overrides_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+]);
+
+export const scheduleOverrideIntervals = pgTable("schedule_override_intervals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  scheduleOverrideId: uuid("schedule_override_id").notNull(),
+  intervalType: text("interval_type").notNull(),
+  startsAt: time("starts_at").notNull(),
+  endsAt: time("ends_at").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "schedule_override_intervals_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  foreignKey({ name: "schedule_override_intervals_organization_id_schedule_overr_fkey", columns: [t.organizationId, t.scheduleOverrideId], foreignColumns: [scheduleOverrides.organizationId, scheduleOverrides.id] }),
+  check("schedule_override_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
+  check("schedule_override_intervals_interval_type_check", sql`${t.intervalType} in ('work', 'break')`),
+]);
+
+export const bookingRequests = pgTable("booking_requests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  studentId: uuid("student_id"),
+  studentName: text("student_name").notNull(),
+  studentPhone: text("student_phone").notNull(),
+  studentEmail: text("student_email"),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  status: text("status").notNull().default("pending"),
+  studentMessage: text("student_message"),
+  instructorNote: text("instructor_note"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "booking_requests_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  index("idx_booking_requests_instructor_status").on(t.organizationId, t.instructorId, t.status, t.startsAt),
+  foreignKey({ name: "booking_requests_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "booking_requests_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
+  check("booking_requests_duration_minutes_check", sql`${t.durationMinutes} in (60, 90, 120)`),
+  check("booking_requests_status_check", sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled', 'expired')`),
+]);
+
+export const auditLogs = pgTable("audit_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  actorUserId: uuid("actor_user_id"),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: uuid("entity_id"),
+  details: jsonb("details").notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
+  foreignKey({ name: "audit_logs_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  index("idx_audit_logs_org_created").on(t.organizationId, t.createdAt.desc().nullsFirst()),
+]);
+
+export const syncRecords = pgTable("sync_records", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  deviceId: text("device_id").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  syncStatus: text("sync_status").notNull().default("pending"),
+  localUpdatedAt: timestamp("local_updated_at", { withTimezone: true }),
+  serverUpdatedAt: timestamp("server_updated_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "sync_records_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("sync_records_organization_id_device_id_entity_type_entity_i_key").on(t.organizationId, t.deviceId, t.entityType, t.entityId),
+  index("idx_sync_records_device_status").on(t.organizationId, t.deviceId, t.syncStatus),
+  check("sync_records_sync_status_check", sql`${t.syncStatus} in ('pending', 'synced', 'failed', 'conflict')`),
+]);
+
+export const schemaMigrations = pgTable("schema_migrations", {
+  version: text("version").primaryKey(),
+  name: text("name").notNull(),
+  appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
+});
+`),
+]);
+
 export const lessonCalendarSync = pgTable("lesson_calendar_sync", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
