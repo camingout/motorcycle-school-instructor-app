@@ -74,13 +74,14 @@ export async function POST(request: Request) {
   let synced = 0;
   let failed = 0;
   for (const item of relevant) {
-    const leaseUntil = new Date(Date.now() + 2 * 60_000);
+    const claimAt = new Date();
+    const leaseUntil = new Date(claimAt.getTime() + 2 * 60_000);
     const [claimed] = await db.update(lessonCalendarSync).set({
-      attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, nextAttemptAt: leaseUntil, updatedAt: new Date(),
+      attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, nextAttemptAt: leaseUntil, updatedAt: claimAt,
     }).where(and(
       eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
-      or(isNull(lessonCalendarSync.nextAttemptAt), lte(lessonCalendarSync.nextAttemptAt, new Date())),
-    )).returning({ id: lessonCalendarSync.id });
+      or(isNull(lessonCalendarSync.nextAttemptAt), lte(lessonCalendarSync.nextAttemptAt, claimAt)),
+    )).returning({ id: lessonCalendarSync.id, attemptCount: lessonCalendarSync.attemptCount });
     if (!claimed) continue;
 
     try {
@@ -94,12 +95,16 @@ export async function POST(request: Request) {
         const description = [`Учень: ${item.studentName}`, `Тип: ${item.lessonTypeName}`, `Статус: ${item.status}`, item.notes ? `Примітка: ${item.notes}` : "", courseLabel].filter(Boolean).join("\n");
         providerEventId = await upsertGoogleCalendarLessonEvent({
           accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId,
+          idempotencyKey: `ip${item.syncId.replace(/-/g, "")}`,
           event: { summary: `${item.studentName} — ${item.lessonTypeName}`, description, startsAt: item.startsAt, endsAt: item.endsAt, timeZone: item.timezone },
         });
       }
       await db.update(lessonCalendarSync).set({
         providerEventId, syncStatus: "synced", nextAttemptAt: null, lastErrorCode: null, lastSyncedAt: new Date(), updatedAt: new Date(),
-      }).where(eq(lessonCalendarSync.id, item.syncId));
+      }).where(and(
+        eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
+        eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
+      ));
       synced += 1;
     } catch (cause) {
       const retryable = cause instanceof GoogleCalendarProviderError ? cause.retryable : true;
@@ -108,7 +113,10 @@ export async function POST(request: Request) {
       await db.update(lessonCalendarSync).set({
         syncStatus: retryable ? "pending" : "failed", nextAttemptAt: retryable ? new Date(Date.now() + delayMinutes * 60_000) : null,
         lastErrorCode: code, updatedAt: new Date(),
-      }).where(eq(lessonCalendarSync.id, item.syncId));
+      }).where(and(
+        eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
+        eq(lessonCalendarSync.attemptCount, claimed.attemptCount), eq(lessonCalendarSync.updatedAt, claimAt),
+      ));
       failed += 1;
     }
   }
