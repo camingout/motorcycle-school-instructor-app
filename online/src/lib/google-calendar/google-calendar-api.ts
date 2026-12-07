@@ -1,0 +1,131 @@
+import "server-only";
+
+export type GoogleWritableCalendar = {
+  id: string;
+  summary: string;
+  primary: boolean;
+  accessRole: "owner" | "writer";
+};
+
+export class GoogleCalendarProviderError extends Error {
+  constructor(
+    message: string,
+    public readonly code: string,
+    public readonly retryable: boolean,
+  ) {
+    super(message);
+    this.name = "GoogleCalendarProviderError";
+  }
+}
+
+type GoogleTokenResponse = {
+  access_token?: string;
+  expires_in?: number;
+  error?: string;
+};
+
+type GoogleCalendarListResponse = {
+  items?: Array<{
+    id?: string;
+    summary?: string;
+    primary?: boolean;
+    accessRole?: string;
+  }>;
+  nextPageToken?: string;
+  error?: { errors?: Array<{ reason?: string }> };
+};
+
+async function readProviderError(response: Response): Promise<GoogleCalendarProviderError> {
+  const body = await response.json().catch(() => null) as
+    | { error?: string; error_description?: string; errors?: Array<{ reason?: string }> }
+    | null;
+  const code = body?.error ?? body?.errors?.[0]?.reason ?? `http_${response.status}`;
+  const retryable = response.status === 429 || response.status >= 500;
+  return new GoogleCalendarProviderError(
+    "Google Calendar provider request failed",
+    code,
+    retryable,
+  );
+}
+
+export async function refreshGoogleAccessToken(input: {
+  refreshToken: string;
+  clientId: string;
+  clientSecret: string;
+}): Promise<string> {
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+    },
+    body: new URLSearchParams({
+      refresh_token: input.refreshToken,
+      client_id: input.clientId,
+      client_secret: input.clientSecret,
+      grant_type: "refresh_token",
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  const body = await response.json().catch(() => null) as GoogleTokenResponse | null;
+  if (!response.ok) {
+    const code = body?.error ?? `http_${response.status}`;
+    throw new GoogleCalendarProviderError(
+      "Google access token refresh failed",
+      code,
+      response.status === 429 || response.status >= 500,
+    );
+  }
+  if (!body || typeof body.access_token !== "string" || !body.access_token) {
+    throw new GoogleCalendarProviderError("Google token response is invalid", "invalid_response", false);
+  }
+  return body.access_token;
+}
+
+export async function listGoogleWritableCalendars(
+  accessToken: string,
+): Promise<GoogleWritableCalendar[]> {
+  const calendars: GoogleWritableCalendar[] = [];
+  let pageToken: string | undefined;
+
+  // Bound pagination so a provider response cannot cause an unbounded server request.
+  for (let page = 0; page < 10; page += 1) {
+    const url = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList");
+    url.searchParams.set("maxResults", "250");
+    url.searchParams.set("showDeleted", "false");
+    url.searchParams.set("fields", "nextPageToken,items(id,summary,primary,accessRole)");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw await readProviderError(response);
+
+    const body = await response.json() as GoogleCalendarListResponse;
+    for (const item of body.items ?? []) {
+      if (
+        typeof item.id === "string" &&
+        item.id.length > 0 &&
+        (item.accessRole === "owner" || item.accessRole === "writer")
+      ) {
+        calendars.push({
+          id: item.id,
+          summary: typeof item.summary === "string" && item.summary.trim()
+            ? item.summary.trim()
+            : item.id,
+          primary: item.primary === true,
+          accessRole: item.accessRole,
+        });
+      }
+    }
+
+    if (!body.nextPageToken) return calendars;
+    pageToken = body.nextPageToken;
+  }
+
+  throw new GoogleCalendarProviderError("Google calendar list exceeded pagination limit", "pagination_limit", true);
+}
