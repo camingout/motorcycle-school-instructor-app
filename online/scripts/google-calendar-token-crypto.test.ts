@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   decryptGoogleRefreshToken,
   encryptGoogleRefreshToken,
+  decryptGoogleSecret,
+  encryptGoogleSecret,
 } from "../src/lib/google-calendar/token-crypto.ts";
 
 const key = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
@@ -38,4 +40,15 @@ test("rejects malformed payloads and empty plaintext", () => {
   assert.throws(() => decryptGoogleRefreshToken("not-a-token", () => key));
   assert.throws(() => encryptGoogleRefreshToken("", key));
 });
+test("binds encrypted OAuth verifiers to their transaction scope with AAD", () => {
+  const aad = "google-oauth-pkce:v1:org:instructor:user:state-hash";
+  const encrypted = encryptGoogleSecret("pkce-verifier", key, "1", aad);
+  assert.equal(decryptGoogleSecret(encrypted, () => key, aad), "pkce-verifier");
+  assert.throws(() => decryptGoogleSecret(encrypted, () => key, "different-scope"));
+});
+
+test("rejects unsupported encryption key versions", () => {
+  assert.throws(() => encryptGoogleSecret("secret", key, "v1"));
+});
+
 // CI validation 3
