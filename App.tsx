@@ -1752,8 +1752,69 @@ export default function App() {
             </View>
             <Text style={styles.fieldLabel}>Мотошкола</Text>
             <View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>
-              <Pressable style={[styles.directoryChoice,{borderColor:!form.school?'#176B55':palette.border,borderWidth:!form.school?2:1,backgroundColor:!form.school?(isDark?'#176B5540':'#DDF3E9'):'transparent',opacity:!form.school?1:0.48}]} onPress={() => setField('school','')}><Text style={{color:!form.school?'#176B55':palette.muted,fontSize:12,fontWeight:!form.school?'900':'500'}}}>{t('✓ Без школи')}</Text></Pressable>
-              {schools.filter(item => item.active).map(item => { const selected=form.school===item.name; return <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:selected?item.color:palette.border,borderWidth:selected?2:1,backgroundColor:selected?item.color+(isDark?'45':'30'):'transparent',opacity:selected?1:0.48}]} onPress={() => setField('school',item.name)}><View style={[styles.schoolColorDot,{backgroundColor:item.color}]} /><Text style={{color:selected?palette.text:palette.muted,fontSize:12,fontWeight:selected?'900':'500'}}>{selected?'✓ ':''}{item.name}</Text></Pressable>; })}
+              <Pressable
+                style={[
+                  styles.directoryChoice,
+                  {
+                    borderColor: !form.school ? '#176B55' : palette.border,
+                    borderWidth: !form.school ? 2 : 1,
+                    backgroundColor: !form.school
+                      ? (isDark ? '#176B5540' : '#DDF3E9')
+                      : 'transparent',
+                    opacity: !form.school ? 1 : 0.48,
+                  },
+                ]}
+                onPress={() => setField('school', '')}
+              >
+                <Text
+                  style={{
+                    color: !form.school ? '#176B55' : palette.muted,
+                    fontSize: 12,
+                    fontWeight: !form.school ? '900' : '500',
+                  }}
+                >
+                  {t('Без школи')}
+                </Text>
+              </Pressable>
+
+              {schools.filter(item => item.active).map(item => {
+                const selected = form.school === item.name;
+
+                return (
+                  <Pressable
+                    key={item.id}
+                    style={[
+                      styles.directoryChoice,
+                      {
+                        borderColor: selected ? item.color : palette.border,
+                        borderWidth: selected ? 2 : 1,
+                        backgroundColor: selected
+                          ? item.color + (isDark ? '45' : '30')
+                          : 'transparent',
+                        opacity: selected ? 1 : 0.48,
+                      },
+                    ]}
+                    onPress={() => setField('school', item.name)}
+                  >
+                    <View
+                      style={[
+                        styles.schoolColorDot,
+                        { backgroundColor: item.color },
+                      ]}
+                    />
+                    <Text
+                      style={{
+                        color: selected ? palette.text : palette.muted,
+                        fontSize: 12,
+                        fontWeight: selected ? '900' : '500',
+                      }}
+                    >
+                      {selected ? '✓ ' : ''}
+                      {item.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
             <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Час початку</Text><TextInput style={styles.input} value={form.time} onChangeText={v=>setField('time',v)} placeholder="09:30" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View></View>
             {timeConflictDetected ? <View style={styles.suggestionsPanel}>
