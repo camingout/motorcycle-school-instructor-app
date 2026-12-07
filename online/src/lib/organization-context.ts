@@ -36,8 +36,10 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * has an active membership. The userId must come from the server-side session,
  * never from request input.
  */
-export async function getAvailableOrganizations(userId: string): Promise<AvailableOrganization[]> {
-  if (!UUID_PATTERN.test(userId)) return [];
+export async function getAvailableOrganizationsForCurrentUser(): Promise<AvailableOrganization[]> {
+  const session = await getServerSession(authOptions);
+  const userId = session?.user?.id;
+  if (!userId || !UUID_PATTERN.test(userId)) return [];
 
   const memberships = await getDb()
     .select({
