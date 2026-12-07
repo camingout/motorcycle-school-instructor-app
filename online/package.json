@@ -10,11 +10,11 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "typecheck": "tsc --noEmit",
-    "test:auth": "node --experimental-strip-types --test scripts/*.test.ts",
+    "test:auth": "node --experimental-loader ./scripts/server-only-loader.mjs --experimental-strip-types --test scripts/*.test.ts",
     "test:db:connection": "node scripts/db-connectivity-check.mjs",
     "test:tenant-db": "node --experimental-strip-types --test scripts/organization-repository.integration.test.ts",
     "test:sync-queue": "node --experimental-strip-types --test scripts/lesson-sync-queue.integration.test.ts",
-    "test:google-calendar-api": "node --conditions=react-server --experimental-strip-types --test scripts/google-calendar-api.test.ts"
+    "test:google-calendar-api": "node --conditions=react-server --experimental-loader ./scripts/server-only-loader.mjs --experimental-strip-types --test scripts/google-calendar-api.test.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.44.7",
