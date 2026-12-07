@@ -38,9 +38,21 @@ type GoogleCalendarListResponse = {
 
 async function readProviderError(response: Response): Promise<GoogleCalendarProviderError> {
   const body = await response.json().catch(() => null) as
-    | { error?: string; error_description?: string; errors?: Array<{ reason?: string }> }
+    | {
+        error?: string | {
+          status?: string;
+          message?: string;
+          errors?: Array<{ reason?: string }>;
+        };
+        error_description?: string;
+        errors?: Array<{ reason?: string }>;
+      }
     | null;
-  const code = body?.error ?? body?.errors?.[0]?.reason ?? `http_${response.status}`;
+  const providerError = typeof body?.error === "object" ? body.error : null;
+  const code = (
+    typeof body?.error === "string" ? body.error : undefined
+  ) ?? providerError?.errors?.[0]?.reason ?? providerError?.status ??
+    body?.errors?.[0]?.reason ?? `http_${response.status}`;
   const retryable = response.status === 429 || response.status >= 500;
   return new GoogleCalendarProviderError(
     "Google Calendar provider request failed",
