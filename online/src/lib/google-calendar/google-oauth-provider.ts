@@ -76,7 +76,7 @@ export async function verifyGoogleIdToken(
   const jwk = keys.find((key) => key.kid === header.kid && key.kty === "RSA" && key.use === "sig" && (key.alg === undefined || key.alg === "RS256"));
   if (!jwk) throw new Error("Google ID token signing key was not found");
 
-  const publicKey = createPublicKey({ key: jwk as unknown as JsonWebKey, format: "jwk" });
+  const publicKey = createPublicKey({ key: jwk as unknown as import("node:crypto").JsonWebKey, format: "jwk" });
   const validSignature = verifySignature(
     "RSA-SHA256",
     Buffer.from(`${parts[0]}.${parts[1]}`, "ascii"),
