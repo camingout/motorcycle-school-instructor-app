@@ -1,12 +1,16 @@
-import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
-import { authOptions } from "@/lib/auth";
+import { getCurrentOrganizationContext } from "@/lib/organization-context";
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  if (!session?.user?.email || session.user.email.toLowerCase() !== adminEmail) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const context = await getCurrentOrganizationContext();
+  if (!context) {
+    return NextResponse.json({ error: "Active organization membership required" }, { status: 403 });
   }
-  return NextResponse.json({ ok: true, service: "instructor-pro-online", access: "admin" });
+
+  return NextResponse.json({
+    ok: true,
+    service: "instructor-pro-online",
+    access: context.role,
+    organizationId: context.organizationId,
+  });
 }
