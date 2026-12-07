@@ -907,7 +907,7 @@ export default function App() {
     const paid = active ? Math.min(active.length, coursePayments[active.id]?.paidLessons || 0) : 0;
     const nextNumber = Math.round(((active ? active.planned : 0) + Number(form.duration || 60) / 60) * 10) / 10;
     return nextNumber > paid ? `Це заняття доведе прогрес до ${formatCourseUnits(nextNumber)}, але оплачено лише ${paid} із ${type.courseLength}.` : '';
-  }, [form.type, form.student, lessons, lessonTypes, coursePayments, editing]);
+  }, [form.type, form.student, form.duration, lessons, lessonTypes, coursePayments, editing]);
   const extendCourse = (courseId: string, alsoPay: boolean) => {
     const course = studentCourses.find(item => item.id === courseId);
     if (!course || course.closed) return;
@@ -1593,7 +1593,7 @@ export default function App() {
                     </Pressable>
                   </View>
                   <Pressable onPress={()=>openStudentLessonForm(student)} style={{marginTop:6,gap:3}}>
-                    {active.length ? active.map(course=><Text key={course.id} style={{fontSize:10,color:palette.muted}}>{course.type} · {course.completed}/{course.length} проведено · {course.planned} заплановано · {course.paidLessons} оплачено</Text>) : <Text style={{fontSize:10,color:palette.muted}}>{oneOffCount ? `Разові заняття: ${oneOffCount}` : cycles.length ? 'Активного курсу немає' : 'Курсів ще немає'}</Text>}
+                    {active.length ? active.map(course=><Text key={course.id} style={{fontSize:10,color:palette.muted}}>{course.type} · {formatCourseUnits(course.completed)}/{course.length} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено</Text>) : <Text style={{fontSize:10,color:palette.muted}}>{oneOffCount ? `Разові заняття: ${oneOffCount}` : cycles.length ? 'Активного курсу немає' : 'Курсів ще немає'}</Text>}
                   </Pressable>
                 </View>;
               })}
@@ -1646,12 +1646,20 @@ export default function App() {
               <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Навчання</Text>
               {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
                 <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{t(course.type)}</Text>
-                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{course.completed} проведено · {course.planned} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>
+                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>
                 <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
-                    const item=course.validLessons[dotIndex];
-                    const dotColor=item?.status==='completed'?(dotIndex<course.paidLessons?'#16A36A':'#B42318'):dotIndex<course.paidLessons?'#2563EB':item?'#D97706':palette.border;
-                    return <View key={dotIndex} style={{flex:1,height:12,borderRadius:6,backgroundColor:dotColor}} />;
+                    let cursor = 0;
+                    let filled = 0;
+                    let firstItem: Lesson | undefined;
+                    course.validLessons.forEach(item => {
+                      const next = cursor + lessonProgressUnits(item);
+                      const overlap = Math.max(0, Math.min(dotIndex + 1, next) - Math.max(dotIndex, cursor));
+                      if (overlap > 0) { filled += overlap; if (!firstItem) firstItem = item; }
+                      cursor = next;
+                    });
+                    const dotColor=firstItem?.status==='completed'?(dotIndex<course.paidLessons?'#16A36A':'#B42318'):dotIndex<course.paidLessons?'#2563EB':firstItem?'#D97706':palette.border;
+                    return <View key={dotIndex} style={{flex:1,height:12,borderRadius:6,backgroundColor:palette.border,overflow:'hidden'}}><View style={{height:'100%',width:`${Math.min(100,filled*100)}%`,backgroundColor:dotColor}} /></View>;
                   })}
                 </View>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
