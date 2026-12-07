@@ -128,8 +128,9 @@ export async function GET(request: Request) {
       if (!item) { skipped += 1; continue; }
 
       const claimAt = new Date();
+      const leaseUntil = new Date(claimAt.getTime() + 2 * 60_000);
       const [claimed] = await db.update(lessonCalendarSync).set({
-        attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, nextAttemptAt: new Date(Date.now() + 2 * 60_000), updatedAt: claimAt,
+        attemptCount: sql`${lessonCalendarSync.attemptCount} + 1`, nextAttemptAt: leaseUntil, updatedAt: claimAt,
       }).where(and(eq(lessonCalendarSync.id, item.syncId), eq(lessonCalendarSync.syncStatus, "pending"),
         or(isNull(lessonCalendarSync.nextAttemptAt), lte(lessonCalendarSync.nextAttemptAt, claimAt))))
         .returning({ id: lessonCalendarSync.id, attemptCount: lessonCalendarSync.attemptCount });
