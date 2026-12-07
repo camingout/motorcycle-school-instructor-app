@@ -117,15 +117,18 @@ export async function POST(request: Request) {
   const priceAmount = typeof body.priceAmount === "number" && Number.isFinite(body.priceAmount) && body.priceAmount >= 0 ? String(body.priceAmount) : null;
   const starts = new Date(startsAt);
   const ends = new Date(endsAt);
-  const [created] = await db.insert(lessons).values({
-    organizationId: context.organizationId, instructorId: context.instructorId,
-    studentId, studentCourseId, lessonTypeId, lessonTypeNameSnapshot: typeName,
-    courseNameSnapshot: course?.nameSnapshot ?? null,
-    lessonNumber: course ? course.completedLessons + 1 : null,
-    courseTotalSnapshot: course?.totalLessons ?? null,
-    durationMinutes: Number(durationMinutes), startsAt: starts, endsAt: ends,
-    status, notes, priceAmount,
-  }).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status });
-  await enqueueLessonCalendarSync({ organizationId: context.organizationId, instructorId: context.instructorId, lessonId: created.id, desiredAction: "upsert" });
+  const created = await db.transaction(async (tx) => {
+    const [lesson] = await tx.insert(lessons).values({
+      organizationId: context.organizationId, instructorId: context.instructorId,
+      studentId, studentCourseId, lessonTypeId, lessonTypeNameSnapshot: typeName,
+      courseNameSnapshot: course?.nameSnapshot ?? null,
+      lessonNumber: course ? course.completedLessons + 1 : null,
+      courseTotalSnapshot: course?.totalLessons ?? null,
+      durationMinutes: Number(durationMinutes), startsAt: starts, endsAt: ends,
+      status, notes, priceAmount,
+    }).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status });
+    await enqueueLessonCalendarSync({ organizationId: context.organizationId, instructorId: context.instructorId, lessonId: lesson.id, desiredAction: "upsert" }, tx);
+    return lesson;
+  });
   return NextResponse.json({ lesson: created }, { status: 201, headers });
 }
