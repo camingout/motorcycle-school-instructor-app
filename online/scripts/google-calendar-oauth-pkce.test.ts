@@ -55,3 +55,4 @@ test("expires OAuth transactions at the expiry boundary", () => {
   assert.equal(isGoogleOAuthTransactionExpired(expiresAt, 10_000), true);
   assert.equal(isGoogleOAuthTransactionExpired(Number.NaN, 0), true);
 });
+// CI validation 4
