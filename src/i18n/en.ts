@@ -211,5 +211,8 @@ const en = {
 
   "Учні": "Students",
   "Колір": "Color",
+  "Разові заняття: ": "One-off lessons: ",
+  "Колір ": "Color ",
+  "Google Calendar: ": "Google Calendar: ",
 } as const;
 export default en;
