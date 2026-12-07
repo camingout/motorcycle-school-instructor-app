@@ -104,7 +104,7 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
   const [membership] = await getDb()
     .select({
       userId: organizationMembers.userId,
-      email: session.user.email,
+      email,
       organizationId: organizations.id,
       organizationName: organizations.name,
       role: organizationMembers.role,
