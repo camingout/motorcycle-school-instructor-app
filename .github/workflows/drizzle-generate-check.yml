@@ -46,6 +46,15 @@ jobs:
           NEON_DATABASE_URL_TEST: ${{ secrets.NEON_DATABASE_URL_TEST }}
         run: node scripts/normalize-drizzle-snapshot.mjs drizzle-introspection/meta/0000_snapshot.json
 
+      - name: Upload normalized test database snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drizzle-test-baseline-snapshot
+          path: online/drizzle-introspection/meta/0000_snapshot.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Prepare isolated baseline snapshot
         run: |
           test -s drizzle-introspection/meta/0000_snapshot.json
