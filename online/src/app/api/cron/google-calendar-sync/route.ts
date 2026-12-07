@@ -14,7 +14,7 @@ const headers = { "Cache-Control": "private, no-store, max-age=0" };
 function authorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
   const header = request.headers.get("authorization") ?? "";
-  const match = /^Bearer ([^\\s]+)$/i.exec(header);
+  const match = /^Bearer ([^\s]+)$/i.exec(header);
   if (!secret || !match) return false;
   const supplied = Buffer.from(match[1]);
   const expected = Buffer.from(secret);
