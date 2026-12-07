@@ -1,0 +1,48 @@
+name: Validate Drizzle schema snapshot
+
+on:
+  push:
+    branches:
+      - feat/instructor-pro-online-foundation
+    paths:
+      - ".github/workflows/drizzle-snapshot.yml"
+      - "online/**"
+
+permissions:
+  contents: read
+
+jobs:
+  introspect-test-database:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: online
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: online/package-lock.json
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Introspect test database
+        env:
+          NEON_DATABASE_URL_TEST: ${{ secrets.NEON_DATABASE_URL_TEST }}
+        run: npx drizzle-kit pull --config=drizzle.introspect.config.ts
+
+      - name: Upload generated schema and snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: drizzle-test-introspection
+          path: |
+            online/drizzle-introspection/schema.ts
+            online/drizzle-introspection/meta/0000_snapshot.json
+            online/drizzle-introspection/meta/_journal.json
+          if-no-files-found: error
+          retention-days: 7
