@@ -91,7 +91,7 @@ export async function POST(request: Request) {
       const shouldDelete = item.desiredAction === "delete" || item.deletedAt !== null || item.status === "cancelled";
       let providerEventId = item.providerEventId;
       if (shouldDelete) {
-        if (providerEventId) await deleteGoogleCalendarLessonEvent({ accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId });
+        if (providerEventId) await deleteGoogleCalendarLessonEvent({ accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId, ownership: { organizationId: scope.organizationId, lessonId: item.lessonId, connectionId: selectedConnectionId } });
         providerEventId = null;
       } else {
         const courseLabel = item.courseName && item.lessonNumber && item.courseTotal ? `\nКурс: ${item.courseName} (${item.lessonNumber}/${item.courseTotal})` : "";
@@ -99,6 +99,7 @@ export async function POST(request: Request) {
         providerEventId = await upsertGoogleCalendarLessonEvent({
           accessToken, calendarId: stored.connection.calendarId, eventId: providerEventId,
           idempotencyKey: googleCalendarEventId(item.syncId),
+          ownership: { organizationId: scope.organizationId, lessonId: item.lessonId, connectionId: selectedConnectionId },
           event: { summary: `${item.studentName} — ${item.lessonTypeName}`, description, startsAt: item.startsAt, endsAt: item.endsAt, timeZone: item.timezone },
         });
       }
