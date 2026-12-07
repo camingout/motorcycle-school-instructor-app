@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+
+type QueueDb = Pick<ReturnType<typeof getDb>, "select" | "insert">;
 import { googleCalendarConnections, lessonCalendarSync } from "@/lib/db/schema";
 
 /** Queue one desired lesson state for every active, configured instructor calendar. */
@@ -10,8 +12,7 @@ export async function enqueueLessonCalendarSync(input: {
   instructorId: string;
   lessonId: string;
   desiredAction: "upsert" | "delete";
-}) {
-  const db = getDb();
+}, db: QueueDb = getDb()) {
   const connections = await db.select({
     id: googleCalendarConnections.id,
   }).from(googleCalendarConnections).where(and(
