@@ -393,6 +393,7 @@ export default function App() {
   const [studentCardVisible, setStudentCardVisible] = useState(false);
   const [studentsListVisible, setStudentsListVisible] = useState(false);
   const [studentEditorVisible, setStudentEditorVisible] = useState(false);
+  const [studentEditorMode, setStudentEditorMode] = useState<'create' | 'edit'>('edit');
   const [editingStudentId, setEditingStudentId] = useState('');
   const [studentNameDraft, setStudentNameDraft] = useState('');
   const [studentPhoneDraft, setStudentPhoneDraft] = useState('');
@@ -926,8 +927,18 @@ export default function App() {
     setStudentEditorVisible(false);
     setStudentsListVisible(true);
   };
+  const openNewStudentEditor = () => {
+    setStudentsListVisible(false);
+    setEditingStudentId('');
+    setStudentNameDraft('');
+    setStudentPhoneDraft('');
+    setStudentTelegramDraft('');
+    setStudentEditorMode('create');
+    setStudentEditorVisible(true);
+  };
   const openStudentEditor = (student: Student) => {
     setStudentsListVisible(false);
+    setStudentEditorMode('edit');
     setEditingStudentId(student.id);
     setStudentNameDraft(student.name);
     setStudentPhoneDraft(student.phone);
@@ -939,7 +950,7 @@ export default function App() {
     const name = studentNameDraft.trim().replace(/\s+/g, ' ');
     const phone = studentPhoneDraft.trim();
     const telegram = studentTelegramDraft.trim().replace(/^@+/, '');
-    if (!current || !name) {
+    if ((studentEditorMode === 'edit' && !current) || !name) {
       localizedAlert('Не вказано ім’я', 'Вкажіть ім’я та прізвище учня.');
       return;
     }
@@ -951,9 +962,14 @@ export default function App() {
       localizedAlert('Некоректний Telegram нікнейм', 'Вкажіть нікнейм довжиною 5–32 символи: латинські літери, цифри або підкреслення.');
       return;
     }
-    setStudents(prev => prev.map(item => item.id === editingStudentId ? { ...item, name, phone, telegram } : item));
-    setLessons(prev => prev.map(lesson => normalizeStudentName(lesson.student) === normalizeStudentName(current.name) ? { ...lesson, student: name, studentPhone: phone } : lesson));
-    setSelectedStudentName(prev => normalizeStudentName(prev) === normalizeStudentName(current.name) ? name : prev);
+    if (studentEditorMode === 'create') {
+      const newStudent: Student = { id: `student-${Date.now()}`, name, phone, telegram };
+      setStudents(prev => [...prev, newStudent]);
+    } else if (current) {
+      setStudents(prev => prev.map(item => item.id === editingStudentId ? { ...item, name, phone, telegram } : item));
+      setLessons(prev => prev.map(lesson => normalizeStudentName(lesson.student) === normalizeStudentName(current.name) ? { ...lesson, student: name, studentPhone: phone } : lesson));
+      setSelectedStudentName(prev => normalizeStudentName(prev) === normalizeStudentName(current.name) ? name : prev);
+    }
     setStudentEditorVisible(false);
     setStudentsListVisible(true);
   };
@@ -1574,9 +1590,9 @@ export default function App() {
                   </Pressable>
                 </View>;
               })}
-              {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Учні з’являтимуться тут після першого запису на заняття.</Text> : null}
+              {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Додайте першого учня кнопкою нижче.</Text> : null}
             </ScrollView>
-            <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:12}}><Pressable style={styles.settingsAddButton} onPress={()=>{setStudentsListVisible(false);openNew();}}><Text style={styles.settingsAddText}>＋ {t('Новий учень')}</Text></Pressable></View>
+            <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:12}}><Pressable style={styles.settingsAddButton} onPress={openNewStudentEditor}><Text style={styles.settingsAddText}>＋ {t('Новий учень')}</Text></Pressable></View>
           </View>
         </View>
       </Modal>
@@ -1585,7 +1601,7 @@ export default function App() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard,{backgroundColor:palette.panel,maxWidth:420}]}>
             <View style={styles.modalHeader}>
-              <View><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Редагувати учня</Text></View>
+              <View><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{studentEditorMode === 'create' ? 'Новий учень' : 'Редагувати учня'}</Text></View>
               <Pressable onPress={closeStudentEditor}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Ім’я та прізвище</Text>
@@ -1597,7 +1613,7 @@ export default function App() {
             <Text style={{fontSize:10,color:palette.muted,marginTop:6}}>Якщо Telegram нікнейм не вказано, кнопка Telegram використовуватиме номер телефону.</Text>
             <View style={[styles.modalActions,{justifyContent:'flex-end'}]}>
               <Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={closeStudentEditor}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>{t('Скасувати')}</Text></Pressable>
-              <Pressable style={styles.saveButton} onPress={saveStudentEdits}><Text style={styles.saveText}>{t('Зберегти')}</Text></Pressable>
+              <Pressable style={styles.saveButton} onPress={saveStudentEdits}><Text style={styles.saveText}>{t(studentEditorMode === 'create' ? 'Додати учня' : 'Зберегти')}</Text></Pressable>
             </View>
           </View>
         </View>
