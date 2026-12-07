@@ -12,6 +12,7 @@ on:
       - "online/drizzle/**"
       - "online/drizzle.introspect.config.ts"
       - "online/package.json"
+      - "online/scripts/normalize-drizzle-snapshot.mjs"
 
 permissions:
   contents: read
@@ -38,6 +39,11 @@ jobs:
         env:
           NEON_DATABASE_URL_TEST: ${{ secrets.NEON_DATABASE_URL_TEST }}
         run: npx drizzle-kit pull --config=drizzle.introspect.config.ts
+
+      - name: Normalize introspection constraint column order
+        env:
+          NEON_DATABASE_URL_TEST: ${{ secrets.NEON_DATABASE_URL_TEST }}
+        run: node scripts/normalize-drizzle-snapshot.mjs drizzle-introspection/meta/0000_snapshot.json
 
       - name: Prepare isolated baseline snapshot
         run: |
