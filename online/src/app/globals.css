@@ -469,3 +469,84 @@ html[data-theme="dark"] body:has(.home-page) .home-preference-controls button:ho
 }
 html[data-theme="dark"] body:has(.home-page) .home-hero h1 em,
 html[data-theme="dark"] body:has(.home-page) .home-eyebrow{color:#70c99a}
+
+
+/* FINAL PALETTE AUDIT — keep accent colours scoped to their own surfaces */
+body:not(:has(.home-page)){
+  --ip-action:#5969c7;
+  --ip-action-hover:#4c5bb2;
+  --ip-action-pressed:#414f9f;
+  --ip-action-soft:#eef0fa;
+  --ip-action-ring:rgba(89,105,199,.16);
+  --ip-focus:rgba(89,105,199,.34);
+}
+body:not(:has(.home-page)) .button:not(.secondary),
+body:not(:has(.home-page)) .button:not(.secondary):hover,
+body:not(:has(.home-page)) .button:not(.secondary):active{color:#fff}
+body:not(:has(.home-page)) .day-toggle input{accent-color:#5969c7}
+body:not(:has(.home-page)) .field-control:focus,
+body:not(:has(.home-page)) .google-calendar-select:focus,
+body:not(:has(.home-page)) .time-range input:focus,
+body:not(:has(.home-page)) .rules-grid select:focus{
+  border-color:#5969c7;box-shadow:0 0 0 3px rgba(89,105,199,.16);outline:0;
+}
+body:not(:has(.home-page)) .month-day:focus-visible,
+body:not(:has(.home-page)) .month-nav:focus-visible,
+body:not(:has(.home-page)) button:focus-visible,
+body:not(:has(.home-page)) a:focus-visible,
+body:not(:has(.home-page)) input:focus-visible,
+body:not(:has(.home-page)) select:focus-visible{
+  outline:3px solid rgba(89,105,199,.34);outline-offset:2px;
+}
+body:not(:has(.home-page)) .month-day.is-working{
+  background:#eef0fa;color:#46569f;border-color:#cbd1ef;
+}
+body:not(:has(.home-page)) .working-dot,
+body:not(:has(.home-page)) .dot,
+body:not(:has(.home-page)) .legend-dot.working-dot{background:#5969c7}
+body:not(:has(.home-page)) .add-time,
+body:not(:has(.home-page)) .reset-month{color:#5969c7}
+body:not(:has(.home-page)) .add-time:hover,
+body:not(:has(.home-page)) .reset-month:hover{color:#4c5bb2}
+body:not(:has(.home-page)) .choice.active,
+body:not(:has(.home-page)) .slot.active{
+  border-color:#5969c7;background:#eef0fa;color:#46569f;
+}
+body:not(:has(.home-page)) .saved-note,
+body:not(:has(.home-page)) .google-calendar-connected,
+body:not(:has(.home-page)) .google-calendar-message,
+body:not(:has(.home-page)) .status:not(.muted),
+body:not(:has(.home-page)) .booking-result strong{color:#5969c7}
+body:not(:has(.home-page)) .section-heading>span,
+body:not(:has(.home-page)) .demo-tag,
+body:not(:has(.home-page)) .status:not(.muted){
+  background:rgba(89,105,199,.10);
+}
+body:not(:has(.home-page)) .booking-result{
+  border-color:rgba(89,105,199,.32);background:rgba(89,105,199,.08);
+}
+html[data-theme="dark"] body:not(:has(.home-page)) .month-day.is-working{
+  background:rgba(89,105,199,.18);color:#b9c2f5;border-color:#5969c7;
+}
+/* Landing page is green-only: explicitly undo global cobalt button/focus rules */
+.home-page .home-primary,.home-page .home-login{
+  background:#16834f;color:#fff;border-color:transparent;
+  box-shadow:0 5px 14px rgba(22,131,79,.14);
+}
+.home-page .home-primary:hover,.home-page .home-login:hover{background:#08643a}
+.home-page .home-eyebrow,.home-page .home-hero h1 em{color:#16834f}
+.home-page .home-preference-controls button:hover{background:#e2f5e9;color:#08643a}
+.home-page .home-preference-controls button:focus-visible,
+.home-page button:focus-visible,.home-page a:focus-visible{
+  outline:3px solid rgba(22,131,79,.34);outline-offset:2px;
+}
+html[data-theme="dark"] body:has(.home-page) .home-feature-icon,
+html[data-theme="dark"] body:has(.home-page) .home-audience-card .audience-symbol{
+  background:#20382f;color:#70c99a;
+}
+html[data-theme="dark"] body:has(.home-page) .home-directory .home-eyebrow,
+html[data-theme="dark"] body:has(.home-page) .home-hero h1 em,
+html[data-theme="dark"] body:has(.home-page) .home-eyebrow{color:#70c99a}
+html[data-theme="dark"] body:has(.home-page) .home-preference-controls button:hover{
+  background:#20382f;color:#8bd8b2;
+}
