@@ -7,7 +7,7 @@ import { verifyMobileAccessToken } from "@/lib/mobile-auth";
 /**
  * Resolves a mobile bearer token to the user's current active organization.
  * Organization IDs supplied by clients are never treated as authorization.
- * Multiple memberships are intentionally rejected until a trusted selector exists.
+ * Until a trusted organization selector exists, mobile sessions require exactly one active membership.
  */
 export async function getMobileOrganizationContext(authorization: string | null) {
   if (!authorization?.startsWith("Bearer ")) return null;
