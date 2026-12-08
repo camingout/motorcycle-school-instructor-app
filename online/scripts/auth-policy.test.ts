@@ -1,55 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isAllowedAdminGoogleSignIn } from "../src/lib/auth-policy.ts";
+import { isAllowedGoogleSignIn } from "../src/lib/auth-policy.ts";
 
-const allowed = "instructor@example.com";
-
-test("allows the configured Google account with verified email", () => {
-  assert.equal(isAllowedAdminGoogleSignIn({
-    provider: "google",
-    email: allowed,
-    emailVerified: true,
-    adminEmail: allowed,
-  }), true);
+test("allows any Google account with a verified email", () => {
+  assert.equal(isAllowedGoogleSignIn({ provider: "google", email: "new@example.com", emailVerified: true }), true);
 });
 
-test("normalizes whitespace and email casing", () => {
-  assert.equal(isAllowedAdminGoogleSignIn({
-    provider: "google",
-    email: "  INSTRUCTOR@example.com ",
-    emailVerified: true,
-    adminEmail: " instructor@example.com ",
-  }), true);
+test("normalizes email whitespace and casing while requiring a non-empty email", () => {
+  assert.equal(isAllowedGoogleSignIn({ provider: "google", email: "  NEW@example.com ", emailVerified: true }), true);
+  assert.equal(isAllowedGoogleSignIn({ provider: "google", email: "  ", emailVerified: true }), false);
 });
 
-test("rejects a different account", () => {
-  assert.equal(isAllowedAdminGoogleSignIn({
-    provider: "google",
-    email: "other@example.com",
-    emailVerified: true,
-    adminEmail: allowed,
-  }), false);
-});
-
-test("rejects unverified email", () => {
-  assert.equal(isAllowedAdminGoogleSignIn({
-    provider: "google",
-    email: allowed,
-    emailVerified: false,
-    adminEmail: allowed,
-  }), false);
-});
-
-test("rejects other providers and missing allowlist", () => {
-  assert.equal(isAllowedAdminGoogleSignIn({
-    provider: "github",
-    email: allowed,
-    emailVerified: true,
-    adminEmail: allowed,
-  }), false);
-  assert.equal(isAllowedAdminGoogleSignIn({
-    provider: "google",
-    email: allowed,
-    emailVerified: true,
-  }), false);
+test("rejects unverified email and non-Google providers", () => {
+  assert.equal(isAllowedGoogleSignIn({ provider: "google", email: "new@example.com", emailVerified: false }), false);
+  assert.equal(isAllowedGoogleSignIn({ provider: "github", email: "new@example.com", emailVerified: true }), false);
 });
