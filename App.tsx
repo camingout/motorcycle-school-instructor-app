@@ -1515,6 +1515,7 @@ export default function App() {
             <View style={styles.logo}><Image source={require("./assets/logo_1024.png")} style={styles.logoImage} resizeMode="contain" /></View>
           </View>
           <View style={styles.headerActions}>
+            {Platform.OS !== 'web' && mobileSession ? <Pressable accessibilityRole="button" onPress={signOutMobile} style={[styles.themeButton,{width:'auto',paddingHorizontal:10,backgroundColor:palette.button,borderColor:palette.border}]}><Text style={{color:palette.text,fontSize:11,fontWeight:'700'}}>Вийти</Text></Pressable> : null}
             {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? t(`Google Calendar: ${selectedCalendarSummary || t('обрати календар')}`) : t('Підключити Google Calendar')} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
               {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} />}
               <Text style={[styles.googleHeaderText,{color:palette.text}]}>{googleState === 'connected' ? 'Google' : 'Google'}</Text>
