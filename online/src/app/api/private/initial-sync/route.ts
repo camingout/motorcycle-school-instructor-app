@@ -18,7 +18,7 @@ type SchoolInput = { id: string; name: string; color?: string; active?: boolean 
 type StudentInput = { id: string; name: string; phone?: string; telegram?: string };
 type LessonTypeInput = { id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean };
 type LessonInput = {
-  id: string; date: string; time: string; duration: number; student: string;
+  id: string; date: string; time: string; startsAt?: string; endsAt?: string; duration: number; student: string;
   school?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string;
   status?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
@@ -243,9 +243,14 @@ export async function POST(request: Request) {
         const localStudent = studentsInput.find(item => item.name.trim().toLocaleLowerCase() === local.student.trim().toLocaleLowerCase());
         const remoteStudentId = localStudent ? studentIds.get(localStudent.id) : undefined;
         if (!remoteStudentId) throw new Error("Не вдалося визначити учня для заняття " + local.id);
-        const start = localDateTime(local.date, local.time);
+        const fallbackStart = localDateTime(local.date, local.time);
+        const start = typeof local.startsAt === "string" && Number.isFinite(Date.parse(local.startsAt))
+          ? new Date(local.startsAt) : fallbackStart;
         if (!start) throw new Error("Некоректні дата або час заняття " + local.id);
-        const end = new Date(start.getTime() + local.duration * 60_000);
+        const suppliedEnd = typeof local.endsAt === "string" && Number.isFinite(Date.parse(local.endsAt))
+          ? new Date(local.endsAt) : null;
+        const end = suppliedEnd ?? new Date(start.getTime() + local.duration * 60_000);
+        if (end.getTime() <= start.getTime()) throw new Error("Некоректна тривалість заняття " + local.id);
         const localTypeId = local.typeId || typesInput.find(type => type.name === local.type)?.id;
         const remoteTypeId = localTypeId ? typeIds.get(localTypeId) : undefined;
         const courseId = local.courseCycleId ? courseIds.get(local.courseCycleId) : undefined;
