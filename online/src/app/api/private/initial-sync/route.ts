@@ -43,6 +43,9 @@ function sameOrigin(request: Request) {
 function text(value: unknown, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
+function normalizeName(value: string) {
+  return value.trim().normalize("NFKC").replace(/\\s+/g, " ").toLocaleLowerCase();
+}
 function amount(value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
   const normalized = String(value).trim().replace(/[^0-9,.-]/g, "").replace(",", ".");
@@ -217,7 +220,7 @@ export async function POST(request: Request) {
 
         let remoteCourseId = await mapping("student_course", cycleId);
         if (!remoteCourseId) {
-          const localStudent = studentsInput.find(item => item.name.trim().toLocaleLowerCase() === first.student.trim().toLocaleLowerCase());
+          const localStudent = studentsInput.find(item => normalizeName(item.name) === normalizeName(first.student));
           const remoteStudentId = localStudent ? studentIds.get(localStudent.id) : undefined;
           if (!remoteStudentId) throw new Error("Не вдалося визначити учня для курсу " + cycleId);
           const completed = Math.min(total, group.filter(item => item.status === "completed").length);
@@ -240,7 +243,7 @@ export async function POST(request: Request) {
       for (const local of lessonsInput) {
         let remoteId = await mapping("lesson", local.id);
         if (remoteId) { lessonIds.set(local.id, remoteId); summary.alreadySynced++; continue; }
-        const localStudent = studentsInput.find(item => item.name.trim().toLocaleLowerCase() === local.student.trim().toLocaleLowerCase());
+        const localStudent = studentsInput.find(item => normalizeName(item.name) === normalizeName(local.student));
         const remoteStudentId = localStudent ? studentIds.get(localStudent.id) : undefined;
         if (!remoteStudentId) throw new Error("Не вдалося визначити учня для заняття " + local.id);
         const fallbackStart = localDateTime(local.date, local.time);
@@ -254,7 +257,14 @@ export async function POST(request: Request) {
         const localTypeId = local.typeId || typesInput.find(type => type.name === local.type)?.id;
         const remoteTypeId = localTypeId ? typeIds.get(localTypeId) : undefined;
         const courseId = local.courseCycleId ? courseIds.get(local.courseCycleId) : undefined;
-        const courseTotal = local.courseLengthSnapshot || (local.courseCycleId ? cycleGroups.get(local.courseCycleId)?.[0]?.courseLengthSnapshot : undefined);
+        const cycleLessons = local.courseCycleId
+          ? [...(cycleGroups.get(local.courseCycleId) ?? [])].sort((a, b) =>
+              a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id))
+          : [];
+        const courseTotal = local.courseLengthSnapshot || Math.max(0, ...cycleLessons.map(item => Number(item.courseLengthSnapshot) || 0));
+        const derivedNumber = local.courseLessonNumber || (cycleLessons.findIndex(item => item.id === local.id) + 1);
+        const hasCourseNumber = !!courseId && Number.isInteger(derivedNumber) && derivedNumber > 0 &&
+          Number.isInteger(courseTotal) && courseTotal > 0;
         const status = statuses.includes(local.status as typeof statuses[number]) ? local.status as typeof statuses[number] : "scheduled";
         const price = amount(local.price);
         const rent = amount(local.rent);
@@ -264,8 +274,8 @@ export async function POST(request: Request) {
           studentCourseId: courseId ?? null, lessonTypeId: remoteTypeId ?? null,
           lessonTypeNameSnapshot: text(local.type, 160) || "Практичне заняття",
           courseNameSnapshot: courseId ? text(local.type, 160) : null,
-          lessonNumber: courseId && Number.isInteger(local.courseLessonNumber) && Number(local.courseLessonNumber) > 0 ? Number(local.courseLessonNumber) : null,
-          courseTotalSnapshot: courseId && Number.isInteger(courseTotal) && Number(courseTotal) > 0 ? Number(courseTotal) : null,
+          lessonNumber: hasCourseNumber ? Number(derivedNumber) : null,
+          courseTotalSnapshot: hasCourseNumber ? Number(courseTotal) : null,
           durationMinutes: local.duration, startsAt: start, endsAt: end, status,
           priceAmount: price, rentAmount: rent, schoolNameSnapshot: schoolName,
           notes: text(local.comment, 4000) || null,
