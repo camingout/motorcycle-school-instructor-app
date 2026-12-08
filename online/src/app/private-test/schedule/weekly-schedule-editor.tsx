@@ -189,7 +189,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     <a className="back" href="/private-test">← До приватної зони</a>
     <header className="schedule-heading">
       <span className="eyebrow">INSTRUCTOR SETTINGS</span>
-      <h1>Графік роботи</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><h1>Графік роботи</h1><a className="button secondary" href="/private-test/students">Довідник учнів</a></div>
       <p>Постійний тижневий шаблон. Він діє для всіх майбутніх дат, доки ви не зміните налаштування.</p>
     </header>
 
