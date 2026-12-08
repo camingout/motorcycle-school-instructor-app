@@ -100,7 +100,7 @@ export default function HomePage() {
       </section>
 
       <section className="home-section home-how" id="how-it-works">
-        <div className="home-section-heading"><span>{t("ЯК ЦЕ ПРАЦЮЄ")}</span><p>{t("{t("Просто")} почати. Легко підтримувати порядок.")}</p></div>
+        <div className="home-section-heading"><span>{t("ЯК ЦЕ ПРАЦЮЄ")}</span><p>{t("Просто почати. Легко підтримувати порядок.")}</p></div>
         <div className="home-steps">
           <article><b>01</b><h3>{t("Налаштуйте графік")}</h3><p>{t("Вкажіть послуги, тривалість занять і доступний для запису час.")}</p></article>
           <article><b>02</b><h3>{t("Приймайте записи")}</h3><p>{t("Учень обирає дату у віджеті та залишає контакти — без реєстрації.")}</p></article>
@@ -111,7 +111,7 @@ export default function HomePage() {
       <section className="home-benefits">
         <div className="home-section-heading"><span>{t("ПРИНЦИПИ INSTRUCTOR PRO")}</span></div>
         <div className="home-benefit-grid">
-          {benefits.map((benefit) => <article key={t(benefit.title)}><span aria-hidden="true">{benefit.icon}</span><h3>{benefit.title}</h3><p>{t(benefit.text)}</p></article>)}
+          {benefits.map((benefit) => <article key={t(benefit.title)}><span aria-hidden="true">{benefit.icon}</span><h3>{t(benefit.title)}</h3><p>{t(benefit.text)}</p></article>)}
         </div>
       </section>
 
