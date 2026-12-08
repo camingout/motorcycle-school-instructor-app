@@ -2,34 +2,34 @@ const features = [
   {
     number: "01",
     icon: "▦",
-    title: "Розклад інструктора",
-    description: "Заняття, учні, курси та оплати — в одному зручному робочому просторі.",
+    title: "Розклад і записи",
+    description: "Плануйте погодинні заняття, керуйте записами та бачте свій робочий день.",
     status: "Вже доступно",
     available: true,
   },
   {
     number: "02",
     icon: "✓",
-    title: "Онлайн-запис",
-    description: "Учні зможуть обирати послугу та вільний час на публічній сторінці інструктора або мотошколи.",
-    status: "У розробці",
-    available: false,
+    title: "Облік занять",
+    description: "Фіксуйте проведені, перенесені й скасовані заняття та контролюйте оплати.",
+    status: "Вже доступно",
+    available: true,
   },
   {
     number: "03",
     icon: "◎",
-    title: "Сторінка та віджет",
-    description: "Власна сторінка для презентації послуг і форма запису для вашого сайту.",
-    status: "У планах",
+    title: "Клієнти та розвиток",
+    description: "Ведіть історію клієнтів, презентуйте свої послуги та залучайте нових людей.",
+    status: "Розвивається",
     available: false,
   },
 ];
 
 const benefits = [
-  { icon: "◇", title: "Зручно", text: "Усе необхідне для роботи — в одному місці" },
-  { icon: "◷", title: "Ефективно", text: "Менше рутини, більше часу на навчання" },
-  { icon: "▣", title: "Сучасно", text: "Працюйте з телефона або комп’ютера" },
-  { icon: "↗", title: "Розвиток", text: "Можливість залучати нових учнів" },
+  { icon: "◇", title: "Просто", text: "Зрозумілий інструмент без зайвих налаштувань" },
+  { icon: "◷", title: "Ефективно", text: "Менше адміністративної рутини щодня" },
+  { icon: "▣", title: "Зручно", text: "Працюйте з телефона або комп’ютера" },
+  { icon: "↗", title: "Гнучко", text: "Підлаштовуйте послуги під свою спеціалізацію" },
 ];
 
 export default function HomePage() {
@@ -45,37 +45,33 @@ export default function HomePage() {
           <a href="#audience">Для кого</a>
           <a href="#how-it-works">Як це працює</a>
         </nav>
-        <a className="home-login" href="/sign-in">Вхід інструктора <span aria-hidden="true">↗</span></a>
+        <a className="home-login" href="/sign-in">Вхід <span aria-hidden="true">↗</span></a>
       </header>
 
       <section className="home-hero">
         <div className="home-hero-copy">
-          <span className="home-eyebrow">ПЛАНУВАННЯ · КОНТРОЛЬ · РОЗВИТОК</span>
-          <h1>Навчання водінню.<br /><em>Без зайвої рутини.</em></h1>
-          <p>Instructor Pro — платформа для інструкторів, мотошкіл та тих, хто хоче навчитися їздити впевнено й безпечно.</p>
+          <span className="home-eyebrow">РОЗКЛАД · ЗАНЯТТЯ · КЛІЄНТИ</span>
+          <h1>Ваш час — для людей.<br /><em>Рутину беремо на себе.</em></h1>
+          <p>Instructor Pro — простий робочий простір для інструкторів і фахівців, які проводять індивідуальні заняття за записом. Плануйте графік, ведіть облік уроків і контролюйте оплати в одному місці.</p>
           <div className="home-hero-actions">
             <a className="home-primary" href="#features">Можливості платформи <span aria-hidden="true">→</span></a>
-            <a className="home-secondary" href="#audience">Дізнатися більше</a>
+            <a className="home-secondary" href="#audience">Кому підійде</a>
           </div>
-          <div className="home-proof"><span className="home-proof-dot" /> Інструменти для професійного навчання</div>
+          <div className="home-proof"><span className="home-proof-dot" /> Створено на основі реальної щоденної роботи інструктора</div>
         </div>
-        <div className="home-hero-art" aria-label="Ілюстрація мотоцикліста на дорозі" role="img">
-          <div className="hero-sun" />
-          <div className="hero-mountain mountain-back" />
-          <div className="hero-mountain mountain-front" />
-          <div className="hero-road"><span /></div>
-          <div className="hero-rider">
-            <div className="rider-helmet" />
-            <div className="rider-body" />
-            <div className="rider-arm" />
-            <div className="rider-bike"><span className="bike-wheel wheel-one" /><span className="bike-wheel wheel-two" /><span className="bike-frame" /><span className="bike-light" /></div>
-          </div>
-          <div className="hero-art-label"><b>Instructor Pro</b><span>Твій простір для розвитку</span></div>
+        <div className="home-hero-art" aria-label="Інструктор проводить індивідуальне заняття з учнем" role="img">
+          <div className="hero-scene-glow" />
+          <div className="hero-scene-orbit orbit-one" />
+          <div className="hero-scene-orbit orbit-two" />
+          <div className="hero-person person-instructor"><i className="person-head" /><i className="person-body" /><i className="person-arm" /></div>
+          <div className="hero-person person-learner"><i className="person-head" /><i className="person-body" /><i className="person-arm" /></div>
+          <div className="hero-session-card"><span>НАСТУПНЕ ЗАНЯТТЯ</span><b>Практичне заняття</b><small>10:30 · 60 хв</small><i>✓ Заплановано</i></div>
+          <div className="hero-art-label"><b>Instructor Pro</b><span>Порядок у вашому робочому дні</span></div>
         </div>
       </section>
 
       <section className="home-section" id="features">
-        <div className="home-section-heading"><span>МОЖЛИВОСТІ ПЛАТФОРМИ</span><p>Усе для організації навчання — в одному сервісі</p></div>
+        <div className="home-section-heading"><span>МОЖЛИВОСТІ ПЛАТФОРМИ</span><p>Усе необхідне для організації погодинних занять</p></div>
         <div className="home-feature-grid">
           {features.map((feature) => (
             <article className="home-feature-card" key={feature.number}>
@@ -90,48 +86,48 @@ export default function HomePage() {
       </section>
 
       <section className="home-section home-audience-section" id="audience">
-        <div className="home-section-heading"><span>ДЛЯ КОГО INSTRUCTOR PRO</span><p>Корисний кожному учаснику навчального процесу</p></div>
+        <div className="home-section-heading"><span>ДЛЯ КОГО INSTRUCTOR PRO</span><p>Для тих, хто навчає, тренує або передає практичні навички</p></div>
         <div className="home-audience-grid">
           <article className="home-audience-card students">
             <div className="audience-symbol" aria-hidden="true">♙</div>
-            <div><span className="home-card-kicker">ДЛЯ УЧНІВ</span><h2>Знайдіть свого інструктора</h2>
-              <ul><li>Знаходьте мотошколи та інструкторів</li><li>Переглядайте інформацію про навчання</li><li>Обирайте зручний час для занять</li></ul>
+            <div><span className="home-card-kicker">ДЛЯ КЛІЄНТІВ ТА УЧНІВ</span><h2>Зручна взаємодія з фахівцем</h2>
+              <ul><li>Отримуйте інформацію про послуги</li><li>Домовляйтеся про зручний час</li><li>Майте зрозумілу історію занять</li></ul>
             </div>
           </article>
           <article className="home-audience-card professionals">
             <div className="audience-symbol" aria-hidden="true">⌘</div>
-            <div><span className="home-card-kicker">ДЛЯ ПРОФЕСІОНАЛІВ</span><h2>Розвивайте свою справу</h2>
-              <ul><li>Ведіть розклад, учнів та оплату</li><li>Керуйте записами й заявками</li><li>Залучайте клієнтів через каталог</li></ul>
+            <div><span className="home-card-kicker">ДЛЯ ІНСТРУКТОРІВ І ФАХІВЦІВ</span><h2>Більше порядку у вашій справі</h2>
+              <ul><li>Ведіть розклад і базу клієнтів</li><li>Контролюйте уроки та оплати</li><li>Розвивайте власні послуги</li></ul>
             </div>
           </article>
         </div>
       </section>
 
       <section className="home-section home-how" id="how-it-works">
-        <div className="home-section-heading"><span>ЯК ЦЕ ПРАЦЮЄ</span><p>Просто для учнів. Зручно для інструкторів.</p></div>
+        <div className="home-section-heading"><span>ЯК ЦЕ ПРАЦЮЄ</span><p>Просто почати. Легко підтримувати порядок.</p></div>
         <div className="home-steps">
-          <article><b>01</b><h3>Професіонал реєструється</h3><p>Інструктор або мотошкола створює робочий простір.</p></article>
-          <article><b>02</b><h3>Створює публічну сторінку</h3><p>За бажанням дозволяє показувати себе в каталозі.</p></article>
-          <article><b>03</b><h3>Учень знаходить навчання</h3><p>Переходить на сторінку та надсилає заявку на заняття.</p></article>
+          <article><b>01</b><h3>Налаштуйте послуги</h3><p>Вкажіть, які заняття проводите та скільки вони тривають.</p></article>
+          <article><b>02</b><h3>Плануйте свій час</h3><p>Додавайте клієнтів і заняття у зрозумілий календар.</p></article>
+          <article><b>03</b><h3>Контролюйте роботу</h3><p>Відстежуйте проведені уроки, оплати та історію занять.</p></article>
         </div>
       </section>
 
       <section className="home-benefits">
-        <div className="home-section-heading"><span>ЧОМУ INSTRUCTOR PRO</span></div>
+        <div className="home-section-heading"><span>ПРИНЦИПИ INSTRUCTOR PRO</span></div>
         <div className="home-benefit-grid">
           {benefits.map((benefit) => <article key={benefit.title}><span aria-hidden="true">{benefit.icon}</span><h3>{benefit.title}</h3><p>{benefit.text}</p></article>)}
         </div>
       </section>
 
       <section className="home-directory" id="directory">
-        <div><span className="home-eyebrow">ЗНАЙДИ СВОЄ НАВЧАННЯ</span><h2>Мотошколи та інструктори — в одному місці</h2><p>Публічний каталог об’єднає тих, хто хоче навчати, і тих, хто шукає навчання. Участь у каталозі — лише за згодою інструктора або організації.</p></div>
-        <span className="directory-coming">Каталог готується до запуску</span>
+        <div><span className="home-eyebrow">ВАША СПЕЦІАЛІЗАЦІЯ — ВАШ ВИБІР</span><h2>Один інструмент для різних напрямків навчання</h2><p>Від практичного водіння до спорту, творчості та приватного викладання. Instructor Pro починає з реальних потреб інструкторів, а його гнучка основа дозволить підтримувати різні види погодинних занять.</p></div>
+        <span className="directory-coming">Розвиваємо платформу</span>
       </section>
 
       <footer className="home-footer">
         <a className="home-brand footer-brand" href="/"><span className="home-brand-mark">IP</span><span>Instructor <b>Pro</b></span></a>
-        <span>Платформа для професійного навчання водінню</span>
-        <a href="/sign-in">Вхід інструктора</a>
+        <span>Простий порядок у погодинних заняттях</span>
+        <a href="/sign-in">Вхід</a>
         <small>© {new Date().getFullYear()} Instructor Pro</small>
       </footer>
     </main>
