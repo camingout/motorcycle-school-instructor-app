@@ -18,9 +18,9 @@ const features = [
   {
     number: "03",
     icon: "◎",
-    title: "Клієнти та розвиток",
-    description: "Ведіть історію клієнтів, презентуйте свої послуги та залучайте нових людей.",
-    status: "Розвивається",
+    title: "Запис через віджет",
+    description: "Дайте учням змогу самостійно обрати час і залишити контакти — без створення акаунта.",
+    status: "Наступний етап",
     available: false,
   },
 ];
@@ -86,18 +86,18 @@ export default function HomePage() {
       </section>
 
       <section className="home-section home-audience-section" id="audience">
-        <div className="home-section-heading"><span>ДЛЯ КОГО INSTRUCTOR PRO</span><p>Для тих, хто навчає, тренує або передає практичні навички</p></div>
+        <div className="home-section-heading"><span>ДВА ПРОСТІ СЦЕНАРІЇ</span><p>Повноцінний робочий простір для фахівця — простий запис для учня</p></div>
         <div className="home-audience-grid">
-          <article className="home-audience-card students">
-            <div className="audience-symbol" aria-hidden="true">♙</div>
-            <div><span className="home-card-kicker">ДЛЯ КЛІЄНТІВ ТА УЧНІВ</span><h2>Зручна взаємодія з фахівцем</h2>
-              <ul><li>Отримуйте інформацію про послуги</li><li>Домовляйтеся про зручний час</li><li>Майте зрозумілу історію занять</li></ul>
-            </div>
-          </article>
           <article className="home-audience-card professionals">
             <div className="audience-symbol" aria-hidden="true">⌘</div>
-            <div><span className="home-card-kicker">ДЛЯ ІНСТРУКТОРІВ І ФАХІВЦІВ</span><h2>Більше порядку у вашій справі</h2>
-              <ul><li>Ведіть розклад і базу клієнтів</li><li>Контролюйте уроки та оплати</li><li>Розвивайте власні послуги</li></ul>
+            <div><span className="home-card-kicker">КАБІНЕТ ІНСТРУКТОРА</span><h2>Усе керування — в одному місці</h2>
+              <ul><li>Ведіть розклад і базу учнів</li><li>Контролюйте заняття та оплати</li><li>Налаштовуйте послуги й доступний час</li></ul>
+            </div>
+          </article>
+          <article className="home-audience-card students">
+            <div className="audience-symbol" aria-hidden="true">↗</div>
+            <div><span className="home-card-kicker">ПУБЛІЧНИЙ ВІДЖЕТ ЗАПИСУ</span><h2>Учню не потрібен акаунт</h2>
+              <ul><li>Оберіть вільну дату й час</li><li>Залиште ім’я та контактний номер</li><li>Вкажіть email за бажанням для нагадувань</li></ul>
             </div>
           </article>
         </div>
@@ -106,9 +106,9 @@ export default function HomePage() {
       <section className="home-section home-how" id="how-it-works">
         <div className="home-section-heading"><span>ЯК ЦЕ ПРАЦЮЄ</span><p>Просто почати. Легко підтримувати порядок.</p></div>
         <div className="home-steps">
-          <article><b>01</b><h3>Налаштуйте послуги</h3><p>Вкажіть, які заняття проводите та скільки вони тривають.</p></article>
-          <article><b>02</b><h3>Плануйте свій час</h3><p>Додавайте клієнтів і заняття у зрозумілий календар.</p></article>
-          <article><b>03</b><h3>Контролюйте роботу</h3><p>Відстежуйте проведені уроки, оплати та історію занять.</p></article>
+          <article><b>01</b><h3>Налаштуйте графік</h3><p>Вкажіть послуги, тривалість занять і доступний для запису час.</p></article>
+          <article><b>02</b><h3>Приймайте записи</h3><p>Учень обирає дату у віджеті та залишає контакти — без реєстрації.</p></article>
+          <article><b>03</b><h3>Ведіть облік</h3><p>Керуйте записами, відзначайте проведені заняття та контролюйте оплати.</p></article>
         </div>
       </section>
 
