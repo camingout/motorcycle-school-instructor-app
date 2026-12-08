@@ -344,3 +344,49 @@ html[data-theme="dark"] body:has(.home-page) .home-feature-icon{background:#292e
 html[data-theme="dark"] body:has(.home-page) .home-audience-card .audience-symbol{background:#292e3b;color:#aebaff}
 html[data-theme="dark"] body:has(.home-page) .home-audience-card .home-card-kicker{color:#aebaff}
 html[data-theme="dark"] body:has(.home-page) .home-audience-card li:before{color:#70c99a}
+/* Sticky public header: navigation, preferences and workspace entry stay together */
+.home-page{overflow:clip}
+.home-header{
+  position:sticky;top:0;z-index:1100;
+  width:100%;height:76px;padding:0 max(32px,calc((100% - 1240px)/2));
+  background:rgba(249,251,250,.94);
+  border-bottom:1px solid #dfe4eb;
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.home-header-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.home-preference-controls{display:flex;align-items:center;gap:5px;padding:4px;border:1px solid #e1e5ec;border-radius:11px;background:#f2f4f8}
+.home-preference-controls button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:36px;padding:0 10px;border:0;border-radius:8px;
+  background:transparent;color:#465064;font:inherit;font-size:11px;font-weight:750;cursor:pointer;
+  transition:background .15s ease,color .15s ease;
+}
+.home-preference-controls button:hover{background:#e6eaff;color:#344bd0}
+.home-preference-controls button:focus-visible{outline:3px solid var(--ip-focus);outline-offset:2px}
+.home-preference-controls button:first-child span{font-size:15px}
+html[data-theme="dark"] body:has(.home-page) .home-header{background:rgba(25,28,34,.94);border-color:#303540}
+html[data-theme="dark"] body:has(.home-page) .home-preference-controls{background:#20242c;border-color:#3a404c}
+html[data-theme="dark"] body:has(.home-page) .home-preference-controls button{color:#d4d9e3}
+html[data-theme="dark"] body:has(.home-page) .home-preference-controls button:hover{background:#303747;color:#b8c3ff}
+html[data-theme="dark"] body:has(.home-page) .home-nav a{color:#c0c5cf}
+html[data-theme="dark"] body:has(.home-page) .home-nav a:hover{color:#aebaff}
+@media(max-width:850px){
+  .home-header{gap:14px;padding-left:20px;padding-right:20px}
+  .home-nav{gap:16px}
+  .home-nav a{font-size:11px}
+  .home-header-actions{gap:7px}
+  .home-preference-controls button{padding:0 8px}
+}
+@media(max-width:620px){
+  .home-header{height:auto;min-height:68px;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px}
+  .home-brand{font-size:18px}
+  .home-header-actions{margin-left:auto}
+  .home-nav{order:3;width:100%;justify-content:space-between;padding:5px 0 1px}
+  .home-nav a{font-size:11px}
+  .home-preference-controls button{min-height:34px;font-size:10px}
+  .home-login{padding:10px 12px;font-size:11px}
+}
+@media(max-width:380px){
+  .home-preference-controls button:first-child{font-size:0;gap:0;width:34px}
+  .home-preference-controls button:first-child span{font-size:15px}
+}
