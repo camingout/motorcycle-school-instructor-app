@@ -32,37 +32,48 @@ export async function POST(request: Request) {
   }
 
   let tokenInfo: {
-    email?: string;
-    email_verified?: string;
     expires_in?: string;
     scope?: string;
+  };
+  let profile: {
     sub?: string;
+    email?: string;
+    email_verified?: boolean;
   };
 
   try {
     const verificationUrl = new URL("https://oauth2.googleapis.com/tokeninfo");
     verificationUrl.searchParams.set("access_token", googleAccessToken);
-    const response = await fetch(verificationUrl, {
+    const tokenResponse = await fetch(verificationUrl, {
       method: "GET",
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) return error("Google access token is invalid or expired", 401);
-    tokenInfo = await response.json();
+    if (!tokenResponse.ok) return error("Google access token is invalid or expired", 401);
+    tokenInfo = await tokenResponse.json();
+
+    const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${googleAccessToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!profileResponse.ok) return error("Google identity verification failed", 401);
+    profile = await profileResponse.json();
   } catch {
     return error("Google identity verification is temporarily unavailable", 503);
   }
 
-  const email = tokenInfo.email?.trim().toLowerCase();
+  const email = profile.email?.trim().toLowerCase();
   const allowedEmail = (process.env.ADMIN_EMAIL ?? process.env.GOOGLE_ALLOWED_EMAIL)
     ?.trim().toLowerCase();
-  const scopes = new Set((tokenInfo.scope ?? "").split(/\s+/).filter(Boolean));
+  const scopes = new Set((tokenInfo.scope ?? "").split(/\\s+/).filter(Boolean));
   const expiresIn = Number(tokenInfo.expires_in);
 
   if (
-    !tokenInfo.sub ||
+    !profile.sub ||
     !email ||
-    tokenInfo.email_verified !== "true" ||
+    profile.email_verified !== true ||
     !Number.isFinite(expiresIn) ||
     expiresIn <= 0 ||
     !scopes.has("openid") ||
@@ -78,7 +89,7 @@ export async function POST(request: Request) {
   let identity: Awaited<ReturnType<typeof bootstrapGoogleIdentity>>;
   try {
     identity = await bootstrapGoogleIdentity({
-      subject: tokenInfo.sub,
+      subject: profile.sub,
       email,
       name: email,
     });
