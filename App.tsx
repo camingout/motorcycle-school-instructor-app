@@ -400,11 +400,16 @@ export default function App() {
 
   const runInitialCloudSync = async () => {
     if (!mobileSession || cloudSyncBusy) return;
+    if (!storageReady || !studentsReady || !directoriesReady || !coursePaymentsReady) {
+      localizedAlert('Дані ще завантажуються', 'Зачекайте, поки локальні дані будуть готові до синхронізації.');
+      return;
+    }
     setCloudSyncBusy(true);
     setCloudSyncMessage('');
     try {
-      const result = await uploadLocalDataToCloud(mobileSession, students, lessons);
-      const message = `Учнів додано: ${result.studentsCreated}. Занять додано: ${result.lessonsCreated}. Уже були в хмарі: ${result.lessonsAlreadyPresent}.`;
+      const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments);
+      const summary = result.summary;
+      const message = `Учнів: ${summary.studentsCreated}; мотошкіл: ${summary.schoolsCreated}; типів занять: ${summary.lessonTypesCreated}; курсів: ${summary.studentCoursesCreated}; занять: ${summary.lessonsCreated}; оплат: ${summary.paymentsCreated}. Повторно розпізнано: ${summary.alreadySynced}. Подій календаря поставлено в чергу: ${summary.calendarEventsQueued}.`;
       setCloudSyncMessage(message);
       localizedAlert('Передавання в хмару завершено', message);
     } catch (error) {
