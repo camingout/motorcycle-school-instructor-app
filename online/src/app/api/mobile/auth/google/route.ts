@@ -63,8 +63,6 @@ export async function POST(request: Request) {
   }
 
   const email = profile.email?.trim().toLowerCase();
-  const allowedEmail = (process.env.ADMIN_EMAIL ?? process.env.GOOGLE_ALLOWED_EMAIL)
-    ?.trim().toLowerCase();
   const scopes = new Set((tokenInfo.scope ?? "").split(/\s+/).filter(Boolean));
   const expiresIn = Number(tokenInfo.expires_in);
 
@@ -80,9 +78,6 @@ export async function POST(request: Request) {
     return error("Google account verification failed", 401);
   }
 
-  if (!allowedEmail || email !== allowedEmail) {
-    return error("This Google account is not authorized for Instructor Pro", 403);
-  }
 
   let identity: Awaited<ReturnType<typeof bootstrapGoogleIdentity>>;
   try {
