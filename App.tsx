@@ -292,6 +292,11 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
       onDragStateChange(false);
     }), [lesson.time, onMove, onDragStateChange]);
 
+  const completed = lesson.status === 'completed';
+  const paid = lesson.paymentReceived === true;
+  const statusColor = lesson.status === 'cancelled' ? mutedColor : lesson.status === 'no_show' ? '#B42318' : lesson.status === 'needs_confirmation' ? '#D97706' : completed ? (paid ? '#16A36A' : '#B42318') : (paid ? '#2563EB' : '#D97706');
+  const statusLabel = completed ? (paid ? 'Проведено й оплачено' : 'Проведено без оплати') : lesson.status === 'cancelled' ? 'Скасовано' : lesson.status === 'no_show' ? 'Не відбулося' : lesson.status === 'needs_confirmation' ? 'Потребує підтвердження' : (paid ? 'Заплановано й оплачено' : 'Заплановано без оплати');
+
   return (
     <GestureDetector gesture={pan}>
       <View
@@ -299,7 +304,16 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
         style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
       >
         <Pressable style={{flex:1}} onPress={onOpen}>
-          <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
+          <View style={styles.lessonTop}>
+            <Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text>
+            <View style={{alignItems:'flex-end',flexShrink:1,maxWidth:'55%'}}>
+              <Text style={[styles.lessonSchool,{color:mutedColor}]} numberOfLines={1}>{lesson.school || 'Без мотошколи'}</Text>
+              {height > 52 ? <View accessibilityLabel={statusLabel} style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:3}}>
+                <View style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
+                <Text numberOfLines={1} style={{fontSize:9,fontWeight:'800',color:statusColor}}>{statusLabel}</Text>
+              </View> : <View accessibilityLabel={statusLabel} style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,marginTop:3}} />}
+            </View>
+          </View>
           <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
           {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${getLessonTypeLabel(lesson, lessonTypes)}` : getLessonTypeLabel(lesson, lessonTypes)}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {getLessonTypeLabel(lesson, lessonTypes)}</Text> : null}
           {height>60 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
@@ -1706,7 +1720,10 @@ export default function App() {
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
                   </View>
                 </View>
-                <View accessibilityLabel={t(statusLabel)} style={{width:14,height:14,borderRadius:3,backgroundColor:statusColor,marginTop:2,marginLeft:9,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
+                <View accessibilityLabel={t(statusLabel)} style={{alignItems:'flex-end',marginTop:2,marginLeft:9,minWidth:92}}>
+                  <View style={{width:22,height:22,borderRadius:4,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
+                  <Text numberOfLines={2} style={{fontSize:9,fontWeight:'800',color:statusColor,textAlign:'right',marginTop:4,maxWidth:104}}>{statusLabel}</Text>
+                </View>
               </View>;
               })}
             </ScrollView>
