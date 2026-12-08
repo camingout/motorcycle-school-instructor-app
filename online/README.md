@@ -9,9 +9,11 @@
 - `/sign-in` — вхід через Google.
 - `/private-test` — приватна тестова зона.
 - `/api/private/ping` — приклад захищеного API endpoint.
+- `/api/mobile/auth/google` — обмін верифікованого Google access token з Android на Bearer-сесію.
+- `/api/mobile/session` — перевірка активної мобільної Bearer-сесії та організації.
 - `/api/health/db` — серверна перевірка з'єднання з PostgreSQL.
 
-Google sign-in дозволяє лише адресу, вказану в `ADMIN_EMAIL`, і перевіряє `email_verified`. Серверні приватні API мають самостійно перевіряти сесію й роль; приховування посилання не є контролем доступу.
+Google sign-in приймає будь-який Google-акаунт із підтвердженим email (`email_verified: true`) та автоматично створює користувача й персональний робочий простір інструктора (`private_instructor`). Поки OAuth consent screen у Google Cloud перебуває в статусі **Testing**, доступ обмежений списком Test users у Google Cloud Console. Серверні приватні API мають самостійно перевіряти сесію й роль; приховування посилання не є контролем доступу.
 
 ## Локальний запуск
 

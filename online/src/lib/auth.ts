@@ -1,12 +1,11 @@
 import type { NextAuthOptions } from "next-auth";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import GoogleProvider from "next-auth/providers/google";
-import { isAllowedAdminGoogleSignIn } from "./auth-policy";
+import { isAllowedGoogleSignIn } from "./auth-policy";
 import { bootstrapGoogleIdentity } from "./identity-bootstrap";
 import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 
-const adminEmail = process.env.ADMIN_EMAIL ?? process.env.GOOGLE_ALLOWED_EMAIL;
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -24,11 +23,10 @@ export const authOptions: NextAuthOptions = {
         | { sub?: string; email_verified?: boolean; name?: string | null; picture?: string | null }
         | undefined;
       const emailVerified = googleProfile?.email_verified === true;
-      const allowed = isAllowedAdminGoogleSignIn({
+      const allowed = isAllowedGoogleSignIn({
         provider: account?.provider,
         email: profile?.email,
         emailVerified,
-        adminEmail,
       });
 
       if (!allowed || !googleProfile?.sub || !profile?.email) return false;
@@ -46,19 +44,37 @@ export const authOptions: NextAuthOptions = {
         return false;
       }
     },
-    async jwt({ token }) {
+    async jwt({ token, profile }) {
       if (typeof token.userId === "string" && token.userId) return token;
 
+      const googleSubject = (profile as { sub?: string } | undefined)?.sub?.trim() || token.sub?.trim();
       const email = token.email?.trim().toLowerCase();
-      if (!email) return token;
+      if (!googleSubject && !email) return token;
 
-      const [user] = await getDb()
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.email, email))
-        .limit(1);
+      try {
+        const db = getDb();
+        let user: { id: string } | undefined;
 
-      if (user) token.userId = user.id;
+        if (googleSubject) {
+          [user] = await db
+            .select({ id: users.id })
+            .from(users)
+            .where(and(eq(users.authProvider, "google"), eq(users.authSubject, googleSubject)))
+            .limit(1);
+        }
+
+        if (!user && email) {
+          [user] = await db
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.email, email))
+            .limit(1);
+        }
+
+        if (user) token.userId = user.id;
+      } catch (error) {
+        console.error("Failed to resolve internal user ID for session token", error);
+      }
       return token;
     },
     async session({ session, token }) {
