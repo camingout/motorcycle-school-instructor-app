@@ -1,12 +1,11 @@
 import type { NextAuthOptions } from "next-auth";
 import { eq } from "drizzle-orm";
 import GoogleProvider from "next-auth/providers/google";
-import { isAllowedAdminGoogleSignIn } from "./auth-policy";
+import { isAllowedGoogleSignIn } from "./auth-policy";
 import { bootstrapGoogleIdentity } from "./identity-bootstrap";
 import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 
-const adminEmail = process.env.ADMIN_EMAIL ?? process.env.GOOGLE_ALLOWED_EMAIL;
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -24,11 +23,10 @@ export const authOptions: NextAuthOptions = {
         | { sub?: string; email_verified?: boolean; name?: string | null; picture?: string | null }
         | undefined;
       const emailVerified = googleProfile?.email_verified === true;
-      const allowed = isAllowedAdminGoogleSignIn({
+      const allowed = isAllowedGoogleSignIn({
         provider: account?.provider,
         email: profile?.email,
         emailVerified,
-        adminEmail,
       });
 
       if (!allowed || !googleProfile?.sub || !profile?.email) return false;
