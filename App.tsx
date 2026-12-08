@@ -1,3 +1,4 @@
+import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles } from './src/courseProgress';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -32,9 +33,9 @@ type LessonType = { id: string; name: string; courseLength?: number; active: boo
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
-const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
-const lessonProgressUnits = (lesson: Lesson) => Math.round((lesson.duration / 60) * 10) / 10;
-const formatCourseUnits = (value: number) => Number(value.toFixed(1)).toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+
+
 type PhoneCountry = { code: string; name: string; flag: string; length: number; groups: number[] };
 const PHONE_COUNTRIES: PhoneCountry[] = [
   {code:'380',name:'Україна',flag:'🇺🇦',length:9,groups:[2,3,2,2]},
@@ -171,10 +172,7 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
 }
 
 
-function getLessonTypeForLesson(lesson: Lesson, lessonTypes: LessonType[]) {
-  return lessonTypes.find(item => lesson.typeId && item.id === lesson.typeId)
-    || lessonTypes.find(item => item.name === lesson.type);
-}
+
 function getLessonTypeLabel(lesson: Lesson, lessonTypes: LessonType[]) {
   const type = getLessonTypeForLesson(lesson, lessonTypes);
   return type ? t(type.name) : lesson.type;
@@ -228,24 +226,7 @@ function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[])
   });
 }
 
-function getCourseCycles(lessons: Lesson[], lessonTypes: LessonType[], studentName: string) {
-  const groups = new Map<string, { id: string; type: string; typeId: string; length: number; lessons: Lesson[] }>();
-  lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(studentName)).forEach(item => {
-    const type = getLessonTypeForLesson(item, lessonTypes);
-    const length = item.courseLengthSnapshot || type?.courseLength;
-    if (!length || !type) return;
-    const id = item.courseCycleId || `legacy-single-${item.id}`;
-    if (!groups.has(id)) groups.set(id, { id, type: type.name, typeId: type.id, length, lessons: [] });
-    groups.get(id)!.lessons.push(item);
-  });
-  return Array.from(groups.values()).map(group => {
-    const ordered = group.lessons.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
-    const validLessons = ordered.filter(item => !['cancelled','no_show'].includes(item.status || 'scheduled'));
-    const completed = validLessons.filter(item => item.status === 'completed').reduce((total, item) => total + lessonProgressUnits(item), 0);
-    const planned = validLessons.reduce((total, item) => total + lessonProgressUnits(item), 0);
-    return { ...group, lessons: ordered, validLessons, completed: Math.round(completed * 10) / 10, planned: Math.round(planned * 10) / 10, active: completed < group.length };
-  });
-}
+
 
 
 const HOUR_START = 7;
