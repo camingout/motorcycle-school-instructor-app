@@ -390,3 +390,76 @@ html[data-theme="dark"] body:has(.home-page) .home-nav a:hover{color:#aebaff}
   .home-preference-controls button:first-child{font-size:0;gap:0;width:34px}
   .home-preference-controls button:first-child span{font-size:15px}
 }
+
+
+/* Palette separation: cobalt workspace, green public landing */
+:root{
+  --ip-action:#5969c7;
+  --ip-action-hover:#4c5bb2;
+  --ip-action-pressed:#414f9f;
+  --ip-action-soft:#eef0fa;
+  --ip-action-ring:rgba(89,105,199,.16);
+  --ip-focus:rgba(89,105,199,.34);
+}
+.button,.home-primary,.home-login{
+  box-shadow:0 2px 5px rgba(45,55,110,.08),0 5px 14px rgba(89,105,199,.09);
+}
+.button:hover,.home-primary:hover,.home-login:hover{
+  box-shadow:0 3px 8px rgba(45,55,110,.10),0 7px 17px rgba(89,105,199,.12);
+}
+/* Workspace: remove green decorative/action states; use the page's cobalt accent */
+body:not(:has(.home-page)) .add-time,
+body:not(:has(.home-page)) .reset-month{color:var(--ip-action)}
+body:not(:has(.home-page)) .add-time:hover,
+body:not(:has(.home-page)) .reset-month:hover{color:var(--ip-action-hover)}
+body:not(:has(.home-page)) .day-toggle input{accent-color:var(--ip-action)}
+body:not(:has(.home-page)) .month-day.is-working{
+  background:#eef0fa;color:#46569f;border-color:#cbd1ef;
+}
+body:not(:has(.home-page)) .working-dot{background:var(--ip-action)}
+body:not(:has(.home-page)) .saved-note,
+body:not(:has(.home-page)) .google-calendar-connected,
+body:not(:has(.home-page)) .google-calendar-message,
+body:not(:has(.home-page)) .status:not(.muted){color:#5969c7}
+body:not(:has(.home-page)) .status:not(.muted){
+  background:rgba(89,105,199,.10);
+}
+body:not(:has(.home-page)) .dot{background:var(--ip-action)}
+body:not(:has(.home-page)) .section-heading>span{
+  background:rgba(89,105,199,.10);color:#5969c7;
+}
+body:not(:has(.home-page)) .demo-tag{
+  color:#5969c7;background:rgba(89,105,199,.10);
+}
+body:not(:has(.home-page)) .booking-result{
+  border-color:rgba(89,105,199,.32);background:rgba(89,105,199,.08);
+}
+body:not(:has(.home-page)) .booking-result strong{color:#5969c7}
+html[data-theme="dark"] body:not(:has(.home-page)) .month-day.is-working{
+  background:rgba(89,105,199,.18);color:#b9c2f5;border-color:#5969c7;
+}
+/* Public landing: retain its established green identity, including its CTA */
+.home-page{
+  --ip-action:#16834f;
+  --ip-action-hover:#08643a;
+  --ip-action-pressed:#075332;
+  --ip-action-soft:#e2f5e9;
+  --ip-action-ring:rgba(22,131,79,.18);
+  --ip-focus:rgba(22,131,79,.34);
+}
+.home-page .home-primary,.home-page .home-login{
+  background:#16834f;box-shadow:0 5px 14px rgba(22,131,79,.14);
+}
+.home-page .home-primary:hover,.home-page .home-login:hover{background:#08643a}
+.home-page .home-eyebrow,.home-page .home-hero h1 em{color:#16834f}
+.home-page .home-preference-controls button:hover{
+  background:#e2f5e9;color:#08643a;
+}
+html[data-theme="dark"] body:has(.home-page) .home-page{
+  --ip-action:#70c99a;--ip-action-hover:#8bd8b2;
+  --ip-action-soft:#20382f;--ip-focus:rgba(112,201,154,.34);
+}
+html[data-theme="dark"] body:has(.home-page) .home-primary,
+html[data-theme="dark"] body:has(.home-page) .home-login{background:#16834f}
+html[data-theme="dark"] body:has(.home-page) .home-primary:hover,
+html[data-theme="dark"] body:has(.home-page) .home-login:hover{background:#08643a}
