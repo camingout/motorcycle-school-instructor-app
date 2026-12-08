@@ -175,3 +175,147 @@ html[data-theme="dark"] body:has(.home-page) .home-audience-card.professionals{b
 html[data-theme="dark"] .ip-preference-controls{background:#f8fbf9;border-color:#d7e2da;box-shadow:0 8px 28px #0002}
 html[data-theme="dark"] .ip-preference-controls button{background:#eaf1ec;color:#24372b}
 @media(max-width:520px){.ip-preference-controls{right:10px;bottom:10px}.ip-preference-controls button{min-height:36px;padding:0 9px}}
+
+/* Premium Minimal action system — first visual concept */
+:root{
+  --ip-action:#4f6bff;
+  --ip-action-hover:#4058e8;
+  --ip-action-pressed:#344bd0;
+  --ip-action-soft:#eef1ff;
+  --ip-action-ring:rgba(79,107,255,.22);
+  --ip-focus:rgba(79,107,255,.42);
+  --ip-success:#249b68;
+  --ip-warning:#c58a32;
+  --ip-danger:#d65b62;
+}
+.button,.home-login,.home-primary{
+  background:var(--ip-action);
+  color:#fff;
+  border:1px solid transparent;
+  box-shadow:0 2px 5px rgba(44,64,180,.13),0 7px 18px rgba(79,107,255,.13);
+  transition:background .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.button:hover,.home-login:hover,.home-primary:hover{
+  background:var(--ip-action-hover);
+  box-shadow:0 3px 8px rgba(44,64,180,.16),0 9px 22px rgba(79,107,255,.18);
+  transform:translateY(-1px);
+}
+.button:active,.home-login:active,.home-primary:active{
+  background:var(--ip-action-pressed);
+  box-shadow:0 1px 3px rgba(44,64,180,.18);
+  transform:translateY(0);
+}
+.button:focus-visible,.home-login:focus-visible,.home-primary:focus-visible,
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
+  outline:3px solid var(--ip-focus);
+  outline-offset:2px;
+}
+.button.secondary{
+  background:transparent;
+  color:inherit;
+  border:1px solid #8995a533;
+  box-shadow:none;
+}
+.button.secondary:hover{background:rgba(127,139,158,.10);box-shadow:none}
+.add-time,.reset-month{color:var(--ip-action)}
+.add-time:hover,.reset-month:hover{color:var(--ip-action-hover)}
+.field-control:focus,.google-calendar-select:focus,.time-range input:focus,
+.rules-grid select:focus{border-color:var(--ip-action);box-shadow:0 0 0 3px var(--ip-action-ring);outline:0}
+.choice.active,.slot.active{
+  border-color:var(--ip-action);
+  background:var(--ip-action-soft);
+  color:#334bd0;
+  box-shadow:inset 0 0 0 1px rgba(79,107,255,.08);
+}
+.month-day:focus-visible,.month-nav:focus-visible{outline:3px solid var(--ip-focus);outline-offset:2px}
+.month-nav:hover{border-color:var(--ip-action);color:var(--ip-action)}
+.reset-confirm{background:#9a6a2c;border-color:#b98539}
+.ip-preference-controls button:focus-visible{outline:3px solid var(--ip-focus);outline-offset:2px}
+
+/* Neutral light surfaces with a single clear action colour */
+html[data-theme="light"] body:not(:has(.home-page)){background:#f5f6f8;color:#202633}
+html[data-theme="light"] body:not(:has(.home-page)) .panel,
+html[data-theme="light"] body:not(:has(.home-page)) .feature,
+html[data-theme="light"] body:not(:has(.home-page)) .schedule-card,
+html[data-theme="light"] body:not(:has(.home-page)) .booking-form{
+  background:#fff;border-color:#e3e6ec;color:#202633;
+  box-shadow:0 5px 22px rgba(25,35,55,.045);
+}
+html[data-theme="light"] body:not(:has(.home-page)) .field-control,
+html[data-theme="light"] body:not(:has(.home-page)) .time-range input,
+html[data-theme="light"] body:not(:has(.home-page)) .rules-grid select,
+html[data-theme="light"] body:not(:has(.home-page)) .google-calendar-select,
+html[data-theme="light"] body:not(:has(.home-page)) .month-nav{
+  background:#f8f9fb;color:#202633;border-color:#dfe3ea;color-scheme:light;
+}
+html[data-theme="light"] body:not(:has(.home-page)) .choice,
+html[data-theme="light"] body:not(:has(.home-page)) .slot{
+  background:#f7f8fa;color:#465064;border-color:#e0e4eb;
+}
+html[data-theme="light"] body:not(:has(.home-page)) .choice.active,
+html[data-theme="light"] body:not(:has(.home-page)) .slot.active{
+  background:#eef1ff;color:#334bd0;border-color:#7185ff;
+}
+html[data-theme="light"] body:not(:has(.home-page)) .day-toggle,
+html[data-theme="light"] body:not(:has(.home-page)) .rules-grid label,
+html[data-theme="light"] body:not(:has(.home-page)) .google-calendar-label,
+html[data-theme="light"] body:not(:has(.home-page)) .field-label{color:#354052}
+html[data-theme="light"] body:not(:has(.home-page)) .day-list,
+html[data-theme="light"] body:not(:has(.home-page)) .day-row,
+html[data-theme="light"] body:not(:has(.home-page)) .break-group{border-color:#e8ebf0}
+html[data-theme="light"] body:not(:has(.home-page)) .remove-time{background:#f0f2f6;color:#596579}
+html[data-theme="light"] body:not(:has(.home-page)) .month-day.is-working{background:#e7f5ee;color:#18764d;border-color:#c8e8d7}
+html[data-theme="light"] body:not(:has(.home-page)) .month-day.is-off{background:#f0f2f5;color:#687386;border-color:#e3e6eb}
+
+/* Graphite dark mode — avoid green-tinted large surfaces */
+html[data-theme="dark"] body:not(:has(.home-page)){background:#15171c;color:#e9ebf0}
+html[data-theme="dark"] body:not(:has(.home-page)) .panel,
+html[data-theme="dark"] body:not(:has(.home-page)) .feature,
+html[data-theme="dark"] body:not(:has(.home-page)) .schedule-card,
+html[data-theme="dark"] body:not(:has(.home-page)) .booking-form{
+  background:#1e2128;border-color:#303540;color:#e9ebf0;
+  box-shadow:0 8px 28px rgba(0,0,0,.16);
+}
+html[data-theme="dark"] body:not(:has(.home-page)) .field-control,
+html[data-theme="dark"] body:not(:has(.home-page)) .time-range input,
+html[data-theme="dark"] body:not(:has(.home-page)) .rules-grid select,
+html[data-theme="dark"] body:not(:has(.home-page)) .google-calendar-select,
+html[data-theme="dark"] body:not(:has(.home-page)) .month-nav{
+  background:#171a20;color:#edf0f5;border-color:#3a404c;color-scheme:dark;
+}
+html[data-theme="dark"] body:not(:has(.home-page)) .choice,
+html[data-theme="dark"] body:not(:has(.home-page)) .slot{
+  background:#242832;color:#c5cad4;border-color:#3a404c;
+}
+html[data-theme="dark"] body:not(:has(.home-page)) .choice.active,
+html[data-theme="dark"] body:not(:has(.home-page)) .slot.active{
+  background:rgba(79,107,255,.18);color:#aebaff;border-color:#7185ff;
+}
+html[data-theme="dark"] body:not(:has(.home-page)) .panel p,
+html[data-theme="dark"] body:not(:has(.home-page)) .schedule-heading p,
+html[data-theme="dark"] body:not(:has(.home-page)) .schedule-help,
+html[data-theme="dark"] body:not(:has(.home-page)) .google-calendar-muted,
+html[data-theme="dark"] body:not(:has(.home-page)) .google-calendar-note{color:#a4aab6}
+html[data-theme="dark"] body:not(:has(.home-page)) .day-toggle,
+html[data-theme="dark"] body:not(:has(.home-page)) .rules-grid label,
+html[data-theme="dark"] body:not(:has(.home-page)) .google-calendar-label,
+html[data-theme="dark"] body:not(:has(.home-page)) .field-label{color:#d8dce4}
+html[data-theme="dark"] body:not(:has(.home-page)) .day-list,
+html[data-theme="dark"] body:not(:has(.home-page)) .day-row,
+html[data-theme="dark"] body:not(:has(.home-page)) .break-group{border-color:#303540}
+html[data-theme="dark"] body:not(:has(.home-page)) .remove-time{background:#2a2e38;color:#c3c8d2}
+html[data-theme="dark"] body:not(:has(.home-page)) .month-day.is-working{background:#20382f;color:#8bd8b2;border-color:#315a47}
+html[data-theme="dark"] body:not(:has(.home-page)) .month-day.is-off{background:#292e38;color:#b1b7c3;border-color:#3a404c}
+html[data-theme="dark"] .ip-preference-controls{background:#20242c;border-color:#3a404c}
+html[data-theme="dark"] .ip-preference-controls button{background:#2c313c;color:#e7eaf0}
+
+/* Public landing calls to action follow the same action system */
+.home-primary,.home-login{background:var(--ip-action);box-shadow:0 5px 16px rgba(79,107,255,.2)}
+.home-primary:hover,.home-login:hover{background:var(--ip-action-hover)}
+.home-eyebrow{color:#536dff}
+.home-hero h1 em{color:#536dff}
+.home-login:focus-visible,.home-primary:focus-visible{outline-color:var(--ip-focus)}
+@media(prefers-reduced-motion:reduce){
+  .button,.home-login,.home-primary{transition:none}
+  .button:hover,.home-login:hover,.home-primary:hover{transform:none}
+}
