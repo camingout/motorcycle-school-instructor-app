@@ -463,3 +463,9 @@ html[data-theme="dark"] body:has(.home-page) .home-primary,
 html[data-theme="dark"] body:has(.home-page) .home-login{background:#16834f}
 html[data-theme="dark"] body:has(.home-page) .home-primary:hover,
 html[data-theme="dark"] body:has(.home-page) .home-login:hover{background:#08643a}
+
+html[data-theme="dark"] body:has(.home-page) .home-preference-controls button:hover{
+  background:#20382f;color:#8bd8b2;
+}
+html[data-theme="dark"] body:has(.home-page) .home-hero h1 em,
+html[data-theme="dark"] body:has(.home-page) .home-eyebrow{color:#70c99a}
