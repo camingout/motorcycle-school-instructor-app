@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     !Number.isFinite(expiresIn) ||
     expiresIn <= 0 ||
     !scopes.has("openid") ||
-    !scopes.has("email")
+    !(scopes.has("email") || scopes.has("https://www.googleapis.com/auth/userinfo.email"))
   ) {
     return error("Google account verification failed", 401);
   }
