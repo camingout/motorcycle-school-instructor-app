@@ -303,7 +303,8 @@ export async function POST(request: Request) {
               organizationId: orgId, studentId: remoteStudentId,
               studentCourseId: courseId ?? null, lessonId: remoteId,
               amount: paidAmount, currency: "UAH", status: "paid",
-              paidAt: start, notes: "Імпортовано з Instructor Pro Android",
+              // The local model stores a paid flag and amount, but no actual payment date.
+              paidAt: null, notes: "Імпортовано з Instructor Pro Android; дата оплати локально не зберігалася",
             }).returning({ id: payments.id });
             paymentId = payment.id; summary.paymentsCreated++;
             await saveMapping("payment", paymentLocalId, paymentId);
