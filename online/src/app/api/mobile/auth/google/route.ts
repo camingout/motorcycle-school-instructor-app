@@ -3,6 +3,7 @@ import { bootstrapGoogleIdentity } from "@/lib/identity-bootstrap";
 import { getDb } from "@/lib/db";
 import { listAvailableOrganizationsForUser } from "@/lib/organization-repository";
 import { issueMobileAccessToken } from "@/lib/mobile-auth";
+import { createGoogleTokenInfoRequest, hasSingleActiveMobileOrganization } from "@/lib/mobile-auth-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,14 +45,8 @@ export async function POST(request: Request) {
   try {
     // Send the bearer credential in the request body, never in a URL that
     // could be copied into proxy, platform, or upstream access logs.
-    const tokenInfoBody = new URLSearchParams({ access_token: googleAccessToken });
-    const tokenResponse = await fetch("https://www.googleapis.com/oauth2/v2/tokeninfo", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: tokenInfoBody,
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    });
+    const tokenInfoRequest = createGoogleTokenInfoRequest(googleAccessToken);
+    const tokenResponse = await fetch(tokenInfoRequest.url, tokenInfoRequest.init);
     if (!tokenResponse.ok) return error("Google access token is invalid or expired", 401);
     tokenInfo = await tokenResponse.json();
 
@@ -104,7 +99,7 @@ export async function POST(request: Request) {
   if (organizations.length === 0) {
     return error("Active organization membership is required", 403);
   }
-  if (organizations.length !== 1) {
+  if (!hasSingleActiveMobileOrganization(organizations)) {
     return error("Mobile access currently requires exactly one active organization", 403);
   }
 
