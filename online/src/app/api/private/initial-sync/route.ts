@@ -276,8 +276,7 @@ export async function POST(request: Request) {
           .map(item => item.courseLengthSnapshot)
           .filter((value): value is number => value !== undefined);
         if (snapshotLengths.some(value => !Number.isInteger(value) || value < 1 || value > 100) ||
-            new Set(snapshotLengths).size > 1 ||
-            (typeLength > 0 && snapshotLengths.some(value => value !== typeLength))) {
+            new Set(snapshotLengths).size > 1) {
           invalid("Курс " + cycleId + " має суперечливу загальну кількість занять.");
         }
         const total = snapshotLengths[0] ?? (typeLength || Math.max(1, group.length,
