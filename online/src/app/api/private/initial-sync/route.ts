@@ -217,10 +217,26 @@ export async function POST(request: Request) {
       for (const cycleId of Array.from(cycleGroups.keys())) {
         const group = cycleGroups.get(cycleId)!;
         const first = group[0];
+        const resolvedStudents = group.map(item => resolveLocalStudent(studentsInput, item));
+        if (resolvedStudents.some(item => !item) ||
+            new Set(resolvedStudents.map(item => item!.id)).size !== 1) {
+          throw new Error("Курс " + cycleId + " містить заняття різних учнів або учня не вдалося визначити однозначно.");
+        }
+        const groupTypeKeys = new Set(group.map(item => item.typeId || normalizeName(item.type)));
+        if (groupTypeKeys.size !== 1) {
+          throw new Error("Курс " + cycleId + " містить різні типи занять. Розділіть їх на окремі курси.");
+        }
         const localTypeId = first.typeId || typesInput.find(type => type.name === first.type)?.id;
         const remoteTypeId = localTypeId ? typeIds.get(localTypeId) : undefined;
         const total = Math.max(1, ...group.map(item => Number(item.courseLengthSnapshot) || 0),
           ...(localTypeId ? [Number(typesInput.find(item => item.id === localTypeId)?.courseLength) || 0] : []));
+        const explicitNumbers = group
+          .map(item => item.courseLessonNumber)
+          .filter((value): value is number => value !== undefined);
+        if (explicitNumbers.some(value => !Number.isInteger(value) || value < 1 || value > total) ||
+            new Set(explicitNumbers).size !== explicitNumbers.length) {
+          throw new Error("Курс " + cycleId + " містить некоректні або повторювані номери занять.");
+        }
         const templateLocalId = `${localTypeId || first.type}:${total}`;
         let templateId = templateIds.get(templateLocalId) || await mapping("course_template", templateLocalId);
         if (!templateId) {
