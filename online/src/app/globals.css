@@ -148,3 +148,30 @@ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-seri
 .home-hero-copy{max-width:850px}
 .home-hero-copy>p{max-width:720px}
 @media(max-width:620px){.home-hero{padding:38px 0 28px;gap:0}.home-hero-copy>p{font-size:15px}}
+
+
+/* Persistent global appearance and language controls */
+.ip-preference-controls{position:fixed;z-index:1000;right:18px;bottom:18px;display:flex;gap:6px;padding:5px;border:1px solid #ffffff30;border-radius:14px;background:#102239ef;box-shadow:0 8px 28px #0003;backdrop-filter:blur(12px)}
+.ip-preference-controls button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 11px;border:0;border-radius:9px;background:#ffffff12;color:#edf3f8;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.ip-preference-controls button:focus-visible{outline:2px solid #4bd0a0;outline-offset:2px}
+html[data-theme="light"] body:not(:has(.home-page)){background:#f4f7f5;color:#1c2922}
+html[data-theme="light"] body:not(:has(.home-page)) .panel,html[data-theme="light"] body:not(:has(.home-page)) .feature,html[data-theme="light"] body:not(:has(.home-page)) .schedule-card,html[data-theme="light"] body:not(:has(.home-page)) .booking-form{background:#fff;border-color:#dce5df;color:#1c2922;box-shadow:0 8px 28px #193d2b0a}
+html[data-theme="light"] body:not(:has(.home-page)) .panel p,html[data-theme="light"] body:not(:has(.home-page)) .schedule-heading p,html[data-theme="light"] body:not(:has(.home-page)) .schedule-help,html[data-theme="light"] body:not(:has(.home-page)) .google-calendar-muted,html[data-theme="light"] body:not(:has(.home-page)) .google-calendar-note{color:#617168}
+html[data-theme="light"] body:not(:has(.home-page)) .field-control,html[data-theme="light"] body:not(:has(.home-page)) .time-range input,html[data-theme="light"] body:not(:has(.home-page)) .rules-grid select,html[data-theme="light"] body:not(:has(.home-page)) .google-calendar-select,html[data-theme="light"] body:not(:has(.home-page)) .month-nav{background:#f7faf8;color:#1c2922;border-color:#cbd8cf;color-scheme:light}
+html[data-theme="light"] body:not(:has(.home-page)) .choice,html[data-theme="light"] body:not(:has(.home-page)) .slot{background:#f2f6f3;color:#34483c;border-color:#d5e0d8}
+html[data-theme="light"] body:not(:has(.home-page)) .choice.active,html[data-theme="light"] body:not(:has(.home-page)) .slot.active{background:#e2f5e9;color:#08643a;border-color:#16834f}
+html[data-theme="light"] body:not(:has(.home-page)) .day-toggle,html[data-theme="light"] body:not(:has(.home-page)) .rules-grid label,html[data-theme="light"] body:not(:has(.home-page)) .google-calendar-label,html[data-theme="light"] body:not(:has(.home-page)) .field-label{color:#34483c}
+html[data-theme="light"] body:not(:has(.home-page)) .day-list,html[data-theme="light"] body:not(:has(.home-page)) .day-row,html[data-theme="light"] body:not(:has(.home-page)) .break-group{border-color:#e1e9e3}
+html[data-theme="light"] body:not(:has(.home-page)) .remove-time{background:#edf3ef;color:#40564a}
+html[data-theme="dark"] body:has(.home-page) .home-page{background:#0b1711;color:#e8f0eb}
+html[data-theme="dark"] body:has(.home-page) .home-header,html[data-theme="dark"] body:has(.home-page) .home-footer{border-color:#263a2e}
+html[data-theme="dark"] body:has(.home-page) .home-brand,html[data-theme="dark"] body:has(.home-page) .home-nav a,html[data-theme="dark"] body:has(.home-page) .home-footer>a:not(.home-brand),html[data-theme="dark"] body:has(.home-page) .home-section-heading>span,html[data-theme="dark"] body:has(.home-page) .home-feature-card h2,html[data-theme="dark"] body:has(.home-page) .home-audience-card h2,html[data-theme="dark"] body:has(.home-page) .home-steps h3,html[data-theme="dark"] body:has(.home-page) .home-benefit-grid h3,html[data-theme="dark"] body:has(.home-page) .home-hero h1{color:#e8f0eb}
+html[data-theme="dark"] body:has(.home-page) .home-hero-copy>p,html[data-theme="dark"] body:has(.home-page) .home-section-heading p,html[data-theme="dark"] body:has(.home-page) .home-feature-card p,html[data-theme="dark"] body:has(.home-page) .home-audience-card li,html[data-theme="dark"] body:has(.home-page) .home-steps p,html[data-theme="dark"] body:has(.home-page) .home-benefit-grid p,html[data-theme="dark"] body:has(.home-page) .home-footer>span,html[data-theme="dark"] body:has(.home-page) .home-footer small{color:#aabbb0}
+html[data-theme="dark"] body:has(.home-page) .home-feature-card,html[data-theme="dark"] body:has(.home-page) .home-audience-card{background:#14271c;border-color:#294333}
+html[data-theme="dark"] body:has(.home-page) .home-benefits{background:#102016}
+html[data-theme="dark"] body:has(.home-page) .home-benefit-grid article{border-color:#294333}
+html[data-theme="dark"] body:has(.home-page) .home-audience-card.students{background:#14271c}
+html[data-theme="dark"] body:has(.home-page) .home-audience-card.professionals{background:#172536}
+html[data-theme="dark"] .ip-preference-controls{background:#f8fbf9;border-color:#d7e2da;box-shadow:0 8px 28px #0002}
+html[data-theme="dark"] .ip-preference-controls button{background:#eaf1ec;color:#24372b}
+@media(max-width:520px){.ip-preference-controls{right:10px;bottom:10px}.ip-preference-controls button{min-height:36px;padding:0 9px}}
