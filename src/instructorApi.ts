@@ -1,49 +1,23 @@
 import type { MobileSignInResult } from "./mobileAuth";
 
+export type LocalSchoolForSync = {
+  id: string; name: string; color?: string; active?: boolean;
+};
 export type LocalStudentForSync = {
-  id: string;
-  name: string;
-  phone?: string;
-  telegram?: string;
+  id: string; name: string; phone?: string; telegram?: string;
 };
-
+export type LocalLessonTypeForSync = {
+  id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean;
+};
 export type LocalLessonForSync = {
-  id: string;
-  date: string;
-  time: string;
-  duration: number;
-  student: string;
-  type: string;
-  price?: string;
-  comment?: string;
-  status?: string;
+  id: string; date: string; time: string; duration: number; student: string;
+  school?: string; color?: string; type: string; typeId?: string; price?: string;
+  rent?: string; comment?: string; status?: string; courseCycleId?: string;
+  courseLessonNumber?: number; courseLengthSnapshot?: number;
+  paymentReceived?: boolean; receivedAmount?: string;
 };
-
-export type RemoteStudent = {
-  id: string;
-  fullName: string;
-  phone: string | null;
-  email?: string | null;
-  telegram: string | null;
-};
-
-export type RemoteLesson = {
-  id: string;
-  studentId: string;
-  studentName: string;
-  studentCourseId: string | null;
-  lessonTypeId: string | null;
-  lessonTypeName: string;
-  courseName: string | null;
-  lessonNumber: number | null;
-  courseTotal: number | null;
-  durationMinutes: number;
-  startsAt: string;
-  endsAt: string;
-  status: "scheduled" | "completed" | "cancelled" | "no_show";
-  priceAmount: string | null;
-  currency: string;
-  notes: string | null;
+export type LocalCoursePaymentForSync = {
+  paidLessons: number; closed?: boolean;
 };
 
 type ApiError = { error?: string };
@@ -184,89 +158,34 @@ function localDateTime(date: string, time: string) {
   return new Date(year, month - 1, day, hour, minute, 0, 0);
 }
 
-function phoneForApi(value?: string) {
-  const trimmed = (value || "").trim();
-  if (!trimmed) return undefined;
-  const compact = trimmed.replace(/[\\s()-]/g, "");
-  return /^\\+[1-9]\\d{6,14}$/.test(compact) ? compact : undefined;
-}
-
-/**
- * First connection is deliberately upload-only: it never deletes or overwrites cloud
- * records. Existing students and lessons are matched before inserts to make retries safe.
- */
 export async function uploadLocalDataToCloud(
   session: MobileSignInResult,
+  localSchools: LocalSchoolForSync[],
   localStudents: LocalStudentForSync[],
+  localTypes: LocalLessonTypeForSync[],
   localLessons: LocalLessonForSync[],
+  coursePayments: Record<string, LocalCoursePaymentForSync>,
 ) {
-  const remoteStudents = await fetchRemoteStudents(session);
-  const studentByName = new Map(remoteStudents.map(student => [normalizeName(student.fullName), student]));
-  const studentIds = new Map<string, string>();
-  let studentsCreated = 0;
-
-  for (const local of localStudents) {
-    const key = normalizeName(local.name);
-    if (!key) continue;
-    let remote = studentByName.get(key);
-    if (!remote) {
-      remote = await createRemoteStudent(session, {
-        fullName: local.name.trim(),
-        phone: phoneForApi(local.phone),
-        telegram: local.telegram?.trim() || undefined,
-      });
-      studentByName.set(key, remote);
-      studentsCreated += 1;
-    }
-    studentIds.set(local.id, remote.id);
-  }
-
-  const remoteLessons = await fetchRemoteLessons(session);
-  const lessonKeys = new Set(remoteLessons.map(lesson =>
-    [lesson.studentId, new Date(lesson.startsAt).getTime(), lesson.durationMinutes, normalizeName(lesson.lessonTypeName)].join("|"),
-  ));
-  let lessonsCreated = 0;
-  let lessonsAlreadyPresent = 0;
-
-  for (const local of localLessons) {
-    const studentId = studentIds.get(
-      localStudents.find(student => normalizeName(student.name) === normalizeName(local.student))?.id || "",
-    );
-    if (!studentId || !Number.isFinite(local.duration) || local.duration < 1) continue;
-    const start = localDateTime(local.date, local.time);
-    if (!Number.isFinite(start.getTime())) continue;
-    const end = new Date(start.getTime() + local.duration * 60_000);
-    const key = [studentId, start.getTime(), local.duration, normalizeName(local.type)].join("|");
-    if (lessonKeys.has(key)) {
-      lessonsAlreadyPresent += 1;
-      continue;
-    }
-
-    const numericPrice = Number(String(local.price || "").replace(/[^0-9,.]/g, "").replace(",", "."));
-    const status: RemoteLesson["status"] =
-      local.status === "completed" ? "completed" :
-      local.status === "cancelled" ? "cancelled" :
-      local.status === "no_show" ? "no_show" : "scheduled";
-
-    await createRemoteLesson(session, {
-      studentId,
-      startsAt: start.toISOString(),
-      endsAt: end.toISOString(),
-      durationMinutes: local.duration,
-      lessonTypeName: local.type.trim() || "Практичне заняття",
-      status,
-      notes: [local.comment?.trim()].filter(Boolean).join("\\n") || undefined,
-      priceAmount: Number.isFinite(numericPrice) && numericPrice >= 0 && String(local.price || "").trim() ? numericPrice : undefined,
-    });
-    lessonKeys.add(key);
-    lessonsCreated += 1;
-  }
-
-  return {
-    studentsCreated,
-    studentsTotal: localStudents.length,
-    lessonsCreated,
-    lessonsAlreadyPresent,
-    lessonsTotal: localLessons.length,
-  };
+  const lessons = localLessons.map(lesson => {
+    const start = localDateTime(lesson.date, lesson.time);
+    const end = new Date(start.getTime() + lesson.duration * 60_000);
+    return { ...lesson, startsAt: start.toISOString(), endsAt: end.toISOString() };
+  });
+  return request<{
+    success: boolean;
+    summary: {
+      schoolsCreated: number; studentsCreated: number; lessonTypesCreated: number;
+      courseTemplatesCreated: number; studentCoursesCreated: number; lessonsCreated: number;
+      paymentsCreated: number; alreadySynced: number; calendarEventsQueued: number;
+    };
+  }>(session, "/api/private/initial-sync", {
+    method: "POST",
+    body: JSON.stringify({
+      schools: localSchools,
+      students: localStudents,
+      lessonTypes: localTypes,
+      lessons,
+      coursePayments,
+    }),
+  });
 }
