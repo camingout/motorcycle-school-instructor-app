@@ -12,7 +12,7 @@ export type LocalLessonTypeForSync = {
 export type LocalLessonForSync = {
   id: string; date: string; time: string; duration: number; student: string;
   school?: string; color?: string; type: string; typeId?: string; price?: string;
-  rent?: string; comment?: string; status?: string; courseCycleId?: string;
+  rent?: string; comment?: string; studentPhone?: string; status?: string; courseCycleId?: string;
   courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
 };
