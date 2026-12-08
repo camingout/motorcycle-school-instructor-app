@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   }
 
   let tokenInfo: {
-    expires_in?: string;
+    expires_in?: string | number;
     scope?: string;
   };
   let profile: {
@@ -42,10 +42,13 @@ export async function POST(request: Request) {
   };
 
   try {
-    const verificationUrl = new URL("https://oauth2.googleapis.com/tokeninfo");
-    verificationUrl.searchParams.set("access_token", googleAccessToken);
-    const tokenResponse = await fetch(verificationUrl, {
-      method: "GET",
+    // Send the bearer credential in the request body, never in a URL that
+    // could be copied into proxy, platform, or upstream access logs.
+    const tokenInfoBody = new URLSearchParams({ access_token: googleAccessToken });
+    const tokenResponse = await fetch("https://www.googleapis.com/oauth2/v2/tokeninfo", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: tokenInfoBody,
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
     });
@@ -100,6 +103,9 @@ export async function POST(request: Request) {
   const organizations = await listAvailableOrganizationsForUser(getDb(), identity.userId);
   if (organizations.length === 0) {
     return error("Active organization membership is required", 403);
+  }
+  if (organizations.length !== 1) {
+    return error("Mobile access currently requires exactly one active organization", 403);
   }
 
   let access;
