@@ -319,9 +319,9 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
               accessibilityLabel={`Картка учня: ${lesson.student}`}
               onPress={() => onStudentPress(lesson.student)}
               hitSlop={4}
-              style={{borderWidth:1,borderColor:'#176B55',borderRadius:5,paddingHorizontal:5,paddingVertical:1,marginTop:1}}
+              style={{borderWidth:1,borderColor:'#176B55',borderRadius:5,paddingHorizontal:8,paddingVertical:2,marginTop:1}}
             >
-              <Text numberOfLines={1} style={{fontSize:8,lineHeight:10,fontWeight:'800',color:'#176B55'}}>Картка учня</Text>
+              <Text numberOfLines={1} style={{fontSize:12,lineHeight:15,fontWeight:'800',color:'#176B55'}}>Картка учня</Text>
             </Pressable>
           </View>
         </View>
