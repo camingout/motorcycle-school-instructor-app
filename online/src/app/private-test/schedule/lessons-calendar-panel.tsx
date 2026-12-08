@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { StudentContactFields } from "./student-contact-fields";
 
 type Student = { id: string; fullName: string; phone: string | null };
 type Lesson = {
@@ -37,6 +38,7 @@ export function LessonsCalendarPanel() {
   const [newStudentName, setNewStudentName] = useState("");
   const [newStudentPhone, setNewStudentPhone] = useState("");
   const [newStudentEmail, setNewStudentEmail] = useState("");
+  const [newStudentTelegram, setNewStudentTelegram] = useState("");
   const [startsAt, setStartsAt] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
   const [duration, setDuration] = useState("60");
   const [lessonTypeName, setLessonTypeName] = useState("Практичне заняття");
@@ -80,13 +82,13 @@ export function LessonsCalendarPanel() {
     try {
       const response = await fetch("/api/private/students", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName: newStudentName, phone: newStudentPhone, email: newStudentEmail }),
+        body: JSON.stringify({ fullName: newStudentName, phone: newStudentPhone, email: newStudentEmail, telegram: newStudentTelegram }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Не вдалося додати учня.");
       setStudents(current => [...current, data.student].sort((a, b) => a.fullName.localeCompare(b.fullName, "uk")));
       setStudentId(data.student.id);
-      setNewStudentName(""); setNewStudentPhone(""); setNewStudentEmail("");
+      setNewStudentName(""); setNewStudentPhone(""); setNewStudentEmail(""); setNewStudentTelegram("");
       setAddingStudent(false); setMessage("Учня додано до списку.");
     } catch (e) { setError(e instanceof Error ? e.message : "Помилка додавання учня."); }
     finally { setBusy(false); }
@@ -187,7 +189,7 @@ export function LessonsCalendarPanel() {
       {addingStudent && <div style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--border, #ddd)", borderRadius: 10 }}>
         <strong>Новий учень</strong>
         <label>Ім’я та прізвище<input required value={newStudentName} maxLength={160} onChange={e => setNewStudentName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-        <label>Телефон<input type="tel" value={newStudentPhone} maxLength={40} onChange={e => setNewStudentPhone(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <StudentContactFields phone={newStudentPhone} onPhoneChange={setNewStudentPhone} telegram={newStudentTelegram} onTelegramChange={setNewStudentTelegram} />
         <label>Email<input type="email" value={newStudentEmail} maxLength={254} onChange={e => setNewStudentEmail(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
         <div><button type="button" className="button" disabled={busy || !newStudentName.trim()} onClick={() => void createStudent()}>Зберегти учня</button></div>
       </div>}

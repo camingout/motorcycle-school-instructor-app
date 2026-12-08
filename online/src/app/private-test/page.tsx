@@ -28,7 +28,7 @@ export default async function PrivateTestPage() {
         ) : null}
         <p>Це приватна зона для перевірки обміну даними між Android-застосунком і сервером. Реальні дані учнів тут поки не зберігаються.</p>
         <div className="status"><span className="dot" /> Активне членство підтверджено сервером</div>
-        <a className="button" href="/private-test/schedule">Налаштувати графік роботи</a>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><a className="button" href="/private-test/schedule">Налаштувати графік роботи</a><a className="button secondary" href="/private-test/students">Довідник учнів</a></div>
         <div><SignOutButton /></div>
       </section>
     </main>
