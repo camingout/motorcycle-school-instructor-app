@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   const telegram = rawTelegram ? (telegramMatch ? `@${telegramMatch[1] ?? telegramMatch[2]}` : null) : null;
   if (!fullName || fullName.length > 160 || (phone && !/^\+[1-9]\d{6,14}$/.test(phone)) || email.length > 254 || (rawTelegram && !telegram) ||
       (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
-    return error("Перевірте ім’я, телефон та email учня.", 400);
+    return error("Перевірте ім’я, телефон, Telegram та email учня.", 400);
   }
   const [created] = await getDb().insert(students).values({
     organizationId: auth.context.organizationId,
