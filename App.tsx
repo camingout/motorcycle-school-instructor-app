@@ -1,6 +1,7 @@
 import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles } from './src/courseProgress';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import {
   ActivityIndicator, Alert, Animated, AppState, Image, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text as NativeText, TextInput as NativeTextInput, View, useColorScheme
@@ -9,7 +10,8 @@ import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
-import { authorizeGoogleCalendar, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
+import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
+import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
 import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -335,6 +337,55 @@ export default function App() {
   const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>('system');
   const isDark = themeMode === 'dark' || (themeMode === 'system' && systemColorScheme === 'dark');
   const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
+  const [mobileSession, setMobileSession] = useState<MobileSignInResult | null>(null);
+  const [mobileAuthReady, setMobileAuthReady] = useState(Platform.OS === 'web');
+  const [mobileAuthBusy, setMobileAuthBusy] = useState(false);
+  const [mobileAuthError, setMobileAuthError] = useState('');
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+    SecureStore.getItemAsync(MOBILE_SESSION_KEY).then(saved => {
+      if (!active || !saved) return;
+      try {
+        const session = JSON.parse(saved) as MobileSignInResult;
+        if (session.accessToken && Date.parse(session.expiresAt) > Date.now()) {
+          setMobileSession(session);
+        } else {
+          void SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
+        }
+      } catch {
+        void SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
+      }
+    }).catch(() => {
+      if (active) setMobileAuthError('Не вдалося прочитати збережену сесію.');
+    }).finally(() => {
+      if (active) setMobileAuthReady(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const signInMobile = async () => {
+    setMobileAuthBusy(true);
+    setMobileAuthError('');
+    try {
+      const googleAccessToken = await authorizeGoogleIdentity();
+      const session = await signInWithGoogleAccessToken(googleAccessToken);
+      await SecureStore.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(session));
+      setMobileSession(session);
+    } catch (error) {
+      setMobileAuthError(error instanceof Error ? error.message : 'Не вдалося увійти.');
+    } finally {
+      setMobileAuthBusy(false);
+    }
+  };
+
+  const signOutMobile = async () => {
+    await SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
+    setMobileSession(null);
+    setMobileAuthError('');
+  };
+
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -1436,6 +1487,23 @@ export default function App() {
     setEditingTypeId('');
     setTypeDraft('');
   };
+
+  if (Platform.OS !== 'web' && (!mobileAuthReady || !mobileSession)) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: palette.page, justifyContent: 'center', padding: 24 }]}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={palette.page} />
+        <View style={{ width: '100%', maxWidth: 420, alignSelf: 'center', backgroundColor: palette.panel, borderColor: palette.border, borderWidth: 1, borderRadius: 18, padding: 22 }}>
+          <View style={[styles.logo, { alignSelf: 'center', marginBottom: 18 }]}><Image source={require("./assets/logo_1024.png")} style={styles.logoImage} resizeMode="contain" /></View>
+          <Text style={{ color: palette.text, fontSize: 22, fontWeight: '800', textAlign: 'center' }}>Instructor Pro</Text>
+          <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 10 }}>Увійдіть через Google, щоб синхронізувати заняття між пристроями.</Text>
+          {!mobileAuthReady ? <ActivityIndicator style={{ marginTop: 24 }} color="#176B55" /> : <Pressable accessibilityRole="button" onPress={signInMobile} disabled={mobileAuthBusy} style={{ backgroundColor: '#176B55', borderRadius: 10, padding: 14, marginTop: 22, alignItems: 'center' }}>
+            {mobileAuthBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Увійти через Google</Text>}
+          </Pressable>}
+          {mobileAuthError ? <Text style={{ color: '#C2413B', fontSize: 12, marginTop: 12, textAlign: 'center' }}>{mobileAuthError}</Text> : null}
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <GestureHandlerRootView style={{flex:1}}>
