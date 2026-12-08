@@ -30,7 +30,8 @@ class GoogleCalendarAuthModule : Module() {
 
   private fun requestedIdentityScopes() = listOf(
     Scope(OPENID_SCOPE),
-    Scope(EMAIL_SCOPE)
+    Scope(EMAIL_SCOPE),
+    Scope(PROFILE_SCOPE)
   )
 
   private fun resolveAuthorizationResult(result: AuthorizationResult, promise: Promise) {
