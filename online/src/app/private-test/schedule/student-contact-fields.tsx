@@ -55,7 +55,7 @@ export function StudentContactFields({
   const displayDigits = country.trunk && localDigits && !localDigits.startsWith(country.trunk)
     ? country.trunk + localDigits : localDigits;
   const handlePhone = (value: string) => {
-    let digits = value.replace(/\\D/g, "").slice(0, country.groups.reduce((sum, size) => sum + size, 0));
+    let digits = value.replace(/\D/g, "").slice(0, country.groups.reduce((sum, size) => sum + size, 0));
     if (country.trunk && digits.startsWith(country.trunk)) digits = digits.slice(country.trunk.length);
     onPhoneChange(digits ? `+${country.dial}${digits}` : "");
   };
