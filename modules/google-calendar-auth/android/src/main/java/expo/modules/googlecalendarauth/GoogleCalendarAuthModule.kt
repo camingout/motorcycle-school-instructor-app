@@ -14,6 +14,7 @@ private const val CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calen
 private const val CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 private const val OPENID_SCOPE = "openid"
 private const val EMAIL_SCOPE = "email"
+private const val PROFILE_SCOPE = "profile"
 
 class GoogleCalendarAuthModule : Module() {
   private var pendingAuthorizationPromise: Promise? = null
@@ -23,7 +24,8 @@ class GoogleCalendarAuthModule : Module() {
     Scope(CALENDAR_EVENTS_SCOPE),
     Scope(CALENDAR_LIST_SCOPE),
     Scope(OPENID_SCOPE),
-    Scope(EMAIL_SCOPE)
+    Scope(EMAIL_SCOPE),
+    Scope(PROFILE_SCOPE)
   )
 
   private fun requestedIdentityScopes() = listOf(
