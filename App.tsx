@@ -1083,6 +1083,7 @@ export default function App() {
   const openEdit = (lesson: Lesson) => {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
+    setSelectedDate(new Date(`${lesson.date}T12:00:00`));
     setEditing(lesson);
     setPhoneCountry(findPhoneCountry(lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || ''));
     setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '', paidLessons: '0' });
