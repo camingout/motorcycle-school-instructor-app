@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SessionProvider } from "./session-provider";
+import { PreferencesProvider } from "./preferences-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="uk"><body><SessionProvider>{children}</SessionProvider></body></html>;
+  return <html lang="uk"><body><PreferencesProvider><SessionProvider>{children}</SessionProvider></PreferencesProvider></body></html>;
 }
