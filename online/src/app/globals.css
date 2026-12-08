@@ -140,3 +140,11 @@ body:has(.home-page){background:#f5f8f6;color:#17221d}
 .hero-session-card small{font-size:11px;color:#65776b}
 .hero-session-card i{font-style:normal;font-size:9px;font-weight:800;color:#167c45;background:#e5f6eb;border-radius:20px;padding:6px 8px;align-self:flex-start}
 @media(max-width:620px){.hero-person{bottom:62px;transform:scale(.76);transform-origin:bottom center}.person-instructor{left:13%}.person-learner{right:10%;transform:scale(.68) scaleX(-1)}.hero-session-card{right:5%;top:7%;width:166px;padding:11px 12px}.orbit-one{left:-45%;width:480px}.orbit-two{right:-38%;width:390px}}
+
+
+/* Compact, content-first landing hero and system-readable font */
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.home-hero{grid-template-columns:minmax(0,1fr);min-height:0;max-width:920px;padding:74px 0 66px}
+.home-hero-copy{max-width:850px}
+.home-hero-copy>p{max-width:720px}
+@media(max-width:620px){.home-hero{padding:38px 0 28px;gap:0}.home-hero-copy>p{font-size:15px}}
