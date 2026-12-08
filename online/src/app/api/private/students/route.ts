@@ -50,9 +50,9 @@ export async function POST(request: Request) {
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const rawTelegram = typeof body.telegram === "string" ? body.telegram.trim() : "";
-  const telegramMatch = rawTelegram.match(/^(?:https?:\\/\\/)?t\\.me\\/([A-Za-z0-9_]{5,32})\\/?$|^@?([A-Za-z0-9_]{5,32})$/i);
+  const telegramMatch = rawTelegram.match(/^(?:https?:\/\/)?t\.me\/([A-Za-z0-9_]{5,32})\/?$|^@?([A-Za-z0-9_]{5,32})$/i);
   const telegram = rawTelegram ? (telegramMatch ? `@${telegramMatch[1] ?? telegramMatch[2]}` : null) : null;
-  if (!fullName || fullName.length > 160 || (phone && !/^\\+[1-9]\\d{6,14}$/.test(phone)) || email.length > 254 || (rawTelegram && !telegram) ||
+  if (!fullName || fullName.length > 160 || (phone && !/^\+[1-9]\d{6,14}$/.test(phone)) || email.length > 254 || (rawTelegram && !telegram) ||
       (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return error("Перевірте ім’я, телефон та email учня.", 400);
   }
