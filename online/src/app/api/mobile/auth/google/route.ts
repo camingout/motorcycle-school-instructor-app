@@ -39,6 +39,8 @@ export async function POST(request: Request) {
     sub?: string;
     email?: string;
     email_verified?: boolean;
+    name?: string;
+    picture?: string;
   };
 
   try {
@@ -59,13 +61,16 @@ export async function POST(request: Request) {
   }
 
   const email = profile.email!.trim().toLowerCase();
+  const name = profile.name?.trim() || email;
+  const image = profile.picture?.trim() || null;
 
   let identity: Awaited<ReturnType<typeof bootstrapGoogleIdentity>>;
   try {
     identity = await bootstrapGoogleIdentity({
       subject: profile.sub!,
       email,
-      name: email,
+      name,
+      image,
     });
   } catch {
     return error("Google account is not linked to an active Instructor Pro profile", 403);
@@ -90,7 +95,7 @@ export async function POST(request: Request) {
     accessToken: access.token,
     tokenType: "Bearer",
     expiresAt: access.expiresAt,
-    user: { id: identity.userId, email },
+    user: { id: identity.userId, email, name, image },
     organizations,
   }, { headers });
 }
