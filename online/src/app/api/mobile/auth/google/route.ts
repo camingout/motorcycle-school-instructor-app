@@ -67,7 +67,7 @@ export async function POST(request: Request) {
   const email = profile.email?.trim().toLowerCase();
   const allowedEmail = (process.env.ADMIN_EMAIL ?? process.env.GOOGLE_ALLOWED_EMAIL)
     ?.trim().toLowerCase();
-  const scopes = new Set((tokenInfo.scope ?? "").split(/\\s+/).filter(Boolean));
+  const scopes = new Set((tokenInfo.scope ?? "").split(/\s+/).filter(Boolean));
   const expiresIn = Number(tokenInfo.expires_in);
 
   if (
