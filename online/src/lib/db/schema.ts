@@ -370,7 +370,7 @@ export const mobileSyncMappings = pgTable("mobile_sync_mappings", {
   foreignKey({ name: "mobile_sync_mappings_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
   unique("mobile_sync_mappings_org_instructor_entity_local_key").on(t.organizationId, t.instructorId, t.entityType, t.localId),
   unique("mobile_sync_mappings_org_instructor_entity_remote_key").on(t.organizationId, t.instructorId, t.entityType, t.remoteId),
-  check("mobile_sync_mappings_entity_type_check", sql`${t.entityType} in ('student', 'lesson_type', 'course_template', 'student_course', 'lesson', 'payment')`),
+  check("mobile_sync_mappings_entity_type_check", sql`${t.entityType} in ('school', 'student', 'lesson_type', 'course_template', 'student_course', 'lesson', 'payment')`),
   check("mobile_sync_mappings_local_id_check", sql`length(${t.localId}) between 1 and 200`),
 ]);
 
