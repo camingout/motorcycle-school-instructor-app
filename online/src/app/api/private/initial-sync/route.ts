@@ -19,7 +19,7 @@ type StudentInput = { id: string; name: string; phone?: string; telegram?: strin
 type LessonTypeInput = { id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean };
 type LessonInput = {
   id: string; date: string; time: string; startsAt?: string; endsAt?: string; duration: number; student: string;
-  school?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string;
+  school?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string; studentPhone?: string;
   status?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
 };
