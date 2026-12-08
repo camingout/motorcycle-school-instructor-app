@@ -6,7 +6,7 @@ import { bootstrapGoogleIdentity } from "./identity-bootstrap";
 import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 
-const adminEmail = process.env.ADMIN_EMAIL;
+const adminEmail = process.env.ADMIN_EMAIL ?? process.env.GOOGLE_ALLOWED_EMAIL;
 
 export const authOptions: NextAuthOptions = {
   providers: [

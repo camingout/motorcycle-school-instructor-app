@@ -1,3 +1,4 @@
+import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles } from './src/courseProgress';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -32,9 +33,9 @@ type LessonType = { id: string; name: string; courseLength?: number; active: boo
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
-const normalizeStudentName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
-const lessonProgressUnits = (lesson: Lesson) => Math.round((lesson.duration / 60) * 10) / 10;
-const formatCourseUnits = (value: number) => Number(value.toFixed(1)).toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+
+
 type PhoneCountry = { code: string; name: string; flag: string; length: number; groups: number[] };
 const PHONE_COUNTRIES: PhoneCountry[] = [
   {code:'380',name:'Україна',flag:'🇺🇦',length:9,groups:[2,3,2,2]},
@@ -171,10 +172,7 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
 }
 
 
-function getLessonTypeForLesson(lesson: Lesson, lessonTypes: LessonType[]) {
-  return lessonTypes.find(item => lesson.typeId && item.id === lesson.typeId)
-    || lessonTypes.find(item => item.name === lesson.type);
-}
+
 function getLessonTypeLabel(lesson: Lesson, lessonTypes: LessonType[]) {
   const type = getLessonTypeForLesson(lesson, lessonTypes);
   return type ? t(type.name) : lesson.type;
@@ -228,24 +226,7 @@ function migrateLegacyCourseCycles(lessons: Lesson[], lessonTypes: LessonType[])
   });
 }
 
-function getCourseCycles(lessons: Lesson[], lessonTypes: LessonType[], studentName: string) {
-  const groups = new Map<string, { id: string; type: string; typeId: string; length: number; lessons: Lesson[] }>();
-  lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(studentName)).forEach(item => {
-    const type = getLessonTypeForLesson(item, lessonTypes);
-    const length = item.courseLengthSnapshot || type?.courseLength;
-    if (!length || !type) return;
-    const id = item.courseCycleId || `legacy-single-${item.id}`;
-    if (!groups.has(id)) groups.set(id, { id, type: type.name, typeId: type.id, length, lessons: [] });
-    groups.get(id)!.lessons.push(item);
-  });
-  return Array.from(groups.values()).map(group => {
-    const ordered = group.lessons.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
-    const validLessons = ordered.filter(item => !['cancelled','no_show'].includes(item.status || 'scheduled'));
-    const completed = validLessons.filter(item => item.status === 'completed').reduce((total, item) => total + lessonProgressUnits(item), 0);
-    const planned = validLessons.reduce((total, item) => total + lessonProgressUnits(item), 0);
-    return { ...group, lessons: ordered, validLessons, completed: Math.round(completed * 10) / 10, planned: Math.round(planned * 10) / 10, active: completed < group.length };
-  });
-}
+
 
 
 const HOUR_START = 7;
@@ -311,19 +292,39 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
       onDragStateChange(false);
     }), [lesson.time, onMove, onDragStateChange]);
 
+  const completed = lesson.status === 'completed';
+  const paid = lesson.paymentReceived === true;
+  const statusColor = lesson.status === 'cancelled' ? mutedColor : lesson.status === 'no_show' ? '#B42318' : lesson.status === 'needs_confirmation' ? '#D97706' : completed ? (paid ? '#16A36A' : '#B42318') : (paid ? '#2563EB' : '#D97706');
+  const statusLabel = completed ? (paid ? 'Проведено й оплачено' : 'Проведено без оплати') : lesson.status === 'cancelled' ? 'Скасовано' : lesson.status === 'no_show' ? 'Не відбулося' : lesson.status === 'needs_confirmation' ? 'Потребує підтвердження' : (paid ? 'Заплановано й оплачено' : 'Заплановано без оплати');
+
   return (
     <GestureDetector gesture={pan}>
       <View
         collapsable={false}
         style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
       >
-        <Pressable style={{flex:1}} onPress={onOpen}>
-          <View style={styles.lessonTop}><Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text><Text style={[styles.lessonSchool,{color:mutedColor}]}>{lesson.school}</Text></View>
-          <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
-          {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${getLessonTypeLabel(lesson, lessonTypes)}` : getLessonTypeLabel(lesson, lessonTypes)}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {getLessonTypeLabel(lesson, lessonTypes)}</Text> : null}
-          {height>60 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
-          {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
-        </Pressable>
+        <View style={{flex:1,flexDirection:'row',alignItems:'stretch',minWidth:0}}>
+          <Pressable style={{flex:1,minWidth:0}} onPress={onOpen}>
+            <Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text>
+            <Text style={[styles.lessonStudent,{color:textColor}]} numberOfLines={2}>{lesson.student}</Text>
+            {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]} numberOfLines={1}>{numberLabel ? `${numberLabel} · ${getLessonTypeLabel(lesson, lessonTypes)}` : getLessonTypeLabel(lesson, lessonTypes)}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]} numberOfLines={1}>{numberLabel} · {getLessonTypeLabel(lesson, lessonTypes)}</Text> : null}
+            {height>60 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
+            {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
+          </Pressable>
+          <View style={{width:104,alignItems:'flex-end',justifyContent:'flex-start',gap:2}}>
+            <Text style={[styles.lessonSchool,{color:mutedColor,textAlign:'right'}]} numberOfLines={1}>{lesson.school || 'Без мотошколи'}</Text>
+            <View accessibilityLabel={statusLabel} style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Картка учня: ${lesson.student}`}
+              onPress={() => onStudentPress(lesson.student)}
+              hitSlop={4}
+              style={{borderWidth:1,borderColor:'#176B55',borderRadius:5,paddingHorizontal:8,paddingVertical:2,marginTop:1}}
+            >
+              <Text numberOfLines={1} style={{fontSize:12,lineHeight:15,fontWeight:'800',color:'#176B55'}}>Картка учня</Text>
+            </Pressable>
+          </View>
+        </View>
       </View>
     </GestureDetector>
   );
@@ -1213,7 +1214,7 @@ export default function App() {
       student: studentName, studentPhone, school: effectiveSchool,
       color: getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', ...(!courseLength ? { paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '' } : { paymentReceived: false, receivedAmount: '' }), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
+      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
@@ -1709,16 +1710,28 @@ export default function App() {
                 </View>
               </> : null}
               <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Останні заняття</Text>
-              {selectedStudentLessons.slice(-8).reverse().map(item => <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border}}>
-                <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {getLessonTypeLabel(item, lessonTypes)}</Text>
-                <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
-                <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
-                <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
-                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>{t('Копіювати')}</Text></Pressable>
-                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Редагувати')}</Text></Pressable>
-                  <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
+              {selectedStudentLessons.slice(-8).reverse().map(item => {
+                const completed=item.status==='completed';
+                const paid=item.paymentReceived===true;
+                const statusColor=item.status==='cancelled'?palette.muted:item.status==='no_show'?'#B42318':item.status==='needs_confirmation'?'#D97706':completed?(paid?'#16A36A':'#B42318'):(paid?'#2563EB':'#D97706');
+                const statusLabel=item.status==='completed'?(paid?'Проведено й оплачено':'Проведено без оплати'):item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':paid?'Оплачено наперед':'Заплановано без оплати';
+                return <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',alignItems:'flex-start'}}>
+                <View style={{flex:1,minWidth:0}}>
+                  <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {getLessonTypeLabel(item, lessonTypes)}</Text>
+                  <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
+                  <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
+                  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
+                    <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>{t('Копіювати')}</Text></Pressable>
+                    <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Редагувати')}</Text></Pressable>
+                    <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
+                  </View>
                 </View>
-              </View>)}
+                <View accessibilityLabel={t(statusLabel)} style={{alignItems:'flex-end',marginTop:2,marginLeft:9,minWidth:92}}>
+                  <View style={{width:22,height:22,borderRadius:4,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
+                  <Text numberOfLines={2} style={{fontSize:9,fontWeight:'800',color:statusColor,textAlign:'right',marginTop:4,maxWidth:104}}>{statusLabel}</Text>
+                </View>
+              </View>;
+              })}
             </ScrollView>
           </View>
         </View>
@@ -1949,7 +1962,7 @@ export default function App() {
               <TextInput style={styles.input} value={form.paidLessons} onChangeText={v=>setForm(prev=>({...prev,paidLessons:v.replace(/[^0-9]/g,'')}))} keyboardType="numeric" placeholder="0" />
               <Text style={{fontSize:10,color:palette.muted,marginTop:5}}>Вкажіть фактично оплачену кількість. Якщо учень лише записався — залиште 0.</Text>
             </View> : null}
-            {selectedLessonType && !selectedLessonType.courseLength ? <>
+            <>
               <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
               <View style={{marginTop:12,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10,gap:8}}>
 
@@ -1959,7 +1972,7 @@ export default function App() {
               </Pressable>
               {form.paymentReceived ? <><Text style={styles.fieldLabel}>Фактично отримано, ₴</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.receivedAmount} onChangeText={v=>setForm(prev=>({...prev,receivedAmount:v}))} keyboardType="numeric" placeholder={form.price||'Сума оплати'} /></> : <Text style={{fontSize:10,color:palette.muted}}>Неоплачене заняття не потрапить у грошову аналітику.</Text>}
               </View>
-            </> : null}
+            </>
             {pendingCoursePaymentWarning ? <View style={{marginTop:12,padding:11,borderRadius:9,backgroundColor:isDark?'#49351D':'#FFF4DF',borderWidth:1,borderColor:'#D97706'}}><Text style={{fontSize:12,fontWeight:'800',color:isDark?'#FBBF24':'#92400E'}}>Є неоплачені заняття</Text><Text style={{fontSize:11,color:palette.text,marginTop:3}}>{pendingCoursePaymentWarning} Запис на заняття не блокується.</Text></View> : null}
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
