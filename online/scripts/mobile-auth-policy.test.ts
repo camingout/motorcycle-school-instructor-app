@@ -1,25 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  createGoogleTokenInfoRequest,
+  isVerifiedGoogleProfile,
   hasSingleActiveMobileOrganization,
 } from "../src/lib/mobile-auth-policy.ts";
 
-test("Google token introspection sends the access token in a POST body, not the URL", () => {
-  const accessToken = "sensitive-google-access-token";
-  const request = createGoogleTokenInfoRequest(accessToken);
-
-  assert.equal(request.init.method, "POST");
-  assert.equal(request.url.includes(accessToken), false);
-  assert.equal(new URL(request.url).search, "");
-  assert.equal(
-    new URLSearchParams(String(request.init.body)).get("access_token"),
-    accessToken,
-  );
-  assert.equal(
-    (request.init.headers as Record<string, string>)["Content-Type"],
-    "application/x-www-form-urlencoded",
-  );
+test("Google userinfo must identify a verified account", () => {
+  assert.equal(isVerifiedGoogleProfile({
+    sub: "google-subject",
+    email: "instructor@example.com",
+    email_verified: true,
+  }), true);
+  assert.equal(isVerifiedGoogleProfile({
+    sub: "google-subject",
+    email: "instructor@example.com",
+    email_verified: false,
+  }), false);
+  assert.equal(isVerifiedGoogleProfile({
+    sub: "",
+    email: "instructor@example.com",
+    email_verified: true,
+  }), false);
+  assert.equal(isVerifiedGoogleProfile({
+    sub: "google-subject",
+    email: "",
+    email_verified: true,
+  }), false);
 });
 
 test("mobile access is allowed only when exactly one active organization exists", () => {
