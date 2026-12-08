@@ -85,19 +85,24 @@ export async function POST(request: Request) {
   try { raw = await request.json(); } catch { return error("Invalid JSON body", 400); }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return error("Invalid sync payload", 400);
   const body = raw as Record<string, unknown>;
-  if (![body.schools, body.students, body.lessonTypes, body.lessons].every(validArray) ||
+  const schoolsValue = body.schools;
+  const studentsValue = body.students;
+  const lessonTypesValue = body.lessonTypes;
+  const lessonsValue = body.lessons;
+  if (!validArray(schoolsValue) || !validArray(studentsValue) ||
+      !validArray(lessonTypesValue) || !validArray(lessonsValue) ||
       !body.coursePayments || typeof body.coursePayments !== "object" || Array.isArray(body.coursePayments)) {
     return error("Missing sync collections", 400);
   }
-  const counts = [body.schools.length, body.students.length, body.lessonTypes.length, body.lessons.length];
+  const counts = [schoolsValue.length, studentsValue.length, lessonTypesValue.length, lessonsValue.length];
   if (counts.some(count => count > 2000) || counts.reduce((a, b) => a + b, 0) > 5000) {
     return error("Sync payload is too large; split it into smaller batches", 413);
   }
 
-  const schoolsInput = body.schools as SchoolInput[];
-  const studentsInput = body.students as StudentInput[];
-  const typesInput = body.lessonTypes as LessonTypeInput[];
-  const lessonsInput = body.lessons as LessonInput[];
+  const schoolsInput = schoolsValue as SchoolInput[];
+  const studentsInput = studentsValue as StudentInput[];
+  const typesInput = lessonTypesValue as LessonTypeInput[];
+  const lessonsInput = lessonsValue as LessonInput[];
   const paymentsInput = body.coursePayments as Record<string, CoursePaymentInput>;
   const uniqueIds = (items: { id: string }[]) => items.every(item =>
     item && typeof item.id === "string" && item.id.length > 0 && item.id.length <= 200
@@ -209,7 +214,8 @@ export async function POST(request: Request) {
         group.push(local); cycleGroups.set(local.courseCycleId, group);
       }
       const templateIds = new Map<string, string>();
-      for (const [cycleId, group] of cycleGroups) {
+      for (const cycleId of Array.from(cycleGroups.keys())) {
+        const group = cycleGroups.get(cycleId)!;
         const first = group[0];
         const localTypeId = first.typeId || typesInput.find(type => type.name === first.type)?.id;
         const remoteTypeId = localTypeId ? typeIds.get(localTypeId) : undefined;
