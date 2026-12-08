@@ -239,6 +239,7 @@ const SCHOOL_COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777', '#
 const DEFAULT_LESSON_COLOR = '#64748B';
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
+const MOBILE_SESSION_KEY = 'instructor-pro-mobile-session-v1';
 const GOOGLE_CONNECTED_KEY = 'instructor-pro-google-calendar-connected-v1';
 const GOOGLE_CALENDAR_ID_KEY = 'instructor-pro-google-calendar-id-v1';
 const GOOGLE_CALENDAR_SUMMARY_KEY = 'instructor-pro-google-calendar-summary-v1';
@@ -1488,23 +1489,6 @@ export default function App() {
     setTypeDraft('');
   };
 
-  if (Platform.OS !== 'web' && (!mobileAuthReady || !mobileSession)) {
-    return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: palette.page, justifyContent: 'center', padding: 24 }]}>
-        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={palette.page} />
-        <View style={{ width: '100%', maxWidth: 420, alignSelf: 'center', backgroundColor: palette.panel, borderColor: palette.border, borderWidth: 1, borderRadius: 18, padding: 22 }}>
-          <View style={[styles.logo, { alignSelf: 'center', marginBottom: 18 }]}><Image source={require("./assets/logo_1024.png")} style={styles.logoImage} resizeMode="contain" /></View>
-          <Text style={{ color: palette.text, fontSize: 22, fontWeight: '800', textAlign: 'center' }}>Instructor Pro</Text>
-          <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 10 }}>Увійдіть через Google, щоб синхронізувати заняття між пристроями.</Text>
-          {!mobileAuthReady ? <ActivityIndicator style={{ marginTop: 24 }} color="#176B55" /> : <Pressable accessibilityRole="button" onPress={signInMobile} disabled={mobileAuthBusy} style={{ backgroundColor: '#176B55', borderRadius: 10, padding: 14, marginTop: 22, alignItems: 'center' }}>
-            {mobileAuthBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Увійти через Google</Text>}
-          </Pressable>}
-          {mobileAuthError ? <Text style={{ color: '#C2413B', fontSize: 12, marginTop: 12, textAlign: 'center' }}>{mobileAuthError}</Text> : null}
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <GestureHandlerRootView style={{flex:1}}>
     <SafeAreaView style={[styles.safe, {backgroundColor:palette.page}]}>
@@ -1515,11 +1499,10 @@ export default function App() {
             <View style={styles.logo}><Image source={require("./assets/logo_1024.png")} style={styles.logoImage} resizeMode="contain" /></View>
           </View>
           <View style={styles.headerActions}>
-            {Platform.OS !== 'web' && mobileSession ? <Pressable accessibilityRole="button" onPress={signOutMobile} style={[styles.themeButton,{width:'auto',paddingHorizontal:10,backgroundColor:palette.button,borderColor:palette.border}]}><Text style={{color:palette.text,fontSize:11,fontWeight:'700'}}>Вийти</Text></Pressable> : null}
-            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? t(`Google Calendar: ${selectedCalendarSummary || t('обрати календар')}`) : t('Підключити Google Calendar')} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
+            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={t('Обліковий запис і підключення')} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => setCalendarModalVisible(true)} disabled={googleBusy}>
               {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} />}
-              <Text style={[styles.googleHeaderText,{color:palette.text}]}>{googleState === 'connected' ? 'Google' : 'Google'}</Text>
-              {googleState === 'connected' ? <Text style={[styles.googleHeaderChevron,{color:palette.muted}]}>⌄</Text> : null}
+              <Text style={[styles.googleHeaderText,{color:palette.text}]}>Підключення</Text>
+              <Text style={[styles.googleHeaderChevron,{color:palette.muted}]}>⌄</Text>
             </Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t('Налаштування довідників')} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
@@ -1886,26 +1869,27 @@ export default function App() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.calendarModalCard,{backgroundColor:palette.panel}]}>
             <View style={styles.modalHeader}>
-              <View><Text style={styles.modalEyebrow}>GOOGLE CALENDAR</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть календар</Text></View>
+              <View><Text style={styles.modalEyebrow}>INSTRUCTOR PRO</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Обліковий запис і сервіси</Text></View>
               <Pressable onPress={() => setCalendarModalVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
-            <Text style={[styles.calendarModalHint,{color:palette.muted}]}>Показані календарі, у які ваш акаунт може додавати події.</Text>
-            {calendarLoading ? <ActivityIndicator color="#176B55" style={{marginVertical:24}} /> : googleCalendars.length === 0 ?
-              <Text style={[styles.calendarEmpty,{color:palette.muted}]}>Доступних календарів не знайдено. Спробуйте оновити список.</Text> :
-              <ScrollView style={{maxHeight:340}} keyboardShouldPersistTaps="handled">
-                {googleCalendars.map(calendar => <Pressable key={calendar.id} style={[styles.calendarOption,{borderColor:palette.border,backgroundColor:calendar.id === selectedCalendarId ? palette.button : 'transparent'}]} onPress={() => void chooseGoogleCalendar(calendar.id)} disabled={googleBusy}>
-                  <View style={{flex:1}}>
-                    <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>{calendar.summary}{calendar.primary ? ' · Основний' : ''}</Text>
-                    <Text style={[styles.calendarOptionMeta,{color:palette.muted}]}>{calendar.timeZone || 'Часовий пояс Google Calendar'}</Text>
-                  </View>
-                  {calendar.id === selectedCalendarId ? <Text style={styles.calendarSelected}>✓</Text> : null}
-                </Pressable>)}
-              </ScrollView>}
-            <View style={styles.calendarModalActions}>
-              {googleState === 'connected' ? <Pressable style={[styles.calendarDisconnectButton,{borderColor:palette.border}]} onPress={disconnectGoogleCalendar} disabled={googleBusy}><Text style={styles.calendarDisconnectText}>{t('Відключити')}</Text></Pressable> : null}
-              <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}>
-                <Text style={[styles.calendarRefreshText,{color:palette.text}]}>{t('Оновити список')}</Text>
-              </Pressable>
+            <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12,marginBottom:14}}>
+              <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Обліковий запис Instructor Pro</Text>
+              <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:5}]}>{mobileSession ? `Підключено: ${mobileSession.user.email}` : 'Не підключено. Вхід потрібен для синхронізації між пристроями.'}</Text>
+              {!mobileAuthReady ? <ActivityIndicator color="#176B55" style={{marginTop:10}} /> : mobileSession ?
+                <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border,marginTop:10,alignSelf:'flex-start'}]} onPress={signOutMobile}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>Вийти з Instructor Pro</Text></Pressable> :
+                <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void signInMobile()} disabled={mobileAuthBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{mobileAuthBusy ? 'Підключення…' : 'Увійти через Google'}</Text></Pressable>}
+              {mobileAuthError ? <Text style={{color:'#C2413B',fontSize:12,marginTop:8}}>{mobileAuthError}</Text> : null}
+            </View>
+            <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12}}>
+              <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Google Calendar</Text>
+              <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:5}]}>{googleState === 'connected' ? `Підключено${googleEmail ? `: ${googleEmail}` : ''}` : 'Не підключено. Можна користуватися додатком і без календаря.'}</Text>
+              {googleState !== 'connected' ? <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{googleBusy ? 'Підключення…' : 'Підключити Google Calendar'}</Text></Pressable> : <>
+                <Text style={[styles.calendarModalHint,{color:palette.muted,marginTop:12}]}>Оберіть календар, у який додаватимуться заняття.</Text>
+                {calendarLoading ? <ActivityIndicator color="#176B55" style={{marginVertical:16}} /> : googleCalendars.length === 0 ? <Text style={[styles.calendarEmpty,{color:palette.muted}]}>Доступних календарів не знайдено. Спробуйте оновити список.</Text> :
+                  <ScrollView style={{maxHeight:230}} keyboardShouldPersistTaps="handled">{googleCalendars.map(calendar => <Pressable key={calendar.id} style={[styles.calendarOption,{borderColor:palette.border,backgroundColor:calendar.id === selectedCalendarId ? palette.button : 'transparent'}]} onPress={() => void chooseGoogleCalendar(calendar.id)} disabled={googleBusy}><View style={{flex:1}}><Text style={[styles.calendarOptionTitle,{color:palette.text}]}>{calendar.summary}{calendar.primary ? ' · Основний' : ''}</Text><Text style={[styles.calendarOptionMeta,{color:palette.muted}]}>{calendar.timeZone || 'Часовий пояс Google Calendar'}</Text></View>{calendar.id === selectedCalendarId ? <Text style={styles.calendarSelected}>✓</Text> : null}</Pressable>)}</ScrollView>}
+                <View style={styles.calendarModalActions}><Pressable style={[styles.calendarDisconnectButton,{borderColor:palette.border}]} onPress={disconnectGoogleCalendar} disabled={googleBusy}><Text style={styles.calendarDisconnectText}>{t('Відключити')}</Text></Pressable><Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>{t('Оновити список')}</Text></Pressable></View>
+              </>}
+              {googleMessage ? <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:8}]}>{googleMessage}</Text> : null}
             </View>
           </View>
         </View>
