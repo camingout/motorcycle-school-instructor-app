@@ -3,8 +3,8 @@ import { SessionProvider } from "./session-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Instructor Pro — планування занять",
-  description: "Instructor Pro — застосунок для інструкторів та сервіс онлайн-запису на заняття.",
+  title: "Instructor Pro — платформа для інструкторів та мотошкіл",
+  description: "Платформа для керування навчанням водінню, інструкторів, мотошкіл та майбутнього каталогу для учнів.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
