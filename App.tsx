@@ -303,22 +303,28 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
         collapsable={false}
         style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
       >
-        <Pressable style={{flex:1}} onPress={onOpen}>
-          <View style={styles.lessonTop}>
+        <View style={{flex:1,flexDirection:'row',alignItems:'stretch',minWidth:0}}>
+          <Pressable style={{flex:1,minWidth:0}} onPress={onOpen}>
             <Text style={[styles.lessonTime,{color:lesson.color}]}>{lesson.time} · {lesson.duration} хв</Text>
-            <View style={{alignItems:'flex-end',flexShrink:1,maxWidth:'55%'}}>
-              <Text style={[styles.lessonSchool,{color:mutedColor}]} numberOfLines={1}>{lesson.school || 'Без мотошколи'}</Text>
-              {height > 52 ? <View accessibilityLabel={statusLabel} style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:3}}>
-                <View style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
-                <Text numberOfLines={1} style={{fontSize:9,fontWeight:'800',color:statusColor}}>{statusLabel}</Text>
-              </View> : <View accessibilityLabel={statusLabel} style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,marginTop:3}} />}
-            </View>
+            <Text style={[styles.lessonStudent,{color:textColor}]} numberOfLines={2}>{lesson.student}</Text>
+            {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]} numberOfLines={1}>{numberLabel ? `${numberLabel} · ${getLessonTypeLabel(lesson, lessonTypes)}` : getLessonTypeLabel(lesson, lessonTypes)}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]} numberOfLines={1}>{numberLabel} · {getLessonTypeLabel(lesson, lessonTypes)}</Text> : null}
+            {height>60 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
+            {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
+          </Pressable>
+          <View style={{width:104,alignItems:'flex-end',justifyContent:'flex-start',gap:2}}>
+            <Text style={[styles.lessonSchool,{color:mutedColor,textAlign:'right'}]} numberOfLines={1}>{lesson.school || 'Без мотошколи'}</Text>
+            <View accessibilityLabel={statusLabel} style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Картка учня: ${lesson.student}`}
+              onPress={() => onStudentPress(lesson.student)}
+              hitSlop={4}
+              style={{borderWidth:1,borderColor:'#176B55',borderRadius:5,paddingHorizontal:5,paddingVertical:1,marginTop:1}}
+            >
+              <Text numberOfLines={1} style={{fontSize:8,lineHeight:10,fontWeight:'800',color:'#176B55'}}>Картка учня</Text>
+            </Pressable>
           </View>
-          <Pressable onPress={() => onStudentPress(lesson.student)} hitSlop={5}><Text style={[styles.lessonStudent,{color:textColor}]}>{lesson.student} · картка</Text></Pressable>
-          {height>60 ? <Text style={[styles.lessonType,{color:numberLabel?lesson.color:mutedColor,fontWeight:numberLabel?'900':'400'}]}>{numberLabel ? `${numberLabel} · ${getLessonTypeLabel(lesson, lessonTypes)}` : getLessonTypeLabel(lesson, lessonTypes)}</Text> : numberLabel ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'900'}]}>{numberLabel} · {getLessonTypeLabel(lesson, lessonTypes)}</Text> : null}
-          {height>60 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
-          {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
-        </Pressable>
+        </View>
       </View>
     </GestureDetector>
   );
