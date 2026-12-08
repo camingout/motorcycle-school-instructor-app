@@ -140,6 +140,7 @@ export const students = pgTable("students", {
   fullName: text("full_name").notNull(),
   phone: text("phone"),
   email: text("email"),
+  telegram: text("telegram"),
   notes: text("notes"),
   status: text("status").notNull().default("active"),
   createdAt: createdAt(),
