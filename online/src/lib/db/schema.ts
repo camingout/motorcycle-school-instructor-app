@@ -173,6 +173,7 @@ export const lessonTypes = pgTable("lesson_types", {
   unique("lesson_types_organization_id_name_key").on(t.organizationId, t.name),
   check("lesson_types_default_duration_minutes_check", sql`${t.defaultDurationMinutes} > 0`),
   check("lesson_types_price_amount_check", sql`${t.priceAmount} >= 0`),
+  check("lesson_types_course_length_check", sql`${t.courseLength} is null or ${t.courseLength} > 0`),
 ]);
 
 export const courseTemplates = pgTable("course_templates", {
