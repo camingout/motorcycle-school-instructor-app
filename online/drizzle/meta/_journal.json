@@ -29,6 +29,13 @@
       "when": 1796733935000,
       "tag": "0003_student_telegram",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796772000000,
+      "tag": "0004_mobile_initial_sync",
+      "breakpoints": true
     }
   ]
 }
