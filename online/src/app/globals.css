@@ -319,3 +319,28 @@ html[data-theme="dark"] .ip-preference-controls button{background:#2c313c;color:
   .button,.home-login,.home-primary{transition:none}
   .button:hover,.home-login:hover,.home-primary:hover{transform:none}
 }
+
+/* Keep the public site's dark appearance graphite as well */
+html[data-theme="dark"] body:has(.home-page) .home-page{background:#15171c;color:#e9ebf0}
+html[data-theme="dark"] body:has(.home-page) .home-header,
+html[data-theme="dark"] body:has(.home-page) .home-footer{border-color:#303540}
+html[data-theme="dark"] body:has(.home-page) .home-feature-card,
+html[data-theme="dark"] body:has(.home-page) .home-audience-card,
+html[data-theme="dark"] body:has(.home-page) .home-audience-card.students,
+html[data-theme="dark"] body:has(.home-page) .home-audience-card.professionals{
+  background:#1e2128;border-color:#303540;
+}
+html[data-theme="dark"] body:has(.home-page) .home-benefits{background:#191c22}
+html[data-theme="dark"] body:has(.home-page) .home-benefit-grid article{border-color:#303540}
+html[data-theme="dark"] body:has(.home-page) .home-directory{
+  background:linear-gradient(115deg,#242832,#1b1e25);
+  border:1px solid #363c48;box-shadow:0 16px 35px rgba(0,0,0,.2);
+}
+html[data-theme="dark"] body:has(.home-page) .home-directory p{color:#b3bac6}
+html[data-theme="dark"] body:has(.home-page) .home-directory .home-eyebrow{color:#aebaff}
+html[data-theme="dark"] body:has(.home-page) .home-hero h1 em,
+html[data-theme="dark"] body:has(.home-page) .home-eyebrow{color:#91a2ff}
+html[data-theme="dark"] body:has(.home-page) .home-feature-icon{background:#292e3b;color:#aebaff}
+html[data-theme="dark"] body:has(.home-page) .home-audience-card .audience-symbol{background:#292e3b;color:#aebaff}
+html[data-theme="dark"] body:has(.home-page) .home-audience-card .home-card-kicker{color:#aebaff}
+html[data-theme="dark"] body:has(.home-page) .home-audience-card li:before{color:#70c99a}
