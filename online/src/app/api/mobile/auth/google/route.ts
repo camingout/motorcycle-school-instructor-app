@@ -3,7 +3,7 @@ import { bootstrapGoogleIdentity } from "@/lib/identity-bootstrap";
 import { getDb } from "@/lib/db";
 import { listAvailableOrganizationsForUser } from "@/lib/organization-repository";
 import { issueMobileAccessToken } from "@/lib/mobile-auth";
-import { createGoogleTokenInfoRequest, hasSingleActiveMobileOrganization } from "@/lib/mobile-auth-policy";
+import { hasSingleActiveMobileOrganization, isVerifiedGoogleProfile } from "@/lib/mobile-auth-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,10 +32,9 @@ export async function POST(request: Request) {
     return error("Google access token is required", 400);
   }
 
-  let tokenInfo: {
-    expires_in?: string | number;
-    scope?: string;
-  };
+  // Validate the access token by calling Google's OpenID Connect userinfo
+  // endpoint. This avoids putting bearer credentials in URLs and avoids
+  // relying on tokeninfo's ID-token-oriented POST contract.
   let profile: {
     sub?: string;
     email?: string;
@@ -43,13 +42,6 @@ export async function POST(request: Request) {
   };
 
   try {
-    // Send the bearer credential in the request body, never in a URL that
-    // could be copied into proxy, platform, or upstream access logs.
-    const tokenInfoRequest = createGoogleTokenInfoRequest(googleAccessToken);
-    const tokenResponse = await fetch(tokenInfoRequest.url, tokenInfoRequest.init);
-    if (!tokenResponse.ok) return error("Google access token is invalid or expired", 401);
-    tokenInfo = await tokenResponse.json();
-
     const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
       method: "GET",
       headers: { Authorization: `Bearer ${googleAccessToken}` },
@@ -62,27 +54,16 @@ export async function POST(request: Request) {
     return error("Google identity verification is temporarily unavailable", 503);
   }
 
-  const email = profile.email?.trim().toLowerCase();
-  const scopes = new Set((tokenInfo.scope ?? "").split(/\s+/).filter(Boolean));
-  const expiresIn = Number(tokenInfo.expires_in);
-
-  if (
-    !profile.sub ||
-    !email ||
-    profile.email_verified !== true ||
-    !Number.isFinite(expiresIn) ||
-    expiresIn <= 0 ||
-    !scopes.has("openid") ||
-    !(scopes.has("email") || scopes.has("https://www.googleapis.com/auth/userinfo.email"))
-  ) {
+  if (!isVerifiedGoogleProfile(profile)) {
     return error("Google account verification failed", 401);
   }
 
+  const email = profile.email!.trim().toLowerCase();
 
   let identity: Awaited<ReturnType<typeof bootstrapGoogleIdentity>>;
   try {
     identity = await bootstrapGoogleIdentity({
-      subject: profile.sub,
+      subject: profile.sub!,
       email,
       name: email,
     });
