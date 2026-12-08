@@ -5,34 +5,34 @@ const features = [
   {
     number: "01",
     icon: "▦",
-    title: {t("Розклад і записи")},
-    description: {t("Плануйте погодинні заняття, керуйте записами та бачте свій робочий день.")},
-    status: {t("Вже доступно")},
+    title: "Розклад і записи",
+    description: "Плануйте погодинні заняття, керуйте записами та бачте свій робочий день.",
+    status: "Вже доступно",
     available: true,
   },
   {
     number: "02",
     icon: "✓",
-    title: {t("Облік занять")},
-    description: {t("Фіксуйте проведені, перенесені й скасовані заняття та контролюйте оплати.")},
-    status: {t("Вже доступно")},
+    title: "Облік занять",
+    description: "Фіксуйте проведені, перенесені й скасовані заняття та контролюйте оплати.",
+    status: "Вже доступно",
     available: true,
   },
   {
     number: "03",
     icon: "◎",
-    title: {t("Запис через віджет")},
-    description: {t("Дайте учням змогу самостійно обрати час і залишити контакти — без створення акаунта.")},
-    status: {t("Наступний етап")},
+    title: "Запис через віджет",
+    description: "Дайте учням змогу самостійно обрати час і залишити контакти — без створення акаунта.",
+    status: "Наступний етап",
     available: false,
   },
 ];
 
 const benefits = [
-  { icon: "◇", title: {t("Просто")}, text: {t("Зрозумілий інструмент без зайвих налаштувань")} },
-  { icon: "◷", title: {t("Ефективно")}, text: {t("Менше адміністративної рутини щодня")} },
-  { icon: "▣", title: {t("Зручно")}, text: {t("Працюйте з телефона або комп’ютера")} },
-  { icon: "↗", title: {t("Гнучко")}, text: {t("Підлаштовуйте послуги під свою спеціалізацію")} },
+  { icon: "◇", title: "Просто", text: "Зрозумілий інструмент без зайвих налаштувань" },
+  { icon: "◷", title: "Ефективно", text: "Менше адміністративної рутини щодня" },
+  { icon: "▣", title: "Зручно", text: "Працюйте з телефона або комп’ютера" },
+  { icon: "↗", title: "Гнучко", text: "Підлаштовуйте послуги під свою спеціалізацію" },
 ];
 
 export default function HomePage() {\n  const { t } = usePreferences();
@@ -72,9 +72,9 @@ export default function HomePage() {\n  const { t } = usePreferences();
             <article className="home-feature-card" key={feature.number}>
               <div className="home-feature-icon" aria-hidden="true">{feature.icon}</div>
               <span className="home-feature-number">{feature.number}</span>
-              <h2>{feature.title}</h2>
-              <p>{feature.description}</p>
-              <span className={feature.available ? "home-status available" : "home-status planned"}><i />{feature.status}</span>
+              <h2>{t(feature.title)}</h2>
+              <p>{t(feature.description)}</p>
+              <span className={feature.available ? "home-status available" : "home-status planned"}><i />{t(feature.status)}</span>
             </article>
           ))}
         </div>
@@ -110,7 +110,7 @@ export default function HomePage() {\n  const { t } = usePreferences();
       <section className="home-benefits">
         <div className="home-section-heading"><span>{t("ПРИНЦИПИ INSTRUCTOR PRO")}</span></div>
         <div className="home-benefit-grid">
-          {benefits.map((benefit) => <article key={benefit.title}><span aria-hidden="true">{benefit.icon}</span><h3>{benefit.title}</h3><p>{benefit.text}</p></article>)}
+          {benefits.map((benefit) => <article key={t(benefit.title)}><span aria-hidden="true">{benefit.icon}</span><h3>{benefit.title}</h3><p>{t(benefit.text)}</p></article>)}
         </div>
       </section>
 
