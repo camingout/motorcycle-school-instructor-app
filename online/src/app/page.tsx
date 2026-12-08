@@ -59,15 +59,7 @@ export default function HomePage() {
           </div>
           <div className="home-proof"><span className="home-proof-dot" /> Створено на основі реальної щоденної роботи інструктора</div>
         </div>
-        <div className="home-hero-art" aria-label="Інструктор проводить індивідуальне заняття з учнем" role="img">
-          <div className="hero-scene-glow" />
-          <div className="hero-scene-orbit orbit-one" />
-          <div className="hero-scene-orbit orbit-two" />
-          <div className="hero-person person-instructor"><i className="person-head" /><i className="person-body" /><i className="person-arm" /></div>
-          <div className="hero-person person-learner"><i className="person-head" /><i className="person-body" /><i className="person-arm" /></div>
-          <div className="hero-session-card"><span>НАСТУПНЕ ЗАНЯТТЯ</span><b>Практичне заняття</b><small>10:30 · 60 хв</small><i>✓ Заплановано</i></div>
-          <div className="hero-art-label"><b>Instructor Pro</b><span>Порядок у вашому робочому дні</span></div>
-        </div>
+
       </section>
 
       <section className="home-section" id="features">
