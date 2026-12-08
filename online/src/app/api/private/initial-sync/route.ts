@@ -28,7 +28,7 @@ class SyncValidationError extends Error {}
 function invalid(message: string): never { throw new SyncValidationError(message); }
 
 function normalizePhone(value: unknown) {
-  return text(value, 40).replace(/[^+\\d]/g, "");
+  return text(value, 40).replace(/[^+\d]/g, "");
 }
 type Payload = {
   schools: SchoolInput[];
@@ -60,7 +60,7 @@ function resolveLocalStudent(studentsList: StudentInput[], lesson: LessonInput) 
     const matching = candidates.filter(item => text(item.phone, 40).replace(/[\s()-]/g, "") === phone);
     if (matching.length === 1) return matching[0];
   }
-  throw new Error("Знайдено кількох учнів з однаковим ім’ям для заняття " + lesson.id + ". Потрібне однозначне зіставлення.");
+  invalid("Знайдено кількох учнів з однаковим ім’ям для заняття " + lesson.id + ". Потрібне однозначне зіставлення.");
 }
 function amount(value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
@@ -253,7 +253,7 @@ export async function POST(request: Request) {
         const resolvedStudents = group.map(item => resolveLocalStudent(studentsInput, item));
         if (resolvedStudents.some(item => !item) ||
             new Set(resolvedStudents.map(item => item!.id)).size !== 1) {
-          throw new Error("Курс " + cycleId + " містить заняття різних учнів або учня не вдалося визначити однозначно.");
+          invalid("Курс " + cycleId + " містить заняття різних учнів або учня не вдалося визначити однозначно.");
         }
         const resolveLocalType = (item: LessonInput) =>
           item.typeId || typesInput.find(type => normalizeName(type.name) === normalizeName(item.type))?.id;
@@ -323,7 +323,7 @@ export async function POST(request: Request) {
         if (!remoteCourseId) {
           const localStudent = resolveLocalStudent(studentsInput, first);
           const remoteStudentId = localStudent ? studentIds.get(localStudent.id) : undefined;
-          if (!remoteStudentId) throw new Error("Не вдалося визначити учня для курсу " + cycleId);
+          if (!remoteStudentId) invalid("Не вдалося визначити учня для курсу " + cycleId);
           const completed = Math.min(total, group.filter(item => item.status === "completed").length);
           const paid = Math.min(total, Math.max(0, Math.floor(Number(paymentsInput[cycleId]?.paidLessons) || 0)));
           const startDates = group.map(item => localDateTime(item.date, item.time)).filter((d): d is Date => !!d).sort((a,b)=>a.getTime()-b.getTime());
@@ -346,15 +346,15 @@ export async function POST(request: Request) {
         if (remoteId) { lessonIds.set(local.id, remoteId); summary.alreadySynced++; continue; }
         const localStudent = resolveLocalStudent(studentsInput, local);
         const remoteStudentId = localStudent ? studentIds.get(localStudent.id) : undefined;
-        if (!remoteStudentId) throw new Error("Не вдалося визначити учня для заняття " + local.id);
+        if (!remoteStudentId) invalid("Не вдалося визначити учня для заняття " + local.id);
         const fallbackStart = localDateTime(local.date, local.time);
         const start = typeof local.startsAt === "string" && Number.isFinite(Date.parse(local.startsAt))
           ? new Date(local.startsAt) : fallbackStart;
-        if (!start) throw new Error("Некоректні дата або час заняття " + local.id);
+        if (!start) invalid("Некоректні дата або час заняття " + local.id);
         const suppliedEnd = typeof local.endsAt === "string" && Number.isFinite(Date.parse(local.endsAt))
           ? new Date(local.endsAt) : null;
         const end = suppliedEnd ?? new Date(start.getTime() + local.duration * 60_000);
-        if (end.getTime() <= start.getTime()) throw new Error("Некоректна тривалість заняття " + local.id);
+        if (end.getTime() <= start.getTime()) invalid("Некоректна тривалість заняття " + local.id);
         const localTypeId = local.typeId || typesInput.find(type => normalizeName(type.name) === normalizeName(local.type))?.id;
         const remoteTypeId = localTypeId ? typeIds.get(localTypeId) : undefined;
         const courseId = local.courseCycleId ? courseIds.get(local.courseCycleId) : undefined;
