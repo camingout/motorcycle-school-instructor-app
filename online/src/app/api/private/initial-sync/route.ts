@@ -44,14 +44,14 @@ function text(value: unknown, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 function normalizeName(value: string) {
-  return value.trim().normalize("NFKC").replace(/\\s+/g, " ").toLocaleLowerCase();
+  return value.trim().normalize("NFKC").replace(/\s+/g, " ").toLocaleLowerCase();
 }
 function resolveLocalStudent(studentsList: StudentInput[], lesson: LessonInput) {
   const candidates = studentsList.filter(item => normalizeName(item.name) === normalizeName(lesson.student));
   if (candidates.length <= 1) return candidates[0] ?? null;
-  const phone = text(lesson.studentPhone, 40).replace(/[\\s()-]/g, "");
+  const phone = text(lesson.studentPhone, 40).replace(/[\s()-]/g, "");
   if (phone) {
-    const matching = candidates.filter(item => text(item.phone, 40).replace(/[\\s()-]/g, "") === phone);
+    const matching = candidates.filter(item => text(item.phone, 40).replace(/[\s()-]/g, "") === phone);
     if (matching.length === 1) return matching[0];
   }
   throw new Error("Знайдено кількох учнів з однаковим ім’ям для заняття " + lesson.id + ". Потрібне однозначне зіставлення.");
