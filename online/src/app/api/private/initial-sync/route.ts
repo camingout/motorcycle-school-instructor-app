@@ -24,6 +24,12 @@ type LessonInput = {
   paymentReceived?: boolean; receivedAmount?: string;
 };
 type CoursePaymentInput = { paidLessons?: number; closed?: boolean };
+class SyncValidationError extends Error {}
+function invalid(message: string): never { throw new SyncValidationError(message); }
+
+function normalizePhone(value: unknown) {
+  return text(value, 40).replace(/[^+\\d]/g, "");
+}
 type Payload = {
   schools: SchoolInput[];
   students: StudentInput[];
@@ -104,17 +110,19 @@ export async function POST(request: Request) {
   const typesInput = lessonTypesValue as LessonTypeInput[];
   const lessonsInput = lessonsValue as LessonInput[];
   const paymentsInput = body.coursePayments as Record<string, CoursePaymentInput>;
-  const uniqueIds = (items: { id: string }[]) => items.every(item =>
-    item && typeof item.id === "string" && item.id.length > 0 && item.id.length <= 200
-  ) && new Set(items.map(item => item.id)).size === items.length;
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    !!value && typeof value === "object" && !Array.isArray(value);
+  const uniqueIds = (items: unknown[]) => items.every(item =>
+    isRecord(item) && typeof item.id === "string" && item.id.length > 0 && item.id.length <= 200
+  ) && new Set(items.map(item => (item as { id: string }).id)).size === items.length;
   if (![schoolsInput, studentsInput, typesInput, lessonsInput].every(uniqueIds)) {
     return error("Every local record must have a unique, non-empty ID", 400);
   }
-  if (studentsInput.some(item => !text(item.name, 160)) ||
-      typesInput.some(item => !text(item.name, 160) ||
+  if (studentsInput.some(item => !isRecord(item) || !text(item.name, 160)) ||
+      typesInput.some(item => !isRecord(item) || !text(item.name, 160) ||
         (item.courseLength !== undefined && (!Number.isInteger(item.courseLength) || item.courseLength < 1 || item.courseLength > 100))) ||
-      schoolsInput.some(item => !text(item.name, 160)) ||
-      lessonsInput.some(item => !text(item.student, 160) || !text(item.type, 160) ||
+      schoolsInput.some(item => !isRecord(item) || !text(item.name, 160)) ||
+      lessonsInput.some(item => !isRecord(item) || !text(item.student, 160) || !text(item.type, 160) ||
         !Number.isInteger(item.duration) || item.duration < 1 || item.duration > 1440)) {
     return error("One or more local records contain invalid fields", 400);
   }
@@ -173,16 +181,39 @@ export async function POST(request: Request) {
       for (const local of studentsInput) {
         let remoteId = await mapping("student", local.id);
         if (remoteId) { studentIds.set(local.id, remoteId); summary.alreadySynced++; continue; }
-        // Preserve the instructor's original phone text, including national formats.
+        // Reuse a matching student already created through the web app or an earlier import.
+        // A phone match is required when the incoming record has a phone; name-only matching
+        // is allowed only when that name is unique for this instructor.
         const phone = text(local.phone, 40) || null;
+        const normalizedName = normalizeName(local.name);
+        const incomingPhone = normalizePhone(phone);
+        const candidates = await tx.select({
+          id: students.id, fullName: students.fullName, phone: students.phone,
+        }).from(students).where(and(
+          eq(students.organizationId, orgId),
+          eq(students.primaryInstructorId, instructorId),
+        ));
+        const sameName = candidates.filter(item => normalizeName(item.fullName) === normalizedName);
+        const matches = incomingPhone
+          ? sameName.filter(item => normalizePhone(item.phone) === incomingPhone)
+          : sameName;
+        if (matches.length > 1 || (!incomingPhone && sameName.length > 1)) {
+          invalid(`Не вдалося однозначно зіставити учня «${text(local.name, 160)}». Перевірте дублікати і телефон.`);
+        }
+        let existingStudentId = matches[0]?.id;
+        if (!existingStudentId && !incomingPhone && sameName.length === 1) existingStudentId = sameName[0].id;
         const telegramRaw = text(local.telegram, 120);
         const telegramMatch = telegramRaw.match(/^(?:https?:\/\/)?t\.me\/([A-Za-z0-9_]{5,32})\/?$|^@?([A-Za-z0-9_]{5,32})$/i);
         const telegram = telegramRaw ? (telegramMatch ? `@${telegramMatch[1] ?? telegramMatch[2]}` : null) : null;
-        const [created] = await tx.insert(students).values({
-          organizationId: orgId, primaryInstructorId: instructorId,
-          fullName: text(local.name, 160), phone, telegram,
-        }).returning({ id: students.id });
-        remoteId = created.id; summary.studentsCreated++;
+        if (existingStudentId) {
+          remoteId = existingStudentId;
+        } else {
+          const [created] = await tx.insert(students).values({
+            organizationId: orgId, primaryInstructorId: instructorId,
+            fullName: text(local.name, 160), phone, telegram,
+          }).returning({ id: students.id });
+          remoteId = created.id; summary.studentsCreated++;
+        }
         await saveMapping("student", local.id, remoteId);
         studentIds.set(local.id, remoteId);
       }
@@ -214,6 +245,8 @@ export async function POST(request: Request) {
         group.push(local); cycleGroups.set(local.courseCycleId, group);
       }
       const templateIds = new Map<string, string>();
+      const courseNumberByLessonId = new Map<string, Map<string, number>>();
+      const courseTotalByCycleId = new Map<string, number>();
       for (const cycleId of Array.from(cycleGroups.keys())) {
         const group = cycleGroups.get(cycleId)!;
         const first = group[0];
@@ -222,21 +255,57 @@ export async function POST(request: Request) {
             new Set(resolvedStudents.map(item => item!.id)).size !== 1) {
           throw new Error("Курс " + cycleId + " містить заняття різних учнів або учня не вдалося визначити однозначно.");
         }
-        const groupTypeKeys = new Set(group.map(item => item.typeId || normalizeName(item.type)));
-        if (groupTypeKeys.size !== 1) {
-          throw new Error("Курс " + cycleId + " містить різні типи занять. Розділіть їх на окремі курси.");
+        const resolveLocalType = (item: LessonInput) =>
+          item.typeId || typesInput.find(type => normalizeName(type.name) === normalizeName(item.type))?.id;
+        const localTypeIds = group.map(resolveLocalType);
+        const remoteTypeIds = localTypeIds.map(id => id ? typeIds.get(id) : undefined);
+        const groupTypeKeys = new Set(group.map((item, index) =>
+          remoteTypeIds[index] || normalizeName(item.type)
+        ));
+        if (groupTypeKeys.size !== 1 || localTypeIds.some(id => !id)) {
+          invalid("Курс " + cycleId + " містить різні або невідомі типи занять. Перевірте довідник типів.");
         }
-        const localTypeId = first.typeId || typesInput.find(type => type.name === first.type)?.id;
+        const localTypeId = localTypeIds[0];
         const remoteTypeId = localTypeId ? typeIds.get(localTypeId) : undefined;
-        const total = Math.max(1, ...group.map(item => Number(item.courseLengthSnapshot) || 0),
-          ...(localTypeId ? [Number(typesInput.find(item => item.id === localTypeId)?.courseLength) || 0] : []));
-        const explicitNumbers = group
-          .map(item => item.courseLessonNumber)
+        const typeLength = localTypeId
+          ? Number(typesInput.find(item => item.id === localTypeId)?.courseLength) || 0
+          : 0;
+        const snapshotLengths = group
+          .map(item => item.courseLengthSnapshot)
           .filter((value): value is number => value !== undefined);
-        if (explicitNumbers.some(value => !Number.isInteger(value) || value < 1 || value > total) ||
-            new Set(explicitNumbers).size !== explicitNumbers.length) {
-          throw new Error("Курс " + cycleId + " містить некоректні або повторювані номери занять.");
+        if (snapshotLengths.some(value => !Number.isInteger(value) || value < 1 || value > 100) ||
+            new Set(snapshotLengths).size > 1 ||
+            (typeLength > 0 && snapshotLengths.some(value => value !== typeLength))) {
+          invalid("Курс " + cycleId + " має суперечливу загальну кількість занять.");
         }
+        const total = snapshotLengths[0] ?? (typeLength || Math.max(1, group.length,
+          ...group.map(item => Number(item.courseLessonNumber) || 0)));
+        if (group.length > total) invalid("Курс " + cycleId + " містить більше занять, ніж передбачено програмою.");
+        const explicitNumbers = group.map(item => item.courseLessonNumber);
+        if (explicitNumbers.some(value => value !== undefined &&
+            (!Number.isInteger(value) || value < 1 || value > total)) ||
+            new Set(explicitNumbers.filter((value): value is number => value !== undefined)).size !==
+              explicitNumbers.filter((value): value is number => value !== undefined).length) {
+          invalid("Курс " + cycleId + " містить некоректні або повторювані номери занять.");
+        }
+        const reservedNumbers = new Set(explicitNumbers.filter((value): value is number => value !== undefined));
+        const availableNumbers = Array.from({ length: total }, (_, index) => index + 1)
+          .filter(value => !reservedNumbers.has(value));
+        const assignedNumbers = new Map<string, number>();
+        let nextAvailable = 0;
+        for (const item of [...group].sort((a, b) =>
+          a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id))) {
+          const number = item.courseLessonNumber ?? availableNumbers[nextAvailable++];
+          if (!number || number > total || assignedNumbers.has(String(number))) {
+            invalid("Курс " + cycleId + " не дозволяє однозначно визначити номери всіх занять.");
+          }
+          assignedNumbers.set(item.id, number);
+        }
+        if (new Set(assignedNumbers.values()).size !== group.length) {
+          invalid("Курс " + cycleId + " містить повторювані номери занять.");
+        }
+        courseNumberByLessonId.set(cycleId, assignedNumbers);
+        courseTotalByCycleId.set(cycleId, total);
         const templateLocalId = `${localTypeId || first.type}:${total}`;
         let templateId = templateIds.get(templateLocalId) || await mapping("course_template", templateLocalId);
         if (!templateId) {
@@ -286,18 +355,17 @@ export async function POST(request: Request) {
           ? new Date(local.endsAt) : null;
         const end = suppliedEnd ?? new Date(start.getTime() + local.duration * 60_000);
         if (end.getTime() <= start.getTime()) throw new Error("Некоректна тривалість заняття " + local.id);
-        const localTypeId = local.typeId || typesInput.find(type => type.name === local.type)?.id;
+        const localTypeId = local.typeId || typesInput.find(type => normalizeName(type.name) === normalizeName(local.type))?.id;
         const remoteTypeId = localTypeId ? typeIds.get(localTypeId) : undefined;
         const courseId = local.courseCycleId ? courseIds.get(local.courseCycleId) : undefined;
-        const cycleLessons = local.courseCycleId
-          ? [...(cycleGroups.get(local.courseCycleId) ?? [])].sort((a, b) =>
-              a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id))
-          : [];
-        const courseTotal = local.courseLengthSnapshot || Math.max(1, cycleLessons.length, ...cycleLessons.map(item => Number(item.courseLengthSnapshot) || 0));
-        const derivedNumber = local.courseLessonNumber || (cycleLessons.findIndex(item => item.id === local.id) + 1);
-        const hasCourseNumber = !!courseId && Number.isInteger(derivedNumber) && derivedNumber > 0 &&
-          Number.isInteger(courseTotal) && courseTotal > 0;
-        const status = statuses.includes(local.status as typeof statuses[number]) ? local.status as typeof statuses[number] : "scheduled";
+        const courseNumbers = local.courseCycleId ? courseNumberByLessonId.get(local.courseCycleId) : undefined;
+        const derivedNumber = local.courseCycleId ? courseNumbers?.get(local.id) : undefined;
+        const courseTotal = local.courseCycleId ? courseTotalByCycleId.get(local.courseCycleId) : undefined;
+        const hasCourseNumber = !!courseId && Number.isInteger(derivedNumber) && Number.isInteger(courseTotal);
+        if (local.status !== undefined && !statuses.includes(local.status as typeof statuses[number])) {
+          invalid("Заняття " + local.id + " має невідомий статус.");
+        }
+        const status = (local.status || "scheduled") as typeof statuses[number];
         const price = amount(local.price);
         const rent = amount(local.rent);
         const schoolName = text(local.school, 160) || null;
@@ -341,8 +409,10 @@ export async function POST(request: Request) {
       }
     });
   } catch (cause) {
-    const message = cause instanceof Error ? cause.message : "Не вдалося виконати початкову синхронізацію";
-    return error(message.slice(0, 300), 400);
+    if (cause instanceof SyncValidationError) return error(cause.message.slice(0, 300), 400);
+    // Do not expose database details or internal exceptions to the mobile client.
+    console.error("[initial-sync] transaction failed", cause);
+    return error("Внутрішня помилка синхронізації. Спробуйте пізніше.", 500);
   }
 
   return NextResponse.json({ success: true, summary }, { status: 200, headers });
