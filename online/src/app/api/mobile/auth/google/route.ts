@@ -1,0 +1,108 @@
+import { NextResponse } from "next/server";
+import { bootstrapGoogleIdentity } from "@/lib/identity-bootstrap";
+import { getDb } from "@/lib/db";
+import { listAvailableOrganizationsForUser } from "@/lib/organization-repository";
+import { issueMobileAccessToken } from "@/lib/mobile-auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const headers = { "Cache-Control": "private, no-store, max-age=0" };
+
+function error(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status, headers });
+}
+
+export async function POST(request: Request) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return error("Invalid JSON body", 400);
+  }
+
+  const googleAccessToken =
+    body && typeof body === "object" && "googleAccessToken" in body &&
+    typeof body.googleAccessToken === "string"
+      ? body.googleAccessToken.trim()
+      : "";
+
+  if (!googleAccessToken || googleAccessToken.length > 8192) {
+    return error("Google access token is required", 400);
+  }
+
+  let tokenInfo: {
+    email?: string;
+    email_verified?: string;
+    expires_in?: string;
+    scope?: string;
+    sub?: string;
+  };
+
+  try {
+    const verificationUrl = new URL("https://oauth2.googleapis.com/tokeninfo");
+    verificationUrl.searchParams.set("access_token", googleAccessToken);
+    const response = await fetch(verificationUrl, {
+      method: "GET",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return error("Google access token is invalid or expired", 401);
+    tokenInfo = await response.json();
+  } catch {
+    return error("Google identity verification is temporarily unavailable", 503);
+  }
+
+  const email = tokenInfo.email?.trim().toLowerCase();
+  const allowedEmail = (process.env.ADMIN_EMAIL ?? process.env.GOOGLE_ALLOWED_EMAIL)
+    ?.trim().toLowerCase();
+  const scopes = new Set((tokenInfo.scope ?? "").split(/\s+/).filter(Boolean));
+  const expiresIn = Number(tokenInfo.expires_in);
+
+  if (
+    !tokenInfo.sub ||
+    !email ||
+    tokenInfo.email_verified !== "true" ||
+    !Number.isFinite(expiresIn) ||
+    expiresIn <= 0 ||
+    !scopes.has("openid") ||
+    !scopes.has("email")
+  ) {
+    return error("Google account verification failed", 401);
+  }
+
+  if (!allowedEmail || email !== allowedEmail) {
+    return error("This Google account is not authorized for Instructor Pro", 403);
+  }
+
+  let identity: Awaited<ReturnType<typeof bootstrapGoogleIdentity>>;
+  try {
+    identity = await bootstrapGoogleIdentity({
+      subject: tokenInfo.sub,
+      email,
+      name: email,
+    });
+  } catch {
+    return error("Google account is not linked to an active Instructor Pro profile", 403);
+  }
+
+  const organizations = await listAvailableOrganizationsForUser(getDb(), identity.userId);
+  if (organizations.length === 0) {
+    return error("Active organization membership is required", 403);
+  }
+
+  let access;
+  try {
+    access = issueMobileAccessToken({ userId: identity.userId, email });
+  } catch {
+    return error("Mobile authentication is not configured", 503);
+  }
+
+  return NextResponse.json({
+    accessToken: access.token,
+    tokenType: "Bearer",
+    expiresAt: access.expiresAt,
+    user: { id: identity.userId, email },
+    organizations,
+  }, { headers });
+}
