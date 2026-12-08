@@ -1966,7 +1966,7 @@ export default function App() {
               </Pressable>
               {form.paymentReceived ? <><Text style={styles.fieldLabel}>Фактично отримано, ₴</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.receivedAmount} onChangeText={v=>setForm(prev=>({...prev,receivedAmount:v}))} keyboardType="numeric" placeholder={form.price||'Сума оплати'} /></> : <Text style={{fontSize:10,color:palette.muted}}>Неоплачене заняття не потрапить у грошову аналітику.</Text>}
               </View>
-            </>}
+            </>
             {pendingCoursePaymentWarning ? <View style={{marginTop:12,padding:11,borderRadius:9,backgroundColor:isDark?'#49351D':'#FFF4DF',borderWidth:1,borderColor:'#D97706'}}><Text style={{fontSize:12,fontWeight:'800',color:isDark?'#FBBF24':'#92400E'}}>Є неоплачені заняття</Text><Text style={{fontSize:11,color:palette.text,marginTop:3}}>{pendingCoursePaymentWarning} Запис на заняття не блокується.</Text></View> : null}
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
