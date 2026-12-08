@@ -49,7 +49,7 @@ export function StudentContactFields({
   telegram: string;
   onTelegramChange: (value: string) => void;
 }) {
-  const [countryIso, setCountryIso] = useState("UA");
+  const [countryIso, setCountryIso] = useState(() => countries.filter(item => phone.startsWith(`+${item.dial}`)).sort((a, b) => b.dial.length - a.dial.length)[0]?.iso ?? "UA");
   const country = countries.find(item => item.iso === countryIso) ?? countries[0];
   const localDigits = phone.startsWith("+") ? phone.slice(country.dial.length + 1) : "";
   const displayDigits = country.trunk && localDigits && !localDigits.startsWith(country.trunk)
