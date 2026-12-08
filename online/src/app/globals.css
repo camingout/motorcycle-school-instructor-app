@@ -115,3 +115,28 @@ body:has(.home-page){background:#f5f8f6;color:#17221d}
 .home-footer>span{color:#839087;font-size:11px}.home-footer small{color:#839087;font-size:10px}
 @media(max-width:850px){.home-header,.home-hero{width:calc(100% - 40px)}.home-nav{gap:16px}.home-nav a{font-size:11px}.home-hero{grid-template-columns:1fr 1fr;min-height:430px}.home-hero-art{height:350px}.home-hero h1{font-size:clamp(38px,5vw,52px)}.home-section,.home-directory{width:calc(100% - 40px)}.home-audience-card{padding:21px;grid-template-columns:52px 1fr;gap:12px}.audience-symbol{width:48px;height:48px}.home-footer{width:calc(100% - 40px)}}
 @media(max-width:620px){.home-header{height:auto;min-height:70px;flex-wrap:wrap;padding:13px 0;gap:12px}.home-brand{font-size:18px}.home-brand-mark{width:34px;height:34px}.home-nav{order:3;width:100%;justify-content:space-between;padding:7px 0 2px}.home-nav a{font-size:11px}.home-login{padding:10px 12px;font-size:11px}.home-hero{grid-template-columns:1fr;padding:43px 0 30px;gap:25px}.home-hero-copy{padding:0}.home-hero h1{font-size:clamp(42px,11vw,58px);margin:17px 0 13px}.home-hero-copy>p{font-size:15px}.home-hero-art{height:300px}.home-rider{transform:scale(.85);transform-origin:bottom right}.home-section{padding:36px 0}.home-feature-grid,.home-audience-grid,.home-steps{grid-template-columns:1fr}.home-feature-card{min-height:225px}.home-audience-card{min-height:0}.home-benefits{padding:35px 20px}.home-benefit-grid{grid-template-columns:1fr 1fr;row-gap:20px}.home-benefit-grid article:nth-child(2){border-right:0}.home-directory{width:calc(100% - 32px);margin:28px auto;padding:26px 22px;display:block}.directory-coming{display:inline-flex;margin-top:18px}.home-footer{width:calc(100% - 32px);padding:20px 0;display:grid;grid-template-columns:1fr auto;gap:12px}.home-footer>span{grid-column:1/-1;grid-row:2}.home-footer small{grid-column:1/-1;grid-row:3}.footer-brand{grid-column:1;grid-row:1}.home-footer>a:not(.home-brand){grid-column:2;grid-row:1;font-size:11px}}
+
+
+/* Instructor Pro: universal learning-services hero and readable typography */
+.home-hero h1{font-weight:700;letter-spacing:-.035em;line-height:1.08}
+.home-section-heading>span{font-weight:700;letter-spacing:-.02em}
+.home-feature-card h2,.home-audience-card h2,.home-steps h3,.home-benefit-grid h3{font-weight:700;letter-spacing:-.015em}
+.home-hero-art{background:linear-gradient(145deg,#e7eee9 0%,#d6e4dc 52%,#b9cfc0 100%)}
+.hero-scene-glow{position:absolute;width:280px;height:280px;right:20%;top:12%;border-radius:50%;background:#fff8df;filter:blur(2px);box-shadow:0 0 90px #fff8df}
+.hero-scene-orbit{position:absolute;border:1px solid #789c8550;border-radius:50%;transform:rotate(-22deg)}
+.orbit-one{width:570px;height:210px;left:-10%;top:26%}
+.orbit-two{width:470px;height:170px;right:-8%;top:42%}
+.hero-person{position:absolute;bottom:78px;width:150px;height:245px;filter:drop-shadow(0 13px 10px #24433235)}
+.person-instructor{left:25%;transform:scale(.94)}
+.person-learner{right:20%;transform:scale(.82) scaleX(-1)}
+.person-head{position:absolute;z-index:2;top:0;left:48px;width:57px;height:61px;border-radius:48% 48% 44% 44%;background:linear-gradient(135deg,#d49a70,#9c6045);border:5px solid #30483a}
+.person-body{position:absolute;top:58px;left:28px;width:98px;height:137px;border-radius:38px 38px 16px 16px;background:linear-gradient(120deg,#3c6950,#1e4533);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+.person-arm{position:absolute;z-index:3;top:83px;left:82px;width:85px;height:19px;border-radius:20px;background:#315440;transform:rotate(30deg);transform-origin:left center}
+.person-learner .person-body{background:linear-gradient(120deg,#69859b,#3d5d75)}
+.person-learner .person-arm{background:#536f84}
+.hero-session-card{position:absolute;z-index:5;right:7%;top:11%;width:190px;padding:15px 16px;border:1px solid #ffffffd9;border-radius:14px;background:#ffffffdf;box-shadow:0 12px 32px #294b3820;display:flex;flex-direction:column;gap:7px;backdrop-filter:blur(10px)}
+.hero-session-card span{font-size:8px;font-weight:900;letter-spacing:.13em;color:#6b7d70}
+.hero-session-card b{font-size:13px;color:#263b2e}
+.hero-session-card small{font-size:11px;color:#65776b}
+.hero-session-card i{font-style:normal;font-size:9px;font-weight:800;color:#167c45;background:#e5f6eb;border-radius:20px;padding:6px 8px;align-self:flex-start}
+@media(max-width:620px){.hero-person{bottom:62px;transform:scale(.76);transform-origin:bottom center}.person-instructor{left:13%}.person-learner{right:10%;transform:scale(.68) scaleX(-1)}.hero-session-card{right:5%;top:7%;width:166px;padding:11px 12px}.orbit-one{left:-45%;width:480px}.orbit-two{right:-38%;width:390px}}
