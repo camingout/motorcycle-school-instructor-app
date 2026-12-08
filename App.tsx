@@ -12,6 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
+import { uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -342,6 +343,8 @@ export default function App() {
   const [mobileAuthReady, setMobileAuthReady] = useState(Platform.OS === 'web');
   const [mobileAuthBusy, setMobileAuthBusy] = useState(false);
   const [mobileAuthError, setMobileAuthError] = useState('');
+  const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
+  const [cloudSyncMessage, setCloudSyncMessage] = useState('');
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -394,6 +397,25 @@ export default function App() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [lessonDragging, setLessonDragging] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
+
+  const runInitialCloudSync = async () => {
+    if (!mobileSession || cloudSyncBusy) return;
+    setCloudSyncBusy(true);
+    setCloudSyncMessage('');
+    try {
+      const result = await uploadLocalDataToCloud(mobileSession, students, lessons);
+      const message = `Учнів додано: ${result.studentsCreated}. Занять додано: ${result.lessonsCreated}. Уже були в хмарі: ${result.lessonsAlreadyPresent}.`;
+      setCloudSyncMessage(message);
+      localizedAlert('Передавання в хмару завершено', message);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Не вдалося передати дані в хмару.';
+      setCloudSyncMessage(message);
+      localizedAlert('Помилка синхронізації', message);
+    } finally {
+      setCloudSyncBusy(false);
+    }
+  };
+
   const [coursePayments, setCoursePayments] = useState<Record<string, CoursePayment>>({});
   const [coursePaymentsReady, setCoursePaymentsReady] = useState(false);
   const [coursePaymentDraft, setCoursePaymentDraft] = useState('');
@@ -1878,6 +1900,8 @@ export default function App() {
                 <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border,marginTop:10,alignSelf:'flex-start'}]} onPress={signOutMobile}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>Вийти з Instructor Pro</Text></Pressable> :
                 <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void signInMobile()} disabled={mobileAuthBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{mobileAuthBusy ? 'Підключення…' : 'Увійти через Google'}</Text></Pressable>}
               {mobileAuthError ? <Text style={{color:'#C2413B',fontSize:12,marginTop:8}}>{mobileAuthError}</Text> : null}
+              {mobileSession ? <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:cloudSyncBusy?0.65:1}} onPress={() => void runInitialCloudSync()} disabled={cloudSyncBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{cloudSyncBusy ? 'Передавання даних…' : 'Передати локальні дані в хмару'}</Text></Pressable> : null}
+              {cloudSyncMessage ? <Text style={{color:palette.muted,fontSize:12,marginTop:8}}>{cloudSyncMessage}</Text> : null}
             </View>
             <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12}}>
               <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Google Calendar</Text>
