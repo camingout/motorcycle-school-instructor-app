@@ -31,7 +31,7 @@ export async function GET() {
   const auth = await authorizedContext();
   if ("response" in auth) return auth.response;
   const rows = await getDb().select({
-    id: students.id, fullName: students.fullName, phone: students.phone,
+    id: students.id, fullName: students.fullName, phone: students.phone, telegram: students.telegram,
   }).from(students).where(and(
     eq(students.organizationId, auth.context.organizationId),
     eq(students.status, "active"),
@@ -49,14 +49,17 @@ export async function POST(request: Request) {
   const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (!fullName || fullName.length > 160 || phone.length > 40 || email.length > 254 ||
+  const rawTelegram = typeof body.telegram === "string" ? body.telegram.trim() : "";
+  const telegramMatch = rawTelegram.match(/^(?:https?:\\/\\/)?t\\.me\\/([A-Za-z0-9_]{5,32})\\/?$|^@?([A-Za-z0-9_]{5,32})$/i);
+  const telegram = rawTelegram ? (telegramMatch ? `@${telegramMatch[1] ?? telegramMatch[2]}` : null) : null;
+  if (!fullName || fullName.length > 160 || (phone && !/^\\+[1-9]\\d{6,14}$/.test(phone)) || email.length > 254 || (rawTelegram && !telegram) ||
       (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return error("Перевірте ім’я, телефон та email учня.", 400);
   }
   const [created] = await getDb().insert(students).values({
     organizationId: auth.context.organizationId,
     primaryInstructorId: auth.context.instructorId,
-    fullName, phone: phone || null, email: email || null,
-  }).returning({ id: students.id, fullName: students.fullName, phone: students.phone });
+    fullName, phone: phone || null, email: email || null, telegram,
+  }).returning({ id: students.id, fullName: students.fullName, phone: students.phone, telegram: students.telegram });
   return NextResponse.json({ student: created }, { status: 201, headers });
 }
