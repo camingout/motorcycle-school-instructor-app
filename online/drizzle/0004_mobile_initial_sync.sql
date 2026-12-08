@@ -44,7 +44,7 @@ CREATE TABLE mobile_sync_mappings (
     FOREIGN KEY (organization_id, instructor_id)
     REFERENCES instructors(organization_id, id),
   CONSTRAINT mobile_sync_mappings_entity_type_check
-    CHECK (entity_type IN ('student', 'lesson_type', 'course_template', 'student_course', 'lesson', 'payment')),
+    CHECK (entity_type IN ('school', 'student', 'lesson_type', 'course_template', 'student_course', 'lesson', 'payment')),
   CONSTRAINT mobile_sync_mappings_local_id_check
     CHECK (length(local_id) BETWEEN 1 AND 200),
   CONSTRAINT mobile_sync_mappings_org_instructor_entity_local_key
