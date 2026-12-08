@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { and, eq, isNull } from "drizzle-orm";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { getCurrentOrganizationContext } from "@/lib/organization-context";
+import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { lessons } from "@/lib/db/schema";
 import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
@@ -18,20 +16,18 @@ function sameOrigin(request: Request) {
   if (!origin) return false;
   try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
-async function authorizedContext() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return { response: error("Unauthorized", 401) } as const;
-  const context = await getCurrentOrganizationContext();
-  if (!context || context.userId !== session.user.id || !context.instructorId) {
-    return { response: error("Active instructor profile required", 403) } as const;
-  }
+async function authorizedContext(request: Request) {
+  const context = await getRequestOrganizationContext(request);
+  if (!context) return { response: error("Unauthorized", 401) } as const;
+  if (!context.instructorId) return { response: error("Active instructor profile required", 403) } as const;
   return { context } as const;
 }
 type RouteContext = { params: Promise<{ lessonId: string }> };
 
 export async function PATCH(request: Request, routeContext: RouteContext) {
-  if (!sameOrigin(request)) return error("Invalid request origin", 403);
-  const auth = await authorizedContext();
+  const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
+  if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
+  const auth = await authorizedContext(request);
   if ("response" in auth) return auth.response;
   const instructorId = auth.context.instructorId;
   if (!instructorId) return error("Active instructor profile required", 403);
@@ -77,8 +73,9 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
 }
 
 export async function DELETE(request: Request, routeContext: RouteContext) {
-  if (!sameOrigin(request)) return error("Invalid request origin", 403);
-  const auth = await authorizedContext();
+  const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
+  if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
+  const auth = await authorizedContext(request);
   if ("response" in auth) return auth.response;
   const instructorId = auth.context.instructorId;
   if (!instructorId) return error("Active instructor profile required", 403);
