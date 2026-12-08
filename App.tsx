@@ -1194,7 +1194,7 @@ export default function App() {
       student: studentName, studentPhone, school: effectiveSchool,
       color: getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', ...(!courseLength ? { paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '' } : { paymentReceived: false, receivedAmount: '' }), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
+      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
@@ -1930,7 +1930,7 @@ export default function App() {
               <TextInput style={styles.input} value={form.paidLessons} onChangeText={v=>setForm(prev=>({...prev,paidLessons:v.replace(/[^0-9]/g,'')}))} keyboardType="numeric" placeholder="0" />
               <Text style={{fontSize:10,color:palette.muted,marginTop:5}}>Вкажіть фактично оплачену кількість. Якщо учень лише записався — залиште 0.</Text>
             </View> : null}
-            {selectedLessonType && !selectedLessonType.courseLength ? <>
+            <>
               <View style={styles.fieldRow}><View style={{flex:1}}><Text style={styles.fieldLabel}>Вартість, ₴</Text><TextInput style={styles.input} value={form.price} onChangeText={v=>setField('price',v)} keyboardType="numeric" placeholder="1000" /></View><View style={{flex:1}}><Text style={styles.fieldLabel}>Оренда, ₴</Text><TextInput style={styles.input} value={form.rent} onChangeText={v=>setField('rent',v)} keyboardType="numeric" placeholder="200" /></View></View>
               <View style={{marginTop:12,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10,gap:8}}>
 
@@ -1940,7 +1940,7 @@ export default function App() {
               </Pressable>
               {form.paymentReceived ? <><Text style={styles.fieldLabel}>Фактично отримано, ₴</Text><TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.receivedAmount} onChangeText={v=>setForm(prev=>({...prev,receivedAmount:v}))} keyboardType="numeric" placeholder={form.price||'Сума оплати'} /></> : <Text style={{fontSize:10,color:palette.muted}}>Неоплачене заняття не потрапить у грошову аналітику.</Text>}
               </View>
-            </> : null}
+            </>}
             {pendingCoursePaymentWarning ? <View style={{marginTop:12,padding:11,borderRadius:9,backgroundColor:isDark?'#49351D':'#FFF4DF',borderWidth:1,borderColor:'#D97706'}}><Text style={{fontSize:12,fontWeight:'800',color:isDark?'#FBBF24':'#92400E'}}>Є неоплачені заняття</Text><Text style={{fontSize:11,color:palette.text,marginTop:3}}>{pendingCoursePaymentWarning} Запис на заняття не блокується.</Text></View> : null}
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
