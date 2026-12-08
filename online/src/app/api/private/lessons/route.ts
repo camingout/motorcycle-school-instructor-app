@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const statuses = ["scheduled", "completed", "cancelled", "no_show"] as const;
+const statuses = ["scheduled", "completed", "cancelled", "no_show", "needs_confirmation"] as const;
 
 function validDate(value: unknown): value is string {
   return typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -49,6 +49,7 @@ export async function GET(request: Request) {
     lessonNumber: lessons.lessonNumber, courseTotal: lessons.courseTotalSnapshot,
     durationMinutes: lessons.durationMinutes, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
     status: lessons.status, priceAmount: lessons.priceAmount, currency: lessons.currency, notes: lessons.notes,
+    schoolName: lessons.schoolNameSnapshot, rentAmount: lessons.rentAmount,
   }).from(lessons)
     .innerJoin(students, and(eq(students.id, lessons.studentId), eq(students.organizationId, context.organizationId)))
     .where(and(...conditions)).orderBy(asc(lessons.startsAt));
