@@ -35,7 +35,8 @@ const benefits = [
   { icon: "↗", title: "Гнучко", text: "Підлаштовуйте послуги під свою спеціалізацію" },
 ];
 
-export default function HomePage() {\n  const { t } = usePreferences();
+export default function HomePage() {
+  const { t } = usePreferences();
   return (
     <main className="home-page">
       <header className="home-header">
