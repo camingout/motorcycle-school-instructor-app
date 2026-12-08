@@ -1872,6 +1872,7 @@ export default function App() {
               <View><Text style={styles.modalEyebrow}>INSTRUCTOR PRO</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Обліковий запис і сервіси</Text></View>
               <Pressable onPress={() => setCalendarModalVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
+            <ScrollView style={{maxHeight:520}} keyboardShouldPersistTaps="handled">
             <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12,marginBottom:14}}>
               <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Обліковий запис Instructor Pro</Text>
               <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:5}]}>{mobileSession ? `Підключено: ${mobileSession.user.email}` : 'Не підключено. Вхід потрібен для синхронізації між пристроями.'}</Text>
@@ -1891,6 +1892,7 @@ export default function App() {
               </>}
               {googleMessage ? <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:8}]}>{googleMessage}</Text> : null}
             </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
