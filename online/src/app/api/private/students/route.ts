@@ -31,7 +31,7 @@ export async function GET() {
   const auth = await authorizedContext();
   if ("response" in auth) return auth.response;
   const rows = await getDb().select({
-    id: students.id, fullName: students.fullName, phone: students.phone, telegram: students.telegram,
+    id: students.id, fullName: students.fullName, phone: students.phone, email: students.email, telegram: students.telegram,
   }).from(students).where(and(
     eq(students.organizationId, auth.context.organizationId),
     eq(students.status, "active"),
@@ -62,4 +62,34 @@ export async function POST(request: Request) {
     fullName, phone: phone || null, email: email || null, telegram,
   }).returning({ id: students.id, fullName: students.fullName, phone: students.phone, telegram: students.telegram });
   return NextResponse.json({ student: created }, { status: 201, headers });
+}
+
+export async function PUT(request: Request) {
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
+  const auth = await authorizedContext();
+  if ("response" in auth) return auth.response;
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+  const id = typeof body.id === "string" ? body.id : "";
+  const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
+  const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const rawTelegram = typeof body.telegram === "string" ? body.telegram.trim() : "";
+  const telegramMatch = rawTelegram.match(/^(?:https?:\/\/)?t\.me\/([A-Za-z0-9_]{5,32})\/?$|^@?([A-Za-z0-9_]{5,32})$/i);
+  const telegram = rawTelegram ? (telegramMatch ? `@${telegramMatch[1] ?? telegramMatch[2]}` : null) : null;
+  if (!id || !fullName || fullName.length > 160 || (phone && !/^\+[1-9]\d{6,14}$/.test(phone)) ||
+      email.length > 254 || (rawTelegram && !telegram) ||
+      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return error("Перевірте ім’я, телефон, Telegram та email учня.", 400);
+  }
+  const [updated] = await getDb().update(students).set({
+    fullName, phone: phone || null, email: email || null, telegram, updatedAt: new Date(),
+  }).where(and(
+    eq(students.id, id),
+    eq(students.organizationId, auth.context.organizationId),
+    eq(students.status, "active"),
+    isNull(students.deletedAt),
+  )).returning({ id: students.id, fullName: students.fullName, phone: students.phone, email: students.email, telegram: students.telegram });
+  if (!updated) return error("Учня не знайдено.", 404);
+  return NextResponse.json({ student: updated }, { headers });
 }
