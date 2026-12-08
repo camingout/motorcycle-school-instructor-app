@@ -1690,16 +1690,25 @@ export default function App() {
                 </View>
               </> : null}
               <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Останні заняття</Text>
-              {selectedStudentLessons.slice(-8).reverse().map(item => <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border}}>
-                <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {getLessonTypeLabel(item, lessonTypes)}</Text>
-                <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
-                <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
+              {selectedStudentLessons.slice(-8).reverse().map(item => {
+                const completed=item.status==='completed';
+                const paid=item.paymentReceived===true;
+                const statusColor=item.status==='cancelled'?palette.muted:item.status==='no_show'?'#B42318':item.status==='needs_confirmation'?'#D97706':completed?(paid?'#16A36A':'#B42318'):(paid?'#2563EB':'#D97706');
+                const statusLabel=item.status==='completed'?(paid?'Проведено й оплачено':'Проведено без оплати'):item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':paid?'Оплачено наперед':'Заплановано без оплати';
+                return <View key={item.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',alignItems:'flex-start'}}>
+                <View style={{flex:1,minWidth:0}}>
+                  <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {getLessonTypeLabel(item, lessonTypes)}</Text>
+                  <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
+                  <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
+                </View>
+                <View accessibilityLabel={t(statusLabel)} style={{width:14,height:14,borderRadius:3,backgroundColor:statusColor,marginTop:2,marginLeft:9,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
                   <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>{t('Копіювати')}</Text></Pressable>
                   <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Редагувати')}</Text></Pressable>
                   <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
                 </View>
-              </View>)}
+              </View>;
+              })}
             </ScrollView>
           </View>
         </View>
