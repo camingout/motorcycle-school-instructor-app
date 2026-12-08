@@ -7,6 +7,7 @@ import {
   mobileSyncMappings,
 } from "@/lib/db/schema";
 import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
+import { assignCourseLessonNumbers } from "@/lib/mobile-initial-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -155,6 +156,12 @@ export async function POST(request: Request) {
       };
       const schoolIds = new Map<string, string>();
       const studentIds = new Map<string, string>();
+      const existingStudents = await tx.select({
+        id: students.id, fullName: students.fullName, phone: students.phone,
+      }).from(students).where(and(
+        eq(students.organizationId, orgId),
+        eq(students.primaryInstructorId, instructorId),
+      ));
       const typeIds = new Map<string, string>();
       const courseIds = new Map<string, string>();
       const lessonIds = new Map<string, string>();
@@ -187,13 +194,7 @@ export async function POST(request: Request) {
         const phone = text(local.phone, 40) || null;
         const normalizedName = normalizeName(local.name);
         const incomingPhone = normalizePhone(phone);
-        const candidates = await tx.select({
-          id: students.id, fullName: students.fullName, phone: students.phone,
-        }).from(students).where(and(
-          eq(students.organizationId, orgId),
-          eq(students.primaryInstructorId, instructorId),
-        ));
-        const sameName = candidates.filter(item => normalizeName(item.fullName) === normalizedName);
+        const sameName = existingStudents.filter(item => normalizeName(item.fullName) === normalizedName);
         const matches = incomingPhone
           ? sameName.filter(item => normalizePhone(item.phone) === incomingPhone)
           : sameName;
@@ -213,6 +214,7 @@ export async function POST(request: Request) {
             fullName: text(local.name, 160), phone, telegram,
           }).returning({ id: students.id });
           remoteId = created.id; summary.studentsCreated++;
+          existingStudents.push({ id: created.id, fullName: text(local.name, 160), phone });
         }
         await saveMapping("student", local.id, remoteId);
         studentIds.set(local.id, remoteId);
@@ -288,23 +290,13 @@ export async function POST(request: Request) {
               explicitNumbers.filter((value): value is number => value !== undefined).length) {
           invalid("Курс " + cycleId + " містить некоректні або повторювані номери занять.");
         }
-        const reservedNumbers = new Set(explicitNumbers.filter((value): value is number => value !== undefined));
-        const availableNumbers = Array.from({ length: total }, (_, index) => index + 1)
-          .filter(value => !reservedNumbers.has(value));
-        const assignedNumbers = new Map<string, number>();
-        let nextAvailable = 0;
-        for (const item of [...group].sort((a, b) =>
-          a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id))) {
-          const number = item.courseLessonNumber ?? availableNumbers[nextAvailable++];
-          if (!number || number > total || assignedNumbers.has(String(number))) {
-            invalid("Курс " + cycleId + " не дозволяє однозначно визначити номери всіх занять.");
-          }
-          assignedNumbers.set(item.id, number);
+        let assignedNumbers: Map<string, number>;
+        try {
+          assignedNumbers = assignCourseLessonNumbers(group, total);
+        } catch (cause) {
+          invalid("Курс " + cycleId + ": " + (cause instanceof Error ? cause.message : "некоректна нумерація."));
         }
-        if (new Set(assignedNumbers.values()).size !== group.length) {
-          invalid("Курс " + cycleId + " містить повторювані номери занять.");
-        }
-        courseNumberByLessonId.set(cycleId, assignedNumbers);
+        courseNumberByLessonId.set(cycleId, assignedNumbers!);
         courseTotalByCycleId.set(cycleId, total);
         const templateLocalId = `${localTypeId || first.type}:${total}`;
         let templateId = templateIds.get(templateLocalId) || await mapping("course_template", templateLocalId);
