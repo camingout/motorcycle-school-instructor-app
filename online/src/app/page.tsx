@@ -36,7 +36,7 @@ const benefits = [
 ];
 
 export default function HomePage() {
-  const { t } = usePreferences();
+  const { t, theme, setTheme, language, setLanguage } = usePreferences();
   return (
     <main className="home-page">
       <header className="home-header">
@@ -49,7 +49,15 @@ export default function HomePage() {
           <a href="#audience">{t("Для кого")}</a>
           <a href="#how-it-works">{t("Як це працює")}</a>
         </nav>
-        <a className="home-login" href="/sign-in">{t("Вхід")} <span aria-hidden="true">↗</span></a>
+        <div className="home-header-actions">
+          <div className="home-preference-controls" aria-label="Appearance and language">
+            <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? (language === "uk" ? "Увімкнути світлу тему" : "Switch to light theme") : (language === "uk" ? "Увімкнути темну тему" : "Switch to dark theme")}>
+              <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>{theme === "dark" ? (language === "uk" ? "Світла" : "Light") : (language === "uk" ? "Темна" : "Dark")}
+            </button>
+            <button type="button" onClick={() => setLanguage(language === "uk" ? "en" : "uk")} aria-label={language === "uk" ? "Switch to English" : "Перемкнути на українську"}>{language === "uk" ? "EN" : "УКР"}</button>
+          </div>
+          <a className="home-login" href="/sign-in">{t("Вхід")} <span aria-hidden="true">↗</span></a>
+        </div>
       </header>
 
       <section className="home-hero">
