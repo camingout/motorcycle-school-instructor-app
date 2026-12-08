@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { getMobileOrganizationContext } from "@/lib/mobile-organization-context";
 import {
   findActiveOrganizationMembership,
   listAvailableOrganizationsForUser,
@@ -77,6 +78,24 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
     role: membership.role,
     instructorId: membership.instructorId,
   };
+}
+
+
+/**
+ * Resolves a private API request from either a web session or a verified mobile
+ * bearer token. Mobile organization membership is revalidated on every request.
+ */
+export async function getRequestOrganizationContext(request: Request): Promise<OrganizationContext | null> {
+  const authorization = request.headers.get("authorization");
+  if (authorization?.startsWith("Bearer ")) {
+    return getMobileOrganizationContext(authorization);
+  }
+
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return null;
+  const context = await getCurrentOrganizationContext();
+  if (!context || context.userId !== session.user.id) return null;
+  return context;
 }
 
 export async function requireOrganizationContext(
