@@ -168,8 +168,8 @@ export async function POST(request: Request) {
       for (const local of studentsInput) {
         let remoteId = await mapping("student", local.id);
         if (remoteId) { studentIds.set(local.id, remoteId); summary.alreadySynced++; continue; }
-        const phoneRaw = text(local.phone, 40).replace(/[\s()-]/g, "");
-        const phone = /^\+[1-9]\d{6,14}$/.test(phoneRaw) ? phoneRaw : null;
+        // Preserve the instructor's original phone text, including national formats.
+        const phone = text(local.phone, 40) || null;
         const telegramRaw = text(local.telegram, 120);
         const telegramMatch = telegramRaw.match(/^(?:https?:\/\/)?t\.me\/([A-Za-z0-9_]{5,32})\/?$|^@?([A-Za-z0-9_]{5,32})$/i);
         const telegram = telegramRaw ? (telegramMatch ? `@${telegramMatch[1] ?? telegramMatch[2]}` : null) : null;
