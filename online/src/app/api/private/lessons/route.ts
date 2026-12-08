@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { getCurrentOrganizationContext } from "@/lib/organization-context";
+import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { lessons, students, studentCourses, lessonTypes } from "@/lib/db/schema";
 import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
@@ -26,10 +24,9 @@ function sameOrigin(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return error("Unauthorized", 401);
-  const context = await getCurrentOrganizationContext();
-  if (!context || context.userId !== session.user.id || !context.instructorId) return error("Active instructor profile required", 403);
+  const context = await getRequestOrganizationContext(request);
+  if (!context) return error("Unauthorized", 401);
+  if (!context.instructorId) return error("Active instructor profile required", 403);
 
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
@@ -59,11 +56,11 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return error("Invalid request origin", 403);
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return error("Unauthorized", 401);
-  const context = await getCurrentOrganizationContext();
-  if (!context || context.userId !== session.user.id || !context.instructorId) return error("Active instructor profile required", 403);
+  const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
+  if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
+  const context = await getRequestOrganizationContext(request);
+  if (!context) return error("Unauthorized", 401);
+  if (!context.instructorId) return error("Active instructor profile required", 403);
   const instructorId = context.instructorId;
 
   let body: Record<string, unknown>;
