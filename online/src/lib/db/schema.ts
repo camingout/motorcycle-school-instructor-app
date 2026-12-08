@@ -155,6 +155,20 @@ export const students = pgTable("students", {
   check("students_status_check", sql`${t.status} in ('active', 'paused', 'completed', 'archived')`),
 ]);
 
+export const schools = pgTable("schools", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  name: text("name").notNull(),
+  color: text("color").notNull().default("#64748B"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "schools_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("schools_organization_id_id_key").on(t.organizationId, t.id),
+  unique("schools_organization_id_name_key").on(t.organizationId, t.name),
+]);
+
 export const lessonTypes = pgTable("lesson_types", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
