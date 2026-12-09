@@ -377,16 +377,19 @@ export async function POST(request: Request) {
         await saveMapping("lesson", local.id, remoteId);
         lessonIds.set(local.id, remoteId);
 
-        const paidAmount = local.paymentReceived === true ? amount(local.receivedAmount || local.price) : null;
-        if (paidAmount && Number(paidAmount) > 0) {
+        const paidAmount = local.paymentReceived === true
+          ? amount(local.receivedAmount || local.price)
+          : null;
+        if (local.paymentReceived === true) {
           const paymentLocalId = `${local.id}:lesson-payment`;
           let paymentId = await mapping("payment", paymentLocalId);
           if (!paymentId) {
             const [payment] = await tx.insert(payments).values({
               organizationId: orgId, studentId: remoteStudentId,
               studentCourseId: courseId ?? null, lessonId: remoteId,
-              amount: paidAmount, currency: "UAH", status: "paid",
-              // The local model stores a paid flag and amount, but no actual payment date.
+              amount: paidAmount && Number(paidAmount) > 0 ? paidAmount : null,
+              currency: "UAH", status: "paid",
+              // Оплата визначається статусом; сума є необов'язковою.
               paidAt: null, notes: "Імпортовано з Instructor Pro Android; дата оплати локально не зберігалася",
             }).returning({ id: payments.id });
             paymentId = payment.id; summary.paymentsCreated++;
