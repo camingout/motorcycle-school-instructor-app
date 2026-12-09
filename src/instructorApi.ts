@@ -1,0 +1,193 @@
+import type { MobileSignInResult } from "./mobileAuth";
+
+export type LocalSchoolForSync = {
+  id: string; name: string; color?: string; active?: boolean;
+};
+export type LocalStudentForSync = {
+  id: string; name: string; phone?: string; telegram?: string;
+};
+export type LocalLessonTypeForSync = {
+  id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean;
+};
+export type LocalLessonForSync = {
+  id: string; date: string; time: string; duration: number; student: string;
+  school?: string; color?: string; type: string; typeId?: string; price?: string;
+  rent?: string; comment?: string; studentPhone?: string; status?: string; courseCycleId?: string;
+  courseLessonNumber?: number; courseLengthSnapshot?: number;
+  paymentReceived?: boolean; receivedAmount?: string;
+};
+export type LocalCoursePaymentForSync = {
+  paidLessons: number; closed?: boolean;
+};
+
+type ApiError = { error?: string };
+
+const API_BASE_URL = (
+  process.env.EXPO_PUBLIC_API_URL ||
+  "https://motorcycle-school-instructo-git-108a0f-yuriis-projects-4fb2027f.vercel.app"
+).replace(/\/+$/, "");
+
+async function request<T>(
+  session: MobileSignInResult,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  if (!session.accessToken || Date.parse(session.expiresAt) <= Date.now()) {
+    throw new Error("Сесія Instructor Pro завершилася. Увійдіть знову.");
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.accessToken}`,
+      ...(init.headers || {}),
+    },
+  });
+
+  const body = await response.json().catch(() => ({} as ApiError));
+  if (!response.ok) {
+    const message = typeof body?.error === "string"
+      ? body.error
+      : `Помилка Instructor Pro API (${response.status})`;
+    const error = new Error(message) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
+  return body as T;
+}
+
+export async function fetchRemoteStudents(session: MobileSignInResult) {
+  const result = await request<{ students: RemoteStudent[] }>(session, "/api/private/students");
+  return result.students;
+}
+
+export async function createRemoteStudent(
+  session: MobileSignInResult,
+  student: { fullName: string; phone?: string; telegram?: string },
+) {
+  const result = await request<{ student: RemoteStudent }>(session, "/api/private/students", {
+    method: "POST",
+    body: JSON.stringify(student),
+  });
+  return result.student;
+}
+
+export async function updateRemoteStudent(
+  session: MobileSignInResult,
+  student: { id: string; fullName: string; phone?: string; telegram?: string },
+) {
+  const result = await request<{ student: RemoteStudent }>(session, "/api/private/students", {
+    method: "PUT",
+    body: JSON.stringify(student),
+  });
+  return result.student;
+}
+
+export async function fetchRemoteLessons(
+  session: MobileSignInResult,
+  from?: string,
+  to?: string,
+) {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const query = params.toString();
+  const result = await request<{ lessons: RemoteLesson[] }>(
+    session,
+    `/api/private/lessons${query ? `?${query}` : ""}`,
+  );
+  return result.lessons;
+}
+
+export async function createRemoteLesson(
+  session: MobileSignInResult,
+  lesson: {
+    studentId: string;
+    startsAt: string;
+    endsAt: string;
+    durationMinutes: number;
+    lessonTypeName: string;
+    status?: RemoteLesson["status"];
+    notes?: string;
+    priceAmount?: number;
+  },
+) {
+  const result = await request<{ lesson: Pick<RemoteLesson, "id" | "startsAt" | "endsAt" | "status"> }>(
+    session,
+    "/api/private/lessons",
+    { method: "POST", body: JSON.stringify(lesson) },
+  );
+  return result.lesson;
+}
+
+export async function updateRemoteLesson(
+  session: MobileSignInResult,
+  lessonId: string,
+  patch: {
+    startsAt?: string;
+    endsAt?: string;
+    durationMinutes?: number;
+    status?: RemoteLesson["status"];
+    notes?: string | null;
+  },
+) {
+  const result = await request<{ lesson: RemoteLesson }>(
+    session,
+    `/api/private/lessons/${encodeURIComponent(lessonId)}`,
+    { method: "PATCH", body: JSON.stringify(patch) },
+  );
+  return result.lesson;
+}
+
+export async function deleteRemoteLesson(session: MobileSignInResult, lessonId: string) {
+  return request<{ deleted: boolean; lessonId: string }>(
+    session,
+    `/api/private/lessons/${encodeURIComponent(lessonId)}`,
+    { method: "DELETE" },
+  );
+}
+
+const normalizeName = (value: string) =>
+  value.trim().normalize("NFKC").replace(/\\s+/g, " ").toLocaleLowerCase();
+
+function localDateTime(date: string, time: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  return new Date(year, month - 1, day, hour, minute, 0, 0);
+}
+
+export async function uploadLocalDataToCloud(
+  session: MobileSignInResult,
+  localSchools: LocalSchoolForSync[],
+  localStudents: LocalStudentForSync[],
+  localTypes: LocalLessonTypeForSync[],
+  localLessons: LocalLessonForSync[],
+  coursePayments: Record<string, LocalCoursePaymentForSync>,
+  preview = false,
+) {
+  const lessons = localLessons.map(lesson => {
+    const start = localDateTime(lesson.date, lesson.time);
+    const end = new Date(start.getTime() + lesson.duration * 60_000);
+    return { ...lesson, startsAt: start.toISOString(), endsAt: end.toISOString() };
+  });
+  return request<{
+    success: boolean;
+    summary: {
+      schoolsCreated: number; studentsCreated: number; lessonTypesCreated: number;
+      courseTemplatesCreated: number; studentCoursesCreated: number; lessonsCreated: number;
+      paymentsCreated: number; alreadySynced: number; calendarEventsQueued: number;
+    };
+  }>(session, "/api/private/initial-sync", {
+    method: "POST",
+    body: JSON.stringify({
+      schools: localSchools,
+      students: localStudents,
+      lessonTypes: localTypes,
+      lessons,
+      coursePayments,
+      ...(preview ? { preview: true } : {}),
+    }),
+  });
+}

@@ -155,6 +155,20 @@ export const students = pgTable("students", {
   check("students_status_check", sql`${t.status} in ('active', 'paused', 'completed', 'archived')`),
 ]);
 
+export const schools = pgTable("schools", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  name: text("name").notNull(),
+  color: text("color").notNull().default("#64748B"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "schools_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("schools_organization_id_id_key").on(t.organizationId, t.id),
+  unique("schools_organization_id_name_key").on(t.organizationId, t.name),
+]);
+
 export const lessonTypes = pgTable("lesson_types", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
@@ -164,6 +178,7 @@ export const lessonTypes = pgTable("lesson_types", {
   priceAmount: numeric("price_amount", { precision: 12, scale: 2 }),
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
   isActive: boolean("is_active").notNull().default(true),
+  courseLength: integer("course_length"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
@@ -172,6 +187,7 @@ export const lessonTypes = pgTable("lesson_types", {
   unique("lesson_types_organization_id_name_key").on(t.organizationId, t.name),
   check("lesson_types_default_duration_minutes_check", sql`${t.defaultDurationMinutes} > 0`),
   check("lesson_types_price_amount_check", sql`${t.priceAmount} >= 0`),
+  check("lesson_types_course_length_check", sql`${t.courseLength} is null or ${t.courseLength} > 0`),
 ]);
 
 export const courseTemplates = pgTable("course_templates", {
@@ -208,6 +224,8 @@ export const studentCourses = pgTable("student_courses", {
   completedAt: timestamp("completed_at", { withTimezone: true }),
   priceAmount: numeric("price_amount", { precision: 12, scale: 2 }),
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
+  paidLessons: integer("paid_lessons").notNull().default(0),
+  isClosed: boolean("is_closed").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
@@ -221,6 +239,7 @@ export const studentCourses = pgTable("student_courses", {
   check("student_courses_completed_lessons_check", sql`${t.completedLessons} >= 0`),
   check("student_courses_total_lessons_check", sql`${t.totalLessons} > 0`),
   check("student_courses_price_amount_check", sql`${t.priceAmount} >= 0`),
+  check("student_courses_paid_lessons_check", sql`${t.paidLessons} >= 0 and ${t.paidLessons} <= ${t.totalLessons}`),
   check("student_courses_status_check", sql`${t.status} in ('active', 'paused', 'completed', 'cancelled')`),
 ]);
 
@@ -242,6 +261,8 @@ export const lessons = pgTable("lessons", {
   priceAmount: numeric("price_amount", { precision: 12, scale: 2 }),
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
   notes: text("notes"),
+  schoolNameSnapshot: text("school_name_snapshot"),
+  rentAmount: numeric("rent_amount", { precision: 12, scale: 2 }),
   externalCalendarEventId: text("external_calendar_event_id"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -261,7 +282,8 @@ export const lessons = pgTable("lessons", {
   check("lessons_duration_minutes_check", sql`${t.durationMinutes} > 0`),
   check("lessons_lesson_number_check", sql`${t.lessonNumber} > 0`),
   check("lessons_price_amount_check", sql`${t.priceAmount} >= 0`),
-  check("lessons_status_check", sql`${t.status} in ('scheduled', 'completed', 'cancelled', 'no_show')`),
+  check("lessons_rent_amount_check", sql`${t.rentAmount} >= 0`),
+  check("lessons_status_check", sql`${t.status} in ('scheduled', 'completed', 'cancelled', 'no_show', 'needs_confirmation')`),
 ]);
 
 
@@ -316,7 +338,7 @@ export const payments = pgTable("payments", {
   studentId: uuid("student_id").notNull(),
   studentCourseId: uuid("student_course_id"),
   lessonId: uuid("lesson_id"),
-  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  amount: numeric("amount", { precision: 12, scale: 2 }),
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
   paymentMethod: text("payment_method"),
   status: text("status").notNull().default("paid"),
@@ -332,6 +354,24 @@ export const payments = pgTable("payments", {
   check("payments_amount_check", sql`${t.amount} > 0`),
   check("payments_payment_method_check", sql`${t.paymentMethod} in ('cash', 'card', 'bank_transfer', 'online', 'other')`),
   check("payments_status_check", sql`${t.status} in ('pending', 'paid', 'refunded', 'cancelled')`),
+]);
+
+export const mobileSyncMappings = pgTable("mobile_sync_mappings", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  entityType: text("entity_type").notNull(),
+  localId: text("local_id").notNull(),
+  remoteId: uuid("remote_id").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "mobile_sync_mappings_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  foreignKey({ name: "mobile_sync_mappings_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  unique("mobile_sync_mappings_org_instructor_entity_local_key").on(t.organizationId, t.instructorId, t.entityType, t.localId),
+  unique("mobile_sync_mappings_org_instructor_entity_remote_key").on(t.organizationId, t.instructorId, t.entityType, t.remoteId),
+  check("mobile_sync_mappings_entity_type_check", sql`${t.entityType} in ('school', 'student', 'lesson_type', 'course_template', 'student_course', 'lesson', 'payment')`),
+  check("mobile_sync_mappings_local_id_check", sql`length(${t.localId}) between 1 and 200`),
 ]);
 
 export const weeklySchedules = pgTable("weekly_schedules", {

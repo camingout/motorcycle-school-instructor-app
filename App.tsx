@@ -1,6 +1,7 @@
 import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles } from './src/courseProgress';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import {
   ActivityIndicator, Alert, Animated, AppState, Image, Linking, Modal, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, StatusBar,
   StyleSheet, Text as NativeText, TextInput as NativeTextInput, View, useColorScheme
@@ -9,7 +10,9 @@ import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
-import { authorizeGoogleCalendar, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
+import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
+import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
+import { uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -237,6 +240,7 @@ const SCHOOL_COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777', '#
 const DEFAULT_LESSON_COLOR = '#64748B';
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
+const MOBILE_SESSION_KEY = 'instructor-pro-mobile-session-v1';
 const GOOGLE_CONNECTED_KEY = 'instructor-pro-google-calendar-connected-v1';
 const GOOGLE_CALENDAR_ID_KEY = 'instructor-pro-google-calendar-id-v1';
 const GOOGLE_CALENDAR_SUMMARY_KEY = 'instructor-pro-google-calendar-summary-v1';
@@ -335,13 +339,107 @@ export default function App() {
   const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>('system');
   const isDark = themeMode === 'dark' || (themeMode === 'system' && systemColorScheme === 'dark');
   const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
+  const [mobileSession, setMobileSession] = useState<MobileSignInResult | null>(null);
+  const [mobileAuthReady, setMobileAuthReady] = useState(Platform.OS === 'web');
+  const [mobileAuthBusy, setMobileAuthBusy] = useState(false);
+  const [mobileAuthError, setMobileAuthError] = useState('');
+  const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
+  const [cloudSyncMessage, setCloudSyncMessage] = useState('');
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+    SecureStore.getItemAsync(MOBILE_SESSION_KEY).then(saved => {
+      if (!active || !saved) return;
+      try {
+        const session = JSON.parse(saved) as MobileSignInResult;
+        if (session.accessToken && Date.parse(session.expiresAt) > Date.now()) {
+          setMobileSession(session);
+        } else {
+          void SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
+        }
+      } catch {
+        void SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
+      }
+    }).catch(() => {
+      if (active) setMobileAuthError('Не вдалося прочитати збережену сесію.');
+    }).finally(() => {
+      if (active) setMobileAuthReady(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const signInMobile = async () => {
+    setMobileAuthBusy(true);
+    setMobileAuthError('');
+    try {
+      const googleAccessToken = await authorizeGoogleIdentity();
+      const session = await signInWithGoogleAccessToken(googleAccessToken);
+      await SecureStore.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(session));
+      setMobileSession(session);
+    } catch (error) {
+      setMobileAuthError(error instanceof Error ? error.message : 'Не вдалося увійти.');
+    } finally {
+      setMobileAuthBusy(false);
+    }
+  };
+
+  const signOutMobile = async () => {
+    await SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
+    setMobileSession(null);
+    setMobileAuthError('');
+  };
+
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [paymentHistoryVisible, setPaymentHistoryVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const swipeX = useRef(new Animated.Value(0)).current;
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [lessonDragging, setLessonDragging] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
+
+  const runInitialCloudSync = async () => {
+    if (!mobileSession || cloudSyncBusy) return;
+    if (!storageReady || !studentsReady || !directoriesReady || !coursePaymentsReady) {
+      localizedAlert('Дані ще завантажуються', 'Зачекайте, поки локальні дані будуть готові до синхронізації.');
+      return;
+    }
+    setCloudSyncBusy(true);
+    setCloudSyncMessage('');
+    try {
+      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true);
+      const summary = preview.summary;
+      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}. Подій календаря буде поставлено в чергу: ${summary.calendarEventsQueued}.`;
+      setCloudSyncMessage(previewMessage);
+      Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nЦе лише попередній перегляд. Дані ще не записані.', [
+        { text: 'Скасувати', style: 'cancel' },
+        { text: 'Підтвердити імпорт', onPress: () => {
+          void (async () => {
+            setCloudSyncBusy(true);
+            try {
+              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments);
+              const done = result.summary;
+              const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}. Подій календаря поставлено в чергу: ${done.calendarEventsQueued}.`;
+              setCloudSyncMessage(message);
+              localizedAlert('Передавання в хмару завершено', message);
+            } catch (error) {
+              const message = error instanceof Error ? error.message : 'Не вдалося передати дані в хмару.';
+              setCloudSyncMessage(message);
+              localizedAlert('Помилка синхронізації', message);
+            } finally { setCloudSyncBusy(false); }
+          })();
+        }},
+      ]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Не вдалося перевірити дані перед імпортом.';
+      setCloudSyncMessage(message);
+      localizedAlert('Помилка перевірки', message);
+    } finally {
+      setCloudSyncBusy(false);
+    }
+  };
+
   const [coursePayments, setCoursePayments] = useState<Record<string, CoursePayment>>({});
   const [coursePaymentsReady, setCoursePaymentsReady] = useState(false);
   const [coursePaymentDraft, setCoursePaymentDraft] = useState('');
@@ -1035,6 +1133,10 @@ export default function App() {
   );
   // Match the existing daily finance convention: sum recorded price/rent values regardless of lesson status.
   const monthIncome = monthLessons.reduce((sum, item) => sum + (item.paymentReceived === true ? Number(item.receivedAmount || item.price || 0) : 0), 0);
+  const monthPayments = useMemo(
+    () => monthLessons.filter(item => item.paymentReceived === true).slice().sort((a, b) => (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time)),
+    [monthLessons]
+  );
   const monthCosts = monthLessons.reduce((sum, item) => sum + Number(item.rent || 0), 0);
   const monthCompleted = monthLessons.filter(item => item.status === 'completed').length;
   const monthPlanned = monthLessons.filter(item => ['scheduled', 'needs_confirmation'].includes(item.status || 'scheduled')).length;
@@ -1447,10 +1549,8 @@ export default function App() {
             <View style={styles.logo}><Image source={require("./assets/logo_1024.png")} style={styles.logoImage} resizeMode="contain" /></View>
           </View>
           <View style={styles.headerActions}>
-            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={googleState === 'connected' ? t(`Google Calendar: ${selectedCalendarSummary || t('обрати календар')}`) : t('Підключити Google Calendar')} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => googleState === 'connected' ? setCalendarModalVisible(true) : connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}>
-              {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} />}
-              <Text style={[styles.googleHeaderText,{color:palette.text}]}>{googleState === 'connected' ? 'Google' : 'Google'}</Text>
-              {googleState === 'connected' ? <Text style={[styles.googleHeaderChevron,{color:palette.muted}]}>⌄</Text> : null}
+            {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={t('Обліковий запис і підключення')} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => setCalendarModalVisible(true)} disabled={googleBusy}>
+              {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <><Text style={styles.googleHeaderIcon}>G</Text><View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} /></>}
             </Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t('Налаштування довідників')} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
@@ -1481,9 +1581,45 @@ export default function App() {
               <View style={styles.stat}><Text style={styles.statLabel}>ДОХІД</Text><Text style={[styles.monthValue,{color:palette.text}]}>{money(String(monthIncome))} ₴</Text></View>
               <View style={styles.stat}><Text style={styles.statLabel}>ВИТРАТИ</Text><Text style={[styles.monthValue,{color:palette.text}]}>{money(String(monthCosts))} ₴</Text></View>
               <View style={styles.stat}><Text style={styles.statLabel}>ЧИСТИЙ ДОХІД</Text><Text style={[styles.monthValue,{color:'#0F9D78'}]}>{money(String(monthIncome-monthCosts))} ₴</Text></View>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Історія оплат')} onPress={() => setPaymentHistoryVisible(true)} style={{width:38,height:36,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',marginLeft:2}}>
+                <Text style={{fontSize:18,fontWeight:'900',color:palette.text}}>₴</Text>
+                <Text style={{fontSize:8,fontWeight:'800',color:palette.muted,marginTop:-2}}>{monthPayments.length}</Text>
+              </Pressable>
             </View>
           </View>
         </View>
+
+        <Modal visible={paymentHistoryVisible} transparent animationType="fade" onRequestClose={() => setPaymentHistoryVisible(false)}>
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.settingsModalCard,{backgroundColor:palette.panel,maxHeight:'85%'}]}>
+              <View style={styles.modalHeader}>
+                <View style={{flex:1}}>
+                  <Text style={styles.modalEyebrow}>ФІНАНСИ</Text>
+                  <Text style={[styles.modalTitle,{color:palette.text}]}>Історія оплат</Text>
+                  <Text style={{fontSize:11,color:palette.muted,marginTop:3,textTransform:'capitalize'}}>{selectedDate.toLocaleDateString(getLocale(),{month:'long',year:'numeric'})}</Text>
+                </View>
+                <Pressable onPress={() => setPaymentHistoryVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {monthPayments.length === 0 ? (
+                  <Text style={{fontSize:13,color:palette.muted,textAlign:'center',paddingVertical:28}}>За цей місяць оплат поки немає.</Text>
+                ) : monthPayments.map(item => {
+                  const amount = Number(item.receivedAmount || item.price || 0);
+                  return <View key={item.id} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',alignItems:'center',gap:10}}>
+                    <View style={{flex:1,minWidth:0}}>
+                      <Text style={{fontSize:13,fontWeight:'900',color:palette.text}}>{item.student}</Text>
+                      <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{new Date(item.date + 'T12:00:00').toLocaleDateString(getLocale(),{day:'numeric',month:'short',year:'numeric'})} · {item.time} · {item.type}</Text>
+                    </View>
+                    <Text style={{fontSize:13,fontWeight:'900',color:amount>0?'#0F9D78':palette.muted,textAlign:'right'}}>{amount>0?money(String(amount))+' ₴':'Суму не вказано'}</Text>
+                  </View>;
+                })}
+              </ScrollView>
+              <View style={{paddingTop:12,borderTopWidth:1,borderTopColor:palette.border,marginTop:8}}>
+                <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Разом за місяць: {money(String(monthIncome))} ₴</Text>
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         <Modal visible={datePickerVisible} transparent animationType="fade" onRequestClose={() => setDatePickerVisible(false)}>
           <View style={styles.modalBackdrop}>
@@ -1579,7 +1715,8 @@ export default function App() {
               {students.slice().sort((a,b)=>a.name.localeCompare(b.name,getLocale())).map(student => {
                 const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true||course.completed>=course.length}));
                 const active=cycles.filter(course=>!course.closed);
-                const oneOffCount=lessons.filter(item=>normalizeStudentName(item.student)===normalizeStudentName(student.name)&&!getLessonTypeForLesson(item,lessonTypes)?.courseLength&&getLessonTypeForLesson(item,lessonTypes)?.id!=='trial'&&item.type!=='Пробне заняття'&&!['cancelled','no_show'].includes(item.status||'scheduled')).length;
+                const oneOffLessons=lessons.filter(item=>normalizeStudentName(item.student)===normalizeStudentName(student.name)&&!getLessonTypeForLesson(item,lessonTypes)?.courseLength&&getLessonTypeForLesson(item,lessonTypes)?.id!=='trial'&&item.type!=='Пробне заняття'&&!['cancelled','no_show'].includes(item.status||'scheduled')).sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time));
+                const getStatusColor=(item:Lesson,paidInAdvance=false)=>item.status==='completed'?(item.paymentReceived===true?'#16A36A':'#B42318'):item.status==='cancelled'?palette.muted:item.status==='no_show'?'#B42318':item.status==='needs_confirmation'?'#D97706':(paidInAdvance||item.paymentReceived===true)?'#2563EB':'#D97706';
                 return <View key={student.id} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
                   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
                     <Pressable onPress={()=>openStudentLessonForm(student)} style={{flex:1,minWidth:0}}>
@@ -1594,9 +1731,26 @@ export default function App() {
                       <Text style={{fontSize:17,color:'#C2413B'}}>⌫</Text>
                     </Pressable>
                   </View>
-                  <Pressable onPress={()=>openStudentLessonForm(student)} style={{marginTop:6,gap:3}}>
-                    {active.length ? active.map(course=><Text key={course.id} style={{fontSize:10,color:palette.muted}}>{course.type} · {formatCourseUnits(course.completed)}/{course.length} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено</Text>) : <Text style={{fontSize:10,color:palette.muted}}>{oneOffCount ? `Разові заняття: ${oneOffCount}` : cycles.length ? 'Активного курсу немає' : 'Курсів ще немає'}</Text>}
-                  </Pressable>
+                  <View style={{marginTop:7,gap:7}}>
+                    {active.map(course=><View key={course.id} style={{gap:3}}>
+                      <Text style={{fontSize:10,color:palette.muted}}>{course.type} · {formatCourseUnits(course.completed)}/{course.length}</Text>
+                      <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:5}}>
+                        {Array.from({length:course.length},(_,dotIndex)=>{
+                          let cursor=0;let filled=0;let firstItem:Lesson|undefined;
+                          course.validLessons.forEach(item=>{const next=cursor+lessonProgressUnits(item);const overlap=Math.max(0,Math.min(dotIndex+1,next)-Math.max(dotIndex,cursor));if(overlap>0){filled+=overlap;if(!firstItem)firstItem=item;}cursor=next;});
+                          const color=firstItem?.status==='completed'?(dotIndex<course.paidLessons?'#16A36A':'#B42318'):dotIndex<course.paidLessons?'#2563EB':firstItem?getStatusColor(firstItem):palette.border;
+                          return <View key={dotIndex} accessibilityLabel={`Заняття ${dotIndex+1}: ${color}`} style={{width:13,height:11,borderRadius:6,backgroundColor:palette.border,overflow:'hidden'}}><View style={{height:'100%',width:`${Math.min(100,filled*100)}%`,backgroundColor:color}}/></View>;
+                        })}
+                      </View>
+                    </View>)}
+                    {oneOffLessons.length ? <View style={{gap:3}}>
+                      <Text style={{fontSize:10,color:palette.muted}}>Разові заняття · {oneOffLessons.length}</Text>
+                      <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:5}}>
+                        {oneOffLessons.map(item=><View key={item.id} accessibilityLabel={`${getLessonTypeLabel(item,lessonTypes)}: ${item.status||'scheduled'}`} style={{width:13,height:13,borderRadius:7,backgroundColor:getStatusColor(item)}}/>)}
+                      </View>
+                    </View> : null}
+                    {!active.length&&!oneOffLessons.length ? <Text style={{fontSize:10,color:palette.muted}}>{cycles.length?'Активного курсу та разових занять немає':'Курсів і разових занять ще немає'}</Text> : null}
+                  </View>
                 </View>;
               })}
               {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Додайте першого учня кнопкою нижче.</Text> : null}
@@ -1649,7 +1803,7 @@ export default function App() {
               {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
                 <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{t(course.type)}</Text>
                 <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>
-                <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
+                <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
                     let cursor = 0;
                     let filled = 0;
@@ -1661,7 +1815,7 @@ export default function App() {
                       cursor = next;
                     });
                     const dotColor=firstItem?.status==='completed'?(dotIndex<course.paidLessons?'#16A36A':'#B42318'):dotIndex<course.paidLessons?'#2563EB':firstItem?'#D97706':palette.border;
-                    return <View key={dotIndex} style={{flex:1,height:12,borderRadius:6,backgroundColor:palette.border,overflow:'hidden'}}><View style={{height:'100%',width:`${Math.min(100,filled*100)}%`,backgroundColor:dotColor}} /></View>;
+                    return <View key={dotIndex} style={{width:14,height:12,borderRadius:6,backgroundColor:palette.border,overflow:'hidden'}}><View style={{height:'100%',width:`${Math.min(100,filled*100)}%`,backgroundColor:dotColor}} /></View>;
                   })}
                 </View>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
@@ -1692,17 +1846,14 @@ export default function App() {
                 </View> : null}
               </View>) : <Text style={{fontSize:12,color:palette.muted,paddingVertical:10}}>Курсів поки немає.</Text>}
               {selectedStudentOneOffLessons.length ? <>
-                <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Разові заняття · {selectedStudentOneOffLessons.length}</Text>
-                <View style={{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:8}}>
+                <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Разові заняття</Text>
+                <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8,marginTop:10}}>
                   {selectedStudentOneOffLessons.map(item => {
                     const completed=item.status==='completed';
                     const paid=item.paymentReceived===true;
                     const color=completed?(paid?'#16A36A':'#B42318'):(paid?'#2563EB':'#D97706');
-                    const statusLabel=completed?(paid?'Оплачено':'Не оплачено'):(paid?'Оплачено наперед':'Заплановано');
-                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Разове заняття')} ${numberedLessons[item.id]||''}, ${t(statusLabel)}`} onPress={()=>openEdit(item)} style={{flexGrow:1,flexBasis:'21%',minWidth:76,paddingVertical:9,paddingHorizontal:7,borderRadius:9,backgroundColor:color,alignItems:'center',justifyContent:'center'}}>
-                      <Text style={{fontSize:14,fontWeight:'900',color:'#FFFFFF'}}>{numberedLessons[item.id]||'Заняття'}</Text>
-                      <Text style={{fontSize:9,fontWeight:'700',color:'#FFFFFF',textAlign:'center',marginTop:2}}>{statusLabel}</Text>
-                    </Pressable>;
+                    const statusLabel=completed?(paid?'Проведено й оплачено':'Проведено без оплати'):(paid?'Оплачено наперед':'Заплановано без оплати');
+                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Разове заняття')}, ${t(statusLabel)}`} onPress={()=>openEdit(item)} style={{width:13,height:13,borderRadius:7,backgroundColor:color}} />;
                   })}
                 </View>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:9}}>
@@ -1817,27 +1968,32 @@ export default function App() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.calendarModalCard,{backgroundColor:palette.panel}]}>
             <View style={styles.modalHeader}>
-              <View><Text style={styles.modalEyebrow}>GOOGLE CALENDAR</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть календар</Text></View>
+              <View><Text style={styles.modalEyebrow}>INSTRUCTOR PRO</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Обліковий запис і сервіси</Text></View>
               <Pressable onPress={() => setCalendarModalVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
-            <Text style={[styles.calendarModalHint,{color:palette.muted}]}>Показані календарі, у які ваш акаунт може додавати події.</Text>
-            {calendarLoading ? <ActivityIndicator color="#176B55" style={{marginVertical:24}} /> : googleCalendars.length === 0 ?
-              <Text style={[styles.calendarEmpty,{color:palette.muted}]}>Доступних календарів не знайдено. Спробуйте оновити список.</Text> :
-              <ScrollView style={{maxHeight:340}} keyboardShouldPersistTaps="handled">
-                {googleCalendars.map(calendar => <Pressable key={calendar.id} style={[styles.calendarOption,{borderColor:palette.border,backgroundColor:calendar.id === selectedCalendarId ? palette.button : 'transparent'}]} onPress={() => void chooseGoogleCalendar(calendar.id)} disabled={googleBusy}>
-                  <View style={{flex:1}}>
-                    <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>{calendar.summary}{calendar.primary ? ' · Основний' : ''}</Text>
-                    <Text style={[styles.calendarOptionMeta,{color:palette.muted}]}>{calendar.timeZone || 'Часовий пояс Google Calendar'}</Text>
-                  </View>
-                  {calendar.id === selectedCalendarId ? <Text style={styles.calendarSelected}>✓</Text> : null}
-                </Pressable>)}
-              </ScrollView>}
-            <View style={styles.calendarModalActions}>
-              {googleState === 'connected' ? <Pressable style={[styles.calendarDisconnectButton,{borderColor:palette.border}]} onPress={disconnectGoogleCalendar} disabled={googleBusy}><Text style={styles.calendarDisconnectText}>{t('Відключити')}</Text></Pressable> : null}
-              <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}>
-                <Text style={[styles.calendarRefreshText,{color:palette.text}]}>{t('Оновити список')}</Text>
-              </Pressable>
+            <ScrollView style={{maxHeight:520}} keyboardShouldPersistTaps="handled">
+            <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12,marginBottom:14}}>
+              <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Обліковий запис Instructor Pro</Text>
+              <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:5}]}>{mobileSession ? `Підключено: ${mobileSession.user.email}` : 'Не підключено. Вхід потрібен для синхронізації між пристроями.'}</Text>
+              {!mobileAuthReady ? <ActivityIndicator color="#176B55" style={{marginTop:10}} /> : mobileSession ?
+                <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border,marginTop:10,alignSelf:'flex-start'}]} onPress={signOutMobile}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>Вийти з Instructor Pro</Text></Pressable> :
+                <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void signInMobile()} disabled={mobileAuthBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{mobileAuthBusy ? 'Підключення…' : 'Увійти через Google'}</Text></Pressable>}
+              {mobileAuthError ? <Text style={{color:'#C2413B',fontSize:12,marginTop:8}}>{mobileAuthError}</Text> : null}
+              {mobileSession ? <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:cloudSyncBusy?0.65:1}} onPress={() => void runInitialCloudSync()} disabled={cloudSyncBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{cloudSyncBusy ? 'Передавання даних…' : 'Передати локальні дані в хмару'}</Text></Pressable> : null}
+              {cloudSyncMessage ? <Text style={{color:palette.muted,fontSize:12,marginTop:8}}>{cloudSyncMessage}</Text> : null}
             </View>
+            <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12}}>
+              <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Google Calendar</Text>
+              <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:5}]}>{googleState === 'connected' ? `Підключено${googleEmail ? `: ${googleEmail}` : ''}` : 'Не підключено. Можна користуватися додатком і без календаря.'}</Text>
+              {googleState !== 'connected' ? <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void connectGoogleCalendar()} disabled={googleBusy || googleState === 'checking'}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{googleBusy ? 'Підключення…' : 'Підключити Google Calendar'}</Text></Pressable> : <>
+                <Text style={[styles.calendarModalHint,{color:palette.muted,marginTop:12}]}>Оберіть календар, у який додаватимуться заняття.</Text>
+                {calendarLoading ? <ActivityIndicator color="#176B55" style={{marginVertical:16}} /> : googleCalendars.length === 0 ? <Text style={[styles.calendarEmpty,{color:palette.muted}]}>Доступних календарів не знайдено. Спробуйте оновити список.</Text> :
+                  <ScrollView style={{maxHeight:230}} keyboardShouldPersistTaps="handled">{googleCalendars.map(calendar => <Pressable key={calendar.id} style={[styles.calendarOption,{borderColor:palette.border,backgroundColor:calendar.id === selectedCalendarId ? palette.button : 'transparent'}]} onPress={() => void chooseGoogleCalendar(calendar.id)} disabled={googleBusy}><View style={{flex:1}}><Text style={[styles.calendarOptionTitle,{color:palette.text}]}>{calendar.summary}{calendar.primary ? ' · Основний' : ''}</Text><Text style={[styles.calendarOptionMeta,{color:palette.muted}]}>{calendar.timeZone || 'Часовий пояс Google Calendar'}</Text></View>{calendar.id === selectedCalendarId ? <Text style={styles.calendarSelected}>✓</Text> : null}</Pressable>)}</ScrollView>}
+                <View style={styles.calendarModalActions}><Pressable style={[styles.calendarDisconnectButton,{borderColor:palette.border}]} onPress={disconnectGoogleCalendar} disabled={googleBusy}><Text style={styles.calendarDisconnectText}>{t('Відключити')}</Text></Pressable><Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border}]} onPress={() => setCalendarReloadKey(value => value + 1)} disabled={calendarLoading || googleBusy}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>{t('Оновити список')}</Text></Pressable></View>
+              </>}
+              {googleMessage ? <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:8}]}>{googleMessage}</Text> : null}
+            </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -1954,8 +2110,8 @@ export default function App() {
               <Text style={styles.suggestionsHint}>Тривалість заняття: {form.duration} хв. Час можна змінити вручну.</Text>
             </View> : null}
             <Text style={styles.fieldLabel}>Тип заняття</Text>
-            <View style={styles.directoryChoices}>
-              {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => handleLessonTypeSelect(item)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
+            <View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>
+              {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{maxWidth:'100%',flexShrink:1,borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => handleLessonTypeSelect(item)}><Text style={{color:palette.text,fontSize:12,flexShrink:1}}>{t(item.name)}</Text></Pressable>)}
             </View>
             {startingNewCourse ? <View style={{marginTop:12}}>
               <Text style={styles.fieldLabel}>Оплачено занять (із {lessonTypes.find(item => item.name === form.type)?.courseLength || 0})</Text>
@@ -1990,7 +2146,7 @@ const styles = StyleSheet.create({
   header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center'},
   logo:{width:42,height:42,borderRadius:13,overflow:'hidden',backgroundColor:'#0D1B2A',alignItems:'center',justifyContent:'center'},logoImage:{width:42,height:42},
   primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},homeVoiceButton:{width:46,height:46,justifyContent:'center',alignItems:'center',backgroundColor:'#176B55',borderRadius:23},homeVoiceButtonText:{color:'#fff',fontSize:23,fontWeight:'900'},homeVoiceStatus:{borderWidth:1,borderRadius:10,paddingHorizontal:12,paddingVertical:10,marginBottom:10},homeVoiceStatusTitle:{fontSize:13,fontWeight:'900'},homeVoiceStatusText:{fontSize:12,lineHeight:17,marginTop:3},
-  googleHeaderButton:{minWidth:76,height:36,maxWidth:116,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:10,borderRadius:10,borderWidth:1},googleStatusDot:{width:8,height:8,borderRadius:4},googleHeaderText:{fontSize:12,fontWeight:'800'},googleHeaderChevron:{fontSize:15,fontWeight:'800',marginTop:-3},
+  googleHeaderButton:{width:36,height:36,alignItems:'center',justifyContent:'center',borderRadius:10,borderWidth:1,position:'relative'},googleHeaderIcon:{fontSize:22,fontWeight:'900',color:'#4285F4'},googleStatusDot:{position:'absolute',right:3,bottom:3,width:7,height:7,borderRadius:4,borderWidth:1.5,borderColor:'#fff'},
   settingsModalCard:{width:'100%',maxWidth:520,maxHeight:'90%',backgroundColor:'#fff',borderRadius:18,padding:20},settingsSectionTitle:{fontSize:14,fontWeight:'900',marginTop:8,marginBottom:8},settingsAddRow:{flexDirection:'row',alignItems:'center',gap:8},settingsAddButton:{backgroundColor:'#176B55',paddingHorizontal:13,paddingVertical:12,borderRadius:9},settingsAddText:{color:'#fff',fontSize:12,fontWeight:'800'},settingsItem:{gap:10,padding:12,borderWidth:1,borderRadius:14,marginBottom:10},settingsItemHeader:{flexDirection:'row',alignItems:'center',gap:11,minHeight:44},settingsItemName:{flex:1,fontSize:14,fontWeight:'800',lineHeight:20},settingsItemMeta:{flexDirection:'row',alignItems:'center',gap:6},settingsItemDivider:{height:1,backgroundColor:'#8994A333',marginTop:1},settingsItemActions:{flexDirection:'row',alignItems:'center',justifyContent:'center',alignSelf:'stretch',gap:8,flexWrap:'wrap'},settingsEditInput:{flex:1,minWidth:60,borderWidth:1,borderRadius:9,paddingHorizontal:10,paddingVertical:8,fontSize:14},settingsActionButton:{minHeight:40,minWidth:112,justifyContent:'center',alignItems:'center',paddingHorizontal:12,paddingVertical:8,borderWidth:1,borderRadius:10},settingsActionButtonText:{fontSize:12,fontWeight:'800'},settingsSaveAction:{minHeight:40,minWidth:112,justifyContent:'center',alignItems:'center',paddingHorizontal:12,paddingVertical:8,borderRadius:10,backgroundColor:'#176B55'},settingsSaveActionText:{fontSize:13,fontWeight:'800',color:'#FFFFFF'},settingsHint:{fontSize:11,lineHeight:16,marginTop:14},directoryChoices:{flexDirection:'row',flexWrap:'nowrap',gap:7,marginTop:2},directoryChoice:{flexDirection:'row',alignItems:'center',gap:6,borderWidth:1,borderRadius:8,paddingHorizontal:10,paddingVertical:8},schoolColorDot:{width:9,height:9,borderRadius:5},
   calendarModalCard:{width:'100%',maxWidth:440,maxHeight:'85%',backgroundColor:'#fff',borderRadius:18,padding:20},calendarModalHint:{fontSize:12,lineHeight:18,marginBottom:12},calendarEmpty:{fontSize:13,textAlign:'center',paddingVertical:24},calendarOption:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderWidth:1,borderRadius:10,marginBottom:8},calendarOptionTitle:{fontSize:13,fontWeight:'800'},calendarOptionMeta:{fontSize:10,marginTop:4},calendarSelected:{fontSize:18,fontWeight:'900',color:'#176B55'},calendarModalActions:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:10,gap:8},calendarDisconnectButton:{paddingHorizontal:12,paddingVertical:9,borderRadius:8,borderWidth:1},calendarDisconnectText:{fontSize:11,fontWeight:'800',color:'#C2413B'},calendarRefreshButton:{alignSelf:'flex-end',paddingHorizontal:13,paddingVertical:9,borderRadius:8,borderWidth:1},calendarRefreshText:{fontSize:11,fontWeight:'800'},
   datePanel:{backgroundColor:'#fff',borderRadius:13,padding:11,borderWidth:1,borderColor:'#E7EBF1',marginBottom:10},
