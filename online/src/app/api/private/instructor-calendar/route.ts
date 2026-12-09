@@ -1,0 +1,93 @@
+import { NextResponse } from "next/server";
+import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import { instructorSchoolPreferences, lessons, schools, students } from "@/lib/db/schema";
+import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const headers = { "Cache-Control": "private, no-store, max-age=0" };
+
+function validDate(value: string | null): value is string {
+  return value !== null && Number.isFinite(Date.parse(value));
+}
+
+function error(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status, headers });
+}
+
+/**
+ * Returns only lessons belonging to the authenticated instructor profiles across
+ * their active organization memberships. Overlaps are deliberately not rejected:
+ * the instructor's calendar client is responsible for displaying conflicts.
+ */
+export async function GET(request: Request) {
+  const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
+  if (contexts.length === 0) return error("Unauthorized or no active instructor memberships", 401);
+
+  const url = new URL(request.url);
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  if ((from && !validDate(from)) || (to && !validDate(to))) return error("Invalid date range", 400);
+  if (from && to && Date.parse(from) > Date.parse(to)) return error("Invalid date range", 400);
+
+  const db = getDb();
+  const groups = await Promise.all(contexts.map(async (context) => {
+    const conditions = [
+      eq(lessons.organizationId, context.organizationId),
+      eq(lessons.instructorId, context.instructorId),
+      isNull(lessons.deletedAt),
+    ];
+    if (from) conditions.push(gte(lessons.startsAt, new Date(from)) as never);
+    if (to) conditions.push(lte(lessons.startsAt, new Date(to)) as never);
+
+    const rows = await db.select({
+      id: lessons.id,
+      organizationId: lessons.organizationId,
+      organizationName: sql<string>${context.organizationName},
+      studentId: lessons.studentId,
+      studentName: students.fullName,
+      studentPhone: students.phone,
+      studentCourseId: lessons.studentCourseId,
+      lessonTypeId: lessons.lessonTypeId,
+      lessonTypeName: lessons.lessonTypeNameSnapshot,
+      courseName: lessons.courseNameSnapshot,
+      lessonNumber: lessons.lessonNumber,
+      courseTotal: lessons.courseTotalSnapshot,
+      durationMinutes: lessons.durationMinutes,
+      startsAt: lessons.startsAt,
+      endsAt: lessons.endsAt,
+      status: lessons.status,
+      priceAmount: lessons.priceAmount,
+      currency: lessons.currency,
+      notes: lessons.notes,
+      schoolName: lessons.schoolNameSnapshot,
+      schoolId: lessons.schoolIdSnapshot,
+      schoolColor: sql<string | null>`coalesce(${lessons.schoolColorSnapshot}, ${instructorSchoolPreferences.color})`,
+      rentAmount: lessons.rentAmount,
+    }).from(lessons)
+      .innerJoin(students, and(
+        eq(students.id, lessons.studentId),
+        eq(students.organizationId, lessons.organizationId),
+      ))
+      .leftJoin(schools, and(
+        eq(schools.organizationId, lessons.organizationId),
+        eq(schools.name, lessons.schoolNameSnapshot),
+      ))
+      .leftJoin(instructorSchoolPreferences, and(
+        eq(instructorSchoolPreferences.organizationId, lessons.organizationId),
+        eq(instructorSchoolPreferences.instructorId, lessons.instructorId),
+        eq(instructorSchoolPreferences.schoolId, sql`coalesce(${lessons.schoolIdSnapshot}, ${schools.id})`),
+      ))
+      .where(and(...conditions))
+      .orderBy(asc(lessons.startsAt));
+
+    return rows;
+  }));
+
+  return NextResponse.json(
+    { lessons: groups.flat().sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()) },
+    { headers },
+  );
+}
