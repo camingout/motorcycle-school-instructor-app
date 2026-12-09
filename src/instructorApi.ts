@@ -165,6 +165,7 @@ export async function uploadLocalDataToCloud(
   localTypes: LocalLessonTypeForSync[],
   localLessons: LocalLessonForSync[],
   coursePayments: Record<string, LocalCoursePaymentForSync>,
+  preview = false,
 ) {
   const lessons = localLessons.map(lesson => {
     const start = localDateTime(lesson.date, lesson.time);
@@ -186,6 +187,7 @@ export async function uploadLocalDataToCloud(
       lessonTypes: localTypes,
       lessons,
       coursePayments,
+      ...(preview ? { preview: true } : {}),
     }),
   });
 }
