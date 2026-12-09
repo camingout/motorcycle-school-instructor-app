@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { StudentContactFields } from "./student-contact-fields";
 
 type Student = { id: string; fullName: string; phone: string | null };
+type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
 type Lesson = {
   id: string; studentId: string; studentName: string; lessonTypeName: string;
   durationMinutes: number; startsAt: string; endsAt: string; status: string; notes: string | null;
@@ -29,6 +30,7 @@ export function LessonsCalendarPanel() {
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -60,14 +62,19 @@ export function LessonsCalendarPanel() {
     setLoading(true);
     setError("");
     try {
-      const [lessonResponse, studentResponse] = await Promise.all([
+      const [lessonResponse, studentResponse, progressResponse] = await Promise.all([
         fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`, { cache: "no-store" }),
         fetch("/api/private/students", { cache: "no-store" }),
+        fetch("/api/private/student-progress", { cache: "no-store" }),
       ]);
       if (!lessonResponse.ok || !studentResponse.ok) throw new Error("Не вдалося завантажити заняття або список учнів.");
-      const [lessonData, studentData] = await Promise.all([lessonResponse.json(), studentResponse.json()]);
+      const [lessonData, studentData, progressData] = await Promise.all([
+        lessonResponse.json(), studentResponse.json(),
+        progressResponse.ok ? progressResponse.json() : Promise.resolve({ payments: [] }),
+      ]);
       setLessons(lessonData.lessons ?? []);
       setStudents(studentData.students ?? []);
+      setPayments(progressData.payments ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Помилка завантаження.");
     } finally {
@@ -212,7 +219,16 @@ export function LessonsCalendarPanel() {
     {loading ? <p>Завантаження занять…</p> : lessons.length === 0 ? <p className="schedule-help">На цей місяць занять немає.</p> : <div style={{ display: "grid", gap: 10 }}>
       {lessons.map(lesson => <article key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <strong>{lesson.studentName}</strong><span>{statusLabels[lesson.status] ?? lesson.status}</span>
+          <strong>{lesson.studentName}</strong>
+          <span style={(() => {
+            const isPaid = payments.some(payment => payment.status === "paid" && payment.lessonId === lesson.id);
+            const colors = lesson.status === "completed"
+              ? (isPaid ? { color: "#067647", background: "#ECFDF3", border: "1px solid #ABEFC6" } : { color: "#B42318", background: "#FEF3F2", border: "1px solid #FECDCA" })
+              : lesson.status === "scheduled"
+                ? (isPaid ? { color: "#175CD3", background: "#EFF8FF", border: "1px solid #B2DDFF" } : { color: "#B54708", background: "#FFFAEB", border: "1px solid #FEDF89" })
+                : { color: "var(--muted, #667085)", background: "var(--surface-muted, #F2F4F7)", border: "1px solid var(--border, #D0D5DD)" };
+            return { ...colors, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const };
+          })()}>{statusLabels[lesson.status] ?? lesson.status}</span>
         </div>
         <div>{formatDate(lesson.startsAt)} · {lesson.durationMinutes} хв</div>
         <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>

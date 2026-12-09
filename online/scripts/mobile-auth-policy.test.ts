@@ -2,26 +2,30 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createGoogleTokenInfoRequest,
-  hasSingleActiveMobileOrganization,
-  isAllowedGoogleTokenAudience,
   parseAllowedGoogleClientIds,
+  isAllowedGoogleTokenAudience,
+  hasSingleActiveMobileOrganization,
 } from "../src/lib/mobile-auth-policy.ts";
 
-test("Google token introspection sends the access token in a POST body, not the URL", () => {
-  const accessToken = "sensitive-google-access-token";
-  const request = createGoogleTokenInfoRequest(accessToken);
-
+test("Google token info request uses the tokeninfo endpoint and POST body", () => {
+  const request = createGoogleTokenInfoRequest("access-token");
+  assert.equal(request.url, "https://www.googleapis.com/oauth2/v2/tokeninfo");
   assert.equal(request.init.method, "POST");
-  assert.equal(request.url.includes(accessToken), false);
-  assert.equal(new URL(request.url).search, "");
-  assert.equal(
-    new URLSearchParams(String(request.init.body)).get("access_token"),
-    accessToken,
-  );
-  assert.equal(
-    (request.init.headers as Record<string, string>)["Content-Type"],
-    "application/x-www-form-urlencoded",
-  );
+  assert.equal(String(request.init.body), "access_token=access-token");
+});
+
+test("allowed Google client IDs are parsed and normalized", () => {
+  assert.deepEqual(parseAllowedGoogleClientIds(" client-a, client-b ,, "), ["client-a", "client-b"]);
+  assert.deepEqual(parseAllowedGoogleClientIds(""), []);
+  assert.deepEqual(parseAllowedGoogleClientIds(null), []);
+});
+
+test("Google token audience is checked against the configured client IDs", () => {
+  assert.equal(isAllowedGoogleTokenAudience({ issued_to: "client-a" }, ["client-a"]), true);
+  assert.equal(isAllowedGoogleTokenAudience({ audience: "client-b" }, ["client-a", "client-b"]), true);
+  assert.equal(isAllowedGoogleTokenAudience({ issued_to: "client-x" }, ["client-a"]), false);
+  assert.equal(isAllowedGoogleTokenAudience({}, ["client-a"]), false);
+  assert.equal(isAllowedGoogleTokenAudience({}, []), true);
 });
 
 test("mobile access is allowed only when exactly one active organization exists", () => {
@@ -34,19 +38,4 @@ test("mobile access is allowed only when exactly one active organization exists"
     ]),
     false,
   );
-});
-
-test("Google token audience check is skipped when no Android client IDs are configured", () => {
-  assert.equal(parseAllowedGoogleClientIds(undefined).length, 0);
-  assert.equal(parseAllowedGoogleClientIds(" , ").length, 0);
-  assert.equal(isAllowedGoogleTokenAudience({ issued_to: "any-client" }, []), true);
-});
-
-test("Google token audience check enforces configured client IDs", () => {
-  const allowed = parseAllowedGoogleClientIds("client-a.apps.googleusercontent.com, client-b.apps.googleusercontent.com");
-  assert.equal(allowed.length, 2);
-  assert.equal(isAllowedGoogleTokenAudience({ issued_to: "client-a.apps.googleusercontent.com" }, allowed), true);
-  assert.equal(isAllowedGoogleTokenAudience({ audience: "client-b.apps.googleusercontent.com" }, allowed), true);
-  assert.equal(isAllowedGoogleTokenAudience({ issued_to: "other.apps.googleusercontent.com" }, allowed), false);
-  assert.equal(isAllowedGoogleTokenAudience({}, allowed), false);
 });

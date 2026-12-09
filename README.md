@@ -63,3 +63,4 @@ npm run build
 3. Звіти за періодами та фінансова статистика
 4. Синхронізація з Google Calendar і нагадування
 5. Голосове додавання занять із підтвердженням
+Trigger preview deployment check

@@ -4,9 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { StudentContactFields } from "../schedule/student-contact-fields";
 
 type Student = { id: string; fullName: string; phone: string | null; email: string | null; telegram: string | null };
+type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; paidLessons: number; status: string; isClosed: boolean };
+type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string };
+type ProgressPayment = { lessonId: string | null; studentCourseId: string | null; status: string };
 
 export function StudentsDirectory() {
   const [students, setStudents] = useState<Student[]>([]);
+  const [courses, setCourses] = useState<ProgressCourse[]>([]);
+  const [progressLessons, setProgressLessons] = useState<ProgressLesson[]>([]);
+  const [progressPayments, setProgressPayments] = useState<ProgressPayment[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -21,10 +27,17 @@ export function StudentsDirectory() {
   async function loadStudents() {
     setLoading(true); setError("");
     try {
-      const response = await fetch("/api/private/students", { cache: "no-store" });
-      const data = await response.json();
+      const [response, progressResponse] = await Promise.all([
+        fetch("/api/private/students", { cache: "no-store" }),
+        fetch("/api/private/student-progress", { cache: "no-store" }),
+      ]);
+      const [data, progressData] = await Promise.all([response.json(), progressResponse.json()]);
       if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити учнів.");
+      if (!progressResponse.ok) throw new Error(progressData.error ?? "Не вдалося завантажити прогрес учнів.");
       setStudents(data.students ?? []);
+      setCourses(progressData.courses ?? []);
+      setProgressLessons(progressData.lessons ?? []);
+      setProgressPayments(progressData.payments ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Помилка завантаження учнів.");
     } finally { setLoading(false); }
@@ -109,6 +122,41 @@ export function StudentsDirectory() {
                     {student.email && <span>Email: {student.email}</span>}
                     {student.telegram && <span>Telegram: {student.telegram}</span>}
                     {!student.phone && !student.email && !student.telegram && <span>Контактні дані не вказані</span>}
+                  </div>
+                  <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+                    {courses.filter(course => course.studentId === student.id && !course.isClosed && course.status === "active").map(course => {
+                      const courseLessons = progressLessons.filter(lesson => lesson.studentCourseId === course.id);
+                      return <div key={course.id} style={{ display: "grid", gap: 4 }}>
+                        <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{course.name} · {course.completedLessons}/{course.totalLessons}</span>
+                        <div aria-label={`Прогрес курсу ${course.name}`} style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                          {Array.from({ length: course.totalLessons }, (_, index) => {
+                            const lesson = courseLessons.find(item => item.lessonNumber === index + 1);
+                            const paid = index < course.paidLessons;
+                            const color = lesson?.status === "completed" ? (paid ? "#16A36A" : "#B42318")
+                              : paid ? "#2563EB" : lesson ? "#D97706" : "var(--border, #dfe3eb)";
+                            return <span key={index} title={`Заняття ${index + 1}/${course.totalLessons}`} style={{ width: 13, height: 13, borderRadius: 7, background: color, display: "inline-block" }} />;
+                          })}
+                        </div>
+                      </div>;
+                    })}
+                    {(() => {
+                      const oneOff = progressLessons.filter(lesson => lesson.studentId === student.id && !lesson.studentCourseId && !["cancelled", "no_show"].includes(lesson.status));
+                      if (!oneOff.length) return null;
+                      return <div style={{ display: "grid", gap: 4 }}>
+                        <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>Разові заняття · {oneOff.length}</span>
+                        <div aria-label="Статуси разових занять" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                          {oneOff.map(lesson => {
+                            const paid = progressPayments.some(payment => payment.lessonId === lesson.id && payment.status === "paid");
+                            const color = lesson.status === "completed" ? (paid ? "#16A36A" : "#B42318")
+                              : paid ? "#2563EB" : "#D97706";
+                            return <span key={lesson.id} title={`${lesson.lessonTypeName}: ${lesson.status}`} style={{ width: 13, height: 13, borderRadius: 7, background: color, display: "inline-block" }} />;
+                          })}
+                        </div>
+                      </div>;
+                    })()}
+                    {!courses.some(course => course.studentId === student.id && !course.isClosed && course.status === "active") &&
+                      !progressLessons.some(lesson => lesson.studentId === student.id && !lesson.studentCourseId && !["cancelled", "no_show"].includes(lesson.status)) &&
+                      <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>Курсів і разових занять ще немає</span>}
                   </div>
                 </div>
                 <button className="button secondary" type="button" onClick={() => startEdit(student)}>Редагувати</button>
