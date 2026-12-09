@@ -13,7 +13,7 @@ import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguag
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
 import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
-import { deleteGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
+import { deleteGoogleCalendarEvent, deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
 const TextInput = (props: React.ComponentProps<typeof NativeTextInput>) => <NativeTextInput {...props} placeholder={props.placeholder ? t(props.placeholder) : props.placeholder} placeholderTextColor={props.placeholderTextColor || '#8A96A6'} />;
@@ -1149,7 +1149,7 @@ export default function App() {
           if (!active) break;
           if (item.operation === 'delete') {
             const eventId = item.eventId || googleEventIds[item.lessonId] || stableGoogleEventId(item.lessonId);
-            await deleteGoogleCalendarEvent(token, selectedCalendarId, eventId);
+            await deleteOwnedGoogleCalendarEvent(token, selectedCalendarId, eventId, item.lessonId);
             setGoogleEventIds(current => {
               const next = { ...current };
               delete next[item.lessonId];
