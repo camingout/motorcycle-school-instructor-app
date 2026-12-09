@@ -85,34 +85,34 @@ export function StudentsDirectory() {
   }
 
   return <div className="schedule-page">
-    <a className="back" href="/private-test/schedule">← До графіка занять</a>
+    <a className="back" href="/private-test/schedule">{t("← До графіка занять")}</a>
     <header className="schedule-heading">
       <span className="eyebrow">INSTRUCTOR PRO</span>
-      <h1>Довідник учнів</h1>
-      <p>Контактні дані учнів вашої організації. Оберіть учня, щоб переглянути або відредагувати інформацію.</p>
+      <h1>{t("Довідник учнів")}</h1>
+      <p>{t("Контактні дані учнів вашої організації. Оберіть учня, щоб переглянути або відредагувати інформацію.")}</p>
     </header>
 
     <section className="schedule-card">
       <div className="schedule-card-title">
-        <div><h2>Учні</h2><p>{students.length ? `${t("Усього")}: ${students.length}` : t("Список учнів")}</p></div>
-        <button className="button secondary" type="button" onClick={() => void loadStudents()} disabled={loading}>Оновити</button>
+        <div><h2>{t("Учні")}</h2><p>{students.length ? `${t("Усього")}: ${students.length}` : t("Список учнів")}</p></div>
+        <button className="button secondary" type="button" onClick={() => void loadStudents()} disabled={loading}>{t("Оновити")}</button>
       </div>
       <input aria-label={t("Пошук учнів")} type="search" value={query} onChange={event => setQuery(event.target.value)}
         placeholder={t("Пошук за ім’ям, телефоном, email або Telegram")} style={{ width: "100%", margin: "8px 0 16px" }} />
       {message && <p className="google-calendar-message" role="status">{message}</p>}
       {error && <p className="google-calendar-error" role="alert">{error}</p>}
-      {loading ? <p className="google-calendar-muted">Завантажуємо список учнів…</p> :
+      {loading ? <p className="google-calendar-muted">{t("Завантажуємо список учнів…")}</p> :
         filtered.length === 0 ? <p className="google-calendar-muted">{students.length ? t("За вашим запитом нікого не знайдено.") : t("Учнів поки немає. Додайте першого під час створення заняття.")}</p> :
         <div style={{ display: "grid", gap: 10 }}>
           {filtered.map(student => <article key={student.id} style={{ border: "1px solid var(--border, #dfe3eb)", borderRadius: 12, padding: 14 }}>
             {editingId === student.id ? <>
               <div style={{ display: "grid", gap: 12 }}>
-                <label>Ім’я та прізвище<input value={name} maxLength={160} onChange={event => setName(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+                <label>{t("Ім’я та прізвище")}<input value={name} maxLength={160} onChange={event => setName(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
                 <StudentContactFields phone={phone} onPhoneChange={setPhone} telegram={telegram} onTelegramChange={setTelegram} />
                 <label>Email<input type="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button className="button" type="button" disabled={busy || !name.trim()} onClick={() => void saveStudent()}>{busy ? t("Зберігаємо…") : t("Зберегти")}</button>
-                  <button className="button secondary" type="button" disabled={busy} onClick={cancelEdit}>Скасувати</button>
+                  <button className="button secondary" type="button" disabled={busy} onClick={cancelEdit}>{t("Скасувати")}</button>
                 </div>
               </div>
             </> : <>
@@ -123,7 +123,7 @@ export function StudentsDirectory() {
                     {student.phone && <span>Телефон: {student.phone}</span>}
                     {student.email && <span>Email: {student.email}</span>}
                     {student.telegram && <span>Telegram: {student.telegram}</span>}
-                    {!student.phone && !student.email && !student.telegram && <span>Контактні дані не вказані</span>}
+                    {!student.phone && !student.email && !student.telegram && <span>{t("Контактні дані не вказані")}</span>}
                   </div>
                   <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
                     {courses.filter(course => course.studentId === student.id && !course.isClosed && course.status === "active").map(course => {
@@ -158,10 +158,10 @@ export function StudentsDirectory() {
                     })()}
                     {!courses.some(course => course.studentId === student.id && !course.isClosed && course.status === "active") &&
                       !progressLessons.some(lesson => lesson.studentId === student.id && !lesson.studentCourseId && !["cancelled", "no_show"].includes(lesson.status)) &&
-                      <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>Курсів і разових занять ще немає</span>}
+                      <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{t("Курсів і разових занять ще немає")}</span>}
                   </div>
                 </div>
-                <button className="button secondary" type="button" onClick={() => startEdit(student)}>Редагувати</button>
+                <button className="button secondary" type="button" onClick={() => startEdit(student)}>{t("Редагувати")}</button>
               </div>
             </>}
           </article>)}
