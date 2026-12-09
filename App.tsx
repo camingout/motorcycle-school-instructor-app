@@ -12,7 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -31,7 +31,7 @@ type Lesson = {
 type Student = { id: string; name: string; phone: string; telegram?: string };
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
-type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string };
+type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
@@ -700,7 +700,7 @@ export default function App() {
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
         if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string').map((item, index) => ({
-          id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' ? 'organization' : 'manual', ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId } : {}),
+          id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' ? 'organization' : 'manual', ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId } : {}), ...(typeof item.schoolId === 'string' ? { schoolId: item.schoolId } : {}),
         })));
       } else {
         const storedLessons = await AsyncStorage.getItem(STORAGE_KEY);
@@ -728,6 +728,34 @@ export default function App() {
       AsyncStorage.setItem(LESSON_TYPES_KEY, JSON.stringify(lessonTypes)).catch(() => {});
     }
   }, [schools, lessonTypes, directoriesReady]);
+
+  useEffect(() => {
+    if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
+    let active = true;
+    fetchInstructorDirectory(mobileSession).then(remoteSchools => {
+      if (!active) return;
+      setSchools(previous => {
+        const previousById = new Map(previous.filter(item => item.source === 'organization').map(item => [item.id, item]));
+        const manualSchools = previous.filter(item => item.source === 'manual');
+        const importedSchools: School[] = remoteSchools.map(item => {
+          const existing = previousById.get(item.id);
+          return {
+            id: item.id,
+            schoolId: item.schoolId,
+            organizationId: item.organizationId,
+            name: item.name,
+            color: item.color,
+            active: existing?.active ?? true,
+            source: 'organization',
+          };
+        });
+        return [...manualSchools, ...importedSchools];
+      });
+    }).catch(error => {
+      console.warn('[Instructor Pro directory] refresh failed', error instanceof Error ? error.message : 'Unknown error');
+    });
+    return () => { active = false; };
+  }, [mobileSession, directoriesReady]);
 
   useEffect(() => {
     if (!storageReady || !directoriesReady) return;
