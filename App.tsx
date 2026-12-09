@@ -1017,14 +1017,20 @@ export default function App() {
   const dayLessons = useMemo(() => calendarLessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [calendarLessons, selectedDate]);
   const numberedLessons = useMemo(() => {
     const labels: Record<string,string> = {};
-    const eligible = lessons.filter(x => !['cancelled','no_show'].includes(x.status || 'scheduled'));
+    const eligible = calendarLessons.filter(x => !['cancelled','no_show'].includes(x.status || 'scheduled'));
     const studentsMap = new Map<string,Lesson[]>();
-    eligible.forEach(x => { const key=normalizeStudentName(x.student); if(!studentsMap.has(key)) studentsMap.set(key,[]); studentsMap.get(key)!.push(x); });
+    eligible.forEach(x => { const key=x.isServer ? `server:${x.organizationId}:${normalizeStudentName(x.student)}` : normalizeStudentName(x.student); if(!studentsMap.has(key)) studentsMap.set(key,[]); studentsMap.get(key)!.push(x); });
     studentsMap.forEach(items => {
       items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
       let oneOff=0;
       const courseGroups=new Map<string,Lesson[]>();
       items.forEach(item=>{
+        if (item.isServer) {
+          if (item.courseLessonNumber && item.courseLengthSnapshot) labels[item.id]=`${item.courseLessonNumber}/${item.courseLengthSnapshot}`;
+          else if (getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття') labels[item.id]='Пробне';
+          else { oneOff++; labels[item.id]=`+${oneOff}`; }
+          return;
+        }
         const course=item.courseLengthSnapshot || getLessonTypeForLesson(item,lessonTypes)?.courseLength;
         if(getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття'){labels[item.id]='Пробне';return;}
         if(course){const key=item.courseCycleId || `legacy-single-${item.id}`; if(!courseGroups.has(key)) courseGroups.set(key,[]); courseGroups.get(key)!.push(item);}
