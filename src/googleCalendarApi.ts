@@ -200,18 +200,29 @@ export async function upsertRemoteGoogleCalendarEvent(
   };
 
   if (knownEventId) {
-    const existing = await googleRequest<{
-      id: string;
-      extendedProperties?: { private?: Record<string, string> };
-    }>(accessToken, eventPath);
-    if (!remoteOwnershipMatches(existing, ownership)) {
-      throw new Error('Google Calendar event ownership mismatch; refusing to update it.');
+    try {
+      const existing = await googleRequest<{
+        id: string;
+        extendedProperties?: { private?: Record<string, string> };
+      }>(accessToken, eventPath);
+      if (!remoteOwnershipMatches(existing, ownership)) {
+        throw new Error('Google Calendar event ownership mismatch; refusing to update it.');
+      }
+      const updated = await googleRequest<{ id: string }>(accessToken, eventPath, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      });
+      return updated.id;
+    } catch (error) {
+      const status = (error as Error & { status?: number }).status;
+      if (status !== 404 && status !== 410) throw error;
+      const recreated = await googleRequest<{ id: string }>(accessToken, collectionPath, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      if (!recreated?.id) throw new Error('Google Calendar did not return an event ID');
+      return recreated.id;
     }
-    const updated = await googleRequest<{ id: string }>(accessToken, eventPath, {
-      method: 'PUT',
-      body: JSON.stringify(body),
-    });
-    return updated.id;
   }
 
   try {
