@@ -6,7 +6,6 @@ import {
   students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
   schools, instructorSchoolPreferences, mobileSyncMappings,
 } from "@/lib/db/schema";
-import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
 import { assignCourseLessonNumbers } from "@/lib/mobile-initial-sync";
 
 export const runtime = "nodejs";
@@ -136,7 +135,7 @@ export async function POST(request: Request) {
   const summary = {
     schoolsCreated: 0, studentsCreated: 0, lessonTypesCreated: 0,
     courseTemplatesCreated: 0, studentCoursesCreated: 0, lessonsCreated: 0,
-    paymentsCreated: 0, alreadySynced: 0, calendarEventsQueued: 0,
+    paymentsCreated: 0, alreadySynced: 0,
   };
 
   try {
@@ -429,11 +428,6 @@ export async function POST(request: Request) {
           }
         }
 
-        if (start.getTime() > Date.now() && (status === "scheduled" || status === "needs_confirmation")) {
-          summary.calendarEventsQueued += await enqueueLessonCalendarSync({
-            organizationId: orgId, instructorId, lessonId: remoteId, desiredAction: "upsert",
-          }, tx);
-        }
       }
       if (previewOnly) throw new PreviewRollback("Preview complete; transaction rolled back");
     });
