@@ -245,7 +245,7 @@ export async function deleteRemoteGoogleCalendarEvent(
   const eventPath = `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`;
   let existing: { id: string; extendedProperties?: { private?: Record<string, string> } };
   try {
-    existing = await googleRequest(accessToken, eventPath);
+    existing = await googleRequest<{ id: string; extendedProperties?: { private?: Record<string, string> } }>(accessToken, eventPath);
   } catch (error) {
     const status = (error as Error & { status?: number }).status;
     if (status === 404 || status === 410) return;
