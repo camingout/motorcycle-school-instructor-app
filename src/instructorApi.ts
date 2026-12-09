@@ -13,6 +13,15 @@ export type InstructorDirectorySchool = {
   active: boolean;
   source: "organization";
 };
+export type InstructorCalendarDeletedLesson = {
+  id: string;
+  organizationId: string;
+};
+export type InstructorCalendarChanges = {
+  lessons: InstructorCalendarLesson[];
+  deletedLessonIds: InstructorCalendarDeletedLesson[];
+  serverTime: string;
+};
 export type InstructorCalendarLesson = {
   id: string;
   organizationId: string;
@@ -160,6 +169,19 @@ export async function updateInstructorSchoolColor(
     session,
     "/api/private/instructor-directory",
     { method: "PATCH", body: JSON.stringify(school) },
+  );
+}
+
+export async function fetchInstructorCalendarChanges(
+  session: MobileSignInResult,
+  since?: string,
+): Promise<InstructorCalendarChanges> {
+  const params = new URLSearchParams();
+  if (since) params.set("since", since);
+  const query = params.toString();
+  return request<InstructorCalendarChanges>(
+    session,
+    `/api/private/instructor-calendar${query ? `?${query}` : ""}`,
   );
 }
 
