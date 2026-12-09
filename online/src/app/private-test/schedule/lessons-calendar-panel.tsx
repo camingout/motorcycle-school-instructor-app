@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StudentContactFields } from "./student-contact-fields";
+import { usePreferences } from "../../preferences-provider";
 
 type Student = { id: string; fullName: string; phone: string | null };
 type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
@@ -19,14 +20,15 @@ function monthRange(date: Date) {
   const to = new Date(date.getFullYear(), date.getMonth() + 1, 1);
   return { from: from.toISOString(), to: to.toISOString() };
 }
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("uk-UA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+function formatDate(value: string, language: "uk" | "en" = "uk") {
+  return new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 const statusLabels: Record<string, string> = {
-  scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано", no_show: "Не прийшов",
+  scheduled: "Заплановано", completed: t("Проведено"), cancelled: "Скасовано", no_show: t("Не прийшов"),
 };
 
 export function LessonsCalendarPanel() {
+  const { t, language } = usePreferences();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -67,7 +69,7 @@ export function LessonsCalendarPanel() {
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
       ]);
-      if (!lessonResponse.ok || !studentResponse.ok) throw new Error("Не вдалося завантажити заняття або список учнів.");
+      if (!lessonResponse.ok || !studentResponse.ok) throw new Error(t("Не вдалося завантажити заняття або список учнів."));
       const [lessonData, studentData, progressData] = await Promise.all([
         lessonResponse.json(), studentResponse.json(),
         progressResponse.ok ? progressResponse.json() : Promise.resolve({ payments: [] }),
@@ -76,7 +78,7 @@ export function LessonsCalendarPanel() {
       setStudents(studentData.students ?? []);
       setPayments(progressData.payments ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Помилка завантаження.");
+      setError(e instanceof Error ? e.message : t("Помилка завантаження."));
     } finally {
       setLoading(false);
     }
@@ -84,7 +86,7 @@ export function LessonsCalendarPanel() {
   useEffect(() => { void load(); }, [load]);
 
   async function createStudent() {
-    if (!newStudentName.trim()) { setError("Вкажіть ім’я учня."); return; }
+    if (!newStudentName.trim()) { setError(t("Вкажіть ім’я учня.")); return; }
     setBusy(true); setError(""); setMessage("");
     try {
       const response = await fetch("/api/private/students", {
@@ -92,18 +94,18 @@ export function LessonsCalendarPanel() {
         body: JSON.stringify({ fullName: newStudentName, phone: newStudentPhone, email: newStudentEmail, telegram: newStudentTelegram }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Не вдалося додати учня.");
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося додати учня."));
       setStudents(current => [...current, data.student].sort((a, b) => a.fullName.localeCompare(b.fullName, "uk")));
       setStudentId(data.student.id);
       setNewStudentName(""); setNewStudentPhone(""); setNewStudentEmail(""); setNewStudentTelegram("");
-      setAddingStudent(false); setMessage("Учня додано до списку.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Помилка додавання учня."); }
+      setAddingStudent(false); setMessage(t("Учня додано до списку."));
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка додавання учня.")); }
     finally { setBusy(false); }
   }
 
   async function createLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!studentId || !startsAt) { setError("Оберіть учня та час заняття."); return; }
+    if (!studentId || !startsAt) { setError(t("Оберіть учня та час заняття.")); return; }
     setBusy(true); setError(""); setMessage("");
     const start = new Date(startsAt);
     const end = new Date(start.getTime() + Number(duration) * 60_000);
@@ -116,12 +118,12 @@ export function LessonsCalendarPanel() {
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Не вдалося створити заняття.");
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося створити заняття."));
       setNotes("");
-      setMessage("Заняття додано.");
+      setMessage(t("Заняття додано."));
       await triggerCalendarSync();
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Помилка збереження."); }
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка збереження.")); }
     finally { setBusy(false); }
   }
 
@@ -132,7 +134,7 @@ export function LessonsCalendarPanel() {
   }
   async function saveEdit(lesson: Lesson) {
     const start = new Date(editStart);
-    if (!Number.isFinite(start.getTime())) { setError("Перевірте дату й час."); return; }
+    if (!Number.isFinite(start.getTime())) { setError(t("Перевірте дату й час.")); return; }
     setBusy(true); setError("");
     try {
       const response = await fetch(`/api/private/lessons/${lesson.id}`, {
@@ -144,9 +146,9 @@ export function LessonsCalendarPanel() {
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Не вдалося оновити заняття.");
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося оновити заняття."));
       setEditingId(""); await triggerCalendarSync(); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Помилка оновлення."); }
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка оновлення.")); }
     finally { setBusy(false); }
   }
   async function changeStatus(lesson: Lesson, status: string) {
@@ -156,26 +158,26 @@ export function LessonsCalendarPanel() {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Не вдалося змінити статус.");
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося змінити статус."));
       await triggerCalendarSync();
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Помилка зміни статусу."); }
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка зміни статусу.")); }
     finally { setBusy(false); }
   }
   async function deleteLesson(lesson: Lesson) {
-    if (!window.confirm(`Скасувати заняття з учнем «${lesson.studentName}»?`)) return;
+    if (!window.confirm(`${t("Скасувати заняття")} з учнем «${lesson.studentName}»?`)) return;
     setBusy(true); setError("");
     try {
       const response = await fetch(`/api/private/lessons/${lesson.id}`, { method: "DELETE" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Не вдалося скасувати заняття.");
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося скасувати заняття."));
       await triggerCalendarSync();
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Помилка скасування."); }
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка скасування.")); }
     finally { setBusy(false); }
   }
 
-  const monthLabel = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(month);
+  const monthLabel = new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { month: "long", year: "numeric" }).format(month);
   return <section className="schedule-card" aria-labelledby="lessons-calendar-title">
     <div className="schedule-card-title">
       <div><h2 id="lessons-calendar-title">Календар занять</h2><p>Заняття зберігаються на сервері та доступні після входу з іншого пристрою</p></div>
@@ -190,7 +192,7 @@ export function LessonsCalendarPanel() {
       </label>
       <div>
         <button type="button" className="button secondary" onClick={() => setAddingStudent(value => !value)}>
-          {addingStudent ? "Скасувати додавання учня" : "+ Новий учень"}
+          {addingStudent ? t("Скасувати додавання учня") : "+ Новий учень"}
         </button>
       </div>
       {addingStudent && <div style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--border, #ddd)", borderRadius: 10 }}>
@@ -206,13 +208,13 @@ export function LessonsCalendarPanel() {
       </div>
       <label>Тип заняття<input value={lessonTypeName} maxLength={160} onChange={e => setLessonTypeName(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <label>Примітка<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-      <div><button className="button" type="submit" disabled={busy || students.length === 0}>{busy ? "Збереження…" : "Додати заняття"}</button></div>
+      <div><button className="button" type="submit" disabled={busy || students.length === 0}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
       {students.length === 0 && !loading && <p className="schedule-help">Додайте першого учня кнопкою «Новий учень» вище.</p>}
     </form>
     <div className="month-toolbar">
-      <button type="button" className="month-nav" aria-label="Попередній місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
+      <button type="button" className="month-nav" aria-label=t("Попередній місяць") onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
       <strong>{monthLabel}</strong>
-      <button type="button" className="month-nav" aria-label="Наступний місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
+      <button type="button" className="month-nav" aria-label=t("Наступний місяць") onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
     </div>
     {error && <p role="alert" className="google-calendar-error">{error}</p>}
     {message && <p role="status" className="google-calendar-message">{message}</p>}
@@ -230,7 +232,7 @@ export function LessonsCalendarPanel() {
             return { ...colors, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const };
           })()}>{statusLabels[lesson.status] ?? lesson.status}</span>
         </div>
-        <div>{formatDate(lesson.startsAt)} · {lesson.durationMinutes} хв</div>
+        <div>{formatDate(lesson.startsAt, language)} · {lesson.durationMinutes} хв</div>
         <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
         {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
           <label>Початок<input type="datetime-local" value={editStart} onChange={e => setEditStart(e.target.value)} /></label>
