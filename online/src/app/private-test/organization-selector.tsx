@@ -69,7 +69,7 @@ export function OrganizationSelector({
               </option>
             ))}
           </select>
-          {error ? <p role="alert" className="status muted">{error}</p> : null}
+          {error ? <p role="alert" className="status muted">{t(error)}</p> : null}
           <button className="button" type="submit" disabled={isSaving || !organizationId}>
             {isSaving ? "Застосовуємо…" : "Продовжити"}
           </button>
