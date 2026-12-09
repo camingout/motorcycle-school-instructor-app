@@ -824,8 +824,15 @@ export default function App() {
       .catch(() => {
         if (active) {
           setServerCalendarError('Не вдалося прочитати локальний кеш календаря шкіл.');
+          serverCalendarLessonsRef.current = [];
           serverCalendarCursorRef.current = null;
+          serverGoogleEventMapRef.current = {};
+          serverGoogleQueueRef.current = [];
+          setServerCalendarLessons([]);
+          setServerCalendarCursor(null);
           setServerCalendarCacheUserId(userId);
+          setServerGoogleEventMap({});
+          setServerGoogleQueue([]);
           setServerGoogleStorageUserId(userId);
         }
       })
