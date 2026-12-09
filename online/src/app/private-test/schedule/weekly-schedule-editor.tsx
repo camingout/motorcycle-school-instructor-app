@@ -31,6 +31,7 @@ function dateKey(date: Date) {
 }
 
 export function WeeklyScheduleEditor({ organizationId }: { organizationId: string }) {
+  const { t, language } = usePreferences();
   const storageKey = `instructor-pro-weekly-schedule-demo:${organizationId}`;
   const exceptionsStorageKey = `instructor-pro-schedule-date-overrides-demo:${organizationId}`;
   const [schedule, setSchedule] = useState<Schedule>(defaults);
@@ -185,7 +186,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     ...Array.from({ length: daysInMonth }, (_, index) => new Date(month.getFullYear(), month.getMonth(), index + 1)),
   ];
   while (calendarCells.length % 7 !== 0) calendarCells.push(null);
-  const monthLabel = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(month);
+  const monthLabel = new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { month: "long", year: "numeric" }).format(month);
 
   return <div className="schedule-page">
     <a className="back" href="/private-test">{t("← До приватної зони")}</a>
@@ -225,16 +226,16 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
           const day = schedule[key];
           return <article className={`day-row ${day.enabled ? "" : "day-off"}`} key={key}>
             <div className="day-top">
-              <label className="day-toggle"><input type="checkbox" checked={day.enabled} onChange={e => updateDay(key, { enabled: e.target.checked })} /><strong>{label}</strong></label>
+              <label className="day-toggle"><input type="checkbox" checked={day.enabled} onChange={e => updateDay(key, { enabled: e.target.checked })} /><strong>{t(label)}</strong></label>
               {!day.enabled && <span className="day-off-label">{t("Вихідний")}</span>}
             </div>
             {day.enabled && <div className="day-content">
               <div className="period-group">
                 <span className="period-caption">{t("Робочий час")}</span>
                 {day.periods.map((period, index) => <div className="time-range" key={`work-${index}`}>
-                  <input aria-label={`${label}: початок роботи ${index + 1}`} type="time" value={period.start} onChange={e => updatePeriod(key, "periods", index, { start: e.target.value })} />
+                  <input aria-label={`${t(label)}: ${t("початок роботи")} ${index + 1}`} type="time" value={period.start} onChange={e => updatePeriod(key, "periods", index, { start: e.target.value })} />
                   <span>—</span>
-                  <input aria-label={`${label}: кінець роботи ${index + 1}`} type="time" value={period.end} onChange={e => updatePeriod(key, "periods", index, { end: e.target.value })} />
+                  <input aria-label={`${t(label)}: ${t("кінець роботи")} ${index + 1}`} type="time" value={period.end} onChange={e => updatePeriod(key, "periods", index, { end: e.target.value })} />
                   <button className="remove-time" type="button" aria-label="Видалити проміжок" onClick={() => removePeriod(key, "periods", index)}>×</button>
                 </div>)}
                 <button type="button" className="add-time" onClick={() => addPeriod(key, "periods")}>{t("＋ Додати робочий проміжок")}</button>
@@ -242,9 +243,9 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
               <div className="period-group break-group">
                 <span className="period-caption">{t("Перерви")}</span>
                 {day.breaks.map((period, index) => <div className="time-range" key={`break-${index}`}>
-                  <input aria-label={`${label}: початок перерви ${index + 1}`} type="time" value={period.start} onChange={e => updatePeriod(key, "breaks", index, { start: e.target.value })} />
+                  <input aria-label={`${t(label)}: ${t("початок перерви")} ${index + 1}`} type="time" value={period.start} onChange={e => updatePeriod(key, "breaks", index, { start: e.target.value })} />
                   <span>—</span>
-                  <input aria-label={`${label}: кінець перерви ${index + 1}`} type="time" value={period.end} onChange={e => updatePeriod(key, "breaks", index, { end: e.target.value })} />
+                  <input aria-label={`${t(label)}: ${t("кінець перерви")} ${index + 1}`} type="time" value={period.end} onChange={e => updatePeriod(key, "breaks", index, { end: e.target.value })} />
                   <button className="remove-time" type="button" aria-label="Видалити перерву" onClick={() => removePeriod(key, "breaks", index)}>×</button>
                 </div>)}
                 <button type="button" className="add-time" onClick={() => addPeriod(key, "breaks")}>{t("＋ Додати перерву")}</button>
@@ -276,7 +277,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
         </div>
       )}
       <div className="month-calendar">
-        {weekdays.map(day => <span className="month-weekday" key={day}>{day}</span>)}
+        {weekdays.map(day => <span className="month-weekday" key={day}>{t(day)}</span>)}
         {calendarCells.map((date, index) => {
           if (!date) return <span className="month-empty" key={`empty-${index}`} />;
           const key = dateKey(date);
@@ -286,7 +287,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
             type="button"
             key={key}
             className={`month-day ${working ? "is-working" : "is-off"} ${overridden ? "is-overridden" : ""}`}
-            aria-label={`${date.toLocaleDateString("uk-UA")}: ${working ? "робочий день" : "вихідний"}. Натисніть, щоб перемкнути`}
+            aria-label={`${date.toLocaleDateString(language === "en" ? "en-GB" : "uk-UA")}: ${working ? "робочий день" : "вихідний"}. Натисніть, щоб перемкнути`}
             aria-pressed={working}
             onClick={() => toggleDate(date)}
           >{date.getDate()}</button>;
