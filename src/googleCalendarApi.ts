@@ -159,6 +159,104 @@ export async function deleteGoogleCalendarEvent(
   }
 }
 
+
+export type RemoteGoogleCalendarOwnership = {
+  remoteKey: string;
+  organizationId: string;
+  lessonId: string;
+};
+
+function remoteOwnershipMatches(
+  resource: { extendedProperties?: { private?: Record<string, string> } },
+  ownership: RemoteGoogleCalendarOwnership,
+) {
+  const marker = resource.extendedProperties?.private;
+  return marker?.instructorProRemoteKey === ownership.remoteKey &&
+    marker.organizationId === ownership.organizationId &&
+    marker.lessonId === ownership.lessonId;
+}
+
+/** Idempotently creates or updates only the event owned by this remote lesson. */
+export async function upsertRemoteGoogleCalendarEvent(
+  accessToken: string,
+  calendarId: string,
+  ownership: RemoteGoogleCalendarOwnership,
+  event: GoogleCalendarEvent,
+  knownEventId?: string,
+): Promise<string> {
+  const eventId = knownEventId || stableGoogleEventId(ownership.remoteKey);
+  const collectionPath = `/calendars/${encodeURIComponent(calendarId)}/events`;
+  const eventPath = `${collectionPath}/${encodeURIComponent(eventId)}`;
+  const body = {
+    ...event,
+    id: eventId,
+    extendedProperties: {
+      private: {
+        instructorProRemoteKey: ownership.remoteKey,
+        organizationId: ownership.organizationId,
+        lessonId: ownership.lessonId,
+      },
+    },
+  };
+
+  if (knownEventId) {
+    const existing = await googleRequest<{
+      id: string;
+      extendedProperties?: { private?: Record<string, string> };
+    }>(accessToken, eventPath);
+    if (!remoteOwnershipMatches(existing, ownership)) {
+      throw new Error('Google Calendar event ownership mismatch; refusing to update it.');
+    }
+    const updated = await googleRequest<{ id: string }>(accessToken, eventPath, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+    return updated.id;
+  }
+
+  try {
+    const created = await googleRequest<{ id: string }>(accessToken, collectionPath, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    if (!created?.id) throw new Error('Google Calendar did not return an event ID');
+    return created.id;
+  } catch (error) {
+    const status = (error as Error & { status?: number }).status;
+    if (status !== 409) throw error;
+    const existing = await googleRequest<{
+      id: string;
+      extendedProperties?: { private?: Record<string, string> };
+    }>(accessToken, eventPath);
+    if (!remoteOwnershipMatches(existing, ownership)) {
+      throw new Error('Google Calendar event ID collision; refusing to adopt an unowned event.');
+    }
+    return existing.id;
+  }
+}
+
+/** Deletes only an event whose private ownership markers match the remote lesson. */
+export async function deleteRemoteGoogleCalendarEvent(
+  accessToken: string,
+  calendarId: string,
+  eventId: string,
+  ownership: RemoteGoogleCalendarOwnership,
+): Promise<void> {
+  const eventPath = `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`;
+  let existing: { id: string; extendedProperties?: { private?: Record<string, string> } };
+  try {
+    existing = await googleRequest(accessToken, eventPath);
+  } catch (error) {
+    const status = (error as Error & { status?: number }).status;
+    if (status === 404 || status === 410) return;
+    throw error;
+  }
+  if (!remoteOwnershipMatches(existing, ownership)) {
+    throw new Error('Google Calendar event ownership mismatch; refusing to delete it.');
+  }
+  await deleteGoogleCalendarEvent(accessToken, calendarId, eventId);
+}
+
 export async function getGoogleAccountEmail(accessToken: string): Promise<string> {
   const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
     headers: { Authorization: `Bearer ${accessToken}` },
