@@ -16,6 +16,7 @@ export type InstructorDirectorySchool = {
 export type InstructorCalendarDeletedLesson = {
   id: string;
   organizationId: string;
+  localLessonId: string | null;
 };
 export type InstructorCalendarChanges = {
   lessons: InstructorCalendarLesson[];
@@ -25,6 +26,7 @@ export type InstructorCalendarChanges = {
 export type InstructorCalendarLesson = {
   id: string;
   organizationId: string;
+  localLessonId: string | null;
   organizationName: string;
   studentId: string;
   studentName: string;
