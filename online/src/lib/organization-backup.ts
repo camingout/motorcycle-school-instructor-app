@@ -11,6 +11,7 @@ export const BACKUP_VERSION = 1;
 const backupTables = [
   ["schools", schema.schools],
   ["instructors", schema.instructors],
+  ["instructorSchoolPreferences", schema.instructorSchoolPreferences],
   ["students", schema.students],
   ["lessonTypes", schema.lessonTypes],
   ["courseTemplates", schema.courseTemplates],
