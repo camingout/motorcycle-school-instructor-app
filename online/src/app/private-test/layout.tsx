@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
 
 const links = [
-  { href: "/private-test", label: "Огляд" },
   { href: "/private-test/schedule#lessons-calendar-title", label: "Календар занять" },
   { href: "/private-test/students", label: "Учні" },
-  { href: "/private-test/schedule", label: "Графік роботи" },
+  { href: "/private-test/schedule#working-days-hours", label: "Робочі дні та години" },
 ];
 
 export default function PrivateTestLayout({ children }: { children: ReactNode }) {
@@ -19,9 +18,9 @@ export default function PrivateTestLayout({ children }: { children: ReactNode })
           maxWidth: 1120, margin: "0 auto", padding: "10px 16px",
           display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
         }}>
-          <a href="/private-test" style={{ fontWeight: 800, color: "var(--foreground, #101828)", textDecoration: "none", marginRight: 8, padding: "8px 4px" }}>
+          <span style={{ fontWeight: 800, color: "var(--foreground, #101828)", marginRight: 8, padding: "8px 4px" }}>
             Instructor Pro
-          </a>
+          </span>
           {links.map(link => (
             <a key={link.href} href={link.href} style={{
               display: "inline-flex", alignItems: "center", minHeight: 36,
