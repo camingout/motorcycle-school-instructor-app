@@ -1715,7 +1715,8 @@ export default function App() {
               {students.slice().sort((a,b)=>a.name.localeCompare(b.name,getLocale())).map(student => {
                 const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true||course.completed>=course.length}));
                 const active=cycles.filter(course=>!course.closed);
-                const oneOffCount=lessons.filter(item=>normalizeStudentName(item.student)===normalizeStudentName(student.name)&&!getLessonTypeForLesson(item,lessonTypes)?.courseLength&&getLessonTypeForLesson(item,lessonTypes)?.id!=='trial'&&item.type!=='Пробне заняття'&&!['cancelled','no_show'].includes(item.status||'scheduled')).length;
+                const oneOffLessons=lessons.filter(item=>normalizeStudentName(item.student)===normalizeStudentName(student.name)&&!getLessonTypeForLesson(item,lessonTypes)?.courseLength&&getLessonTypeForLesson(item,lessonTypes)?.id!=='trial'&&item.type!=='Пробне заняття'&&!['cancelled','no_show'].includes(item.status||'scheduled')).sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time));
+                const getStatusColor=(item:Lesson,paidInAdvance=false)=>item.status==='completed'?(item.paymentReceived===true?'#16A36A':'#B42318'):item.status==='cancelled'?palette.muted:item.status==='no_show'?'#B42318':item.status==='needs_confirmation'?'#D97706':(paidInAdvance||item.paymentReceived===true)?'#2563EB':'#D97706';
                 return <View key={student.id} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
                   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
                     <Pressable onPress={()=>openStudentLessonForm(student)} style={{flex:1,minWidth:0}}>
@@ -1730,9 +1731,26 @@ export default function App() {
                       <Text style={{fontSize:17,color:'#C2413B'}}>⌫</Text>
                     </Pressable>
                   </View>
-                  <Pressable onPress={()=>openStudentLessonForm(student)} style={{marginTop:6,gap:3}}>
-                    {active.length ? active.map(course=><Text key={course.id} style={{fontSize:10,color:palette.muted}}>{course.type} · {formatCourseUnits(course.completed)}/{course.length} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено</Text>) : <Text style={{fontSize:10,color:palette.muted}}>{oneOffCount ? `Разові заняття: ${oneOffCount}` : cycles.length ? 'Активного курсу немає' : 'Курсів ще немає'}</Text>}
-                  </Pressable>
+                  <View style={{marginTop:7,gap:7}}>
+                    {active.map(course=><View key={course.id} style={{gap:3}}>
+                      <Text style={{fontSize:10,color:palette.muted}}>{course.type} · {formatCourseUnits(course.completed)}/{course.length}</Text>
+                      <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:5}}>
+                        {Array.from({length:course.length},(_,dotIndex)=>{
+                          let cursor=0;let filled=0;let firstItem:Lesson|undefined;
+                          course.validLessons.forEach(item=>{const next=cursor+lessonProgressUnits(item);const overlap=Math.max(0,Math.min(dotIndex+1,next)-Math.max(dotIndex,cursor));if(overlap>0){filled+=overlap;if(!firstItem)firstItem=item;}cursor=next;});
+                          const color=firstItem?.status==='completed'?(dotIndex<course.paidLessons?'#16A36A':'#B42318'):dotIndex<course.paidLessons?'#2563EB':firstItem?getStatusColor(firstItem):palette.border;
+                          return <View key={dotIndex} accessibilityLabel={`Заняття ${dotIndex+1}: ${color}`} style={{width:13,height:11,borderRadius:6,backgroundColor:palette.border,overflow:'hidden'}}><View style={{height:'100%',width:`${Math.min(100,filled*100)}%`,backgroundColor:color}}/></View>;
+                        })}
+                      </View>
+                    </View>)}
+                    {oneOffLessons.length ? <View style={{gap:3}}>
+                      <Text style={{fontSize:10,color:palette.muted}}>Разові заняття · {oneOffLessons.length}</Text>
+                      <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:5}}>
+                        {oneOffLessons.map(item=><View key={item.id} accessibilityLabel={`${getLessonTypeLabel(item,lessonTypes)}: ${item.status||'scheduled'}`} style={{width:13,height:13,borderRadius:7,backgroundColor:getStatusColor(item)}}/>)}
+                      </View>
+                    </View> : null}
+                    {!active.length&&!oneOffLessons.length ? <Text style={{fontSize:10,color:palette.muted}}>{cycles.length?'Активного курсу та разових занять немає':'Курсів і разових занять ще немає'}</Text> : null}
+                  </View>
                 </View>;
               })}
               {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Додайте першого учня кнопкою нижче.</Text> : null}
