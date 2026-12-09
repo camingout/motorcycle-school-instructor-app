@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePreferences } from "../../preferences-provider";
 
 type Country = {
   iso: string; name: string; flag: string; dial: string; groups: number[]; trunk?: string;
@@ -49,6 +50,7 @@ export function StudentContactFields({
   telegram: string;
   onTelegramChange: (value: string) => void;
 }) {
+  const { t } = usePreferences();
   const [countryIso, setCountryIso] = useState(() => countries.filter(item => phone.startsWith(`+${item.dial}`)).sort((a, b) => b.dial.length - a.dial.length)[0]?.iso ?? "UA");
   const country = countries.find(item => item.iso === countryIso) ?? countries[0];
   const localDigits = phone.startsWith("+") ? phone.slice(country.dial.length + 1) : "";
@@ -62,17 +64,17 @@ export function StudentContactFields({
 
   return <>
     <label style={{ display: "grid", gap: 6 }}>
-      Телефон
+      {t("Телефон")}
       <span style={{ display: "grid", gridTemplateColumns: "minmax(132px, 0.9fr) minmax(0, 1.5fr)", gap: 8 }}>
-        <select aria-label="Країна телефону" value={countryIso} onChange={event => { setCountryIso(event.target.value); onPhoneChange(""); }} style={{ minWidth: 0, width: "100%" }}>
-          {countries.map(item => <option key={item.iso} value={item.iso}>{item.flag} {item.name} (+{item.dial})</option>)}
+        <select aria-label={t("Країна телефону")} value={countryIso} onChange={event => { setCountryIso(event.target.value); onPhoneChange(""); }} style={{ minWidth: 0, width: "100%" }}>
+          {countries.map(item => <option key={item.iso} value={item.iso}>{item.flag} {t(item.name)} (+{item.dial})</option>)}
         </select>
         <input type="tel" inputMode="numeric" autoComplete="tel-national" value={formatDigits(displayDigits, country.groups)}
           placeholder={formatDigits("0".repeat(country.groups.reduce((a, b) => a + b, 0)), country.groups)}
           onChange={event => handlePhone(event.target.value)} style={{ minWidth: 0, width: "100%" }} />
       </span>
     </label>
-    <label>Telegram<input type="text" value={telegram} maxLength={64} placeholder="@username або t.me/username"
+    <label>{t("Telegram")}<input type="text" value={telegram} maxLength={64} placeholder={t("@username або t.me/username")}
       onChange={event => onTelegramChange(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
   </>;
 }

@@ -180,13 +180,13 @@ export function LessonsCalendarPanel() {
   const monthLabel = new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { month: "long", year: "numeric" }).format(month);
   return <section className="schedule-card" aria-labelledby="lessons-calendar-title">
     <div className="schedule-card-title">
-      <div><h2 id="lessons-calendar-title">Календар занять</h2><p>Заняття зберігаються на сервері та доступні після входу з іншого пристрою</p></div>
+      <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
     </div>
     <form onSubmit={createLesson} style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--border, #ddd)", borderRadius: 12, marginBottom: 20 }}>
-      <h3 style={{ margin: 0 }}>Додати заняття</h3>
+      <h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3>
       <label>Учень
         <select required value={studentId} onChange={e => setStudentId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
-          <option value="">Оберіть учня</option>
+          <option value="">{t("Оберіть учня")}</option>
           {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
         </select>
       </label>
@@ -196,29 +196,29 @@ export function LessonsCalendarPanel() {
         </button>
       </div>
       {addingStudent && <div style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--border, #ddd)", borderRadius: 10 }}>
-        <strong>Новий учень</strong>
-        <label>Ім’я та прізвище<input required value={newStudentName} maxLength={160} onChange={e => setNewStudentName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <strong>{t("Новий учень")}</strong>
+        <label>{t("Ім’я та прізвище")}<input required value={newStudentName} maxLength={160} onChange={e => setNewStudentName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
         <StudentContactFields phone={newStudentPhone} onPhoneChange={setNewStudentPhone} telegram={newStudentTelegram} onTelegramChange={setNewStudentTelegram} />
         <label>Email<input type="email" value={newStudentEmail} maxLength={254} onChange={e => setNewStudentEmail(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-        <div><button type="button" className="button" disabled={busy || !newStudentName.trim()} onClick={() => void createStudent()}>Зберегти учня</button></div>
+        <div><button type="button" className="button" disabled={busy || !newStudentName.trim()} onClick={() => void createStudent()}>{t("Зберегти учня")}</button></div>
       </div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
-        <label>Дата й час<input required type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-        <label>Тривалість<select value={duration} onChange={e => setDuration(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}><option value="60">60 хв</option><option value="90">90 хв</option><option value="120">120 хв</option></select></label>
+        <label>{t("Дата й час")}<input required type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <label>{t("Тривалість")}<select value={duration} onChange={e => setDuration(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
       </div>
-      <label>Тип заняття<input value={lessonTypeName} maxLength={160} onChange={e => setLessonTypeName(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-      <label>Примітка<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+      <label>{t("Тип заняття")}<input value={lessonTypeName} maxLength={160} onChange={e => setLessonTypeName(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+      <label>{t("Примітка")}<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <div><button className="button" type="submit" disabled={busy || students.length === 0}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
-      {students.length === 0 && !loading && <p className="schedule-help">Додайте першого учня кнопкою «Новий учень» вище.</p>}
+      {students.length === 0 && !loading && <p className="schedule-help">{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
     </form>
     <div className="month-toolbar">
       <button type="button" className="month-nav" aria-label={t("Попередній місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
       <strong>{monthLabel}</strong>
       <button type="button" className="month-nav" aria-label={t("Наступний місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
     </div>
-    {error && <p role="alert" className="google-calendar-error">{error}</p>}
+    {error && <p role="alert" className="google-calendar-error">{t(error)}</p>}
     {message && <p role="status" className="google-calendar-message">{message}</p>}
-    {loading ? <p>Завантаження занять…</p> : lessons.length === 0 ? <p className="schedule-help">На цей місяць занять немає.</p> : <div style={{ display: "grid", gap: 10 }}>
+    {loading ? <p>{t("Завантаження занять…")}</p> : lessons.length === 0 ? <p className="schedule-help">{t("На цей місяць занять немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
       {lessons.map(lesson => <article key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <strong>{lesson.studentName}</strong>
@@ -235,17 +235,17 @@ export function LessonsCalendarPanel() {
         <div>{formatDate(lesson.startsAt, language)} · {lesson.durationMinutes} хв</div>
         <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
         {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
-          <label>Початок<input type="datetime-local" value={editStart} onChange={e => setEditStart(e.target.value)} /></label>
-          <label>Тривалість<select value={editDuration} onChange={e => setEditDuration(e.target.value)}><option value="60">60 хв</option><option value="90">90 хв</option><option value="120">120 хв</option></select></label>
+          <label>{t("Початок")}<input type="datetime-local" value={editStart} onChange={e => setEditStart(e.target.value)} /></label>
+          <label>{t("Тривалість")}<select value={editDuration} onChange={e => setEditDuration(e.target.value)}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button className="button" type="button" disabled={busy} onClick={() => void saveEdit(lesson)}>Зберегти</button>
-            <button className="button secondary" type="button" onClick={() => setEditingId("")}>Скасувати</button>
+            <button className="button" type="button" disabled={busy} onClick={() => void saveEdit(lesson)}>{t("Зберегти")}</button>
+            <button className="button secondary" type="button" onClick={() => setEditingId("")}>{t("Скасувати")}</button>
           </div>
         </div> : <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button className="button secondary" type="button" disabled={busy || lesson.status === "cancelled"} onClick={() => beginEdit(lesson)}>Перенести</button>
-          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "completed")}>Проведено</button>}
-          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "no_show")}>Не прийшов</button>}
-          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void deleteLesson(lesson)}>Скасувати заняття</button>}
+          <button className="button secondary" type="button" disabled={busy || lesson.status === "cancelled"} onClick={() => beginEdit(lesson)}>{t("Перенести")}</button>
+          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "completed")}>{t("Проведено")}</button>}
+          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "no_show")}>{t("Не прийшов")}</button>}
+          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void deleteLesson(lesson)}>{t("Скасувати заняття")}</button>}
         </div>}
       </article>)}
     </div>}

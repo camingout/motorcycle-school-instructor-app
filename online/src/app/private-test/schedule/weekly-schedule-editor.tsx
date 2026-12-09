@@ -1,5 +1,7 @@
 "use client";
 
+
+import { usePreferences } from "../../preferences-provider";
 import { useEffect, useState } from "react";
 import { LessonsCalendarPanel } from "./lessons-calendar-panel";
 
@@ -29,6 +31,7 @@ function dateKey(date: Date) {
 }
 
 export function WeeklyScheduleEditor({ organizationId }: { organizationId: string }) {
+  const { t, language } = usePreferences();
   const storageKey = `instructor-pro-weekly-schedule-demo:${organizationId}`;
   const exceptionsStorageKey = `instructor-pro-schedule-date-overrides-demo:${organizationId}`;
   const [schedule, setSchedule] = useState<Schedule>(defaults);
@@ -80,8 +83,8 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     }
     void loadGoogleCalendars();
     const result = new URLSearchParams(window.location.search).get("googleCalendar");
-    if (result === "connected") setCalendarMessage("Google-акаунт успішно підключено. Оберіть календар для занять.");
-    if (result === "error") setCalendarMessage("Не вдалося підключити Google Calendar. Спробуйте ще раз.");
+    if (result === "connected") setCalendarMessage(t("Google-акаунт успішно підключено. Оберіть календар для занять."));
+    if (result === "error") setCalendarMessage(t("Не вдалося підключити Google Calendar. Спробуйте ще раз."));
     return () => { cancelled = true; };
   }, []);
 
@@ -96,16 +99,16 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
         body: JSON.stringify({ calendarId }),
       });
       if (!response.ok) throw new Error("Could not save calendar");
-      setCalendarMessage("Календар для синхронізації збережено.");
+      setCalendarMessage(t("Календар для синхронізації збережено."));
     } catch {
-      setCalendarMessage("Не вдалося зберегти вибір. Оновіть сторінку та спробуйте ще раз.");
+      setCalendarMessage(t("Не вдалося зберегти вибір. Оновіть сторінку та спробуйте ще раз."));
     } finally {
       setCalendarBusy(false);
     }
   }
 
   async function disconnectGoogleCalendar() {
-    if (!window.confirm("Відключити Google Calendar? Події, які вже створені в календарі, залишаться там.")) return;
+    if (!window.confirm(t("Відключити Google Calendar? Події, які вже створені в календарі, залишаться там."))) return;
     setCalendarBusy(true);
     setCalendarMessage("");
     try {
@@ -114,9 +117,9 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       setGoogleCalendars([]);
       setSelectedCalendarId("");
       setGoogleCalendarStatus("disconnected");
-      setCalendarMessage("Google Calendar відключено. Раніше створені події залишилися у вашому календарі.");
+      setCalendarMessage(t("Google Calendar відключено. Раніше створені події залишилися у вашому календарі."));
     } catch {
-      setCalendarMessage("Не вдалося відключити Google Calendar. Спробуйте ще раз.");
+      setCalendarMessage(t("Не вдалося відключити Google Calendar. Спробуйте ще раз."));
     } finally {
       setCalendarBusy(false);
     }
@@ -183,69 +186,69 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     ...Array.from({ length: daysInMonth }, (_, index) => new Date(month.getFullYear(), month.getMonth(), index + 1)),
   ];
   while (calendarCells.length % 7 !== 0) calendarCells.push(null);
-  const monthLabel = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(month);
+  const monthLabel = new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { month: "long", year: "numeric" }).format(month);
 
   return <div className="schedule-page">
-    <a className="back" href="/private-test">← До приватної зони</a>
+    <a className="back" href="/private-test">{t("← До приватної зони")}</a>
     <header className="schedule-heading">
       <span className="eyebrow">INSTRUCTOR SETTINGS</span>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><h1>Графік роботи</h1><a className="button secondary" href="/private-test/students">Довідник учнів</a></div>
-      <p>Постійний тижневий шаблон. Він діє для всіх майбутніх дат, доки ви не зміните налаштування.</p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><h1>{t("Графік роботи")}</h1><a className="button secondary" href="/private-test/students">{t("Довідник учнів")}</a></div>
+      <p>{t("Постійний тижневий шаблон. Він діє для всіх майбутніх дат, доки ви не зміните налаштування.")}</p>
     </header>
 
     <section className="schedule-card google-calendar-card">
-      <div className="schedule-card-title"><div><h2>Google Calendar</h2><p>Оберіть календар, у який надалі синхронізуватимуться заняття</p></div></div>
-      {googleCalendarStatus === "loading" && <p className="google-calendar-muted">Перевіряємо підключення…</p>}
-      {googleCalendarStatus === "disconnected" && <><p className="google-calendar-muted">Google-акаунт ще не підключено.</p><form method="post" action="/api/private/google-calendar/connect"><button className="button" type="submit">Підключити Google Calendar</button></form></>}
+      <div className="schedule-card-title"><div><h2>Google Calendar</h2><p>{t("Оберіть календар, у який надалі синхронізуватимуться заняття")}</p></div></div>
+      {googleCalendarStatus === "loading" && <p className="google-calendar-muted">{t("Перевіряємо підключення…")}</p>}
+      {googleCalendarStatus === "disconnected" && <><p className="google-calendar-muted">{t("Google-акаунт ще не підключено.")}</p><form method="post" action="/api/private/google-calendar/connect"><button className="button" type="submit">{t("Підключити Google Calendar")}</button></form></>}
       {googleCalendarStatus === "connected" && <>
-        <div className="google-calendar-connected"><span className="dot" /> Google Calendar підключено</div>
-        <label className="google-calendar-label" htmlFor="google-calendar-select">Календар для занять</label>
+        <div className="google-calendar-connected"><span className="dot" /> {t("Google Calendar підключено")}</div>
+        <label className="google-calendar-label" htmlFor="google-calendar-select">{t("Календар для занять")}</label>
         <select id="google-calendar-select" className="google-calendar-select" value={selectedCalendarId} disabled={calendarBusy || googleCalendars.length === 0} onChange={event => void selectGoogleCalendar(event.target.value)}>
           <option value="">{googleCalendars.length ? "Оберіть календар" : "Немає доступних календарів"}</option>
           {googleCalendars.map(calendar => <option key={calendar.id} value={calendar.id}>{calendar.summary}{calendar.primary ? " (основний)" : ""}</option>)}
         </select>
         <div className="google-calendar-actions">
-          <form method="post" action="/api/private/google-calendar/connect"><button className="button secondary" type="submit">Перепідключити акаунт</button></form>
+          <form method="post" action="/api/private/google-calendar/connect"><button className="button secondary" type="submit">{t("Перепідключити акаунт")}</button></form>
           <button className="button secondary" type="button" disabled={calendarBusy} onClick={() => void disconnectGoogleCalendar()}>{calendarBusy ? "Виконується…" : "Відключити Google Calendar"}</button>
         </div>
       </>}
-      {googleCalendarStatus === "error" && <><p className="google-calendar-error">Не вдалося завантажити стан Google Calendar. Перевірте підключення та спробуйте оновити сторінку.</p><button className="button secondary" type="button" onClick={() => window.location.reload()}>Оновити</button></>}
-      {calendarMessage && <p className="google-calendar-message" role="status">{calendarMessage}</p>}
-      <p className="google-calendar-note">Синхронізація одностороння: заняття з Instructor Pro передаються до вибраного Google Calendar. Зміни в Google Calendar не переносяться назад.</p>
+      {googleCalendarStatus === "error" && <><p className="google-calendar-error">{t("Не вдалося завантажити стан Google Calendar. Перевірте підключення та спробуйте оновити сторінку.")}</p><button className="button secondary" type="button" onClick={() => window.location.reload()}>{t("Оновити")}</button></>}
+      {calendarMessage && <p className="google-calendar-message" role="status">{t(calendarMessage)}</p>}
+      <p className="google-calendar-note">{t("Синхронізація одностороння: заняття з Instructor Pro передаються до вибраного Google Calendar. Зміни в Google Calendar не переносяться назад.")}</p>
     </section>
 
     <LessonsCalendarPanel />
 
     <section className="schedule-card">
-      <div className="schedule-card-title"><div><h2 id="working-days-hours" style={{ scrollMarginTop: 88 }}>Робочі дні та години</h2><p>Для одного дня можна додати кілька робочих проміжків і перерв</p></div></div>
+      <div className="schedule-card-title"><div><h2 id="working-days-hours" style={{ scrollMarginTop: 88 }}>{t("Робочі дні та години")}</h2><p>{t("Для одного дня можна додати кілька робочих проміжків і перерв")}</p></div></div>
       <div className="day-list">
         {days.map(([key, label]) => {
           const day = schedule[key];
           return <article className={`day-row ${day.enabled ? "" : "day-off"}`} key={key}>
             <div className="day-top">
-              <label className="day-toggle"><input type="checkbox" checked={day.enabled} onChange={e => updateDay(key, { enabled: e.target.checked })} /><strong>{label}</strong></label>
-              {!day.enabled && <span className="day-off-label">Вихідний</span>}
+              <label className="day-toggle"><input type="checkbox" checked={day.enabled} onChange={e => updateDay(key, { enabled: e.target.checked })} /><strong>{t(label)}</strong></label>
+              {!day.enabled && <span className="day-off-label">{t("Вихідний")}</span>}
             </div>
             {day.enabled && <div className="day-content">
               <div className="period-group">
-                <span className="period-caption">Робочий час</span>
+                <span className="period-caption">{t("Робочий час")}</span>
                 {day.periods.map((period, index) => <div className="time-range" key={`work-${index}`}>
-                  <input aria-label={`${label}: початок роботи ${index + 1}`} type="time" value={period.start} onChange={e => updatePeriod(key, "periods", index, { start: e.target.value })} />
+                  <input aria-label={`${t(label)}: ${t("початок роботи")} ${index + 1}`} type="time" value={period.start} onChange={e => updatePeriod(key, "periods", index, { start: e.target.value })} />
                   <span>—</span>
-                  <input aria-label={`${label}: кінець роботи ${index + 1}`} type="time" value={period.end} onChange={e => updatePeriod(key, "periods", index, { end: e.target.value })} />
+                  <input aria-label={`${t(label)}: ${t("кінець роботи")} ${index + 1}`} type="time" value={period.end} onChange={e => updatePeriod(key, "periods", index, { end: e.target.value })} />
                   <button className="remove-time" type="button" aria-label="Видалити проміжок" onClick={() => removePeriod(key, "periods", index)}>×</button>
                 </div>)}
-                <button type="button" className="add-time" onClick={() => addPeriod(key, "periods")}>＋ Додати робочий проміжок</button>
+                <button type="button" className="add-time" onClick={() => addPeriod(key, "periods")}>{t("＋ Додати робочий проміжок")}</button>
               </div>
               <div className="period-group break-group">
-                <span className="period-caption">Перерви</span>
+                <span className="period-caption">{t("Перерви")}</span>
                 {day.breaks.map((period, index) => <div className="time-range" key={`break-${index}`}>
-                  <input aria-label={`${label}: початок перерви ${index + 1}`} type="time" value={period.start} onChange={e => updatePeriod(key, "breaks", index, { start: e.target.value })} />
+                  <input aria-label={`${t(label)}: ${t("початок перерви")} ${index + 1}`} type="time" value={period.start} onChange={e => updatePeriod(key, "breaks", index, { start: e.target.value })} />
                   <span>—</span>
-                  <input aria-label={`${label}: кінець перерви ${index + 1}`} type="time" value={period.end} onChange={e => updatePeriod(key, "breaks", index, { end: e.target.value })} />
+                  <input aria-label={`${t(label)}: ${t("кінець перерви")} ${index + 1}`} type="time" value={period.end} onChange={e => updatePeriod(key, "breaks", index, { end: e.target.value })} />
                   <button className="remove-time" type="button" aria-label="Видалити перерву" onClick={() => removePeriod(key, "breaks", index)}>×</button>
                 </div>)}
-                <button type="button" className="add-time" onClick={() => addPeriod(key, "breaks")}>＋ Додати перерву</button>
+                <button type="button" className="add-time" onClick={() => addPeriod(key, "breaks")}>{t("＋ Додати перерву")}</button>
               </div>
             </div>}
           </article>;
@@ -255,7 +258,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
 
     <section className="schedule-card">
       <div className="schedule-card-title">
-        <div><h2>Календар на окремі дати</h2><p>Натисніть на дату, щоб увімкнути або вимкнути робочий день</p></div>
+        <div><h2>{t("Календар на окремі дати")}</h2><p>{t("Натисніть на дату, щоб увімкнути або вимкнути робочий день")}</p></div>
       </div>
       <div className="month-toolbar">
         <button type="button" className="month-nav" aria-label="Попередній місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
@@ -263,18 +266,18 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
         <button type="button" className="month-nav" aria-label="Наступний місяць" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
       </div>
       {!confirmMonthReset ? (
-        <button type="button" className="reset-month" onClick={() => setConfirmMonthReset(true)}>Скинути зміни цього місяця</button>
+        <button type="button" className="reset-month" onClick={() => setConfirmMonthReset(true)}>{t("Скинути зміни цього місяця")}</button>
       ) : (
         <div className="reset-month-confirm" role="group" aria-label="Підтвердження скидання змін місяця">
-          <p>Повернути всі дати цього місяця до звичайного тижневого графіка?</p>
+          <p>{t("Повернути всі дати цього місяця до звичайного тижневого графіка?")}</p>
           <div>
-            <button type="button" className="reset-cancel" onClick={() => setConfirmMonthReset(false)}>Ні, залишити</button>
-            <button type="button" className="reset-confirm" onClick={resetMonthOverrides}>Так, скинути</button>
+            <button type="button" className="reset-cancel" onClick={() => setConfirmMonthReset(false)}>{t("Ні, залишити")}</button>
+            <button type="button" className="reset-confirm" onClick={resetMonthOverrides}>{t("Так, скинути")}</button>
           </div>
         </div>
       )}
       <div className="month-calendar">
-        {weekdays.map(day => <span className="month-weekday" key={day}>{day}</span>)}
+        {weekdays.map(day => <span className="month-weekday" key={day}>{t(day)}</span>)}
         {calendarCells.map((date, index) => {
           if (!date) return <span className="month-empty" key={`empty-${index}`} />;
           const key = dateKey(date);
@@ -284,35 +287,35 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
             type="button"
             key={key}
             className={`month-day ${working ? "is-working" : "is-off"} ${overridden ? "is-overridden" : ""}`}
-            aria-label={`${date.toLocaleDateString("uk-UA")}: ${working ? "робочий день" : "вихідний"}. Натисніть, щоб перемкнути`}
+            aria-label={`${date.toLocaleDateString(language === "en" ? "en-GB" : "uk-UA")}: ${working ? "робочий день" : "вихідний"}. Натисніть, щоб перемкнути`}
             aria-pressed={working}
             onClick={() => toggleDate(date)}
           >{date.getDate()}</button>;
         })}
       </div>
       <div className="month-legend">
-        <span><i className="legend-dot working-dot" /> Робочий</span>
-        <span><i className="legend-dot off-dot" /> Вихідний</span>
-        <span><i className="legend-dot override-dot" /> Змінений вручну</span>
+        <span><i className="legend-dot working-dot" /> {t("Робочий")}</span>
+        <span><i className="legend-dot off-dot" /> {t("Вихідний")}</span>
+        <span><i className="legend-dot override-dot" /> {t("Змінений вручну")}</span>
       </div>
-      <p className="calendar-help">Зміни окремих дат мають пріоритет над тижневим шаблоном. Кольорова дата означає робочий день, сіра — вихідний, золота крапка — дату, змінену вручну. Щоб повернути всі дати місяця до тижневого шаблону, натисніть «Скинути зміни цього місяця».</p>
+      <p className="calendar-help">{t("Зміни окремих дат мають пріоритет над тижневим шаблоном. Кольорова дата означає робочий день, сіра — вихідний, золота крапка — дату, змінену вручну. Щоб повернути всі дати місяця до тижневого шаблону, натисніть «Скинути зміни цього місяця».")}</p>
     </section>
 
     <section className="schedule-card">
-      <h2>Правила онлайн-запису</h2>
-      <p className="schedule-help">Ці параметри впливають на те, які вільні години побачить учень</p>
+      <h2>{t("Правила онлайн-запису")}</h2>
+      <p className="schedule-help">{t("Ці параметри впливають на те, які вільні години побачить учень")}</p>
       <div className="rules-grid">
-        <label>Тривалість заняття<select value={duration} onChange={e => { setDuration(e.target.value); setSaved(false); }}><option value="60">60 хвилин</option><option value="90">90 хвилин</option><option value="120">120 хвилин</option></select></label>
-        <label>Інтервал між заняттями<select value={buffer} onChange={e => { setBuffer(e.target.value); setSaved(false); }}><option value="0">Без інтервалу</option><option value="15">15 хвилин</option><option value="30">30 хвилин</option></select></label>
-        <label>Мінімум часу до запису<select value={minimumNotice} onChange={e => { setMinimumNotice(e.target.value); setSaved(false); }}><option value="0">Без обмеження</option><option value="1">1 година</option><option value="3">3 години</option><option value="6">6 годин</option><option value="12">12 годин</option><option value="24">24 години</option></select></label>
-        <label>Запис наперед<select value={bookingHorizon} onChange={e => { setBookingHorizon(e.target.value); setSaved(false); }}><option value="7">7 днів</option><option value="14">14 днів</option><option value="21">21 день</option><option value="30">30 днів</option></select></label>
+        <label>{t("Тривалість заняття")}<select value={duration} onChange={e => { setDuration(e.target.value); setSaved(false); }}><option value="60">{t("60 хвилин")}</option><option value="90">{t("90 хвилин")}</option><option value="120">{t("120 хвилин")}</option></select></label>
+        <label>{t("Інтервал між заняттями")}<select value={buffer} onChange={e => { setBuffer(e.target.value); setSaved(false); }}><option value="0">{t("Без інтервалу")}</option><option value="15">{t("15 хвилин")}</option><option value="30">{t("30 хвилин")}</option></select></label>
+        <label>{t("Мінімум часу до запису")}<select value={minimumNotice} onChange={e => { setMinimumNotice(e.target.value); setSaved(false); }}><option value="0">{t("Без обмеження")}</option><option value="1">{t("1 година")}</option><option value="3">{t("3 години")}</option><option value="6">{t("6 годин")}</option><option value="12">{t("12 годин")}</option><option value="24">{t("24 години")}</option></select></label>
+        <label>{t("Запис наперед")}<select value={bookingHorizon} onChange={e => { setBookingHorizon(e.target.value); setSaved(false); }}><option value="7">{t("7 днів")}</option><option value="14">{t("14 днів")}</option><option value="21">{t("21 день")}</option><option value="30">{t("30 днів")}</option></select></label>
       </div>
     </section>
 
     <div className="schedule-save-row">
-      <button type="button" className="button" onClick={save}>Зберегти графік</button>
-      {saved && <span className="saved-note">✓ Збережено на цьому пристрої</span>}
+      <button type="button" className="button" onClick={save}>{t("Зберегти графік")}</button>
+      {saved && <span className="saved-note">{t("✓ Збережено на цьому пристрої")}</span>}
     </div>
-    <p className="schedule-demo-note">Демонстраційний режим: тижневий графік і винятки для дат поки зберігаються лише в браузері цього пристрою. Вони ще не передаються в онлайн-сервіс і не змінюють реальну доступність запису.</p>
+    <p className="schedule-demo-note">{t("Демонстраційний режим: тижневий графік і винятки для дат поки зберігаються лише в браузері цього пристрою. Вони ще не передаються в онлайн-сервіс і не змінюють реальну доступність запису.")}</p>
   </div>;
 }
