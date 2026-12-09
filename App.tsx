@@ -407,15 +407,33 @@ export default function App() {
     setCloudSyncBusy(true);
     setCloudSyncMessage('');
     try {
-      const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments);
-      const summary = result.summary;
-      const message = `Учнів: ${summary.studentsCreated}; мотошкіл: ${summary.schoolsCreated}; типів занять: ${summary.lessonTypesCreated}; курсів: ${summary.studentCoursesCreated}; занять: ${summary.lessonsCreated}; оплат: ${summary.paymentsCreated}. Повторно розпізнано: ${summary.alreadySynced}. Подій календаря поставлено в чергу: ${summary.calendarEventsQueued}.`;
-      setCloudSyncMessage(message);
-      localizedAlert('Передавання в хмару завершено', message);
+      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true);
+      const summary = preview.summary;
+      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}. Подій календаря буде поставлено в чергу: ${summary.calendarEventsQueued}.`;
+      setCloudSyncMessage(previewMessage);
+      Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nЦе лише попередній перегляд. Дані ще не записані.', [
+        { text: 'Скасувати', style: 'cancel' },
+        { text: 'Підтвердити імпорт', onPress: () => {
+          void (async () => {
+            setCloudSyncBusy(true);
+            try {
+              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments);
+              const done = result.summary;
+              const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}. Подій календаря поставлено в чергу: ${done.calendarEventsQueued}.`;
+              setCloudSyncMessage(message);
+              localizedAlert('Передавання в хмару завершено', message);
+            } catch (error) {
+              const message = error instanceof Error ? error.message : 'Не вдалося передати дані в хмару.';
+              setCloudSyncMessage(message);
+              localizedAlert('Помилка синхронізації', message);
+            } finally { setCloudSyncBusy(false); }
+          })();
+        }},
+      ]);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не вдалося передати дані в хмару.';
+      const message = error instanceof Error ? error.message : 'Не вдалося перевірити дані перед імпортом.';
       setCloudSyncMessage(message);
-      localizedAlert('Помилка синхронізації', message);
+      localizedAlert('Помилка перевірки', message);
     } finally {
       setCloudSyncBusy(false);
     }
