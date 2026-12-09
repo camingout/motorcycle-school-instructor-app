@@ -182,7 +182,7 @@ export const instructorSchoolPreferences = pgTable("instructor_school_preference
   foreignKey({ name: "instructor_school_preferences_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
   foreignKey({ name: "instructor_school_preferences_organization_id_school_id_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }),
   unique("instructor_school_preferences_org_instructor_school_key").on(t.organizationId, t.instructorId, t.schoolId),
-  check("instructor_school_preferences_color_check", sql`${t.color} ~ '^#[0-9A-Fa-f]{6}
+  check("instructor_school_preferences_color_check", sql`${t.color} ~ '^#[0-9A-Fa-f]{6}$'`),
 
 export const lessonTypes = pgTable("lesson_types", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -294,7 +294,7 @@ export const lessons = pgTable("lessons", {
   foreignKey({ name: "lessons_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.organizationId, studentCourses.id] }),
   foreignKey({ name: "lessons_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }),
   foreignKey({ name: "lessons_organization_id_school_id_snapshot_fkey", columns: [t.organizationId, t.schoolIdSnapshot], foreignColumns: [schools.organizationId, schools.id] }),
-  check("lessons_school_color_snapshot_check", sql`${t.schoolColorSnapshot} is null or ${t.schoolColorSnapshot} ~ '^#[0-9A-Fa-f]{6}
+  check("lessons_school_color_snapshot_check", sql`${t.schoolColorSnapshot} is null or ${t.schoolColorSnapshot} ~ '^#[0-9A-Fa-f]{6}$'`),
   check("lessons_check1", sql`(${t.lessonNumber} is null and ${t.courseTotalSnapshot} is null) or (${t.lessonNumber} is not null and ${t.courseTotalSnapshot} is not null)`),
   check("lessons_course_total_snapshot_check", sql`${t.courseTotalSnapshot} > 0`),
   check("lessons_duration_minutes_check", sql`${t.durationMinutes} > 0`),
