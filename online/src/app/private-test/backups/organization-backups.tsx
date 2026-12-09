@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePreferences } from "../../preferences-provider";
 
-type BackupEvent = { id: string; action: string; details: Record<string, unknown>; createdAt: string; actorUserId: string | null };
+type BackupEvent = { id: string; action: string; details: Record<string, unknown>; createdAt: string; actorEmail: string | null };
 
 export function OrganizationBackups({ organizationName }: { organizationName: string }) {
   const { t } = usePreferences();
@@ -44,7 +44,7 @@ export function OrganizationBackups({ organizationName }: { organizationName: st
         const anchor = document.createElement("a");
         anchor.href = url;
         anchor.download = `instructor-pro-backup-${new Date().toISOString().slice(0, 10)}.ipbackup`;
-        document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+        document.body.appendChild(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         setMessage(t("Резервну копію зашифровано та завантажено на ваш комп’ютер."));
       } else {
         const data = await response.json();
@@ -83,8 +83,8 @@ export function OrganizationBackups({ organizationName }: { organizationName: st
       <p>{t("Останні операції резервного копіювання та відновлення цієї організації.")}</p>
       {events.length === 0 ? <p className="google-calendar-muted">{t("Операцій ще немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
         {events.map(event => <article key={event.id} style={{ borderBottom: "1px solid var(--border, #dfe3eb)", paddingBottom: 10 }}>
-          <strong>{event.action === "organization_backup_created" ? t("Створено резервну копію") : t("Відновлено резервну копію")}</strong>
-          <div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{new Date(event.createdAt).toLocaleString()} · {event.actorUserId ?? ""}</div>
+          <strong>{event.action === "organization_backup_created" ? t("Створено резервну копію") : event.action === "organization_backup_restored" ? t("Відновлено резервну копію") : t("Помилка відновлення")}</strong>
+          <div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{new Date(event.createdAt).toLocaleString()} · {event.actorEmail ?? t("Невідомий користувач")}</div>
           <div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{JSON.stringify(event.details)}</div>
         </article>)}
       </div>}
