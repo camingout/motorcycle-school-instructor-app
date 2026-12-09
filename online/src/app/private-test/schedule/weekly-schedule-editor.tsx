@@ -83,8 +83,8 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     }
     void loadGoogleCalendars();
     const result = new URLSearchParams(window.location.search).get("googleCalendar");
-    if (result === "connected") setCalendarMessage("Google-акаунт успішно підключено. Оберіть календар для занять.");
-    if (result === "error") setCalendarMessage("Не вдалося підключити Google Calendar. Спробуйте ще раз.");
+    if (result === "connected") setCalendarMessage(t("Google-акаунт успішно підключено. Оберіть календар для занять."));
+    if (result === "error") setCalendarMessage(t("Не вдалося підключити Google Calendar. Спробуйте ще раз."));
     return () => { cancelled = true; };
   }, []);
 
@@ -99,16 +99,16 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
         body: JSON.stringify({ calendarId }),
       });
       if (!response.ok) throw new Error("Could not save calendar");
-      setCalendarMessage("Календар для синхронізації збережено.");
+      setCalendarMessage(t("Календар для синхронізації збережено."));
     } catch {
-      setCalendarMessage("Не вдалося зберегти вибір. Оновіть сторінку та спробуйте ще раз.");
+      setCalendarMessage(t("Не вдалося зберегти вибір. Оновіть сторінку та спробуйте ще раз."));
     } finally {
       setCalendarBusy(false);
     }
   }
 
   async function disconnectGoogleCalendar() {
-    if (!window.confirm("Відключити Google Calendar? Події, які вже створені в календарі, залишаться там.")) return;
+    if (!window.confirm(t("Відключити Google Calendar? Події, які вже створені в календарі, залишаться там."))) return;
     setCalendarBusy(true);
     setCalendarMessage("");
     try {
@@ -117,9 +117,9 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       setGoogleCalendars([]);
       setSelectedCalendarId("");
       setGoogleCalendarStatus("disconnected");
-      setCalendarMessage("Google Calendar відключено. Раніше створені події залишилися у вашому календарі.");
+      setCalendarMessage(t("Google Calendar відключено. Раніше створені події залишилися у вашому календарі."));
     } catch {
-      setCalendarMessage("Не вдалося відключити Google Calendar. Спробуйте ще раз.");
+      setCalendarMessage(t("Не вдалося відключити Google Calendar. Спробуйте ще раз."));
     } finally {
       setCalendarBusy(false);
     }
@@ -213,7 +213,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
         </div>
       </>}
       {googleCalendarStatus === "error" && <><p className="google-calendar-error">{t("Не вдалося завантажити стан Google Calendar. Перевірте підключення та спробуйте оновити сторінку.")}</p><button className="button secondary" type="button" onClick={() => window.location.reload()}>{t("Оновити")}</button></>}
-      {calendarMessage && <p className="google-calendar-message" role="status">{calendarMessage}</p>}
+      {calendarMessage && <p className="google-calendar-message" role="status">{t(calendarMessage)}</p>}
       <p className="google-calendar-note">{t("Синхронізація одностороння: заняття з Instructor Pro передаються до вибраного Google Calendar. Зміни в Google Calendar не переносяться назад.")}</p>
     </section>
 
