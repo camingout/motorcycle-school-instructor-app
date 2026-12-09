@@ -217,7 +217,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     <LessonsCalendarPanel />
 
     <section className="schedule-card">
-      <div className="schedule-card-title"><div><h2>Робочі дні та години</h2><p>Для одного дня можна додати кілька робочих проміжків і перерв</p></div></div>
+      <div className="schedule-card-title"><div><h2 id="working-days-hours" style={{ scrollMarginTop: 88 }}>Робочі дні та години</h2><p>Для одного дня можна додати кілька робочих проміжків і перерв</p></div></div>
       <div className="day-list">
         {days.map(([key, label]) => {
           const day = schedule[key];
