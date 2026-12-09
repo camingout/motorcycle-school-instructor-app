@@ -392,6 +392,7 @@ export default function App() {
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [paymentHistoryVisible, setPaymentHistoryVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const swipeX = useRef(new Animated.Value(0)).current;
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -1132,6 +1133,10 @@ export default function App() {
   );
   // Match the existing daily finance convention: sum recorded price/rent values regardless of lesson status.
   const monthIncome = monthLessons.reduce((sum, item) => sum + (item.paymentReceived === true ? Number(item.receivedAmount || item.price || 0) : 0), 0);
+  const monthPayments = useMemo(
+    () => monthLessons.filter(item => item.paymentReceived === true).slice().sort((a, b) => (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time)),
+    [monthLessons]
+  );
   const monthCosts = monthLessons.reduce((sum, item) => sum + Number(item.rent || 0), 0);
   const monthCompleted = monthLessons.filter(item => item.status === 'completed').length;
   const monthPlanned = monthLessons.filter(item => ['scheduled', 'needs_confirmation'].includes(item.status || 'scheduled')).length;
@@ -1577,8 +1582,43 @@ export default function App() {
               <View style={styles.stat}><Text style={styles.statLabel}>ВИТРАТИ</Text><Text style={[styles.monthValue,{color:palette.text}]}>{money(String(monthCosts))} ₴</Text></View>
               <View style={styles.stat}><Text style={styles.statLabel}>ЧИСТИЙ ДОХІД</Text><Text style={[styles.monthValue,{color:'#0F9D78'}]}>{money(String(monthIncome-monthCosts))} ₴</Text></View>
             </View>
+            <Pressable accessibilityRole="button" onPress={() => setPaymentHistoryVisible(true)} style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,marginTop:12,alignSelf:'flex-start'}]}>
+              <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Історія оплат ({monthPayments.length})</Text>
+            </Pressable>
           </View>
         </View>
+
+        <Modal visible={paymentHistoryVisible} transparent animationType="fade" onRequestClose={() => setPaymentHistoryVisible(false)}>
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.settingsModalCard,{backgroundColor:palette.panel,maxHeight:'85%'}]}>
+              <View style={styles.modalHeader}>
+                <View style={{flex:1}}>
+                  <Text style={styles.modalEyebrow}>ФІНАНСИ</Text>
+                  <Text style={[styles.modalTitle,{color:palette.text}]}>Історія оплат</Text>
+                  <Text style={{fontSize:11,color:palette.muted,marginTop:3,textTransform:'capitalize'}}>{selectedDate.toLocaleDateString(getLocale(),{month:'long',year:'numeric'})}</Text>
+                </View>
+                <Pressable onPress={() => setPaymentHistoryVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {monthPayments.length === 0 ? (
+                  <Text style={{fontSize:13,color:palette.muted,textAlign:'center',paddingVertical:28}}>За цей місяць оплат поки немає.</Text>
+                ) : monthPayments.map(item => {
+                  const amount = Number(item.receivedAmount || item.price || 0);
+                  return <View key={item.id} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',alignItems:'center',gap:10}}>
+                    <View style={{flex:1,minWidth:0}}>
+                      <Text style={{fontSize:13,fontWeight:'900',color:palette.text}}>{item.student}</Text>
+                      <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{new Date(item.date + 'T12:00:00').toLocaleDateString(getLocale(),{day:'numeric',month:'short',year:'numeric'})} · {item.time} · {item.type}</Text>
+                    </View>
+                    <Text style={{fontSize:13,fontWeight:'900',color:amount>0?'#0F9D78':palette.muted,textAlign:'right'}}>{amount>0?money(String(amount))+' ₴':'Суму не вказано'}</Text>
+                  </View>;
+                })}
+              </ScrollView>
+              <View style={{paddingTop:12,borderTopWidth:1,borderTopColor:palette.border,marginTop:8}}>
+                <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Разом за місяць: {money(String(monthIncome))} ₴</Text>
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         <Modal visible={datePickerVisible} transparent animationType="fade" onRequestClose={() => setDatePickerVisible(false)}>
           <View style={styles.modalBackdrop}>
