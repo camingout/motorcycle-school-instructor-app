@@ -97,8 +97,8 @@ export function StudentsDirectory() {
         <div><h2>Учні</h2><p>{students.length ? `${t("Усього")}: ${students.length}` : t("Список учнів")}</p></div>
         <button className="button secondary" type="button" onClick={() => void loadStudents()} disabled={loading}>Оновити</button>
       </div>
-      <input aria-label=t("Пошук учнів") type="search" value={query} onChange={event => setQuery(event.target.value)}
-        placeholder=t("Пошук за ім’ям, телефоном, email або Telegram") style={{ width: "100%", margin: "8px 0 16px" }} />
+      <input aria-label={t("Пошук учнів")} type="search" value={query} onChange={event => setQuery(event.target.value)}
+        placeholder={t("Пошук за ім’ям, телефоном, email або Telegram")} style={{ width: "100%", margin: "8px 0 16px" }} />
       {message && <p className="google-calendar-message" role="status">{message}</p>}
       {error && <p className="google-calendar-error" role="alert">{error}</p>}
       {loading ? <p className="google-calendar-muted">Завантажуємо список учнів…</p> :
