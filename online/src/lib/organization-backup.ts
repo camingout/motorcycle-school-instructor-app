@@ -2,7 +2,7 @@ import "server-only";
 
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
 
 export const BACKUP_FORMAT = "instructor-pro-organization-backup";
@@ -119,7 +119,7 @@ export async function restoreOrganizationBackup(db: any, payload: BackupPayload,
         const first = rows[0] as Record<string, unknown>;
         const set = Object.fromEntries(Object.keys(first)
           .filter(column => column !== "id" && column !== "organizationId" && column !== "createdAt")
-          .map(column => [column, first[column]]));
+          .map(column => [column, sql.raw(`excluded."${(table as any)[column].name}"`)]));
         await tx.insert(table as any).values(rows as any)
           .onConflictDoUpdate({ target: (table as any).id, set: set as any });
       }
