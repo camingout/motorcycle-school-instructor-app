@@ -66,7 +66,7 @@ export default function HomePage() {
           <h1>{t("Ваш час — для людей.")}<br /><em>{t("Рутину беремо на себе.")}</em></h1>
           <p>{t("Instructor Pro — простий робочий простір для інструкторів і фахівців, які проводять індивідуальні заняття за записом. Плануйте графік, ведіть облік уроків і контролюйте оплати в одному місці.")}</p>
           <div className="home-hero-actions">
-            <a className="home-primary" href="#features">{t("Можливості")} платформи <span aria-hidden="true">→</span></a>
+            <a className="home-primary" href="#features">{t("Можливості платформи")} <span aria-hidden="true">→</span></a>
             <a className="home-secondary" href="#audience">{t("Кому підійде")}</a>
           </div>
           <div className="home-proof"><span className="home-proof-dot" /> {t("Створено на основі реальної щоденної роботи інструктора")}</div>
