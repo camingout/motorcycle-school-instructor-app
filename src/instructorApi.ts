@@ -152,6 +152,17 @@ export async function fetchInstructorDirectory(session: MobileSignInResult) {
   return result.schools;
 }
 
+export async function updateInstructorSchoolColor(
+  session: MobileSignInResult,
+  school: { organizationId: string; schoolId: string; color: string },
+) {
+  return request<{ updated: boolean; organizationId: string; schoolId: string; color: string }>(
+    session,
+    "/api/private/instructor-directory",
+    { method: "PATCH", body: JSON.stringify(school) },
+  );
+}
+
 export async function fetchInstructorCalendar(
   session: MobileSignInResult,
   from?: string,
