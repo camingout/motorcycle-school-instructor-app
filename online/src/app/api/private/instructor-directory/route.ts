@@ -1,0 +1,94 @@
+import { NextResponse } from "next/server";
+import { and, asc, eq } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import { instructorSchoolPreferences, schools } from "@/lib/db/schema";
+import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const headers = { "Cache-Control": "private, no-store, max-age=0" };
+const SCHOOL_COLORS = [
+  "#2563EB", "#0F9D78", "#D97706", "#8B5CF6",
+  "#DB2777", "#0891B2", "#475569", "#92400E",
+];
+
+export async function GET(request: Request) {
+  const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
+  if (contexts.length === 0) {
+    return NextResponse.json({ error: "Unauthorized or no active instructor memberships" }, { status: 401, headers });
+  }
+
+  const db = getDb();
+  const schoolGroups = await Promise.all(contexts.map(async (context) => {
+    const rows = await db.select({
+      id: schools.id,
+      name: schools.name,
+      createdAt: schools.createdAt,
+      color: instructorSchoolPreferences.color,
+    }).from(schools).leftJoin(instructorSchoolPreferences, and(
+      eq(instructorSchoolPreferences.organizationId, schools.organizationId),
+      eq(instructorSchoolPreferences.instructorId, context.instructorId),
+      eq(instructorSchoolPreferences.schoolId, schools.id),
+    )).where(and(
+      eq(schools.organizationId, context.organizationId),
+      eq(schools.isActive, true),
+    )).orderBy(asc(schools.createdAt), asc(schools.name));
+    return { context, rows };
+  }));
+
+  const existingPreferenceCount = schoolGroups.reduce(
+    (count, group) => count + group.rows.filter(row => row.color !== null).length,
+    0,
+  );
+
+  // Allocate the next palette colors to newly linked schools. Preferences are
+  // instructor-specific, so another instructor's color is never reused as authority.
+  await db.transaction(async (tx) => {
+    let nextColorIndex = existingPreferenceCount;
+    for (const group of schoolGroups) {
+      for (const school of group.rows) {
+        if (school.color) continue;
+        const color = SCHOOL_COLORS[nextColorIndex % SCHOOL_COLORS.length];
+        nextColorIndex += 1;
+        await tx.insert(instructorSchoolPreferences).values({
+          organizationId: group.context.organizationId,
+          instructorId: group.context.instructorId,
+          schoolId: school.id,
+          color,
+        }).onConflictDoNothing();
+      }
+    }
+  });
+
+  const schoolsForInstructor = await Promise.all(contexts.map(async (context) => {
+    const rows = await db.select({
+      id: schools.id,
+      name: schools.name,
+      color: instructorSchoolPreferences.color,
+    }).from(schools).innerJoin(instructorSchoolPreferences, and(
+      eq(instructorSchoolPreferences.organizationId, schools.organizationId),
+      eq(instructorSchoolPreferences.instructorId, context.instructorId),
+      eq(instructorSchoolPreferences.schoolId, schools.id),
+    )).where(and(
+      eq(schools.organizationId, context.organizationId),
+      eq(schools.isActive, true),
+    )).orderBy(asc(schools.createdAt), asc(schools.name));
+
+    return rows.map(school => ({
+      id: `${context.organizationId}:${school.id}`,
+      schoolId: school.id,
+      organizationId: context.organizationId,
+      organizationName: context.organizationName,
+      name: school.name,
+      color: school.color,
+      active: true,
+      source: "organization" as const,
+    }));
+  }));
+
+  return NextResponse.json(
+    { schools: schoolsForInstructor.flat() },
+    { headers },
+  );
+}
