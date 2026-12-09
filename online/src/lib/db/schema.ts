@@ -338,7 +338,7 @@ export const payments = pgTable("payments", {
   studentId: uuid("student_id").notNull(),
   studentCourseId: uuid("student_course_id"),
   lessonId: uuid("lesson_id"),
-  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  amount: numeric("amount", { precision: 12, scale: 2 }),
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
   paymentMethod: text("payment_method"),
   status: text("status").notNull().default("paid"),
