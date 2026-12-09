@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
-const BACKUP_ACTIONS = ["organization_backup_created", "organization_backup_restored", "organization_backup_restore_failed"] as const;
+const BACKUP_ACTIONS = ["organization_backup_created", "organization_backup_create_failed", "organization_backup_restored", "organization_backup_restore_failed"] as const;
 
 async function getAdminContext() {
   const context = await getCurrentOrganizationContext();
@@ -54,21 +54,39 @@ export async function POST(request: Request) {
 
   const db = getDb();
   if (mode === "create") {
-    const { payload, counts } = await buildOrganizationBackup(db, auth.context.organizationId, auth.context.organizationName);
-    const encrypted = encryptOrganizationBackup(payload, password);
-    await db.insert(auditLogs).values({
-      organizationId: auth.context.organizationId, actorUserId: auth.context.userId,
-      action: "organization_backup_created", entityType: "organization_backup",
-      details: { fileSize: encrypted.length, counts, formatVersion: 1 },
-    });
-    const filename = `instructor-pro-backup-${new Date().toISOString().slice(0, 10)}.ipbackup`;
-    return new NextResponse(new Uint8Array(encrypted), {
-      status: 200, headers: {
-        ...headers, "Content-Type": "application/octet-stream",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Content-Length": String(encrypted.length),
-      },
-    });
+    try {
+      const { payload, counts } = await buildOrganizationBackup(db, auth.context.organizationId, auth.context.organizationName);
+      const encrypted = encryptOrganizationBackup(payload, password);
+      if (encrypted.length > MAX_FILE_SIZE) {
+        await db.insert(auditLogs).values({
+          organizationId: auth.context.organizationId, actorUserId: auth.context.userId,
+          action: "organization_backup_create_failed", entityType: "organization_backup",
+          details: { reason: "backup_file_too_large", fileSize: encrypted.length, formatVersion: 1 },
+        });
+        return NextResponse.json({ error: "Файл перевищує 25 МБ. Скористайтеся повним експортом через підтримку." }, { status: 413, headers });
+      }
+      await db.insert(auditLogs).values({
+        organizationId: auth.context.organizationId, actorUserId: auth.context.userId,
+        action: "organization_backup_created", entityType: "organization_backup",
+        details: { fileSize: encrypted.length, counts, formatVersion: 1 },
+      });
+      const filename = `instructor-pro-backup-${new Date().toISOString().slice(0, 10)}.ipbackup`;
+      return new NextResponse(new Uint8Array(encrypted), {
+        status: 200, headers: {
+          ...headers, "Content-Type": "application/octet-stream",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "Content-Length": String(encrypted.length),
+        },
+      });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Не вдалося створити резервну копію.";
+      await db.insert(auditLogs).values({
+        organizationId: auth.context.organizationId, actorUserId: auth.context.userId,
+        action: "organization_backup_create_failed", entityType: "organization_backup",
+        details: { error: message.slice(0, 300), formatVersion: 1 },
+      }).catch(() => undefined);
+      return NextResponse.json({ error: message }, { status: 500, headers });
+    }
   }
 
   if (mode === "restore") {
