@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { StudentContactFields } from "../schedule/student-contact-fields";
+import { usePreferences } from "../../preferences-provider";
 
 type Student = { id: string; fullName: string; phone: string | null; email: string | null; telegram: string | null };
 type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; paidLessons: number; status: string; isClosed: boolean };
@@ -9,6 +10,7 @@ type ProgressLesson = { id: string; studentId: string; studentCourseId: string |
 type ProgressPayment = { lessonId: string | null; studentCourseId: string | null; status: string };
 
 export function StudentsDirectory() {
+  const { t, language } = usePreferences();
   const [students, setStudents] = useState<Student[]>([]);
   const [courses, setCourses] = useState<ProgressCourse[]>([]);
   const [progressLessons, setProgressLessons] = useState<ProgressLesson[]>([]);
@@ -32,14 +34,14 @@ export function StudentsDirectory() {
         fetch("/api/private/student-progress", { cache: "no-store" }),
       ]);
       const [data, progressData] = await Promise.all([response.json(), progressResponse.json()]);
-      if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити учнів.");
-      if (!progressResponse.ok) throw new Error(progressData.error ?? "Не вдалося завантажити прогрес учнів.");
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося завантажити учнів."));
+      if (!progressResponse.ok) throw new Error(progressData.error ?? t("Не вдалося завантажити прогрес учнів."));
       setStudents(data.students ?? []);
       setCourses(progressData.courses ?? []);
       setProgressLessons(progressData.lessons ?? []);
       setProgressPayments(progressData.payments ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Помилка завантаження учнів.");
+      setError(e instanceof Error ? e.message : t("Помилка завантаження учнів."));
     } finally { setLoading(false); }
   }
 
@@ -66,7 +68,7 @@ export function StudentsDirectory() {
   function cancelEdit() { setEditingId(null); setName(""); setPhone(""); setEmail(""); setTelegram(""); }
 
   async function saveStudent() {
-    if (!editingId || !name.trim()) { setError("Вкажіть ім’я учня."); return; }
+    if (!editingId || !name.trim()) { setError(t("Вкажіть ім’я учня.")); return; }
     setBusy(true); setError(""); setMessage("");
     try {
       const response = await fetch("/api/private/students", {
@@ -74,11 +76,11 @@ export function StudentsDirectory() {
         body: JSON.stringify({ id: editingId, fullName: name, phone, email, telegram }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Не вдалося зберегти зміни.");
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося зберегти зміни."));
       setStudents(current => current.map(student => student.id === editingId ? data.student : student)
         .sort((a, b) => a.fullName.localeCompare(b.fullName, "uk")));
-      cancelEdit(); setMessage("Дані учня оновлено.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Помилка збереження."); }
+      cancelEdit(); setMessage(t("Дані учня оновлено."));
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка збереження.")); }
     finally { setBusy(false); }
   }
 
@@ -92,15 +94,15 @@ export function StudentsDirectory() {
 
     <section className="schedule-card">
       <div className="schedule-card-title">
-        <div><h2>Учні</h2><p>{students.length ? `Усього: ${students.length}` : "Список учнів"}</p></div>
+        <div><h2>Учні</h2><p>{students.length ? `${t("Усього")}: ${students.length}` : t("Список учнів")}</p></div>
         <button className="button secondary" type="button" onClick={() => void loadStudents()} disabled={loading}>Оновити</button>
       </div>
-      <input aria-label="Пошук учнів" type="search" value={query} onChange={event => setQuery(event.target.value)}
-        placeholder="Пошук за ім’ям, телефоном, email або Telegram" style={{ width: "100%", margin: "8px 0 16px" }} />
+      <input aria-label=t("Пошук учнів") type="search" value={query} onChange={event => setQuery(event.target.value)}
+        placeholder=t("Пошук за ім’ям, телефоном, email або Telegram") style={{ width: "100%", margin: "8px 0 16px" }} />
       {message && <p className="google-calendar-message" role="status">{message}</p>}
       {error && <p className="google-calendar-error" role="alert">{error}</p>}
       {loading ? <p className="google-calendar-muted">Завантажуємо список учнів…</p> :
-        filtered.length === 0 ? <p className="google-calendar-muted">{students.length ? "За вашим запитом нікого не знайдено." : "Учнів поки немає. Додайте першого під час створення заняття."}</p> :
+        filtered.length === 0 ? <p className="google-calendar-muted">{students.length ? t("За вашим запитом нікого не знайдено.") : t("Учнів поки немає. Додайте першого під час створення заняття.")}</p> :
         <div style={{ display: "grid", gap: 10 }}>
           {filtered.map(student => <article key={student.id} style={{ border: "1px solid var(--border, #dfe3eb)", borderRadius: 12, padding: 14 }}>
             {editingId === student.id ? <>
@@ -109,7 +111,7 @@ export function StudentsDirectory() {
                 <StudentContactFields phone={phone} onPhoneChange={setPhone} telegram={telegram} onTelegramChange={setTelegram} />
                 <label>Email<input type="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button className="button" type="button" disabled={busy || !name.trim()} onClick={() => void saveStudent()}>{busy ? "Зберігаємо…" : "Зберегти"}</button>
+                  <button className="button" type="button" disabled={busy || !name.trim()} onClick={() => void saveStudent()}>{busy ? t("Зберігаємо…") : t("Зберегти")}</button>
                   <button className="button secondary" type="button" disabled={busy} onClick={cancelEdit}>Скасувати</button>
                 </div>
               </div>
