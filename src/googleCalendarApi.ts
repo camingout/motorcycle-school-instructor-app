@@ -284,6 +284,28 @@ export async function deleteRemoteGoogleCalendarEvent(
   await deleteGoogleCalendarEvent(accessToken, calendarId, eventId);
 }
 
+
+export async function deleteOwnedGoogleCalendarEvent(
+  accessToken: string,
+  calendarId: string,
+  eventId: string,
+  lessonId: string,
+): Promise<void> {
+  const path = `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`;
+  let existing: { id: string; extendedProperties?: { private?: { instructorProLessonId?: string } } };
+  try {
+    existing = await googleRequest<{ id: string; extendedProperties?: { private?: { instructorProLessonId?: string } } }>(accessToken, path);
+  } catch (error) {
+    const status = (error as Error & { status?: number }).status;
+    if (status === 404 || status === 410) return;
+    throw error;
+  }
+  if (existing.extendedProperties?.private?.instructorProLessonId !== lessonId) {
+    throw new Error('Google Calendar event ownership mismatch; refusing to delete it.');
+  }
+  await deleteGoogleCalendarEvent(accessToken, calendarId, eventId);
+}
+
 export async function getGoogleAccountEmail(accessToken: string): Promise<string> {
   const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
     headers: { Authorization: `Bearer ${accessToken}` },
