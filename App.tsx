@@ -2092,8 +2092,8 @@ export default function App() {
               <Text style={styles.suggestionsHint}>Тривалість заняття: {form.duration} хв. Час можна змінити вручну.</Text>
             </View> : null}
             <Text style={styles.fieldLabel}>Тип заняття</Text>
-            <View style={styles.directoryChoices}>
-              {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => handleLessonTypeSelect(item)}><Text style={{color:palette.text,fontSize:12}}>{t(item.name)}</Text></Pressable>)}
+            <View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>
+              {lessonTypes.filter(item => item.active).length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : lessonTypes.filter(item => item.active).map(item => <Pressable key={item.id} style={[styles.directoryChoice,{maxWidth:'100%',flexShrink:1,borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => handleLessonTypeSelect(item)}><Text style={{color:palette.text,fontSize:12,flexShrink:1}}>{t(item.name)}</Text></Pressable>)}
             </View>
             {startingNewCourse ? <View style={{marginTop:12}}>
               <Text style={styles.fieldLabel}>Оплачено занять (із {lessonTypes.find(item => item.name === form.type)?.courseLength || 0})</Text>
