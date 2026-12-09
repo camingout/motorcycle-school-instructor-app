@@ -336,7 +336,32 @@ export async function POST(request: Request) {
 
       for (const local of lessonsInput) {
         let remoteId = await mapping("lesson", local.id);
-        if (remoteId) { lessonIds.set(local.id, remoteId); summary.alreadySynced++; continue; }
+        if (remoteId) {
+          lessonIds.set(local.id, remoteId);
+          summary.alreadySynced++;
+          // Backfill a paid-status record for lessons imported before payment amounts became optional.
+          if (local.paymentReceived === true) {
+            const localStudent = resolveLocalStudent(studentsInput, local);
+            const remoteStudentId = localStudent ? studentIds.get(localStudent.id) : undefined;
+            if (!remoteStudentId) invalid("Не вдалося визначити учня для оплати заняття " + local.id);
+            const paymentLocalId = `${local.id}:lesson-payment`;
+            let paymentId = await mapping("payment", paymentLocalId);
+            if (!paymentId) {
+              const paidAmount = amount(local.receivedAmount || local.price);
+              const courseId = local.courseCycleId ? courseIds.get(local.courseCycleId) : undefined;
+              const [payment] = await tx.insert(payments).values({
+                organizationId: orgId, studentId: remoteStudentId,
+                studentCourseId: courseId ?? null, lessonId: remoteId,
+                amount: paidAmount && Number(paidAmount) > 0 ? paidAmount : null,
+                currency: "UAH", status: "paid",
+                paidAt: null, notes: "Імпортовано з Instructor Pro Android; дата оплати локально не зберігалася",
+              }).returning({ id: payments.id });
+              paymentId = payment.id; summary.paymentsCreated++;
+              await saveMapping("payment", paymentLocalId, paymentId);
+            }
+          }
+          continue;
+        }
         const localStudent = resolveLocalStudent(studentsInput, local);
         const remoteStudentId = localStudent ? studentIds.get(localStudent.id) : undefined;
         if (!remoteStudentId) invalid("Не вдалося визначити учня для заняття " + local.id);
