@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       eq(lessons.instructorId, context.instructorId),
       isNull(lessons.deletedAt),
     ];
-    if (sinceDate) conditions.push(gt(lessons.updatedAt, sinceDate) as never);
+    if (sinceDate) conditions.push(gte(lessons.updatedAt, sinceDate) as never);
     if (from) conditions.push(gte(lessons.startsAt, new Date(from)) as never);
     if (to) conditions.push(lte(lessons.startsAt, new Date(to)) as never);
 
