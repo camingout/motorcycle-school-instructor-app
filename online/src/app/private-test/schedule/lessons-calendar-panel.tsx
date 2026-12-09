@@ -216,7 +216,7 @@ export function LessonsCalendarPanel() {
       <strong>{monthLabel}</strong>
       <button type="button" className="month-nav" aria-label={t("Наступний місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
     </div>
-    {error && <p role="alert" className="google-calendar-error">{error}</p>}
+    {error && <p role="alert" className="google-calendar-error">{t(error)}</p>}
     {message && <p role="status" className="google-calendar-message">{message}</p>}
     {loading ? <p>{t("Завантаження занять…")}</p> : lessons.length === 0 ? <p className="schedule-help">{t("На цей місяць занять немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
       {lessons.map(lesson => <article key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
