@@ -13,6 +13,57 @@ const SCHOOL_COLORS = [
   "#DB2777", "#0891B2", "#475569", "#92400E",
 ];
 
+export async function PATCH(request: Request) {
+  const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
+  if (contexts.length === 0) {
+    return NextResponse.json({ error: "Unauthorized or no active instructor memberships" }, { status: 401, headers });
+  }
+
+  let body: unknown;
+  try { body = await request.json(); } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400, headers });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400, headers });
+  }
+
+  const value = body as Record<string, unknown>;
+  const organizationId = value.organizationId;
+  const schoolId = value.schoolId;
+  const color = value.color;
+  if (typeof organizationId !== "string" || typeof schoolId !== "string" ||
+      typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) {
+    return NextResponse.json({ error: "Invalid school color settings" }, { status: 400, headers });
+  }
+
+  const context = contexts.find(item => item.organizationId === organizationId);
+  if (!context) return NextResponse.json({ error: "Organization access denied" }, { status: 403, headers });
+
+  const db = getDb();
+  const [school] = await db.select({ id: schools.id }).from(schools).where(and(
+    eq(schools.organizationId, organizationId),
+    eq(schools.id, schoolId),
+    eq(schools.isActive, true),
+  )).limit(1);
+  if (!school) return NextResponse.json({ error: "School not found" }, { status: 404, headers });
+
+  await db.insert(instructorSchoolPreferences).values({
+    organizationId,
+    instructorId: context.instructorId,
+    schoolId,
+    color: color.toUpperCase(),
+  }).onConflictDoUpdate({
+    target: [
+      instructorSchoolPreferences.organizationId,
+      instructorSchoolPreferences.instructorId,
+      instructorSchoolPreferences.schoolId,
+    ],
+    set: { color: color.toUpperCase(), updatedAt: new Date() },
+  });
+
+  return NextResponse.json({ updated: true, organizationId, schoolId, color: color.toUpperCase() }, { headers });
+}
+
 export async function GET(request: Request) {
   const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
   if (contexts.length === 0) {
