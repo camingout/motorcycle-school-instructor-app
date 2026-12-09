@@ -117,10 +117,15 @@ export async function restoreOrganizationBackup(db: any, payload: BackupPayload,
       }
       if (rows.length) {
         const first = rows[0] as Record<string, unknown>;
+        const normalizedRows = rows.map(row => Object.fromEntries(Object.entries(row).map(([column, value]) => {
+          const dbColumn = (table as any)[column];
+          return [column, value !== null && typeof value === "string" && dbColumn?.dataType === "date"
+            ? new Date(value) : value];
+        })));
         const set = Object.fromEntries(Object.keys(first)
           .filter(column => column !== "id" && column !== "organizationId" && column !== "createdAt")
           .map(column => [column, sql.raw(`excluded."${(table as any)[column].name}"`)]));
-        await tx.insert(table as any).values(rows as any)
+        await tx.insert(table as any).values(normalizedRows as any)
           .onConflictDoUpdate({ target: (table as any).id, set: set as any });
       }
       counts[key] = rows.length;
