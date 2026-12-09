@@ -26,6 +26,7 @@ type LessonInput = {
 };
 type CoursePaymentInput = { paidLessons?: number; closed?: boolean };
 class SyncValidationError extends Error {}
+class PreviewRollback extends Error {}
 function invalid(message: string): never { throw new SyncValidationError(message); }
 
 function normalizePhone(value: unknown) {
@@ -111,6 +112,7 @@ export async function POST(request: Request) {
   const typesInput = lessonTypesValue as LessonTypeInput[];
   const lessonsInput = lessonsValue as LessonInput[];
   const paymentsInput = body.coursePayments as Record<string, CoursePaymentInput>;
+  const previewOnly = body.preview === true;
   const isRecord = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === "object" && !Array.isArray(value);
   const uniqueIds = (items: unknown[]) => items.every(item =>
@@ -398,8 +400,12 @@ export async function POST(request: Request) {
           }, tx);
         }
       }
+      if (previewOnly) throw new PreviewRollback("Preview complete; transaction rolled back");
     });
   } catch (cause) {
+    if (cause instanceof PreviewRollback) {
+      return NextResponse.json({ success: true, preview: true, summary }, { status: 200, headers });
+    }
     if (cause instanceof SyncValidationError) return error(cause.message.slice(0, 300), 400);
     // Do not expose database details or internal exceptions to the mobile client.
     console.error("[initial-sync] transaction failed", cause);
