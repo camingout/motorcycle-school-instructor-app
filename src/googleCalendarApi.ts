@@ -112,17 +112,40 @@ export async function upsertGoogleCalendarEvent(
     },
   };
 
+  if (knownEventId) {
+    try {
+      const existing = await googleRequest<{
+        id: string;
+        extendedProperties?: { private?: { instructorProLessonId?: string } };
+      }>(accessToken, eventPath);
+      if (existing.extendedProperties?.private?.instructorProLessonId !== lessonId) {
+        throw new Error('Google Calendar event ownership mismatch; refusing to update it.');
+      }
+      const updated = await googleRequest<{ id: string }>(accessToken, eventPath, {
+        method: 'PUT', body: JSON.stringify(body),
+      });
+      if (!updated?.id) throw new Error('Google Calendar did not return an event ID');
+      return updated.id;
+    } catch (error) {
+      const status = (error as Error & { status?: number }).status;
+      if (status !== 404 && status !== 410) throw error;
+      const recreated = await googleRequest<{ id: string }>(accessToken, collectionPath, {
+        method: 'POST', body: JSON.stringify(body),
+      });
+      if (!recreated?.id) throw new Error('Google Calendar did not return an event ID');
+      return recreated.id;
+    }
+  }
+
   try {
     const result = await googleRequest<{ id: string }>(
-      accessToken,
-      knownEventId ? eventPath : collectionPath,
-      { method: knownEventId ? 'PUT' : 'POST', body: JSON.stringify(body) }
+      accessToken, collectionPath, { method: 'POST', body: JSON.stringify(body) }
     );
     if (!result?.id) throw new Error('Google Calendar did not return an event ID');
     return result.id;
   } catch (error) {
     const status = (error as Error & { status?: number }).status;
-    if (!knownEventId && status === 409) {
+    if (status === 409) {
       const existing = await googleRequest<{
         id: string;
         extendedProperties?: { private?: { instructorProLessonId?: string } };
@@ -130,13 +153,6 @@ export async function upsertGoogleCalendarEvent(
       if (existing.extendedProperties?.private?.instructorProLessonId === lessonId) {
         return existing.id;
       }
-    }
-    if (knownEventId && status === 404) {
-      const recreated = await googleRequest<{ id: string }>(accessToken, collectionPath, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
-      if (recreated?.id) return recreated.id;
     }
     throw error;
   }
