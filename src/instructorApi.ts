@@ -298,7 +298,7 @@ export async function uploadLocalDataToCloud(
     summary: {
       schoolsCreated: number; studentsCreated: number; lessonTypesCreated: number;
       courseTemplatesCreated: number; studentCoursesCreated: number; lessonsCreated: number;
-      paymentsCreated: number; alreadySynced: number; calendarEventsQueued: number;
+      paymentsCreated: number; alreadySynced: number;
     };
   }>(session, "/api/private/initial-sync", {
     method: "POST",
