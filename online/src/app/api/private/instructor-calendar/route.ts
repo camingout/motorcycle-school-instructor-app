@@ -45,7 +45,7 @@ export async function GET(request: Request) {
     const rows = await db.select({
       id: lessons.id,
       organizationId: lessons.organizationId,
-      organizationName: sql<string>`'${context.organizationName}'`,
+      organizationName: sql<string>`${context.organizationName}`,
       studentId: lessons.studentId,
       studentName: students.fullName,
       studentPhone: students.phone,
