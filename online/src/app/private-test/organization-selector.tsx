@@ -71,7 +71,7 @@ export function OrganizationSelector({
           </select>
           {error ? <p role="alert" className="status muted">{t(error)}</p> : null}
           <button className="button" type="submit" disabled={isSaving || !organizationId}>
-            {isSaving ? "Застосовуємо…" : "Продовжити"}
+            {isSaving ? t("Застосовуємо…") : t("Продовжити")}
           </button>
         </form>
       </section>
