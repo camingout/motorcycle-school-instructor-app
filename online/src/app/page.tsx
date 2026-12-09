@@ -40,11 +40,11 @@ export default function HomePage() {
   return (
     <main className="home-page">
       <header className="home-header">
-        <a className="home-brand" href="/" aria-label="Instructor Pro — головна">
+        <a className="home-brand" href="/" aria-label={language === "uk" ? "Instructor Pro — головна" : "Instructor Pro — home"}>
           <span className="home-brand-mark" aria-hidden="true">IP</span>
           <span>Instructor <b>Pro</b></span>
         </a>
-        <nav className="home-nav" aria-label="Головна навігація">
+        <nav className="home-nav" aria-label={language === "uk" ? "Головна навігація" : "Main navigation"}>
           <a href="#features">{t("Можливості")}</a>
           <a href="#audience">{t("Для кого")}</a>
           <a href="#how-it-works">{t("Як це працює")}</a>
