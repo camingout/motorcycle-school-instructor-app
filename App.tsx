@@ -1039,6 +1039,7 @@ export default function App() {
     const flushRemoteQueue = async () => {
       try {
         const token = await authorizeGoogleCalendar();
+        let pendingLocalQueue = [...syncQueue];
         for (const item of [...serverGoogleQueueRef.current]) {
           if (!active || mobileSession.user.id !== userId) break;
           let eventMap = { ...serverGoogleEventMapRef.current };
@@ -1049,9 +1050,11 @@ export default function App() {
           if (item.localLessonId) {
             const localId = item.localLessonId;
             if (item.operation === 'delete' || !remote || remote.status === 'cancelled') {
-              setSyncQueue(current => [...current.filter(entry => entry.lessonId !== localId), {
+              pendingLocalQueue = [...pendingLocalQueue.filter(entry => entry.lessonId !== localId), {
                 lessonId: localId, operation: 'delete', ...(googleEventIds[localId] ? { eventId: googleEventIds[localId] } : {}),
-              }]);
+              }];
+              await AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(pendingLocalQueue));
+              setSyncQueue(pendingLocalQueue);
             } else {
               const start = new Date(remote.startsAt);
               const localDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
@@ -1066,9 +1069,11 @@ export default function App() {
                 courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
                 isServer: false,
               };
-              setSyncQueue(current => [...current.filter(entry => entry.lessonId !== localId), {
+              pendingLocalQueue = [...pendingLocalQueue.filter(entry => entry.lessonId !== localId), {
                 lessonId: localId, operation: 'upsert', lesson, ...(googleEventIds[localId] ? { eventId: googleEventIds[localId] } : {}),
-              }]);
+              }];
+              await AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(pendingLocalQueue));
+              setSyncQueue(pendingLocalQueue);
             }
           } else {
           const shouldDelete = item.operation === 'delete' || !remote || remote.status === 'cancelled';
@@ -1131,7 +1136,7 @@ export default function App() {
     void flushRemoteQueue();
     return () => { active = false; };
   }, [googleState, selectedCalendarId, mobileSession, serverCalendarCacheReady, serverGoogleStorageReady,
-    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, googleEventIds, syncTrigger]);
+    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, googleEventIds, syncQueue, syncTrigger]);
 
   useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
