@@ -813,7 +813,7 @@ export default function App() {
         setServerCalendarLessons(parsedLessons);
         serverCalendarCursorRef.current = validCache ? (cursor || null) : null;
         setServerCalendarCursor(validCache ? (cursor || null) : null);
-        serverCalendarCacheUserId && setServerCalendarCacheUserId(userId);
+        setServerCalendarCacheUserId(userId);
         serverGoogleEventMapRef.current = parsedMap;
         setServerGoogleEventMap(parsedMap);
         serverGoogleQueueRef.current = parsedQueue;
@@ -851,14 +851,29 @@ export default function App() {
         changes.deletedLessonIds.forEach(item => next.delete(`${item.organizationId}:${item.id}`));
         changes.lessons.forEach(item => next.set(`${item.organizationId}:${item.id}`, item));
         const merged = Array.from(next.values());
-        // Persist the snapshot before advancing the cursor; a crash can then only
-        // cause harmless duplicate delivery, never skipped server changes.
+        const pending = new Map(serverGoogleQueueRef.current.map(item => [`${item.key}:${item.operation}`, item]));
+        changes.lessons.forEach(item => {
+          const key = `${item.organizationId}:${item.id}`;
+          const operation = item.status === 'cancelled' ? 'delete' : 'upsert';
+          pending.set(`${key}:${operation}`, { key, organizationId: item.organizationId, lessonId: item.id, operation });
+          if (operation === 'delete') pending.delete(`${key}:upsert`);
+        });
+        changes.deletedLessonIds.forEach(item => {
+          const key = `${item.organizationId}:${item.id}`;
+          pending.delete(`${key}:upsert`);
+          pending.set(`${key}:delete`, { key, organizationId: item.organizationId, lessonId: item.id, operation: 'delete' });
+        });
+        const nextQueue = Array.from(pending.values());
+        // Persist the cache and pending Google work before advancing the server cursor.
         await AsyncStorage.setItem(cacheKey, JSON.stringify(merged));
+        await AsyncStorage.setItem(`${SERVER_GOOGLE_QUEUE_KEY}:${mobileSession.user.id}`, JSON.stringify(nextQueue));
         await AsyncStorage.setItem(cursorKey, changes.serverTime);
         if (active) {
           serverCalendarLessonsRef.current = merged;
           serverCalendarCursorRef.current = changes.serverTime;
+          serverGoogleQueueRef.current = nextQueue;
           setServerCalendarLessons(merged);
+          setServerGoogleQueue(nextQueue);
           setServerCalendarCursor(changes.serverTime);
           setServerCalendarError('');
         }
