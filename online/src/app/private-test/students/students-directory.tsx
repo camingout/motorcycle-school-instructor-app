@@ -100,7 +100,7 @@ export function StudentsDirectory() {
       <input aria-label={t("Пошук учнів")} type="search" value={query} onChange={event => setQuery(event.target.value)}
         placeholder={t("Пошук за ім’ям, телефоном, email або Telegram")} style={{ width: "100%", margin: "8px 0 16px" }} />
       {message && <p className="google-calendar-message" role="status">{message}</p>}
-      {error && <p className="google-calendar-error" role="alert">{error}</p>}
+      {error && <p className="google-calendar-error" role="alert">{t(error)}</p>}
       {loading ? <p className="google-calendar-muted">{t("Завантажуємо список учнів…")}</p> :
         filtered.length === 0 ? <p className="google-calendar-muted">{students.length ? t("За вашим запитом нікого не знайдено.") : t("Учнів поки немає. Додайте першого під час створення заняття.")}</p> :
         <div style={{ display: "grid", gap: 10 }}>
