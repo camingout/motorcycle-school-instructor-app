@@ -12,7 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendar, InstructorCalendarLesson, fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -26,6 +26,7 @@ type Lesson = {
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
+  isServer?: boolean; serverLessonId?: string; organizationId?: string;
 };
 
 type Student = { id: string; name: string; phone: string; telegram?: string };
@@ -345,6 +346,8 @@ export default function App() {
   const [mobileAuthError, setMobileAuthError] = useState('');
   const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
   const [cloudSyncMessage, setCloudSyncMessage] = useState('');
+  const [serverCalendarLessons, setServerCalendarLessons] = useState<InstructorCalendarLesson[]>([]);
+  const [serverCalendarError, setServerCalendarError] = useState('');
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -731,6 +734,24 @@ export default function App() {
   }, [schools, lessonTypes, directoriesReady]);
 
   useEffect(() => {
+    if (!mobileSession || Platform.OS === 'web') {
+      setServerCalendarLessons([]);
+      setServerCalendarError('');
+      return;
+    }
+    let active = true;
+    fetchInstructorCalendar(mobileSession).then(remoteLessons => {
+      if (!active) return;
+      setServerCalendarLessons(remoteLessons);
+      setServerCalendarError('');
+    }).catch(error => {
+      if (!active) return;
+      setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити календар зі шкіл.');
+    });
+    return () => { active = false; };
+  }, [mobileSession, syncTrigger]);
+
+  useEffect(() => {
     if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
@@ -978,7 +999,21 @@ export default function App() {
     if (!query || studentSuggestionDismissed) return [];
     return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
   }, [form.student, students, studentSuggestionDismissed]);
-  const dayLessons = useMemo(() => lessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [lessons, selectedDate]);
+  const serverCalendarAsLessons = useMemo<Lesson[]>(() => serverCalendarLessons.map(remote => {
+    const start = new Date(remote.startsAt);
+    const date = `${start.getFullYear()}-${pad(start.getMonth()+1)}-${pad(start.getDate())}`;
+    const time = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
+    const status: LessonStatus = ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status as LessonStatus : 'scheduled';
+    return {
+      id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, isServer: true,
+      date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
+      school: remote.schoolName || remote.organizationName, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
+      type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
+      status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
+    };
+  }), [serverCalendarLessons, schools]);
+  const calendarLessons = useMemo(() => [...lessons, ...serverCalendarAsLessons], [lessons, serverCalendarAsLessons]);
+  const dayLessons = useMemo(() => calendarLessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [calendarLessons, selectedDate]);
   const numberedLessons = useMemo(() => {
     const labels: Record<string,string> = {};
     const eligible = lessons.filter(x => !['cancelled','no_show'].includes(x.status || 'scheduled'));
@@ -1700,7 +1735,7 @@ export default function App() {
                   const date=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),dayNumber);
                   const selected=dateKey(date)===dateKey(selectedDate);
                   const today=dateKey(date)===dateKey(new Date());
-                  const hasLessons=lessons.some(item=>item.date===dateKey(date));
+                  const hasLessons=calendarLessons.some(item=>item.date===dateKey(date));
                   return <Pressable key={index} accessibilityRole="button" accessibilityLabel={date.toLocaleDateString(getLocale())} onPress={() => { setSelectedDate(date); setDatePickerVisible(false); }} style={{width:'14.2857%',height:43,alignItems:'center',justifyContent:'center'}}>
                     <View style={{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',backgroundColor:selected?'#176B55':'transparent',borderWidth:today&&!selected?1.5:0,borderColor:'#176B55'}}>
                       <Text style={{fontSize:13,fontWeight:selected||today?'900':'500',color:selected?'#FFFFFF':palette.text}}>{dayNumber}</Text>
@@ -1734,14 +1769,14 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => lesson.isServer ? localizedAlert(lesson.school || 'Заняття зі школи', `${lesson.student} · ${lesson.time} · ${lesson.duration} хв\\n${lesson.type}\\nЦей запис отримано із серверного календаря. Редагування буде доступне після реалізації безпечної синхронізації змін.`) : openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
                   localizedAlert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
                   return;
                 }
-                const conflict = lessons.find(item => item.date === lesson.date && item.id !== lesson.id && newStart < minutesOf(item.time)+item.duration && newEnd > minutesOf(item.time));
+                const conflict = calendarLessons.find(item => item.date === lesson.date && item.id !== lesson.id && newStart < minutesOf(item.time)+item.duration && newEnd > minutesOf(item.time));
                 if (conflict) {
                   localizedAlert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
                   return;
@@ -1756,7 +1791,7 @@ export default function App() {
             })}
           </ScrollView>
         </Animated.View>
-        <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>Дані зберігаються на цьому пристрої</Text></View>
+        <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>{serverCalendarError ? 'Помилка синхронізації шкіл' : mobileSession ? 'Єдиний календар: пристрій + школи' : 'Дані зберігаються на цьому пристрої'}</Text></View>
       </View>
 
       <Modal visible={studentsListVisible} transparent animationType="fade" onRequestClose={() => setStudentsListVisible(false)}>
