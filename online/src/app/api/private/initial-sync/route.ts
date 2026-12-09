@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
-  schools, students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
+  students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
   mobileSyncMappings,
 } from "@/lib/db/schema";
 import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
@@ -156,7 +156,10 @@ export async function POST(request: Request) {
           organizationId: orgId, instructorId, entityType, localId, remoteId,
         });
       };
-      const schoolIds = new Map<string, string>();
+      // Personal Android school-directory entries are intentionally not imported into
+      // the organization's shared school catalog. Organization-linked schools are
+      // managed by the organization and will be synchronized through the dedicated
+      // instructor directory endpoint.
       const studentIds = new Map<string, string>();
       const existingStudents = await tx.select({
         id: students.id, fullName: students.fullName, phone: students.phone,
@@ -167,25 +170,6 @@ export async function POST(request: Request) {
       const typeIds = new Map<string, string>();
       const courseIds = new Map<string, string>();
       const lessonIds = new Map<string, string>();
-
-      for (const local of schoolsInput) {
-        let remoteId = await mapping("school", local.id);
-        if (remoteId) { schoolIds.set(local.id, remoteId); summary.alreadySynced++; continue; }
-        const name = text(local.name, 160);
-        const [existing] = await tx.select({ id: schools.id }).from(schools).where(and(
-          eq(schools.organizationId, orgId), eq(schools.name, name),
-        )).limit(1);
-        if (existing) remoteId = existing.id;
-        else {
-          const [created] = await tx.insert(schools).values({
-            organizationId: orgId, name, color: /^#[0-9a-f]{6}$/i.test(text(local.color, 7)) ? text(local.color, 7) : "#64748B",
-            isActive: local.active !== false,
-          }).returning({ id: schools.id });
-          remoteId = created.id; summary.schoolsCreated++;
-        }
-        await saveMapping("school", local.id, remoteId);
-        schoolIds.set(local.id, remoteId);
-      }
 
       for (const local of studentsInput) {
         let remoteId = await mapping("student", local.id);
