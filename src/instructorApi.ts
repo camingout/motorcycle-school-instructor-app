@@ -25,7 +25,7 @@ type ApiError = { error?: string };
 const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_URL ||
   "https://motorcycle-school-instructo-git-108a0f-yuriis-projects-4fb2027f.vercel.app"
-).replace(/\\/+$/, "");
+).replace(/\/+$/, "");
 
 async function request<T>(
   session: MobileSignInResult,
