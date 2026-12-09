@@ -14,6 +14,7 @@ export function OrganizationSelector({
   selectedOrganizationId?: string | null;
 }) {
   const router = useRouter();
+  const { t } = usePreferences();
   const initialOrganizationId = organizations.some(
     (organization) => organization.organizationId === selectedOrganizationId,
   )
