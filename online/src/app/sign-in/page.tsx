@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { getAvailableOrganizationsForCurrentUser } from "@/lib/organization-context";
-import { SignInButton } from "./sign-in-button";
+import { SignInContent } from "./sign-in-content";
 
 const SIGN_IN_ERROR_MESSAGES: Record<string, string> = {
   AccessDenied:
@@ -46,16 +46,6 @@ export default async function SignInPage({
         ? "Сесію Google знайдено, але активний робочий простір не знайдено. Увійдіть повторно."
         : null;
 
-  return (
-    <main className="shell narrow">
-      <a className="back" href="/">← Instructor Pro</a>
-      <section className="panel">
-        <span className="eyebrow">INSTRUCTOR PRO</span>
-        <h1>Вхід або реєстрація</h1>
-        <p>Увійдіть через Google або створіть новий обліковий запис. Після реєстрації для вас буде створено робочий простір інструктора.</p>
-        {errorMessage ? <p role="alert" className="status muted">{errorMessage}</p> : null}
-        <SignInButton />
-      </section>
-    </main>
-  );
+  return <SignInContent errorMessage={errorMessage} />;
+
 }
