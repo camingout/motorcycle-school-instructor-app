@@ -36,6 +36,13 @@
       "when": 1796772000000,
       "tag": "0004_mobile_initial_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796810008440,
+      "tag": "0005_optional_payment_amount",
+      "breakpoints": true
     }
   ]
 }
