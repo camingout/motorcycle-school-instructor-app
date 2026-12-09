@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instructorSchoolPreferences, lessons, schools, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
@@ -29,9 +29,15 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
+  const since = url.searchParams.get("since");
   if ((from && !validDate(from)) || (to && !validDate(to))) return error("Invalid date range", 400);
+  if (since && !validDate(since)) return error("Invalid sync cursor", 400);
   if (from && to && Date.parse(from) > Date.parse(to)) return error("Invalid date range", 400);
 
+  // Capture the cursor before reading. Any concurrent write after this instant
+  // will be included in the next incremental request.
+  const serverTime = new Date();
+  const sinceDate = since ? new Date(since) : null;
   const db = getDb();
   const groups = await Promise.all(contexts.map(async (context) => {
     const conditions = [
@@ -39,6 +45,7 @@ export async function GET(request: Request) {
       eq(lessons.instructorId, context.instructorId),
       isNull(lessons.deletedAt),
     ];
+    if (sinceDate) conditions.push(gt(lessons.updatedAt, sinceDate) as never);
     if (from) conditions.push(gte(lessons.startsAt, new Date(from)) as never);
     if (to) conditions.push(lte(lessons.startsAt, new Date(to)) as never);
 
@@ -92,11 +99,28 @@ export async function GET(request: Request) {
       .where(and(...conditions))
       .orderBy(asc(lessons.startsAt));
 
-    return rows;
+    const deleted = sinceDate
+      ? await db.select({
+          id: lessons.id,
+          organizationId: lessons.organizationId,
+        }).from(lessons).where(and(
+          eq(lessons.organizationId, context.organizationId),
+          eq(lessons.instructorId, context.instructorId),
+          gt(lessons.updatedAt, sinceDate),
+          // A tombstone is a retained row; it is never exposed as a lesson card.
+          sql`${lessons.deletedAt} is not null`,
+        ))
+      : [];
+
+    return { rows, deleted };
   }));
 
   return NextResponse.json(
-    { lessons: groups.flat().sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()) },
+    {
+      lessons: groups.flatMap(group => group.rows).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
+      deletedLessonIds: groups.flatMap(group => group.deleted),
+      serverTime: serverTime.toISOString(),
+    },
     { headers },
   );
 }
