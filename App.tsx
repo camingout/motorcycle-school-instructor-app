@@ -387,6 +387,7 @@ export default function App() {
   const signOutMobile = async () => {
     await SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
     setMobileSession(null);
+    setSchools(previous => previous.filter(item => item.source === 'manual'));
     setMobileAuthError('');
   };
 
