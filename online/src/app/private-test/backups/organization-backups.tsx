@@ -83,7 +83,7 @@ export function OrganizationBackups({ organizationName }: { organizationName: st
       <p>{t("Останні операції резервного копіювання та відновлення цієї організації.")}</p>
       {events.length === 0 ? <p className="google-calendar-muted">{t("Операцій ще немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
         {events.map(event => <article key={event.id} style={{ borderBottom: "1px solid var(--border, #dfe3eb)", paddingBottom: 10 }}>
-          <strong>{event.action === "organization_backup_created" ? t("Створено резервну копію") : event.action === "organization_backup_restored" ? t("Відновлено резервну копію") : t("Помилка відновлення")}</strong>
+          <strong>{event.action === "organization_backup_created" ? t("Створено резервну копію") : event.action === "organization_backup_restored" ? t("Відновлено резервну копію") : event.action === "organization_backup_create_failed" ? t("Помилка створення копії") : t("Помилка відновлення")}</strong>
           <div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{new Date(event.createdAt).toLocaleString()} · {event.actorEmail ?? t("Невідомий користувач")}</div>
           <div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{JSON.stringify(event.details)}</div>
         </article>)}
