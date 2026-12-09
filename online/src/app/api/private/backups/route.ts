@@ -63,7 +63,7 @@ export async function POST(request: Request) {
           action: "organization_backup_create_failed", entityType: "organization_backup",
           details: { reason: "backup_file_too_large", fileSize: encrypted.length, formatVersion: 1 },
         });
-        return NextResponse.json({ error: "Файл перевищує 25 МБ. Скористайтеся повним експортом через підтримку." }, { status: 413, headers });
+        return NextResponse.json({ error: "Файл перевищує поточний ліміт резервної копії — 25 МБ." }, { status: 413, headers });
       }
       await db.insert(auditLogs).values({
         organizationId: auth.context.organizationId, actorUserId: auth.context.userId,
