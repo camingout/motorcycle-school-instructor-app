@@ -1,5 +1,7 @@
 "use client";
 
+
+import { usePreferences } from "../preferences-provider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AvailableOrganization } from "@/lib/organization-context";
@@ -48,11 +50,11 @@ export function OrganizationSelector({
     <main className="shell narrow">
       <a className="back" href="/">← Instructor Pro</a>
       <section className="panel">
-        <span className="eyebrow">ВИБІР РОБОЧОГО ПРОСТОРУ</span>
-        <h1>Оберіть організацію</h1>
-        <p>Ваш обліковий запис має доступ до кількох організацій. Виберіть, з якою працювати зараз.</p>
+        <span className="eyebrow">{t("ВИБІР РОБОЧОГО ПРОСТОРУ")}</span>
+        <h1>{t("Оберіть організацію")}</h1>
+        <p>{t("Ваш обліковий запис має доступ до кількох організацій. Виберіть, з якою працювати зараз.")}</p>
         <form onSubmit={handleSubmit}>
-          <label className="field-label" htmlFor="active-organization">Організація</label>
+          <label className="field-label" htmlFor="active-organization">{t("Організація")}</label>
           <select
             id="active-organization"
             className="field-control"
