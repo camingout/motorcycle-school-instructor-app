@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq, gt, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorSchoolPreferences, lessons, schools, students } from "@/lib/db/schema";
+import { instructorSchoolPreferences, lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
@@ -52,6 +52,7 @@ export async function GET(request: Request) {
     const rows = await db.select({
       id: lessons.id,
       organizationId: lessons.organizationId,
+      localLessonId: mobileSyncMappings.localId,
       organizationName: sql<string>`${context.organizationName}`,
       studentId: lessons.studentId,
       studentName: students.fullName,
@@ -81,6 +82,12 @@ export async function GET(request: Request) {
         eq(students.id, lessons.studentId),
         eq(students.organizationId, lessons.organizationId),
       ))
+      .leftJoin(mobileSyncMappings, and(
+        eq(mobileSyncMappings.organizationId, lessons.organizationId),
+        eq(mobileSyncMappings.instructorId, lessons.instructorId),
+        eq(mobileSyncMappings.entityType, "lesson"),
+        eq(mobileSyncMappings.remoteId, lessons.id),
+      ))
       .leftJoin(schools, and(
         eq(schools.organizationId, lessons.organizationId),
         or(
@@ -103,10 +110,16 @@ export async function GET(request: Request) {
       ? await db.select({
           id: lessons.id,
           organizationId: lessons.organizationId,
-        }).from(lessons).where(and(
+          localLessonId: mobileSyncMappings.localId,
+        }).from(lessons).leftJoin(mobileSyncMappings, and(
+          eq(mobileSyncMappings.organizationId, lessons.organizationId),
+          eq(mobileSyncMappings.instructorId, lessons.instructorId),
+          eq(mobileSyncMappings.entityType, "lesson"),
+          eq(mobileSyncMappings.remoteId, lessons.id),
+        )).where(and(
           eq(lessons.organizationId, context.organizationId),
           eq(lessons.instructorId, context.instructorId),
-          gt(lessons.updatedAt, sinceDate),
+          gte(lessons.updatedAt, sinceDate),
           // A tombstone is a retained row; it is never exposed as a lesson card.
           sql`${lessons.deletedAt} is not null`,
         ))
