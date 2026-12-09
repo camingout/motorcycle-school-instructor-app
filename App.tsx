@@ -1828,17 +1828,14 @@ export default function App() {
                 </View> : null}
               </View>) : <Text style={{fontSize:12,color:palette.muted,paddingVertical:10}}>Курсів поки немає.</Text>}
               {selectedStudentOneOffLessons.length ? <>
-                <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Разові заняття · {selectedStudentOneOffLessons.length}</Text>
-                <View style={{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:8}}>
+                <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:16}]}>Разові заняття</Text>
+                <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8,marginTop:10}}>
                   {selectedStudentOneOffLessons.map(item => {
                     const completed=item.status==='completed';
                     const paid=item.paymentReceived===true;
                     const color=completed?(paid?'#16A36A':'#B42318'):(paid?'#2563EB':'#D97706');
-                    const statusLabel=completed?(paid?'Оплачено':'Не оплачено'):(paid?'Оплачено наперед':'Заплановано');
-                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Разове заняття')} ${numberedLessons[item.id]||''}, ${t(statusLabel)}`} onPress={()=>openEdit(item)} style={{flexGrow:1,flexBasis:'21%',minWidth:76,paddingVertical:9,paddingHorizontal:7,borderRadius:9,backgroundColor:color,alignItems:'center',justifyContent:'center'}}>
-                      <Text style={{fontSize:14,fontWeight:'900',color:'#FFFFFF'}}>{numberedLessons[item.id]||'Заняття'}</Text>
-                      <Text style={{fontSize:9,fontWeight:'700',color:'#FFFFFF',textAlign:'center',marginTop:2}}>{statusLabel}</Text>
-                    </Pressable>;
+                    const statusLabel=completed?(paid?'Проведено й оплачено':'Проведено без оплати'):(paid?'Оплачено наперед':'Заплановано без оплати');
+                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Разове заняття')}, ${t(statusLabel)}`} onPress={()=>openEdit(item)} style={{width:13,height:13,borderRadius:7,backgroundColor:color}} />;
                   })}
                 </View>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:9}}>
