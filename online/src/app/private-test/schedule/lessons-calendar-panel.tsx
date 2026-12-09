@@ -24,7 +24,7 @@ function formatDate(value: string, language: "uk" | "en" = "uk") {
   return new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 const statusLabels: Record<string, string> = {
-  scheduled: "Заплановано", completed: t("Проведено"), cancelled: "Скасовано", no_show: t("Не прийшов"),
+  scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано", no_show: "Не прийшов",
 };
 
 export function LessonsCalendarPanel() {
@@ -212,9 +212,9 @@ export function LessonsCalendarPanel() {
       {students.length === 0 && !loading && <p className="schedule-help">Додайте першого учня кнопкою «Новий учень» вище.</p>}
     </form>
     <div className="month-toolbar">
-      <button type="button" className="month-nav" aria-label=t("Попередній місяць") onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
+      <button type="button" className="month-nav" aria-label={t("Попередній місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
       <strong>{monthLabel}</strong>
-      <button type="button" className="month-nav" aria-label=t("Наступний місяць") onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
+      <button type="button" className="month-nav" aria-label={t("Наступний місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
     </div>
     {error && <p role="alert" className="google-calendar-error">{error}</p>}
     {message && <p role="status" className="google-calendar-message">{message}</p>}
@@ -230,7 +230,7 @@ export function LessonsCalendarPanel() {
                 ? (isPaid ? { color: "#175CD3", background: "#EFF8FF", border: "1px solid #B2DDFF" } : { color: "#B54708", background: "#FFFAEB", border: "1px solid #FEDF89" })
                 : { color: "var(--muted, #667085)", background: "var(--surface-muted, #F2F4F7)", border: "1px solid var(--border, #D0D5DD)" };
             return { ...colors, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const };
-          })()}>{statusLabels[lesson.status] ?? lesson.status}</span>
+          })()}>{t(statusLabels[lesson.status] ?? lesson.status)}</span>
         </div>
         <div>{formatDate(lesson.startsAt, language)} · {lesson.durationMinutes} хв</div>
         <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
