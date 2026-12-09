@@ -22,7 +22,7 @@ export function PrivateTestHeader() {
         </a>
         <nav className="instructor-app-nav" aria-label={language === "uk" ? "Основна навігація" : "Main navigation"}>
           {links.map((link, index) => {
-            const active = pathname === link.path && (index !== 2 || typeof window === "undefined");
+            const active = pathname === link.path && index !== 2;
             return (
               <a
                 key={link.href}
