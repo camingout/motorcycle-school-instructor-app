@@ -1581,10 +1581,11 @@ export default function App() {
               <View style={styles.stat}><Text style={styles.statLabel}>ДОХІД</Text><Text style={[styles.monthValue,{color:palette.text}]}>{money(String(monthIncome))} ₴</Text></View>
               <View style={styles.stat}><Text style={styles.statLabel}>ВИТРАТИ</Text><Text style={[styles.monthValue,{color:palette.text}]}>{money(String(monthCosts))} ₴</Text></View>
               <View style={styles.stat}><Text style={styles.statLabel}>ЧИСТИЙ ДОХІД</Text><Text style={[styles.monthValue,{color:'#0F9D78'}]}>{money(String(monthIncome-monthCosts))} ₴</Text></View>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Історія оплат')} onPress={() => setPaymentHistoryVisible(true)} style={{width:38,height:36,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',marginLeft:2}}>
+                <Text style={{fontSize:18,fontWeight:'900',color:palette.text}}>₴</Text>
+                <Text style={{fontSize:8,fontWeight:'800',color:palette.muted,marginTop:-2}}>{monthPayments.length}</Text>
+              </Pressable>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => setPaymentHistoryVisible(true)} style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,marginTop:12,alignSelf:'flex-start'}]}>
-              <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Історія оплат ({monthPayments.length})</Text>
-            </Pressable>
           </View>
         </View>
 
