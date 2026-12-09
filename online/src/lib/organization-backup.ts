@@ -46,10 +46,13 @@ export function validateBackupPassword(password: string) {
 
 export async function buildOrganizationBackup(db: any, organizationId: string, organizationName: string) {
   const tables: Record<string, Record<string, unknown>[]> = {};
-  for (const [key, table] of backupTables) {
-    const rows = await db.select().from(table).where(eq((table as any).organizationId, organizationId));
-    tables[key] = rows as Record<string, unknown>[];
-  }
+  await db.transaction(async (tx: any) => {
+    await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`);
+    for (const [key, table] of backupTables) {
+      const rows = await tx.select().from(table).where(eq((table as any).organizationId, organizationId));
+      tables[key] = rows as Record<string, unknown>[];
+    }
+  });
   const payload: BackupPayload = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
