@@ -889,6 +889,7 @@ export default function App() {
         if (active) setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити календар зі шкіл.');
       } finally {
         serverCalendarSyncRunning.current = false;
+        if (!active) setSyncTrigger(value => value + 1);
       }
     };
     void sync();
