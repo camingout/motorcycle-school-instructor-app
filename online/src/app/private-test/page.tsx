@@ -4,7 +4,6 @@ import {
   getCurrentOrganizationContext,
 } from "@/lib/organization-context";
 import { OrganizationSelector } from "./organization-selector";
-import { SignOutButton } from "./sign-out-button";
 import { PrivateTestContent } from "./private-test-content";
 
 export default async function PrivateTestPage() {
