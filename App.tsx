@@ -13,7 +13,7 @@ import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguag
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
 import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
-import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
+import { deleteGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
 const TextInput = (props: React.ComponentProps<typeof NativeTextInput>) => <NativeTextInput {...props} placeholder={props.placeholder ? t(props.placeholder) : props.placeholder} placeholderTextColor={props.placeholderTextColor || '#8A96A6'} />;
@@ -39,6 +39,9 @@ const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
 const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v1';
+const SERVER_GOOGLE_MAP_KEY = 'moto-instructor-server-google-map-v1';
+const SERVER_GOOGLE_QUEUE_KEY = 'moto-instructor-server-google-queue-v1';
+type ServerGoogleQueueItem = { key: string; organizationId: string; lessonId: string; operation: 'upsert' | 'delete' };
 
 
 
@@ -357,6 +360,12 @@ export default function App() {
   const serverCalendarCursorRef = useRef<string | null>(null);
   const serverCalendarLessonsRef = useRef<InstructorCalendarLesson[]>([]);
   const serverCalendarSyncRunning = useRef(false);
+  const [serverGoogleEventMap, setServerGoogleEventMap] = useState<Record<string, string>>({});
+  const [serverGoogleQueue, setServerGoogleQueue] = useState<ServerGoogleQueueItem[]>([]);
+  const [serverGoogleStorageReady, setServerGoogleStorageReady] = useState(false);
+  const [serverGoogleStorageUserId, setServerGoogleStorageUserId] = useState<string | null>(null);
+  const serverGoogleEventMapRef = useRef<Record<string, string>>({});
+  const serverGoogleQueueRef = useRef<ServerGoogleQueueItem[]>([]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -751,33 +760,79 @@ export default function App() {
       setServerCalendarError('');
       setServerCalendarCacheUserId(null);
       setServerCalendarCacheReady(true);
+      setServerGoogleEventMap({});
+      serverGoogleEventMapRef.current = {};
+      setServerGoogleQueue([]);
+      serverGoogleQueueRef.current = [];
+      setServerGoogleStorageUserId(null);
+      setServerGoogleStorageReady(true);
       return;
     }
     let active = true;
     setServerCalendarCacheReady(false);
-    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}`;
-    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}`;
-    Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey)])
-      .then(([cache, cursor]) => {
+    setServerGoogleStorageReady(false);
+    const userId = mobileSession.user.id;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${userId}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${userId}`;
+    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${userId}`;
+    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${userId}`;
+    Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey), AsyncStorage.getItem(mapKey), AsyncStorage.getItem(queueKey)])
+      .then(async ([cache, cursor, savedMap, savedQueue]) => {
         if (!active) return;
-        if (cache) {
-          const parsed = JSON.parse(cache);
-          if (Array.isArray(parsed)) {
-            serverCalendarLessonsRef.current = parsed;
-            setServerCalendarLessons(parsed);
+        let parsedLessons: InstructorCalendarLesson[] = [];
+        let parsedMap: Record<string, string> = {};
+        let parsedQueue: ServerGoogleQueueItem[] = [];
+        let validCache = true;
+        try {
+          if (cache) {
+            const value = JSON.parse(cache);
+            if (!Array.isArray(value)) throw new Error('invalid_cache');
+            parsedLessons = value;
           }
-        } else {
-          setServerCalendarLessons([]);
+        } catch { validCache = false; }
+        try {
+          if (savedMap) {
+            const value = JSON.parse(savedMap);
+            if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid_map');
+            parsedMap = value;
+          }
+        } catch { parsedMap = {}; }
+        try {
+          if (savedQueue) {
+            const value = JSON.parse(savedQueue);
+            if (!Array.isArray(value)) throw new Error('invalid_queue');
+            parsedQueue = value;
+          }
+        } catch { parsedQueue = []; }
+        if (!validCache) {
+          parsedLessons = [];
+          await Promise.all([AsyncStorage.removeItem(cacheKey), AsyncStorage.removeItem(cursorKey)]);
         }
-        serverCalendarCursorRef.current = cursor || null;
-        setServerCalendarCursor(cursor || null);
-        setServerCalendarCacheUserId(mobileSession.user.id);
+        if (!active) return;
+        serverCalendarLessonsRef.current = parsedLessons;
+        setServerCalendarLessons(parsedLessons);
+        serverCalendarCursorRef.current = validCache ? (cursor || null) : null;
+        setServerCalendarCursor(validCache ? (cursor || null) : null);
+        serverCalendarCacheUserId && setServerCalendarCacheUserId(userId);
+        serverGoogleEventMapRef.current = parsedMap;
+        setServerGoogleEventMap(parsedMap);
+        serverGoogleQueueRef.current = parsedQueue;
+        setServerGoogleQueue(parsedQueue);
+        setServerGoogleStorageUserId(userId);
       })
       .catch(() => {
-        if (active) setServerCalendarError('Не вдалося прочитати локальний кеш календаря шкіл.');
+        if (active) {
+          setServerCalendarError('Не вдалося прочитати локальний кеш календаря шкіл.');
+          serverCalendarCursorRef.current = null;
+          serverCalendarCacheUserId && setServerCalendarCacheUserId(userId);
+          setServerGoogleStorageUserId(userId);
+        }
       })
       .finally(() => {
-        if (active) setServerCalendarCacheReady(true);
+        if (active) {
+          setServerCalendarCacheReady(true);
+          setServerGoogleStorageReady(true);
+        }
       });
     return () => { active = false; };
   }, [mobileSession?.user.id, Platform.OS]);
