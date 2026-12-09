@@ -31,7 +31,7 @@ type Lesson = {
 type Student = { id: string; name: string; phone: string; telegram?: string };
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
-type School = { id: string; name: string; color: string; active: boolean };
+type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string };
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
@@ -700,7 +700,7 @@ export default function App() {
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
         if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string').map((item, index) => ({
-          id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false,
+          id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' ? 'organization' : 'manual', ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId } : {}),
         })));
       } else {
         const storedLessons = await AsyncStorage.getItem(STORAGE_KEY);
@@ -708,7 +708,7 @@ export default function App() {
         const lessonsForMigration: Lesson[] = storedLessons ? JSON.parse(storedLessons) : lessons;
         const names = Array.from(new Set(lessonsForMigration.map(item => item.school).filter(name => typeof name === 'string' && name.trim() && name !== 'Без мотошколи')));
         setSchools(names.map((name, index) => ({
-          id: name.trim().toLowerCase(), name, color: lessonsForMigration.find(item => item.school === name)?.color || COLORS[index % COLORS.length], active: true,
+          id: name.trim().toLowerCase(), name, color: lessonsForMigration.find(item => item.school === name)?.color || COLORS[index % COLORS.length], active: true, source: 'manual',
         })));
       }
       if (savedTypes) {
@@ -1481,15 +1481,24 @@ export default function App() {
       localizedAlert('Така мотошкола вже є', 'Змініть назву або відредагуйте наявний запис.');
       return;
     }
-    setSchools(prev => [...prev, { id: `school-${Date.now()}`, name, color: schoolColorDraft, active: true }]);
+    setSchools(prev => [...prev, { id: `school-${Date.now()}`, name, color: SCHOOL_COLORS[prev.length % SCHOOL_COLORS.length], active: true, source: 'manual' }]);
     setNewSchoolName('');
     setSchoolEditorVisible(false);
   };
   const saveSchoolName = (id: string) => {
+    const current = schools.find(item => item.id === id);
+    if (!current) return;
     const name = schoolDraft.trim();
-    if (name && !schools.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
-      setSchools(prev => prev.map(item => item.id === id ? { ...item, name, color: schoolColorDraft } : item));
+    const duplicate = current.source === 'manual' && schools.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase());
+    if (duplicate || (current.source === 'manual' && !name)) {
+      localizedAlert('Не вдалося зберегти', 'Перевірте назву мотошколи: вона має бути заповнена й унікальна.');
+      return;
     }
+    setSchools(prev => prev.map(item => item.id === id ? {
+      ...item,
+      ...(item.source === 'manual' ? { name } : {}),
+      color: schoolColorDraft,
+    } : item));
     setEditingSchoolId('');
     setSchoolDraft('');
     setSchoolColorDraft(SCHOOL_COLORS[0]);
@@ -1509,6 +1518,7 @@ export default function App() {
     setTypeEditorLength('10');
   };
   const deleteSchool = (school: School) => {
+    if (school.source === 'organization') return;
     const used = lessons.some(lesson => lesson.school === school.name);
     localizedAlert('Видалити мотошколу?', used ? 'Школа вже є в історії занять. Її буде прибрано з довідника, але старі заняття залишаться без змін.' : 'Цю мотошколу буде видалено.', [
       { text: 'Скасувати', style: 'cancel' },
@@ -1942,8 +1952,7 @@ export default function App() {
           <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Нова мотошкола</Text></View><Pressable onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <Text style={[styles.fieldLabel,{color:palette.muted}]}>Назва мотошколи</Text>
           <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newSchoolName} onChangeText={setNewSchoolName} placeholder="Наприклад: Мотошкола" autoFocus returnKeyType="done" onSubmitEditing={addSchool} />
-          <Text style={[styles.fieldLabel,{color:palette.muted,marginTop:16}]}>Колір мотошколи</Text>
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:4}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={t(`Колір ${color}`)} onPress={() => setSchoolColorDraft(color)} style={{width:34,height:34,borderRadius:18,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:schoolColorDraft===color?palette.text:palette.border,alignItems:'center',justifyContent:'center'}}>{schoolColorDraft===color?<Text style={{color:'#fff',fontSize:16,fontWeight:'900'}}>✓</Text>:null}</Pressable>)}</View>
+          <Text style={{fontSize:12,color:palette.muted,marginTop:12}}>Колір буде призначено автоматично. За потреби його можна змінити в налаштуваннях довідника.</Text>
           <View style={styles.modalActions}><Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>{t('Скасувати')}</Text></Pressable><Pressable style={styles.saveButton} onPress={addSchool}><Text style={styles.saveText}>{t('Зберегти мотошколу')}</Text></Pressable></View>
         </View></View>
       </Modal>
