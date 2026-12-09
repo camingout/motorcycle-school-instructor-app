@@ -825,7 +825,7 @@ export default function App() {
         if (active) {
           setServerCalendarError('Не вдалося прочитати локальний кеш календаря шкіл.');
           serverCalendarCursorRef.current = null;
-          serverCalendarCacheUserId && setServerCalendarCacheUserId(userId);
+          setServerCalendarCacheUserId(userId);
           setServerGoogleStorageUserId(userId);
         }
       })
@@ -857,7 +857,7 @@ export default function App() {
           const key = `${item.organizationId}:${item.id}`;
           const operation = item.status === 'cancelled' ? 'delete' : 'upsert';
           pending.set(`${key}:${operation}`, { key, organizationId: item.organizationId, lessonId: item.id, operation });
-          if (operation === 'delete') pending.delete(`${key}:upsert`);
+          pending.delete(`${key}:${operation === 'delete' ? 'upsert' : 'delete'}`);
         });
         changes.deletedLessonIds.forEach(item => {
           const key = `${item.organizationId}:${item.id}`;
