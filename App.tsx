@@ -366,6 +366,7 @@ export default function App() {
   const [serverGoogleStorageUserId, setServerGoogleStorageUserId] = useState<string | null>(null);
   const serverGoogleEventMapRef = useRef<Record<string, string>>({});
   const serverGoogleQueueRef = useRef<ServerGoogleQueueItem[]>([]);
+  const serverGoogleSyncRunning = useRef(false);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -936,10 +937,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS === 'web' || !syncQueue.length || googleState !== 'connected' || !selectedCalendarId) return;
+    if (Platform.OS === 'web' || (!syncQueue.length && !serverGoogleQueue.length) || googleState !== 'connected' || !selectedCalendarId) return;
     const retry = setInterval(() => setSyncTrigger(value => value + 1), 30000);
     return () => clearInterval(retry);
-  }, [syncQueue.length, googleState, selectedCalendarId]);
+  }, [syncQueue.length, serverGoogleQueue.length, googleState, selectedCalendarId]);
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -1016,6 +1017,87 @@ export default function App() {
     return () => { active = false; };
   }, [googleState, calendarReloadKey]);
 
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId ||
+        !mobileSession || !serverCalendarCacheReady || !serverGoogleStorageReady ||
+        serverGoogleStorageUserId !== mobileSession.user.id || serverGoogleSyncRunning.current ||
+        serverGoogleQueue.length === 0) return;
+    let active = true;
+    serverGoogleSyncRunning.current = true;
+    const userId = mobileSession.user.id;
+    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${userId}`;
+    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${userId}`;
+    const flushRemoteQueue = async () => {
+      try {
+        const token = await authorizeGoogleCalendar();
+        for (const item of [...serverGoogleQueueRef.current]) {
+          if (!active || mobileSession.user.id !== userId) break;
+          let eventMap = { ...serverGoogleEventMapRef.current };
+          let nextQueue = [...serverGoogleQueueRef.current];
+          const remote = serverCalendarLessonsRef.current.find(lesson =>
+            lesson.organizationId === item.organizationId && lesson.id === item.lessonId
+          );
+          const shouldDelete = item.operation === 'delete' || !remote || remote.status === 'cancelled';
+          if (shouldDelete) {
+            const eventId = eventMap[item.key];
+            if (eventId) {
+              await deleteRemoteGoogleCalendarEvent(token, selectedCalendarId, eventId, {
+                remoteKey: item.key, organizationId: item.organizationId, lessonId: item.lessonId,
+              });
+              delete eventMap[item.key];
+              await AsyncStorage.setItem(mapKey, JSON.stringify(eventMap));
+              serverGoogleEventMapRef.current = eventMap;
+              if (active) setServerGoogleEventMap(eventMap);
+            }
+          } else if (remote) {
+            const start = new Date(remote.startsAt);
+            const end = new Date(remote.endsAt);
+            if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
+              throw new Error('Некоректний час серверного заняття для Google Calendar.');
+            }
+            const course = remote.lessonNumber && remote.courseTotal ? ` · ${remote.lessonNumber}/${remote.courseTotal}` : '';
+            const school = remote.schoolName || remote.organizationName;
+            const summary = [remote.studentName, remote.lessonTypeName + course, school].filter(Boolean).join(' · ');
+            const description = [
+              `Учень: ${remote.studentName}`,
+              `Тип: ${remote.lessonTypeName}`,
+              `Статус: ${remote.status}`,
+              school ? `Мотошкола: ${school}` : '',
+              remote.courseName ? `Курс: ${remote.courseName}` : '',
+              remote.notes ? `Примітка: ${remote.notes}` : '',
+            ].filter(Boolean).join('\n');
+            const eventId = await upsertRemoteGoogleCalendarEvent(token, selectedCalendarId, {
+              remoteKey: item.key, organizationId: item.organizationId, lessonId: item.lessonId,
+            }, {
+              summary, description,
+              start: { dateTime: start.toISOString(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' },
+              end: { dateTime: end.toISOString(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' },
+            }, eventMap[item.key]);
+            eventMap[item.key] = eventId;
+            await AsyncStorage.setItem(mapKey, JSON.stringify(eventMap));
+            serverGoogleEventMapRef.current = eventMap;
+            if (active) setServerGoogleEventMap(eventMap);
+          }
+          nextQueue = nextQueue.filter(entry => !(entry.key === item.key && entry.operation === item.operation));
+          await AsyncStorage.setItem(queueKey, JSON.stringify(nextQueue));
+          serverGoogleQueueRef.current = nextQueue;
+          if (active) setServerGoogleQueue(nextQueue);
+        }
+        if (active && serverGoogleQueueRef.current.length === 0) setGoogleMessage('');
+      } catch (error) {
+        if (active) setGoogleMessage(error instanceof Error
+          ? `Google Calendar: ${error.message}. Синхронізацію буде повторено.`
+          : 'Не вдалося синхронізувати серверні заняття з Google Calendar. Спробу буде повторено.');
+      } finally {
+        serverGoogleSyncRunning.current = false;
+        if (!active) setSyncTrigger(value => value + 1);
+      }
+    };
+    void flushRemoteQueue();
+    return () => { active = false; };
+  }, [googleState, selectedCalendarId, mobileSession, serverCalendarCacheReady, serverGoogleStorageReady,
+    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, syncTrigger]);
 
   useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
