@@ -1513,7 +1513,7 @@ export default function App() {
     setNewSchoolName('');
     setSchoolEditorVisible(false);
   };
-  const saveSchoolName = (id: string) => {
+  const saveSchoolName = async (id: string) => {
     const current = schools.find(item => item.id === id);
     if (!current) return;
     const name = schoolDraft.trim();
@@ -1521,6 +1521,22 @@ export default function App() {
     if (duplicate || (current.source === 'manual' && !name)) {
       localizedAlert('Не вдалося зберегти', 'Перевірте назву мотошколи: вона має бути заповнена й унікальна.');
       return;
+    }
+    if (current.source === 'organization') {
+      if (!mobileSession || !current.organizationId || !current.schoolId) {
+        localizedAlert('Немає підключення', 'Щоб змінити колір підключеної мотошколи, увійдіть в Instructor Pro.');
+        return;
+      }
+      try {
+        await updateInstructorSchoolColor(mobileSession, {
+          organizationId: current.organizationId,
+          schoolId: current.schoolId,
+          color: schoolColorDraft,
+        });
+      } catch (error) {
+        localizedAlert('Не вдалося зберегти колір', error instanceof Error ? error.message : 'Спробуйте ще раз.');
+        return;
+      }
     }
     setSchools(prev => prev.map(item => item.id === id ? {
       ...item,
