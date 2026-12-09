@@ -17,4 +17,4 @@ export default async function PrivateTestPage() {
   }
 
   return <PrivateTestContent email={context.email} organizationName={context.organizationName} role={context.role} organizationsCount={organizations.length} />;
-
+}
