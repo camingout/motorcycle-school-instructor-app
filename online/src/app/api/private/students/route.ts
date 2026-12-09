@@ -34,7 +34,7 @@ export async function GET(request: Request) {
       eq(students.status, "active"),
       isNull(students.deletedAt),
     )).orderBy(asc(students.fullName)),
-    db.select({
+    db.selectDistinctOn([lessons.studentId], {
       studentId: lessons.studentId,
       schoolName: lessons.schoolNameSnapshot,
       schoolColor: schools.color,
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
         eq(lessons.organizationId, auth.context.organizationId),
         isNull(lessons.deletedAt),
       ))
-      .orderBy(desc(lessons.startsAt), desc(lessons.createdAt)),
+      .orderBy(asc(lessons.studentId), desc(lessons.startsAt), desc(lessons.createdAt)),
   ]);
   const latestByStudent = new Map<string, { schoolName: string | null; schoolColor: string | null }>();
   for (const lesson of latestLessons) {
