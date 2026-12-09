@@ -550,3 +550,28 @@ html[data-theme="dark"] body:has(.home-page) .home-eyebrow{color:#70c99a}
 html[data-theme="dark"] body:has(.home-page) .home-preference-controls button:hover{
   background:#20382f;color:#8bd8b2;
 }
+
+
+/* Shared Instructor Pro workspace header */
+.instructor-app-header{position:sticky;top:0;z-index:100;width:100%;background:#f7faf8;border-bottom:1px solid #dce6df;box-shadow:0 5px 18px #193d2b0d}
+.instructor-app-header-inner{width:min(1240px,calc(100% - 64px));min-height:76px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:22px}
+.instructor-app-brand{display:flex;align-items:center;gap:11px;color:#17221d;text-decoration:none;font-size:20px;font-weight:900;letter-spacing:-.04em;white-space:nowrap}
+.instructor-app-brand b{color:#16834f}
+.instructor-app-brand-mark{width:39px;height:39px;border-radius:13px;background:linear-gradient(145deg,#1b9b5c,#075b36);display:grid;place-items:center;color:#fff;font-size:14px;font-weight:900;letter-spacing:-.08em;box-shadow:0 5px 14px #16834f35}
+.instructor-app-nav{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+.instructor-app-nav-link{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 13px;border:1px solid transparent;border-radius:10px;color:#47564d;text-decoration:none;font-size:13px;font-weight:750;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.instructor-app-nav-link:hover{background:#eaf3ed;color:#08643a}
+.instructor-app-nav-link.active{background:#e7f3eb;border-color:#cce4d3;color:#08643a}
+.instructor-app-header-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.instructor-app-tool{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 11px;border:1px solid #dce6df;border-radius:9px;background:#fff;color:#405349;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap}
+.instructor-app-tool:hover{border-color:#9cc9aa;background:#f0f7f2}
+.instructor-app-tool span:first-child{font-size:16px;line-height:1}
+.instructor-app-tool.language{min-width:46px;padding:0 10px;color:#08643a}
+@media(max-width:850px){.instructor-app-header-inner{width:calc(100% - 32px);min-height:70px;gap:12px;flex-wrap:wrap;padding:10px 0}.instructor-app-nav{order:3;width:100%;justify-content:flex-start;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}.instructor-app-nav::-webkit-scrollbar{display:none}.instructor-app-nav-link{min-height:40px;padding:0 12px}.instructor-app-header-actions{margin-left:auto}}
+@media(max-width:480px){.instructor-app-header-inner{width:calc(100% - 24px)}.instructor-app-brand{font-size:18px}.instructor-app-brand-mark{width:35px;height:35px;border-radius:11px}.instructor-app-tool{min-height:38px;padding:0 9px}.instructor-app-nav-link{font-size:12px}}
+html[data-theme="dark"] .instructor-app-header{background:#0d1e30;border-bottom-color:#24384d;box-shadow:0 5px 18px #0003}
+html[data-theme="dark"] .instructor-app-brand{color:#f0f5f8}
+html[data-theme="dark"] .instructor-app-nav-link{color:#c5d2dd}
+html[data-theme="dark"] .instructor-app-nav-link:hover,html[data-theme="dark"] .instructor-app-nav-link.active{background:#143c34;border-color:#246b58;color:#8be8c4}
+html[data-theme="dark"] .instructor-app-tool{background:#13283d;border-color:#30465b;color:#dce6ef}
+html[data-theme="dark"] .instructor-app-tool:hover{background:#19364c;border-color:#4a8e76}
