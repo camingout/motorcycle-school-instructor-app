@@ -77,7 +77,7 @@ export function StudentsDirectory() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося зберегти зміни."));
-      setStudents(current => current.map(student => student.id === editingId ? data.student : student)
+      setStudents(current => current.map(student => student.id === editingId ? { ...data.student, latestSchoolName: student.latestSchoolName, latestSchoolColor: student.latestSchoolColor } : student)
         .sort((a, b) => a.fullName.localeCompare(b.fullName, "uk")));
       cancelEdit(); setMessage(t("Дані учня оновлено."));
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка збереження.")); }
