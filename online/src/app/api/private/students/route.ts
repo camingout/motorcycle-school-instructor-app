@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { students } from "@/lib/db/schema";
+import { lessons, schools, students } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,14 +25,46 @@ async function authorizedContext(request: Request) {
 export async function GET(request: Request) {
   const auth = await authorizedContext(request);
   if ("response" in auth) return auth.response;
-  const rows = await getDb().select({
-    id: students.id, fullName: students.fullName, phone: students.phone, email: students.email, telegram: students.telegram,
-  }).from(students).where(and(
-    eq(students.organizationId, auth.context.organizationId),
-    eq(students.status, "active"),
-    isNull(students.deletedAt),
-  )).orderBy(asc(students.fullName));
-  return NextResponse.json({ students: rows }, { headers });
+  const db = getDb();
+  const [rows, latestLessons] = await Promise.all([
+    db.select({
+      id: students.id, fullName: students.fullName, phone: students.phone, email: students.email, telegram: students.telegram,
+    }).from(students).where(and(
+      eq(students.organizationId, auth.context.organizationId),
+      eq(students.status, "active"),
+      isNull(students.deletedAt),
+    )).orderBy(asc(students.fullName)),
+    db.select({
+      studentId: lessons.studentId,
+      schoolName: lessons.schoolNameSnapshot,
+      schoolColor: schools.color,
+    }).from(lessons)
+      .leftJoin(schools, and(
+        eq(schools.organizationId, lessons.organizationId),
+        eq(schools.name, lessons.schoolNameSnapshot),
+      ))
+      .where(and(
+        eq(lessons.organizationId, auth.context.organizationId),
+        isNull(lessons.deletedAt),
+      ))
+      .orderBy(desc(lessons.startsAt), desc(lessons.createdAt)),
+  ]);
+  const latestByStudent = new Map<string, { schoolName: string | null; schoolColor: string | null }>();
+  for (const lesson of latestLessons) {
+    if (!latestByStudent.has(lesson.studentId)) {
+      latestByStudent.set(lesson.studentId, {
+        schoolName: lesson.schoolName,
+        schoolColor: lesson.schoolName ? lesson.schoolColor : null,
+      });
+    }
+  }
+  return NextResponse.json({
+    students: rows.map(student => ({
+      ...student,
+      latestSchoolName: latestByStudent.get(student.id)?.schoolName ?? null,
+      latestSchoolColor: latestByStudent.get(student.id)?.schoolColor ?? null,
+    })),
+  }, { headers });
 }
 
 export async function POST(request: Request) {
