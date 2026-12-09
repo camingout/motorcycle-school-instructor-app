@@ -423,7 +423,7 @@ export default function App() {
     try {
       const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true);
       const summary = preview.summary;
-      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}. Подій календаря буде поставлено в чергу: ${summary.calendarEventsQueued}.`;
+      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}.`;
       setCloudSyncMessage(previewMessage);
       Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nЦе лише попередній перегляд. Дані ще не записані.', [
         { text: 'Скасувати', style: 'cancel' },
@@ -433,7 +433,7 @@ export default function App() {
             try {
               const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments);
               const done = result.summary;
-              const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}. Подій календаря поставлено в чергу: ${done.calendarEventsQueued}.`;
+              const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}.`;
               setCloudSyncMessage(message);
               localizedAlert('Передавання в хмару завершено', message);
             } catch (error) {
