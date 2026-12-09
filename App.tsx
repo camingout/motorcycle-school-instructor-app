@@ -1785,7 +1785,7 @@ export default function App() {
               {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
                 <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{t(course.type)}</Text>
                 <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>
-                <View style={{flexDirection:'row',alignItems:'center',gap:7,marginTop:10}}>
+                <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
                     let cursor = 0;
                     let filled = 0;
@@ -1797,7 +1797,7 @@ export default function App() {
                       cursor = next;
                     });
                     const dotColor=firstItem?.status==='completed'?(dotIndex<course.paidLessons?'#16A36A':'#B42318'):dotIndex<course.paidLessons?'#2563EB':firstItem?'#D97706':palette.border;
-                    return <View key={dotIndex} style={{flex:1,height:12,borderRadius:6,backgroundColor:palette.border,overflow:'hidden'}}><View style={{height:'100%',width:`${Math.min(100,filled*100)}%`,backgroundColor:dotColor}} /></View>;
+                    return <View key={dotIndex} style={{width:14,height:12,borderRadius:6,backgroundColor:palette.border,overflow:'hidden'}}><View style={{height:'100%',width:`${Math.min(100,filled*100)}%`,backgroundColor:dotColor}} /></View>;
                   })}
                 </View>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
