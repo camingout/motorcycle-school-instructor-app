@@ -352,6 +352,7 @@ export default function App() {
   const [serverCalendarLessons, setServerCalendarLessons] = useState<InstructorCalendarLesson[]>([]);
   const [serverCalendarError, setServerCalendarError] = useState('');
   const [serverCalendarCacheReady, setServerCalendarCacheReady] = useState(false);
+  const [serverCalendarCacheUserId, setServerCalendarCacheUserId] = useState<string | null>(null);
   const [serverCalendarCursor, setServerCalendarCursor] = useState<string | null>(null);
   const serverCalendarCursorRef = useRef<string | null>(null);
   const serverCalendarLessonsRef = useRef<InstructorCalendarLesson[]>([]);
@@ -748,6 +749,7 @@ export default function App() {
       setServerCalendarCursor(null);
       serverCalendarCursorRef.current = null;
       setServerCalendarError('');
+      setServerCalendarCacheUserId(null);
       setServerCalendarCacheReady(true);
       return;
     }
@@ -769,6 +771,7 @@ export default function App() {
         }
         serverCalendarCursorRef.current = cursor || null;
         setServerCalendarCursor(cursor || null);
+        setServerCalendarCacheUserId(mobileSession.user.id);
       })
       .catch(() => {
         if (active) setServerCalendarError('Не вдалося прочитати локальний кеш календаря шкіл.');
@@ -780,7 +783,7 @@ export default function App() {
   }, [mobileSession?.user.id, Platform.OS]);
 
   useEffect(() => {
-    if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarSyncRunning.current) return;
+    if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
     let active = true;
     serverCalendarSyncRunning.current = true;
     const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}`;
@@ -812,7 +815,7 @@ export default function App() {
     };
     void sync();
     return () => { active = false; };
-  }, [mobileSession, syncTrigger, serverCalendarCacheReady]);
+  }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
 
   useEffect(() => {
     if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
