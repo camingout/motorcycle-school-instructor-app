@@ -41,7 +41,7 @@ const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
 const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v1';
 const SERVER_GOOGLE_MAP_KEY = 'moto-instructor-server-google-map-v1';
 const SERVER_GOOGLE_QUEUE_KEY = 'moto-instructor-server-google-queue-v1';
-type ServerGoogleQueueItem = { key: string; organizationId: string; lessonId: string; operation: 'upsert' | 'delete' };
+type ServerGoogleQueueItem = { key: string; organizationId: string; lessonId: string; localLessonId?: string; operation: 'upsert' | 'delete' };
 
 
 
@@ -863,13 +863,13 @@ export default function App() {
         changes.lessons.forEach(item => {
           const key = `${item.organizationId}:${item.id}`;
           const operation = item.status === 'cancelled' ? 'delete' : 'upsert';
-          pending.set(`${key}:${operation}`, { key, organizationId: item.organizationId, lessonId: item.id, operation });
+          pending.set(`${key}:${operation}`, { key, organizationId: item.organizationId, lessonId: item.id, localLessonId: item.localLessonId || undefined, operation });
           pending.delete(`${key}:${operation === 'delete' ? 'upsert' : 'delete'}`);
         });
         changes.deletedLessonIds.forEach(item => {
           const key = `${item.organizationId}:${item.id}`;
           pending.delete(`${key}:upsert`);
-          pending.set(`${key}:delete`, { key, organizationId: item.organizationId, lessonId: item.id, operation: 'delete' });
+          pending.set(`${key}:delete`, { key, organizationId: item.organizationId, lessonId: item.id, localLessonId: item.localLessonId || undefined, operation: 'delete' });
         });
         const nextQueue = Array.from(pending.values());
         // Persist the cache and pending Google work before advancing the server cursor.
@@ -1046,6 +1046,31 @@ export default function App() {
           const remote = serverCalendarLessonsRef.current.find(lesson =>
             lesson.organizationId === item.organizationId && lesson.id === item.lessonId
           );
+          if (item.localLessonId) {
+            const localId = item.localLessonId;
+            if (item.operation === 'delete' || !remote || remote.status === 'cancelled') {
+              setSyncQueue(current => [...current.filter(entry => entry.lessonId !== localId), {
+                lessonId: localId, operation: 'delete', ...(googleEventIds[localId] ? { eventId: googleEventIds[localId] } : {}),
+              }]);
+            } else {
+              const start = new Date(remote.startsAt);
+              const localDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
+              const localTime = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
+              const lesson: Lesson = {
+                id: localId, date: localDate, time: localTime, duration: remote.durationMinutes,
+                student: remote.studentName, studentPhone: remote.studentPhone || undefined,
+                school: remote.schoolName || remote.organizationName, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
+                type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined,
+                price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
+                status: (['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status : 'scheduled') as LessonStatus,
+                courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
+                isServer: false,
+              };
+              setSyncQueue(current => [...current.filter(entry => entry.lessonId !== localId), {
+                lessonId: localId, operation: 'upsert', lesson, ...(googleEventIds[localId] ? { eventId: googleEventIds[localId] } : {}),
+              }]);
+            }
+          } else {
           const shouldDelete = item.operation === 'delete' || !remote || remote.status === 'cancelled';
           if (shouldDelete) {
             const eventId = eventMap[item.key];
@@ -1087,6 +1112,7 @@ export default function App() {
             serverGoogleEventMapRef.current = eventMap;
             if (active) setServerGoogleEventMap(eventMap);
           }
+          }
           nextQueue = nextQueue.filter(entry => !(entry.key === item.key && entry.operation === item.operation));
           await AsyncStorage.setItem(queueKey, JSON.stringify(nextQueue));
           serverGoogleQueueRef.current = nextQueue;
@@ -1105,7 +1131,7 @@ export default function App() {
     void flushRemoteQueue();
     return () => { active = false; };
   }, [googleState, selectedCalendarId, mobileSession, serverCalendarCacheReady, serverGoogleStorageReady,
-    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, syncTrigger]);
+    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, googleEventIds, syncTrigger]);
 
   useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
