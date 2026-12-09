@@ -31,23 +31,47 @@ async function request<T>(
   session: MobileSignInResult,
   path: string,
   init: RequestInit = {},
+  diagnosticStage = `${init.method || "GET"} ${path}`,
 ): Promise<T> {
   if (!session.accessToken || Date.parse(session.expiresAt) <= Date.now()) {
     throw new Error("Сесія Instructor Pro завершилася. Увійдіть знову.");
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session.accessToken}`,
-      ...(init.headers || {}),
-    },
+  const startedAt = Date.now();
+  console.info("[Instructor Pro sync]", "request started", { stage: diagnosticStage });
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.accessToken}`,
+        ...(init.headers || {}),
+      },
+    });
+  } catch (error) {
+    console.error("[Instructor Pro sync]", "network request failed", {
+      stage: diagnosticStage,
+      elapsedMs: Date.now() - startedAt,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    throw error;
+  }
+
+  console.info("[Instructor Pro sync]", "response received", {
+    stage: diagnosticStage,
+    status: response.status,
+    elapsedMs: Date.now() - startedAt,
   });
 
   const body = await response.json().catch(() => ({} as ApiError));
   if (!response.ok) {
+    console.error("[Instructor Pro sync]", "API returned an error", {
+      stage: diagnosticStage,
+      status: response.status,
+    });
     const message = typeof body?.error === "string"
       ? body.error
       : `Помилка Instructor Pro API (${response.status})`;
@@ -172,6 +196,9 @@ export async function uploadLocalDataToCloud(
     const end = new Date(start.getTime() + lesson.duration * 60_000);
     return { ...lesson, startsAt: start.toISOString(), endsAt: end.toISOString() };
   });
+  const stage = preview ? "initial-sync-preview" : "initial-sync-import";
+  console.info("[Instructor Pro sync]", "sync payload prepared", { stage });
+
   return request<{
     success: boolean;
     summary: {
@@ -189,5 +216,5 @@ export async function uploadLocalDataToCloud(
       coursePayments,
       ...(preview ? { preview: true } : {}),
     }),
-  });
+  }, stage);
 }
