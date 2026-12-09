@@ -569,7 +569,7 @@ html[data-theme="dark"] body:has(.home-page) .home-preference-controls button:ho
 .instructor-app-tool.language{min-width:46px;padding:0 10px;color:#08643a}
 @media(max-width:850px){.instructor-app-header-inner{width:calc(100% - 32px);min-height:70px;gap:12px;flex-wrap:wrap;padding:10px 0}.instructor-app-nav{order:3;width:100%;justify-content:flex-start;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}.instructor-app-nav::-webkit-scrollbar{display:none}.instructor-app-nav-link{min-height:40px;padding:0 12px}.instructor-app-header-actions{margin-left:auto}}
 @media(max-width:480px){.instructor-app-header-inner{width:calc(100% - 24px)}.instructor-app-brand{font-size:18px}.instructor-app-brand-mark{width:35px;height:35px;border-radius:11px}.instructor-app-tool{min-height:38px;padding:0 9px}.instructor-app-nav-link{font-size:12px}}
-html[data-theme="dark"] .instructor-app-header{background:#0d1e30;border-bottom-color:#24384d;box-shadow:0 5px 18px #0003}
+html[data-theme="dark"] .instructor-app-header{background:#191c22f0;border-bottom-color:#303540;box-shadow:0 5px 18px #0003}
 html[data-theme="dark"] .instructor-app-brand{color:#f0f5f8}
 html[data-theme="dark"] .instructor-app-nav-link{color:#c5d2dd}
 html[data-theme="dark"] .instructor-app-nav-link:hover,html[data-theme="dark"] .instructor-app-nav-link.active{background:#143c34;border-color:#246b58;color:#8be8c4}
