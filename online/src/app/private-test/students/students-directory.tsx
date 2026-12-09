@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { StudentContactFields } from "../schedule/student-contact-fields";
 import { usePreferences } from "../../preferences-provider";
 
-type Student = { id: string; fullName: string; phone: string | null; email: string | null; telegram: string | null };
+type Student = { id: string; fullName: string; phone: string | null; email: string | null; telegram: string | null; latestSchoolName: string | null; latestSchoolColor: string | null };
 type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; paidLessons: number; status: string; isClosed: boolean };
 type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string };
 type ProgressPayment = { lessonId: string | null; studentCourseId: string | null; status: string };
@@ -77,7 +77,7 @@ export function StudentsDirectory() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося зберегти зміни."));
-      setStudents(current => current.map(student => student.id === editingId ? data.student : student)
+      setStudents(current => current.map(student => student.id === editingId ? { ...data.student, latestSchoolName: student.latestSchoolName, latestSchoolColor: student.latestSchoolColor } : student)
         .sort((a, b) => a.fullName.localeCompare(b.fullName, "uk")));
       cancelEdit(); setMessage(t("Дані учня оновлено."));
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка збереження.")); }
@@ -118,7 +118,12 @@ export function StudentsDirectory() {
             </> : <>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
                 <div style={{ minWidth: 0 }}>
-                  <strong>{student.fullName}</strong>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <strong>{student.fullName}</strong>
+                    {student.latestSchoolName && <span title={student.latestSchoolName} aria-label={`Остання мотошкола: ${student.latestSchoolName}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "3px 9px", background: student.latestSchoolColor ?? "#64748B", color: "#fff", fontSize: 12, lineHeight: 1.4 }}>
+                      <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: "#fff", opacity: 0.9 }} />{student.latestSchoolName}
+                    </span>}
+                  </div>
                   <div style={{ display: "grid", gap: 4, marginTop: 8, color: "var(--muted, #667085)", fontSize: 14 }}>
                     {student.phone && <span>Телефон: {student.phone}</span>}
                     {student.email && <span>Email: {student.email}</span>}

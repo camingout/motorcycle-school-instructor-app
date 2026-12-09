@@ -21,6 +21,7 @@ export function PrivateTestContent({ email, organizationName, role, organization
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <a className="button" href="/private-test/schedule">{t("Налаштувати графік роботи")}</a>
           <a className="button secondary" href="/private-test/students">{t("Довідник учнів")}</a>
+          {role === "owner" || role === "admin" ? <a className="button secondary" href="/private-test/backups">{t("Резервні копії")}</a> : null}
         </div>
         <div><SignOutButton /></div>
       </section>
