@@ -12,7 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendar, InstructorCalendarLesson, fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -37,6 +37,8 @@ type LessonType = { id: string; name: string; courseLength?: number; active: boo
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
+const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
+const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v1';
 
 
 
@@ -349,6 +351,9 @@ export default function App() {
   const [cloudSyncMessage, setCloudSyncMessage] = useState('');
   const [serverCalendarLessons, setServerCalendarLessons] = useState<InstructorCalendarLesson[]>([]);
   const [serverCalendarError, setServerCalendarError] = useState('');
+  const [serverCalendarCacheReady, setServerCalendarCacheReady] = useState(false);
+  const [serverCalendarCursor, setServerCalendarCursor] = useState<string | null>(null);
+  const serverCalendarSyncRunning = useRef(false);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -737,20 +742,69 @@ export default function App() {
   useEffect(() => {
     if (!mobileSession || Platform.OS === 'web') {
       setServerCalendarLessons([]);
+      setServerCalendarCursor(null);
       setServerCalendarError('');
+      setServerCalendarCacheReady(true);
       return;
     }
     let active = true;
-    fetchInstructorCalendar(mobileSession).then(remoteLessons => {
-      if (!active) return;
-      setServerCalendarLessons(remoteLessons);
-      setServerCalendarError('');
-    }).catch(error => {
-      if (!active) return;
-      setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити календар зі шкіл.');
-    });
+    setServerCalendarCacheReady(false);
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}`;
+    Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey)])
+      .then(([cache, cursor]) => {
+        if (!active) return;
+        if (cache) {
+          const parsed = JSON.parse(cache);
+          if (Array.isArray(parsed)) setServerCalendarLessons(parsed);
+        } else {
+          setServerCalendarLessons([]);
+        }
+        setServerCalendarCursor(cursor || null);
+      })
+      .catch(() => {
+        if (active) setServerCalendarError('Не вдалося прочитати локальний кеш календаря шкіл.');
+      })
+      .finally(() => {
+        if (active) setServerCalendarCacheReady(true);
+      });
     return () => { active = false; };
-  }, [mobileSession, syncTrigger]);
+  }, [mobileSession?.user.id, Platform.OS]);
+
+  useEffect(() => {
+    if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarSyncRunning.current) return;
+    let active = true;
+    serverCalendarSyncRunning.current = true;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}`;
+    const sync = async () => {
+      try {
+        const changes = await fetchInstructorCalendarChanges(mobileSession, serverCalendarCursor || undefined);
+        if (!active) return;
+        setServerCalendarLessons(previous => {
+          const next = new Map(previous.map(item => [`${item.organizationId}:${item.id}`, item]));
+          changes.deletedLessonIds.forEach(item => next.delete(`${item.organizationId}:${item.id}`));
+          changes.lessons.forEach(item => next.set(`${item.organizationId}:${item.id}`, item));
+          const merged = Array.from(next.values());
+          AsyncStorage.setItem(cacheKey, JSON.stringify(merged)).catch(() => {
+            if (active) setServerCalendarError('Не вдалося зберегти локальний кеш календаря шкіл.');
+          });
+          return merged;
+        });
+        await AsyncStorage.setItem(cursorKey, changes.serverTime);
+        if (active) {
+          setServerCalendarCursor(changes.serverTime);
+          setServerCalendarError('');
+        }
+      } catch (error) {
+        if (active) setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити календар зі шкіл.');
+      } finally {
+        serverCalendarSyncRunning.current = false;
+      }
+    };
+    void sync();
+    return () => { active = false; };
+  }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCursor]);
 
   useEffect(() => {
     if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
