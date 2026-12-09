@@ -4,7 +4,7 @@ import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
   students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
-  mobileSyncMappings,
+  schools, instructorSchoolPreferences, mobileSyncMappings,
 } from "@/lib/db/schema";
 import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
 import { assignCourseLessonNumbers } from "@/lib/mobile-initial-sync";
@@ -20,7 +20,7 @@ type StudentInput = { id: string; name: string; phone?: string; telegram?: strin
 type LessonTypeInput = { id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean };
 type LessonInput = {
   id: string; date: string; time: string; startsAt?: string; endsAt?: string; duration: number; student: string;
-  school?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string; studentPhone?: string;
+  school?: string; color?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string; studentPhone?: string;
   status?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
 };
@@ -371,6 +371,28 @@ export async function POST(request: Request) {
         const price = amount(local.price);
         const rent = amount(local.rent);
         const schoolName = text(local.school, 160) || null;
+        let schoolIdSnapshot: string | null = null;
+        let schoolColorSnapshot = typeof local.color === "string" && /^#[0-9a-f]{6}$/i.test(local.color)
+          ? local.color.toUpperCase()
+          : null;
+        if (schoolName) {
+          const [linkedSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
+            eq(schools.organizationId, orgId),
+            eq(schools.name, schoolName),
+            eq(schools.isActive, true),
+          )).limit(1);
+          if (linkedSchool) {
+            schoolIdSnapshot = linkedSchool.id;
+            const [preference] = await tx.select({
+              color: instructorSchoolPreferences.color,
+            }).from(instructorSchoolPreferences).where(and(
+              eq(instructorSchoolPreferences.organizationId, orgId),
+              eq(instructorSchoolPreferences.instructorId, instructorId),
+              eq(instructorSchoolPreferences.schoolId, linkedSchool.id),
+            )).limit(1);
+            schoolColorSnapshot = preference?.color ?? schoolColorSnapshot;
+          }
+        }
         const [created] = await tx.insert(lessons).values({
           organizationId: orgId, instructorId, studentId: remoteStudentId,
           studentCourseId: courseId ?? null, lessonTypeId: remoteTypeId ?? null,
@@ -380,6 +402,7 @@ export async function POST(request: Request) {
           courseTotalSnapshot: hasCourseNumber ? Number(courseTotal) : null,
           durationMinutes: local.duration, startsAt: start, endsAt: end, status,
           priceAmount: price, rentAmount: rent, schoolNameSnapshot: schoolName,
+          schoolIdSnapshot, schoolColorSnapshot,
           notes: text(local.comment, 4000) || null,
         }).returning({ id: lessons.id });
         remoteId = created.id; summary.lessonsCreated++;
