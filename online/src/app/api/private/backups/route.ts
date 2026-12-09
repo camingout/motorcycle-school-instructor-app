@@ -3,7 +3,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { getCurrentOrganizationContext } from "@/lib/organization-context";
 import { hasOrganizationRole } from "@/lib/tenant-policy";
 import { getDb } from "@/lib/db";
-import { auditLogs } from "@/lib/db/schema";
+import { auditLogs, users } from "@/lib/db/schema";
 import {
   buildOrganizationBackup, decryptOrganizationBackup, encryptOrganizationBackup,
   restoreOrganizationBackup, validateBackupPassword,
@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
-const BACKUP_ACTIONS = ["organization_backup_created", "organization_backup_restored"] as const;
+const BACKUP_ACTIONS = ["organization_backup_created", "organization_backup_restored", "organization_backup_restore_failed"] as const;
 
 async function getAdminContext() {
   const context = await getCurrentOrganizationContext();
@@ -29,8 +29,8 @@ export async function GET() {
   if ("response" in auth) return auth.response;
   const rows = await getDb().select({
     id: auditLogs.id, action: auditLogs.action, details: auditLogs.details,
-    createdAt: auditLogs.createdAt, actorUserId: auditLogs.actorUserId,
-  }).from(auditLogs).where(and(
+    createdAt: auditLogs.createdAt, actorEmail: users.email,
+  }).from(auditLogs).leftJoin(users, eq(users.id, auditLogs.actorUserId)).where(and(
     eq(auditLogs.organizationId, auth.context.organizationId),
     inArray(auditLogs.action, [...BACKUP_ACTIONS]),
   )).orderBy(desc(auditLogs.createdAt)).limit(30);
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
     }
     try {
       const payload = decryptOrganizationBackup(Buffer.from(await file.arrayBuffer()), password);
-      if (payload.organizationId !== auth.context.organizationId || payload.organizationName !== auth.context.organizationName) {
+      if (payload.organizationId !== auth.context.organizationId) {
         return NextResponse.json({ error: "Ця резервна копія належить іншій організації." }, { status: 403, headers });
       }
       const counts = await restoreOrganizationBackup(db, payload, auth.context.organizationId);
@@ -93,7 +93,13 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ restored: true, backupCreatedAt: payload.createdAt, counts }, { headers });
     } catch (cause) {
-      return NextResponse.json({ error: cause instanceof Error ? cause.message : "Не вдалося відновити резервну копію." }, { status: 400, headers });
+      const message = cause instanceof Error ? cause.message : "Не вдалося відновити резервну копію.";
+      await db.insert(auditLogs).values({
+        organizationId: auth.context.organizationId, actorUserId: auth.context.userId,
+        action: "organization_backup_restore_failed", entityType: "organization_backup",
+        details: { error: message.slice(0, 300), formatVersion: 1 },
+      }).catch(() => undefined);
+      return NextResponse.json({ error: message }, { status: 400, headers });
     }
   }
   return NextResponse.json({ error: "Невідома операція." }, { status: 400, headers });
