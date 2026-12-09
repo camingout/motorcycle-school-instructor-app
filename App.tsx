@@ -353,6 +353,8 @@ export default function App() {
   const [serverCalendarError, setServerCalendarError] = useState('');
   const [serverCalendarCacheReady, setServerCalendarCacheReady] = useState(false);
   const [serverCalendarCursor, setServerCalendarCursor] = useState<string | null>(null);
+  const serverCalendarCursorRef = useRef<string | null>(null);
+  const serverCalendarLessonsRef = useRef<InstructorCalendarLesson[]>([]);
   const serverCalendarSyncRunning = useRef(false);
 
   useEffect(() => {
@@ -742,7 +744,9 @@ export default function App() {
   useEffect(() => {
     if (!mobileSession || Platform.OS === 'web') {
       setServerCalendarLessons([]);
+      serverCalendarLessonsRef.current = [];
       setServerCalendarCursor(null);
+      serverCalendarCursorRef.current = null;
       setServerCalendarError('');
       setServerCalendarCacheReady(true);
       return;
@@ -756,10 +760,14 @@ export default function App() {
         if (!active) return;
         if (cache) {
           const parsed = JSON.parse(cache);
-          if (Array.isArray(parsed)) setServerCalendarLessons(parsed);
+          if (Array.isArray(parsed)) {
+            serverCalendarLessonsRef.current = parsed;
+            setServerCalendarLessons(parsed);
+          }
         } else {
           setServerCalendarLessons([]);
         }
+        serverCalendarCursorRef.current = cursor || null;
         setServerCalendarCursor(cursor || null);
       })
       .catch(() => {
@@ -779,20 +787,20 @@ export default function App() {
     const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}`;
     const sync = async () => {
       try {
-        const changes = await fetchInstructorCalendarChanges(mobileSession, serverCalendarCursor || undefined);
+        const changes = await fetchInstructorCalendarChanges(mobileSession, serverCalendarCursorRef.current || undefined);
         if (!active) return;
-        setServerCalendarLessons(previous => {
-          const next = new Map(previous.map(item => [`${item.organizationId}:${item.id}`, item]));
-          changes.deletedLessonIds.forEach(item => next.delete(`${item.organizationId}:${item.id}`));
-          changes.lessons.forEach(item => next.set(`${item.organizationId}:${item.id}`, item));
-          const merged = Array.from(next.values());
-          AsyncStorage.setItem(cacheKey, JSON.stringify(merged)).catch(() => {
-            if (active) setServerCalendarError('Не вдалося зберегти локальний кеш календаря шкіл.');
-          });
-          return merged;
-        });
+        const next = new Map(serverCalendarLessonsRef.current.map(item => [`${item.organizationId}:${item.id}`, item]));
+        changes.deletedLessonIds.forEach(item => next.delete(`${item.organizationId}:${item.id}`));
+        changes.lessons.forEach(item => next.set(`${item.organizationId}:${item.id}`, item));
+        const merged = Array.from(next.values());
+        // Persist the snapshot before advancing the cursor; a crash can then only
+        // cause harmless duplicate delivery, never skipped server changes.
+        await AsyncStorage.setItem(cacheKey, JSON.stringify(merged));
         await AsyncStorage.setItem(cursorKey, changes.serverTime);
         if (active) {
+          serverCalendarLessonsRef.current = merged;
+          serverCalendarCursorRef.current = changes.serverTime;
+          setServerCalendarLessons(merged);
           setServerCalendarCursor(changes.serverTime);
           setServerCalendarError('');
         }
@@ -804,7 +812,7 @@ export default function App() {
     };
     void sync();
     return () => { active = false; };
-  }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCursor]);
+  }, [mobileSession, syncTrigger, serverCalendarCacheReady]);
 
   useEffect(() => {
     if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
