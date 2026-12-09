@@ -272,6 +272,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const pan = useMemo(() => Gesture.Pan()
+    .enabled(!lesson.isServer)
     .maxPointers(1)
     .activateAfterLongPress(500)
     .runOnJS(true)
@@ -1292,7 +1293,7 @@ export default function App() {
       localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.');
       return;
     }
-    const sameDayLessons = lessons.filter(item => item.date === dateKey(selectedDate) && item.id !== editing?.id);
+    const sameDayLessons = calendarLessons.filter(item => item.date === dateKey(selectedDate) && item.id !== editing?.id);
     const conflict = sameDayLessons.find(item => {
       const otherStart = minutesOf(item.time);
       const otherEnd = otherStart + item.duration;
