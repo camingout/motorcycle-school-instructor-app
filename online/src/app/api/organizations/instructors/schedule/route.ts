@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { requireOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
@@ -101,7 +101,7 @@ export async function GET(request: Request) {
     eq(weeklySchedules.organizationId, context.organizationId),
     eq(weeklySchedules.instructorId, instructorId),
     eq(weeklySchedules.isActive, true),
-  )).orderBy(asc(weeklySchedules.effectiveFrom)).limit(1);
+  )).orderBy(desc(weeklySchedules.effectiveFrom)).limit(1);
 
   if (!schedule) return NextResponse.json({ schedule: null, intervals: [] }, { headers });
 
@@ -149,6 +149,11 @@ export async function PUT(request: Request) {
   const timezone = typeof record.timezone === "string" && record.timezone.trim()
     ? record.timezone.trim().slice(0, 80)
     : "Europe/Kyiv";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+  } catch {
+    return error("Invalid timezone", 400);
+  }
 
   const db = getDb();
   const result = await db.transaction(async (tx) => {
@@ -164,7 +169,7 @@ export async function PUT(request: Request) {
       eq(weeklySchedules.organizationId, context.organizationId),
       eq(weeklySchedules.instructorId, instructorId),
       eq(weeklySchedules.isActive, true),
-    )).limit(1);
+    )).orderBy(desc(weeklySchedules.effectiveFrom)).limit(1);
 
     let scheduleId: string;
     if (existing) {
