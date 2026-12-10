@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, lt, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
+import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
 import { instructorCalendarProposals, lessons } from "@/lib/db/schema";
 import {
   getRequestOrganizationContext,
@@ -133,6 +134,12 @@ export async function PATCH(
           eq(lessons.id, proposal.lessonId),
           eq(lessons.organizationId, context.organizationId),
         ));
+        await enqueueLessonCalendarSync({
+          organizationId: context.organizationId,
+          instructorId: proposal.instructorId,
+          lessonId: proposal.lessonId,
+          desiredAction: "upsert",
+        }, tx);
       }
 
       const nextStatus = decision === "accept" ? "accepted" : "rejected";
