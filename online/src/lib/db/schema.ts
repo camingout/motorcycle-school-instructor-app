@@ -13,6 +13,7 @@ import {
   time,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   char,
 } from "drizzle-orm/pg-core";
@@ -307,6 +308,38 @@ export const lessons = pgTable("lessons", {
   check("lessons_status_check", sql`${t.status} in ('scheduled', 'completed', 'cancelled', 'no_show', 'needs_confirmation')`),
 ]);
 
+
+export const instructorCalendarProposals = pgTable("instructor_calendar_proposals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  lessonId: uuid("lesson_id").notNull(),
+  createdByUserId: uuid("created_by_user_id").notNull(),
+  originalStartsAt: timestamp("original_starts_at", { withTimezone: true }).notNull(),
+  originalEndsAt: timestamp("original_ends_at", { withTimezone: true }).notNull(),
+  proposedStartsAt: timestamp("proposed_starts_at", { withTimezone: true }).notNull(),
+  proposedEndsAt: timestamp("proposed_ends_at", { withTimezone: true }).notNull(),
+  status: text("status").notNull().default("pending"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  resolvedByUserId: uuid("resolved_by_user_id"),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  version: integer("version").notNull().default(1),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "instructor_calendar_proposals_org_instructor_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "instructor_calendar_proposals_org_lesson_fkey", columns: [t.organizationId, t.lessonId], foreignColumns: [lessons.organizationId, lessons.id] }),
+  foreignKey({ name: "instructor_calendar_proposals_created_by_user_fkey", columns: [t.createdByUserId], foreignColumns: [users.id] }),
+  foreignKey({ name: "instructor_calendar_proposals_resolved_by_user_fkey", columns: [t.resolvedByUserId], foreignColumns: [users.id] }),
+  unique("instructor_calendar_proposals_org_id_id_key").on(t.organizationId, t.id),
+  index("idx_instructor_calendar_proposals_org_status_start").on(t.organizationId, t.status, t.proposedStartsAt),
+  index("idx_instructor_calendar_proposals_instructor_updated").on(t.organizationId, t.instructorId, t.updatedAt),
+  uniqueIndex("uq_instructor_calendar_proposals_pending_lesson").on(t.organizationId, t.lessonId).where(sql`${t.status} = 'pending'`),
+  check("instructor_calendar_proposals_original_range_check", sql`${t.originalEndsAt} > ${t.originalStartsAt}`),
+  check("instructor_calendar_proposals_proposed_range_check", sql`${t.proposedEndsAt} > ${t.proposedStartsAt}`),
+  check("instructor_calendar_proposals_status_check", sql`${t.status} in ('pending', 'accepted', 'rejected', 'withdrawn', 'expired')`),
+  check("instructor_calendar_proposals_version_check", sql`${t.version} > 0`),
+]);
 
 export const googleOAuthTransactions = pgTable("google_oauth_transactions", {
   id: uuid("id").defaultRandom().primaryKey(),
