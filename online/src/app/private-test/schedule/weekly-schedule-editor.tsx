@@ -109,7 +109,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
         const response = await fetch(`/api/organizations/instructors/schedule?instructorId=${encodeURIComponent(selectedInstructorId)}`, { cache: "no-store" });
         const data = await response.json() as { intervals?: StoredInterval[]; schedule?: { slotStepMinutes?: number } | null; error?: string };
         if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити графік.");
-        if (data.schedule?.slotStepMinutes) setSlotStepMinutes(String(data.schedule.slotStepMinutes));
+        if (data.schedule?.slotStepMinutes !== undefined) setSlotStepMinutes(String(data.schedule.slotStepMinutes));
         const next: Schedule = Object.fromEntries(days.map(([key], index) => [
           key,
           { enabled: false, periods: [], breaks: [] },
@@ -434,7 +434,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     <section className="schedule-card">
       <h2>{t("Крок початку заняття")}</h2>
       <p className="schedule-help">{t("Визначає допустимі хвилини початку занять для цього інструктора. Якщо крок школи більший, застосовується крок школи.")}</p>
-      <label>{t("Крок початку заняття (інструктор)")}<select value={slotStepMinutes} onChange={e => { setSlotStepMinutes(e.target.value); setSaved(false); }}><option value="15">{t("15 хвилин")}</option><option value="30">{t("30 хвилин")}</option><option value="60">{t("60 хвилин")}</option></select></label>
+      <label>{t("Крок початку заняття (інструктор)")}<select value={slotStepMinutes} onChange={e => { setSlotStepMinutes(e.target.value); setSaved(false); }}><option value="0">{t("Без обмежень")}</option><option value="15">{t("15 хвилин")}</option><option value="30">{t("30 хвилин")}</option><option value="60">{t("60 хвилин")}</option></select></label>
     </section>
 
     <section className="schedule-card">
