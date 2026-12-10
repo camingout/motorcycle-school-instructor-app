@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
-import { getAvailableOrganizationsForCurrentUser } from "@/lib/organization-context";
+import { getAvailableOrganizationsForCurrentUser, getCurrentOrganizationContext } from "@/lib/organization-context";
 import { PrivateTestHeader } from "./private-test-header";
 
 export default async function PrivateTestLayout({ children }: { children: ReactNode }) {
   const organizations = await getAvailableOrganizationsForCurrentUser();
   const showOrganizations = organizations.some(organization => organization.organizationType !== "private_instructor");
+  const context = await getCurrentOrganizationContext();
+  const canManageLearning = context?.role === "owner" || context?.role === "admin";
   return (
     <>
-      <PrivateTestHeader showOrganizations={showOrganizations} />
+      <PrivateTestHeader showOrganizations={showOrganizations} canManageLearning={canManageLearning} />
       {children}
     </>
   );
