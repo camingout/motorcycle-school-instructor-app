@@ -135,7 +135,7 @@ export async function POST(request: Request) {
       totalLessons: studentCourses.totalLessons, completedLessons: studentCourses.completedLessons,
     }).from(studentCourses).where(and(
       eq(studentCourses.id, studentCourseId), eq(studentCourses.organizationId, context.organizationId),
-      eq(studentCourses.studentId, studentId), eq(studentCourses.instructorId, context.instructorId),
+      eq(studentCourses.studentId, studentId), eq(studentCourses.instructorId, instructorId),
       eq(studentCourses.status, "active"),
     )).limit(1);
     if (!found) return error("Course not found", 404);
