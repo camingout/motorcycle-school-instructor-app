@@ -575,3 +575,9 @@ html[data-theme="dark"] .instructor-app-nav-link{color:#c5d2dd}
 html[data-theme="dark"] .instructor-app-nav-link:hover,html[data-theme="dark"] .instructor-app-nav-link.active{background:#143c34;border-color:#246b58;color:#8be8c4}
 html[data-theme="dark"] .instructor-app-tool{background:#13283d;border-color:#30465b;color:#dce6ef}
 html[data-theme="dark"] .instructor-app-tool:hover{background:#19364c;border-color:#4a8e76}
+
+
+/* Organization management tabs */
+.management-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 0 22px}
+.management-tabs .button{width:100%;min-height:48px;padding:10px 8px;text-align:center;line-height:1.25}
+@media(max-width:560px){.management-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.management-tabs .button{font-size:12px;padding:10px 6px}}
