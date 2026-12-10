@@ -10,6 +10,8 @@ type Day = { enabled: boolean; periods: Period[]; breaks: Period[] };
 type Schedule = Record<string, Day>;
 type DateOverrides = Record<string, boolean>;
 type GoogleCalendar = { id: string; summary: string; primary: boolean };
+type InstructorMember = { id: string; email: string; fullName: string | null; role: string; status: string; instructorId: string | null; isCurrentUser: boolean };
+type StoredInterval = { dayOfWeek: number; intervalType: "work" | "break"; startsAt: string; endsAt: string };
 
 const days = [
   ["monday", "Понеділок"], ["tuesday", "Вівторок"], ["wednesday", "Середа"],
@@ -35,6 +37,12 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
   const storageKey = `instructor-pro-weekly-schedule-demo:${organizationId}`;
   const exceptionsStorageKey = `instructor-pro-schedule-date-overrides-demo:${organizationId}`;
   const [schedule, setSchedule] = useState<Schedule>(defaults);
+  const [instructors, setInstructors] = useState<InstructorMember[]>([]);
+  const [selectedInstructorId, setSelectedInstructorId] = useState("");
+  const [scheduleLoading, setScheduleLoading] = useState(true);
+  const [scheduleSaving, setScheduleSaving] = useState(false);
+  const [scheduleError, setScheduleError] = useState("");
+  const [scheduleMessage, setScheduleMessage] = useState("");
   const [dateOverrides, setDateOverrides] = useState<DateOverrides>({});
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [duration, setDuration] = useState("60");
@@ -50,20 +58,77 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
   const [calendarMessage, setCalendarMessage] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
+    async function loadMembers() {
+      try {
+        const response = await fetch("/api/organizations/members", { cache: "no-store" });
+        const data = await response.json() as { members?: InstructorMember[]; error?: string };
+        if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити інструкторів.");
+        const available = (data.members ?? []).filter((member) =>
+          member.status === "active" && member.role === "instructor" && member.instructorId
+        );
+        if (!cancelled) {
+          setInstructors(available);
+          setSelectedInstructorId((current) => current || available[0]?.instructorId || "");
+        }
+      } catch (cause) {
+        if (!cancelled) setScheduleError(cause instanceof Error ? cause.message : "Не вдалося завантажити інструкторів.");
+      } finally {
+        if (!cancelled) setScheduleLoading(false);
+      }
+    }
+    void loadMembers();
     try {
+      const rawOverrides = window.localStorage.getItem(exceptionsStorageKey);
+      if (rawOverrides) setDateOverrides(JSON.parse(rawOverrides));
       const raw = window.localStorage.getItem(storageKey);
       if (raw) {
         const data = JSON.parse(raw);
-        if (data.schedule) setSchedule(data.schedule);
         if (data.duration) setDuration(data.duration);
         if (data.buffer) setBuffer(data.buffer);
         if (data.minimumNotice) setMinimumNotice(data.minimumNotice);
         if (data.bookingHorizon) setBookingHorizon(data.bookingHorizon);
       }
-      const rawOverrides = window.localStorage.getItem(exceptionsStorageKey);
-      if (rawOverrides) setDateOverrides(JSON.parse(rawOverrides));
-    } catch { /* Ignore invalid demo data and keep defaults. */ }
-  }, []);
+    } catch { /* Ignore invalid browser-only demo settings. */ }
+    return () => { cancelled = true; };
+  }, [organizationId, storageKey, exceptionsStorageKey]);
+
+  useEffect(() => {
+    if (!selectedInstructorId) return;
+    let cancelled = false;
+    async function loadSchedule() {
+      setScheduleLoading(true);
+      setScheduleError("");
+      setScheduleMessage("");
+      try {
+        const response = await fetch(`/api/organizations/instructors/schedule?instructorId=${encodeURIComponent(selectedInstructorId)}`, { cache: "no-store" });
+        const data = await response.json() as { intervals?: StoredInterval[]; error?: string };
+        if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити графік.");
+        const next: Schedule = Object.fromEntries(days.map(([key], index) => [
+          key,
+          { enabled: false, periods: [], breaks: [] },
+        ])) as Schedule;
+        for (const item of data.intervals ?? []) {
+          const key = weekdayKeys[item.dayOfWeek];
+          if (!key) continue;
+          const period = { start: item.startsAt.slice(0, 5), end: item.endsAt.slice(0, 5) };
+          if (item.intervalType === "work") {
+            next[key].enabled = true;
+            next[key].periods.push(period);
+          } else {
+            next[key].breaks.push(period);
+          }
+        }
+        if (!cancelled) setSchedule(data.intervals?.length ? next : defaults);
+      } catch (cause) {
+        if (!cancelled) setScheduleError(cause instanceof Error ? cause.message : "Не вдалося завантажити графік.");
+      } finally {
+        if (!cancelled) setScheduleLoading(false);
+      }
+    }
+    void loadSchedule();
+    return () => { cancelled = true; };
+  }, [selectedInstructorId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -173,10 +238,40 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     setConfirmMonthReset(false);
   }
 
-  function save() {
-    window.localStorage.setItem(storageKey, JSON.stringify({ schedule, duration, buffer, minimumNotice, bookingHorizon }));
-    window.localStorage.setItem(exceptionsStorageKey, JSON.stringify(dateOverrides));
-    setSaved(true);
+  async function save() {
+    if (!selectedInstructorId || scheduleSaving) return;
+    setScheduleSaving(true);
+    setScheduleError("");
+    setScheduleMessage("");
+    const intervals: StoredInterval[] = [];
+    for (const [index, [key]] of days.entries()) {
+      const day = schedule[key];
+      if (!day.enabled) continue;
+      for (const period of day.periods) intervals.push({
+        dayOfWeek: (index + 1) % 7, intervalType: "work", startsAt: period.start, endsAt: period.end,
+      });
+      for (const period of day.breaks) intervals.push({
+        dayOfWeek: (index + 1) % 7, intervalType: "break", startsAt: period.start, endsAt: period.end,
+      });
+    }
+    try {
+      const response = await fetch(`/api/organizations/instructors/schedule?instructorId=${encodeURIComponent(selectedInstructorId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Основний графік", timezone: "Europe/Kyiv", intervals }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Не вдалося зберегти графік.");
+      window.localStorage.setItem(storageKey, JSON.stringify({ duration, buffer, minimumNotice, bookingHorizon }));
+      window.localStorage.setItem(exceptionsStorageKey, JSON.stringify(dateOverrides));
+      setSaved(true);
+      setScheduleMessage(t("Тижневий графік збережено на сервері мотошколи."));
+    } catch (cause) {
+      setScheduleError(cause instanceof Error ? cause.message : "Не вдалося зберегти графік.");
+      setSaved(false);
+    } finally {
+      setScheduleSaving(false);
+    }
   }
 
   const firstWeekday = (month.getDay() + 6) % 7;
@@ -194,6 +289,19 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       <span className="eyebrow">INSTRUCTOR SETTINGS</span>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><h1>{t("Графік роботи")}</h1><a className="button secondary" href="/private-test/students">{t("Довідник учнів")}</a></div>
       <p>{t("Постійний тижневий шаблон. Він діє для всіх майбутніх дат, доки ви не зміните налаштування.")}</p>
+      <div className="schedule-card" style={{ marginTop: 16 }}>
+        <label className="google-calendar-label" htmlFor="schedule-instructor-select">{t("Графік інструктора")}</label>
+        {scheduleLoading && instructors.length === 0 ? <p>{t("Завантажуємо список інструкторів…")}</p> : null}
+        <select id="schedule-instructor-select" className="google-calendar-select" value={selectedInstructorId}
+          onChange={event => { setSelectedInstructorId(event.target.value); setSaved(false); }}
+          disabled={scheduleLoading || instructors.length === 0}>
+          <option value="">{t("Оберіть інструктора")}</option>
+          {instructors.map(member => <option key={member.instructorId!} value={member.instructorId!}>{member.fullName || member.email}</option>)}
+        </select>
+        {instructors.length === 0 && !scheduleLoading ? <p className="schedule-help">{t("У цій мотошколі поки немає активних профілів інструкторів. Додайте інструктора або створіть профіль у керуванні учасниками.")}</p> : null}
+      </div>
+      {scheduleError ? <p className="google-calendar-error" role="alert">{t(scheduleError)}</p> : null}
+      {scheduleMessage ? <p className="google-calendar-message" role="status">{t(scheduleMessage)}</p> : null}
     </header>
 
     <section className="schedule-card google-calendar-card">
@@ -316,6 +424,6 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       <button type="button" className="button" onClick={save}>{t("Зберегти графік")}</button>
       {saved && <span className="saved-note">{t("✓ Збережено на цьому пристрої")}</span>}
     </div>
-    <p className="schedule-demo-note">{t("Демонстраційний режим: тижневий графік і винятки для дат поки зберігаються лише в браузері цього пристрою. Вони ще не передаються в онлайн-сервіс і не змінюють реальну доступність запису.")}</p>
+    <p className="schedule-demo-note">{t("Тижневий графік інструктора зберігається на сервері мотошколи. Календар винятків для окремих дат і параметри онлайн-запису поки залишаються локальними демонстраційними налаштуваннями.")}</p>
   </div>;
 }
