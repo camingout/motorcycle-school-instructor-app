@@ -152,8 +152,9 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
         const timezone = schoolSchedule?.timezone || "Europe/Kyiv";
         const schoolStart = localDateTime(nextStartsAt, timezone);
         const schoolEnd = localDateTime(nextEndsAt, timezone);
-        const effectiveSlotStep = Math.max(weeklySchedule?.slotStepMinutes ?? 15, schoolSchedule?.slotStepMinutes ?? 15);
-        if (Number(schoolStart.time.slice(3, 5)) % effectiveSlotStep !== 0) {
+        const configuredSteps = [weeklySchedule?.slotStepMinutes ?? 0, schoolSchedule?.slotStepMinutes ?? 0].filter(step => step > 0);
+        const effectiveSlotStep = configuredSteps.length ? Math.max(...configuredSteps) : 0;
+        if (effectiveSlotStep > 0 && Number(schoolStart.time.slice(3, 5)) % effectiveSlotStep !== 0) {
           return { conflict: `Початок заняття має відповідати кроку ${effectiveSlotStep} хвилин.` };
         }
         const [dateOverride] = await tx.select({
