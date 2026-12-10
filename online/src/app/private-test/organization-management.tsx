@@ -125,7 +125,9 @@ export function OrganizationManagement({
           </button>
         </form>
       </section>
-      {canManage && actorRole ? <OrganizationMembers actorRole={actorRole} /> : null}
+      {canManage && (actorRole === "owner" || actorRole === "admin")
+        ? <OrganizationMembers actorRole={actorRole} />
+        : null}
       {canManage ? <OrganizationInvitations /> : null}
     </main>
   );
