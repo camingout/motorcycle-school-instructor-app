@@ -1595,8 +1595,9 @@ export default function App() {
   };
   const selectedOrganizationId = schools.find(item => item.name === form.school && item.source === 'organization')?.organizationId;
   const effectiveSlotStep = selectedOrganizationId ? slotStepsByOrganization[selectedOrganizationId] : 0;
-  const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
+  const allowedMinutes = effectiveSlotStep === -1 ? [] : effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
   const saveLesson = () => {
+    if (effectiveSlotStep === -1) { localizedAlert('Не вдалося завантажити графік', 'Підключись до мережі та повтори завантаження правил часу для цієї мотошколи.'); return; }
     const timePattern = new RegExp('^(0[7-9]|1\\d|2[01]):(' + allowedMinutes.join('|') + ')
     const duration = Number(form.duration);
     if (!form.student.trim()) {
