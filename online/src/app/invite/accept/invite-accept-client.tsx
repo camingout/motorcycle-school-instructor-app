@@ -48,7 +48,7 @@ export function InviteAcceptClient({
           ? t("Увійшли в акаунт Google. Прийміть запрошення, щоб приєднатися до мотошколи.")
           : t("Щоб прийняти запрошення, увійдіть через Google тим самим email, на який його надіслано.")}</p>
         {error ? <p role="alert" className="status muted">{t(error)}</p> : null}
-        {authenticated ? (
+        {!token ? <p role="alert" className="status muted">{t("Посилання запрошення недійсне.")}</p> : authenticated ? (
           <button className="button" type="button" onClick={() => void accept()} disabled={isSaving}>
             {isSaving ? t("Приймаємо…") : t("Прийняти запрошення")}
           </button>
