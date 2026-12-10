@@ -4,7 +4,10 @@ import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { getMobileOrganizationContext } from "@/lib/mobile-organization-context";
+import {
+  getMobileOrganizationContext,
+  getMobileOrganizationContextForOrganization,
+} from "@/lib/mobile-organization-context";
 import {
   findActiveOrganizationMembership,
   listAvailableOrganizationsForUser,
@@ -88,6 +91,10 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
 export async function getRequestOrganizationContext(request: Request): Promise<OrganizationContext | null> {
   const authorization = request.headers.get("authorization");
   if (authorization?.startsWith("Bearer ")) {
+    const requestedOrganizationId = request.headers.get("x-organization-id");
+    if (requestedOrganizationId) {
+      return getMobileOrganizationContextForOrganization(authorization, requestedOrganizationId);
+    }
     return getMobileOrganizationContext(authorization);
   }
 
