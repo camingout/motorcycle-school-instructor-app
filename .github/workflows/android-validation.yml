@@ -3,8 +3,32 @@ name: Android build validation
 on:
   pull_request:
     branches: [main, feat/web-calendar-and-day-swipe, feat/interface-languages, feat/payment-tracking, feat/phone-mask-current-base, feat/lesson-form-course-rules-current-base]
+    paths:
+      - "App.tsx"
+      - "src/**"
+      - "modules/**"
+      - "package.json"
+      - "package-lock.json"
+      - "app.json"
+      - "app.config.*"
+      - "babel.config.*"
+      - "metro.config.*"
+      - "android/**"
+      - ".github/workflows/android-validation.yml"
   push:
     branches: [main, feat/interface-languages, feat/payment-tracking, feat/single-directory-defaults-port, feat/phone-mask-current-base, feat/lesson-form-course-rules-current-base, feat/multi-school-instructor-calendar, feat/organization-scheduling-cluster]
+    paths:
+      - "App.tsx"
+      - "src/**"
+      - "modules/**"
+      - "package.json"
+      - "package-lock.json"
+      - "app.json"
+      - "app.config.*"
+      - "babel.config.*"
+      - "metro.config.*"
+      - "android/**"
+      - ".github/workflows/android-validation.yml"
   workflow_dispatch:
 
 concurrency:
@@ -36,6 +60,9 @@ jobs:
 
       - name: Check Expo project configuration
         run: npx expo-doctor
+
+      - name: Run application unit tests
+        run: npm test -- --runInBand
 
       - name: Export Android bundle
         run: npx expo export --platform android
