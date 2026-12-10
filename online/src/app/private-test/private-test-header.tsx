@@ -7,12 +7,12 @@ const links = [
   { href: "/private-test/schedule#lessons-calendar-title", path: "/private-test/schedule", labelUk: "Календар занять", labelEn: "Lesson calendar" },
   { href: "/private-test/students", path: "/private-test/students", labelUk: "Учні", labelEn: "Students" },
   { href: "/private-test/schedule#working-days-hours", path: "/private-test/schedule", labelUk: "Робочі дні та години", labelEn: "Working hours" },
-  { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" },
 ];
 
-export function PrivateTestHeader() {
+export function PrivateTestHeader({ showOrganizations = false }: { showOrganizations?: boolean }) {
   const pathname = usePathname();
   const { language, setLanguage, theme, setTheme } = usePreferences();
+  const visibleLinks = showOrganizations ? [...links, { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" }] : links;
 
   return (
     <header className="instructor-app-header">
@@ -22,36 +22,18 @@ export function PrivateTestHeader() {
           <span>Instructor <b>Pro</b></span>
         </a>
         <nav className="instructor-app-nav" aria-label={language === "uk" ? "Основна навігація" : "Main navigation"}>
-          {links.map((link, index) => {
+          {visibleLinks.map((link, index) => {
             const active = pathname === link.path && index !== 2;
-            return (
-              <a
-                key={link.href}
-                href={link.href}
-                className={active ? "instructor-app-nav-link active" : "instructor-app-nav-link"}
-                aria-current={active ? "page" : undefined}
-              >
-                {language === "uk" ? link.labelUk : link.labelEn}
-              </a>
-            );
+            return <a key={link.href} href={link.href} className={active ? "instructor-app-nav-link active" : "instructor-app-nav-link"} aria-current={active ? "page" : undefined}>
+              {language === "uk" ? link.labelUk : link.labelEn}
+            </a>;
           })}
         </nav>
         <div className="instructor-app-header-actions">
-          <button
-            type="button"
-            className="instructor-app-tool"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            aria-label={theme === "dark" ? (language === "uk" ? "Увімкнути світлу тему" : "Switch to light theme") : (language === "uk" ? "Увімкнути темну тему" : "Switch to dark theme")}
-          >
-            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
-            <span>{theme === "dark" ? (language === "uk" ? "Світла" : "Light") : (language === "uk" ? "Темна" : "Dark")}</span>
+          <button type="button" className="instructor-app-tool" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? (language === "uk" ? "Увімкнути світлу тему" : "Switch to light theme") : (language === "uk" ? "Увімкнути темну тему" : "Switch to dark theme")}>
+            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><span>{theme === "dark" ? (language === "uk" ? "Світла" : "Light") : (language === "uk" ? "Темна" : "Dark")}</span>
           </button>
-          <button
-            type="button"
-            className="instructor-app-tool language"
-            onClick={() => setLanguage(language === "uk" ? "en" : "uk")}
-            aria-label={language === "uk" ? "Switch to English" : "Перемкнути на українську"}
-          >
+          <button type="button" className="instructor-app-tool language" onClick={() => setLanguage(language === "uk" ? "en" : "uk")} aria-label={language === "uk" ? "Switch to English" : "Перемкнути на українську"}>
             {language === "uk" ? "EN" : "УКР"}
           </button>
         </div>
