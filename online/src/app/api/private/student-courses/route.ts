@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { courseTemplates, instructors, studentCourses, students } from "@/lib/db/schema";
+import { courseTemplates, instructors, lessons, studentCourses, students } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -87,4 +87,99 @@ export async function POST(request: Request) {
     priceAmount: studentCourses.priceAmount, currency: studentCourses.currency,
   });
   return NextResponse.json({ course: created }, { status: 201, headers });
+}
+
+
+export async function PATCH(request: Request) {
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
+  const context = await getRequestOrganizationContext(request);
+  if (!context) return error("Unauthorized", 401);
+  if (context.role === "instructor" && !context.instructorId) {
+    return error("Active instructor profile required", 403);
+  }
+
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+  const courseId = typeof body.courseId === "string" ? body.courseId : "";
+  const action = body.action;
+  const alsoPay = body.alsoPay === true;
+  if (!UUID.test(courseId) || (action !== "extend" && action !== "close")) {
+    return error("Invalid course action", 400);
+  }
+
+  const db = getDb();
+  try {
+    const result = await db.transaction(async (tx) => {
+      const conditions = [
+        eq(studentCourses.id, courseId),
+        eq(studentCourses.organizationId, context.organizationId),
+      ];
+      if (context.role === "instructor") conditions.push(eq(studentCourses.instructorId, context.instructorId!));
+
+      const [course] = await tx.select({
+        id: studentCourses.id,
+        totalLessons: studentCourses.totalLessons,
+        paidLessons: studentCourses.paidLessons,
+        isClosed: studentCourses.isClosed,
+        status: studentCourses.status,
+      }).from(studentCourses).where(and(...conditions)).limit(1).for("update");
+
+      if (!course) return { error: "Course not found", status: 404 as const };
+      if (course.status === "cancelled") return { error: "Cancelled courses cannot be changed", status: 409 as const };
+
+      if (action === "close") {
+        if (course.isClosed) return { error: "Course is already closed", status: 409 as const };
+        const [updated] = await tx.update(studentCourses).set({
+          isClosed: true,
+          status: "completed",
+          completedAt: new Date(),
+          updatedAt: new Date(),
+        }).where(and(
+          eq(studentCourses.id, course.id),
+          eq(studentCourses.organizationId, context.organizationId),
+        )).returning({
+          id: studentCourses.id,
+          totalLessons: studentCourses.totalLessons,
+          paidLessons: studentCourses.paidLessons,
+          status: studentCourses.status,
+          isClosed: studentCourses.isClosed,
+        });
+        return { course: updated };
+      }
+
+      if (course.isClosed) return { error: "Closed courses cannot be extended", status: 409 as const };
+      const nextTotal = course.totalLessons + 1;
+      const [updated] = await tx.update(studentCourses).set({
+        totalLessons: sql`${studentCourses.totalLessons} + 1`,
+        paidLessons: alsoPay ? sql`${studentCourses.paidLessons} + 1` : studentCourses.paidLessons,
+        status: "active",
+        completedAt: null,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(studentCourses.id, course.id),
+        eq(studentCourses.organizationId, context.organizationId),
+      )).returning({
+        id: studentCourses.id,
+        totalLessons: studentCourses.totalLessons,
+        paidLessons: studentCourses.paidLessons,
+        status: studentCourses.status,
+        isClosed: studentCourses.isClosed,
+      });
+
+      await tx.update(lessons).set({
+        courseTotalSnapshot: nextTotal,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(lessons.organizationId, context.organizationId),
+        eq(lessons.studentCourseId, course.id),
+        isNull(lessons.deletedAt),
+      ));
+      return { course: updated };
+    });
+
+    if ("error" in result) return error(result.error, result.status);
+    return NextResponse.json({ course: result.course }, { headers });
+  } catch {
+    return error("Не вдалося оновити курс. Спробуйте ще раз.", 500);
+  }
 }
