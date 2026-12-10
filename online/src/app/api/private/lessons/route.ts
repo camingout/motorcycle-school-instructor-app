@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, max, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, instructors, lessons, students, studentCourses, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
@@ -311,11 +311,24 @@ export async function POST(request: Request) {
         if (!withinSchoolWork) warnings.push("Заняття виходить за межі робочого часу мотошколи.");
         if (overlapsSchoolBreak) warnings.push("Заняття перетинається з перервою мотошколи.");
       }
+    let lessonNumber: number | null = null;
+    if (course && studentCourseId) {
+      const [lastAssigned] = await tx.select({ value: max(lessons.lessonNumber) }).from(lessons).where(and(
+        eq(lessons.organizationId, context.organizationId),
+        eq(lessons.studentCourseId, studentCourseId),
+        isNull(lessons.deletedAt),
+      ));
+      lessonNumber = Math.max(course.completedLessons, Number(lastAssigned?.value ?? 0)) + 1;
+      if (lessonNumber > course.totalLessons) {
+        return { error: "Усі заняття цього курсу вже заплановані або проведені.", status: 409 } as const;
+      }
+    }
+
     const [lesson] = await tx.insert(lessons).values({
       organizationId: context.organizationId, instructorId,
       studentId, studentCourseId, lessonTypeId, lessonTypeNameSnapshot: typeName,
       courseNameSnapshot: course?.nameSnapshot ?? null,
-      lessonNumber: course ? course.completedLessons + 1 : null,
+      lessonNumber,
       courseTotalSnapshot: course?.totalLessons ?? null,
       durationMinutes: Number(durationMinutes), startsAt: starts, endsAt: ends,
       status, notes, priceAmount,
