@@ -21,6 +21,8 @@ export async function GET() {
     status: organizationMembers.status,
     joinedAt: organizationMembers.joinedAt,
     instructorId: instructors.id,
+    instructorName: instructors.displayName,
+    instructorIsActive: instructors.isActive,
   }).from(organizationMembers)
     .innerJoin(users, eq(users.id, organizationMembers.userId))
     .leftJoin(instructors, and(
