@@ -70,6 +70,7 @@ export async function GET() {
       eq(instructorCalendarProposals.organizationId, context.organizationId),
       eq(instructorCalendarProposals.status, "pending"),
       gt(instructorCalendarProposals.expiresAt, now),
+      isNull(lessons.deletedAt),
     ))
     .orderBy(asc(instructorCalendarProposals.proposedStartsAt));
 
