@@ -506,6 +506,7 @@ export const weeklySchedules = pgTable("weekly_schedules", {
   instructorId: uuid("instructor_id").notNull(),
   name: text("name").notNull().default("Основний графік"),
   timezone: text("timezone").notNull().default("Europe/Kyiv"),
+  slotStepMinutes: smallint("slot_step_minutes").notNull().default(15),
   isActive: boolean("is_active").notNull().default(true),
   effectiveFrom: date("effective_from").notNull().default(sql`CURRENT_DATE`),
   createdAt: createdAt(),
