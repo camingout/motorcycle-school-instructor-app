@@ -37,6 +37,7 @@ export function LessonsCalendarPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [scheduleWarnings, setScheduleWarnings] = useState<string[]>([]);
   const [studentId, setStudentId] = useState("");
   const [addingStudent, setAddingStudent] = useState(false);
   const [newStudentName, setNewStudentName] = useState("");
@@ -106,7 +107,7 @@ export function LessonsCalendarPanel() {
   async function createLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!studentId || !startsAt) { setError(t("Оберіть учня та час заняття.")); return; }
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError(""); setMessage(""); setScheduleWarnings([]);
     const start = new Date(startsAt);
     const end = new Date(start.getTime() + Number(duration) * 60_000);
     try {
@@ -119,6 +120,7 @@ export function LessonsCalendarPanel() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося створити заняття."));
+      setScheduleWarnings(Array.isArray(data.warnings) ? data.warnings.filter((item: unknown): item is string => typeof item === "string") : []);
       setNotes("");
       setMessage(t("Заняття додано."));
       await triggerCalendarSync();
@@ -211,6 +213,10 @@ export function LessonsCalendarPanel() {
       <div><button className="button" type="submit" disabled={busy || students.length === 0}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
       {students.length === 0 && !loading && <p className="schedule-help">{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
     </form>
+    {scheduleWarnings.length > 0 && <div role="status" aria-live="polite" style={{ padding: 12, marginBottom: 16, border: "1px solid #D97706", borderRadius: 10, background: "var(--surface-muted, #FFFAEB)", color: "var(--foreground, #7A2E0E)" }}>
+      <strong>{t("Заняття збережено, але зверніть увагу:")}</strong>
+      <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{scheduleWarnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
+    </div>}
     <div className="month-toolbar">
       <button type="button" className="month-nav" aria-label={t("Попередній місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
       <strong>{monthLabel}</strong>
