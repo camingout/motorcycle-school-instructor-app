@@ -33,7 +33,10 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
 
   const slots = useMemo(() => {
     const step = [15, 30, 60].includes(stepMinutes) ? stepMinutes : 1;
-    // Manual lesson scheduling remains available even when the selected date has no\n    // configured working hours (or the school/instructor schedules do not overlap).\n    // The API accepts such lessons and returns an out-of-hours warning.\n    const windows = intervals?.length ? intervals : [{ startsAt: "00:00", endsAt: "24:00" }];
+    // Manual lesson scheduling remains available even when the selected date has no
+    // configured working hours (or the school/instructor schedules do not overlap).
+    // The API accepts such lessons and returns an out-of-hours warning.
+    const windows = intervals?.length ? intervals : [{ startsAt: "00:00", endsAt: "24:00" }];
     const result: string[] = [];
     for (const interval of windows) {
       const start = toMinutes(interval.startsAt);
