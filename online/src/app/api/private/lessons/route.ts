@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gte, gt, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, gt, isNull, lt, lte, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, instructors, lessons, students, studentCourses, lessonTypes, weeklySchedules, scheduleIntervals } from "@/lib/db/schema";
@@ -201,8 +201,7 @@ export async function POST(request: Request) {
       eq(weeklySchedules.organizationId, context.organizationId),
       eq(weeklySchedules.instructorId, instructorId),
       eq(weeklySchedules.isActive, true),
-      lte(weeklySchedules.effectiveFrom, starts.toISOString().slice(0, 10)),
-    )).orderBy(asc(weeklySchedules.effectiveFrom)).limit(1);
+    )).orderBy(desc(weeklySchedules.effectiveFrom)).limit(1);
 
     if (!weeklySchedule) {
       warnings.push("Для інструктора не налаштовано тижневий графік.");
