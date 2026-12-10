@@ -1,11 +1,11 @@
-import { and, desc, eq, lte } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, lte, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
   weeklySchedules, scheduleIntervals, scheduleOverrides, scheduleOverrideIntervals,
   organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides,
-  organizationScheduleOverrideIntervals, instructors,
+  organizationScheduleOverrideIntervals, instructors, lessons,
 } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
@@ -58,6 +58,23 @@ export async function GET(request: Request) {
       instructorId = selected.id;
     }
   }
+  // Scope occupancy to the authenticated school, independent of selected instructor.
+  // A wide UTC window includes lessons crossing the local date boundary.
+  const dayAnchor = new Date(date + "T00:00:00Z");
+  const occupancyFrom = new Date(dayAnchor.getTime() - 24 * 60 * 60 * 1000);
+  const occupancyTo = new Date(dayAnchor.getTime() + 48 * 60 * 60 * 1000);
+  const schoolLessons = await db.select({
+    studentId: lessons.studentId,
+    startsAt: lessons.startsAt,
+    endsAt: lessons.endsAt,
+  }).from(lessons).where(and(
+    eq(lessons.organizationId, context.organizationId),
+    isNull(lessons.deletedAt),
+    ne(lessons.status, "cancelled"),
+    lt(lessons.startsAt, occupancyTo),
+    gt(lessons.endsAt, occupancyFrom),
+  ));
+
   const weekday = new Date(date + "T00:00:00Z").getUTCDay();
   const constraints: Interval[][] = [];
   const breakIntervals: Interval[] = [];
@@ -135,7 +152,7 @@ export async function GET(request: Request) {
     }
   }
 
-  if (!constraints.length) return NextResponse.json({ intervals: null, breaks: breakIntervals }, { headers });
+  if (!constraints.length) return NextResponse.json({ intervals: null, breaks: breakIntervals, schoolLessons }, { headers });
   const intervals = constraints.slice(1).reduce((current, next) => intersect(current, next), constraints[0]);
-  return NextResponse.json({ intervals, breaks: breakIntervals }, { headers });
+  return NextResponse.json({ intervals, breaks: breakIntervals, schoolLessons }, { headers });
 }
