@@ -13,7 +13,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { createInstructorCalendarProposal, fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -2078,7 +2078,26 @@ export default function App() {
                   return;
                 }
                 if (lesson.isServer) {
-                  localizedAlert('Заняття мотошколи', 'Цей запис доступний лише для перегляду. Перенесення через пропозицію адміністратору буде додано окремо.');
+                  if (!mobileSession || !lesson.organizationId || !lesson.serverLessonId) {
+                    localizedAlert('Не вдалося надіслати пропозицію', 'Не знайдено зв’язок заняття з мотошколою.');
+                    return;
+                  }
+                  const [year, month, day] = lesson.date.split('-').map(Number);
+                  const [hour, minute] = newTime.split(':').map(Number);
+                  const proposedStart = new Date(year, month - 1, day, hour, minute, 0, 0);
+                  const proposedEnd = new Date(proposedStart.getTime() + lesson.duration * 60_000);
+                  void createInstructorCalendarProposal(
+                    mobileSession,
+                    lesson.organizationId,
+                    lesson.serverLessonId,
+                    proposedStart.toISOString(),
+                    proposedEnd.toISOString(),
+                  ).then(() => {
+                    localizedAlert('Пропозицію надіслано', 'Початковий запис залишається чинним. Новий час заблоковано для мотошколи на 48 годин, доки адміністратор не прийме або не відхилить пропозицію.');
+                    setSyncTrigger(value => value + 1);
+                  }).catch(error => {
+                    localizedAlert('Не вдалося надіслати пропозицію', error instanceof Error ? error.message : 'Спробуйте ще раз.');
+                  });
                   return;
                 }
                 const conflicts = findOverlappingLessons(
