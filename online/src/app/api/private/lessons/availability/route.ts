@@ -130,6 +130,7 @@ export async function GET(request: Request) {
           eq(organizationScheduleIntervals.weeklyScheduleId, schoolSchedule.id),
           eq(organizationScheduleIntervals.dayOfWeek, weekday),
         ));
+      breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
       constraints.push(subtractBreaks(rows));
     }
   }
