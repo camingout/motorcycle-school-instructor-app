@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { and, eq } from "drizzle-orm";
 import { instructors } from "@/lib/db/schema";
 import { requireOrganizationContext } from "@/lib/organization-context";
 
