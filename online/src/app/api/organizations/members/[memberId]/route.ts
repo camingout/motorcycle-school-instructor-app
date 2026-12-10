@@ -59,7 +59,9 @@ export async function DELETE(
     return { left: true } as const;
   });
 
-  if ("error" in result) return error(result.error, result.status);
+  if ("error" in result && typeof result.error === "string" && typeof result.status === "number") {
+    return error(result.error, result.status);
+  }
   return NextResponse.json(result, { headers });
 }
 
