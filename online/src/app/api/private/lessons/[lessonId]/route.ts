@@ -230,7 +230,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
         ));
         const completedUnits = Math.round(courseLessons
           .filter(item => item.status === "completed")
-          .reduce((sum, item) => sum + item.durationMinutes / 60, 0) * 10) / 10;
+          .reduce((sum, item) => sum + Math.round(item.durationMinutes / 60 * 10) / 10, 0) * 10) / 10;
         await tx.update(studentCourses).set({
           status: course.isClosed || completedUnits >= course.totalLessons ? "completed" : "active",
           updatedAt: new Date(),
