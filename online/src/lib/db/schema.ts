@@ -467,6 +467,37 @@ export const organizationScheduleIntervals = pgTable("organization_schedule_inte
   check("organization_schedule_intervals_interval_type_check", sql`${t.intervalType} in ('work', 'break')`),
 ]);
 
+
+export const organizationScheduleOverrides = pgTable("organization_schedule_overrides", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  overrideDate: date("override_date").notNull(),
+  isWorkingDay: boolean("is_working_day").notNull(),
+  note: text("note"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "organization_schedule_overrides_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("organization_schedule_overrides_organization_id_id_key").on(t.organizationId, t.id),
+  unique("organization_schedule_overrides_org_date_key").on(t.organizationId, t.overrideDate),
+  index("idx_organization_schedule_overrides_date").on(t.organizationId, t.overrideDate),
+]);
+
+export const organizationScheduleOverrideIntervals = pgTable("organization_schedule_override_intervals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  scheduleOverrideId: uuid("schedule_override_id").notNull(),
+  intervalType: text("interval_type").notNull(),
+  startsAt: time("starts_at").notNull(),
+  endsAt: time("ends_at").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "organization_schedule_override_intervals_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  foreignKey({ name: "organization_schedule_override_intervals_org_override_fkey", columns: [t.organizationId, t.scheduleOverrideId], foreignColumns: [organizationScheduleOverrides.organizationId, organizationScheduleOverrides.id] }),
+  check("organization_schedule_override_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
+  check("organization_schedule_override_intervals_type_check", sql`${t.intervalType} in ('work', 'break')`),
+]);
+
 export const weeklySchedules = pgTable("weekly_schedules", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
