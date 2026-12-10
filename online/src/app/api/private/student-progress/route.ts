@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { students, studentCourses, lessons, payments } from "@/lib/db/schema";
+import { calculateCourseHourProgress } from "@/lib/course-hour-progress";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,23 +63,10 @@ export async function GET(request: Request) {
     return { ...course, completedLessons, plannedLessons };
   });
 
-  // Android recalculates each lesson's position from chronological order.
-  // Return the same hour-based cumulative value so moving a lesson changes
-  // its displayed course position without changing its course identity.
-  const progressByLessonId = new Map<string, { courseProgressEnd: number | null; courseTotal: number | null }>();
+  // Same per-session rounding, status exclusions and chronological ordering as Android.
   const totalsByCourseId = new Map<string, number>();
   for (const course of coursesWithProgress) totalsByCourseId.set(course.id, course.totalLessons);
-  const progressByCourseId = new Map<string, number>();
-  for (const item of lessonRows) {
-    if (!item.studentCourseId) continue;
-    if (["cancelled", "no_show"].includes(item.status)) {
-      progressByLessonId.set(item.id, { courseProgressEnd: null, courseTotal: totalsByCourseId.get(item.studentCourseId) ?? null });
-      continue;
-    }
-    const next = roundUnits((progressByCourseId.get(item.studentCourseId) ?? 0) + Math.round(item.durationMinutes / 60 * 10) / 10);
-    progressByCourseId.set(item.studentCourseId, next);
-    progressByLessonId.set(item.id, { courseProgressEnd: next, courseTotal: totalsByCourseId.get(item.studentCourseId) ?? null });
-  }
+  const progressByLessonId = calculateCourseHourProgress(lessonRows, totalsByCourseId);
   const lessonsWithProgress = lessonRows.map(item => ({
     ...item,
     courseProgressEnd: progressByLessonId.get(item.id)?.courseProgressEnd ?? null,
