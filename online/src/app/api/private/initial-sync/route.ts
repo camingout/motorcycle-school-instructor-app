@@ -271,7 +271,9 @@ export async function POST(request: Request) {
         }
         const total = snapshotLengths[0] ?? (typeLength || Math.max(1, group.length,
           ...group.map(item => Number(item.courseLessonNumber) || 0)));
-        if (group.length > total) invalid("Курс " + cycleId + " містить більше занять, ніж передбачено програмою.");
+        const validCourseLessons = group.filter(item => !["cancelled", "no_show"].includes(item.status || "scheduled"));
+        const plannedUnits = Math.round(validCourseLessons.reduce((sum, item) => sum + item.duration / 60, 0) * 10) / 10;
+        if (plannedUnits > total) invalid("Курс " + cycleId + " перевищує заплановану тривалість програми за годинами.");
         const explicitNumbers = group.map(item => item.courseLessonNumber);
         if (explicitNumbers.some(value => value !== undefined &&
             (!Number.isInteger(value) || value < 1 || value > total)) ||
@@ -305,14 +307,17 @@ export async function POST(request: Request) {
           const localStudent = resolveLocalStudent(studentsInput, first);
           const remoteStudentId = localStudent ? studentIds.get(localStudent.id) : undefined;
           if (!remoteStudentId) invalid("Не вдалося визначити учня для курсу " + cycleId);
-          const completed = Math.min(total, group.filter(item => item.status === "completed").length);
+          const completedUnits = Math.round(group.filter(item => item.status === "completed").reduce((sum, item) => sum + item.duration / 60, 0) * 10) / 10;
+          // completedLessons remains a legacy integer cache; progress APIs derive
+          // the authoritative fractional hour total from lesson durations.
+          const completed = Math.min(total, Math.floor(completedUnits));
           const paid = Math.min(total, Math.max(0, Math.floor(Number(paymentsInput[cycleId]?.paidLessons) || 0)));
           const startDates = group.map(item => localDateTime(item.date, item.time)).filter((d): d is Date => !!d).sort((a,b)=>a.getTime()-b.getTime());
           const [created] = await tx.insert(studentCourses).values({
             organizationId: orgId, studentId: remoteStudentId, instructorId,
             courseTemplateId: templateId, nameSnapshot: text(first.type, 160),
             totalLessons: total, completedLessons: completed,
-            status: completed >= total ? "completed" : "active",
+            status: completedUnits >= total ? "completed" : "active",
             startedOn: startDates[0] ? startDates[0].toISOString().slice(0,10) : null,
             paidLessons: paid, isClosed: paymentsInput[cycleId]?.closed === true,
           }).returning({ id: studentCourses.id });
