@@ -323,8 +323,8 @@ export async function POST(request: Request) {
       ));
       const plannedUnits = Math.round(courseLessons
         .filter(item => !["cancelled", "no_show"].includes(item.status))
-        .reduce((sum, item) => sum + item.durationMinutes / 60, 0) * 10) / 10;
-      const addedUnits = ["cancelled", "no_show"].includes(String(status)) ? 0 : Number(durationMinutes) / 60;
+        .reduce((sum, item) => sum + Math.round(item.durationMinutes / 60 * 10) / 10, 0) * 10) / 10;
+      const addedUnits = ["cancelled", "no_show"].includes(String(status)) ? 0 : Math.round(Number(durationMinutes) / 60 * 10) / 10;
       if (plannedUnits + addedUnits > course.totalLessons + 0.000001) {
         return { error: "Запланована тривалість занять перевищує залишок годин цього курсу.", status: 409 } as const;
       }
@@ -357,7 +357,7 @@ export async function POST(request: Request) {
       ));
       const completedUnits = Math.round(updatedCourseLessons
         .filter(item => item.status === "completed")
-        .reduce((sum, item) => sum + item.durationMinutes / 60, 0) * 10) / 10;
+        .reduce((sum, item) => sum + Math.round(item.durationMinutes / 60 * 10) / 10, 0) * 10) / 10;
       await tx.update(studentCourses).set({
         status: completedUnits >= course.totalLessons ? "completed" : "active",
         updatedAt: new Date(),
