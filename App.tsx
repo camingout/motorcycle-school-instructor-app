@@ -1617,7 +1617,7 @@ export default function App() {
   const schoolSlotStep = organizationSlotSettings?.school ?? 0;
   const instructorSlotStep = organizationSlotSettings?.instructor ?? 0;
   const organizationRulesUnavailable = Boolean(selectedOrganizationId && (!organizationSlotSettings || schoolSlotStep < 0 || instructorSlotStep < 0));
-  const effectiveSlotStep = Math.max(personalSlotStep, schoolSlotStep, instructorSlotStep);
+  const effectiveSlotStep = selectedOrganizationId ? Math.max(schoolSlotStep, instructorSlotStep) : personalSlotStep;
   const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
   const saveLesson = () => {
     if (organizationRulesUnavailable) { localizedAlert('Налаштування мотошколи недоступні', 'Підключись до мережі та повтори спробу. Приватні заняття можна створювати автономно.'); return; }
