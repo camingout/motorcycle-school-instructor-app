@@ -228,7 +228,7 @@
 - **Перевірки:** для commit `4d9d4ff29f2d815342790cf9f0bd5b386bd43bab` успішно пройшли online TypeScript validation, mobile auth policy tests, Next.js production build, read-only Neon connectivity та PostgreSQL tenant-isolation / sync-queue / Google Calendar lifecycle integration tests (workflow run `48541140776`). Android validation для того самого коду успішно пройшла Expo export, Expo Doctor, native prebuild, API 23 Google Auth check, Kotlin release compilation та web export (workflow run `48541140789`).
 - Vercel Preview для feature branch успішно зібрався (`READY`); Production deployment, Production DB migrations та APK build не виконувалися. Додаткові правки owner/admin self-profile та ролей пройшли online validation на commit `4f64bcb2ecf3e9d19da518ad7f0d5554cc164c90`; останній import cleanup перевіряється окремим повторним workflow.
 - Окремі DB integration tests для invitation lifecycle і ручне тестування сценаріїв із реальними Google-акаунтами ще потрібні.
-- **Наступний крок:** перевірити типи/збірку, додати тести lifecycle та усунути знайдені проблеми; після цього перейти до багатошкільного mobile context і спільного календаря.
+- **Наступний крок:** додати й запустити цільові тести для повного lifecycle організацій (create/invite/accept/revoke/member role/status/leave), перевірити owner/admin без instructor profile, після цього перейти до shared-calendar proposal/blocking workflow.
 
 ### План реалізації
 1. Організації: створення мотошколи з автоматичним owner membership; запрошення за email; одноразове прийняття з перевіркою email; повторне запрошення/відкликання; список учасників, ролі та статуси; можливість одного userId бути в багатьох школах.
@@ -237,6 +237,15 @@
 4. Android: агрегований календар з усіх шкіл, локальне виявлення конфліктів, ручне перенесення, надсилання пропозиції та синхронізація блокувань/рішень.
 5. Web школи: анонімні блокування слотів; прийняття/відхилення пропозицій; пошук найближчого доступного слота з урахуванням графіків; атомарна повторна перевірка перед створенням заняття.
 6. Тести: multi-tenant isolation; один інструктор у кількох школах; duplicate/expired/revoked invites; конфлікти між школами; race conditions; прийняття/відхилення/expiry; приватність блокувань; пошук найближчого слота.
+
+### Додаткове покращення: самостійний вихід учасника (10.12.2026)
+
+- Додано `DELETE /api/organizations/members/[memberId]`: учасник може вийти лише зі свого membership у поточній організації. Сервер перевіряє same-origin, активне членство та збіг userId; передати ID іншого учасника недостатньо для його відключення.
+- Membership переходить у статус `left`, а локальний instructor profile цього користувача в цій школі деактивується. Інші школи та профілі не зачіпаються.
+- Власник не може самостійно залишити школу, доки не реалізовано передачу ownership; API повертає конфлікт замість появи організації без власника.
+- У списку учасників додано кнопку виходу для поточного admin/instructor.
+- Нових DB-колонок/таблиць і міграцій не потрібно. Production DB, Production deployment та APK не змінювалися.
+- Коміти: `fda047e` (API), `4e27966` (UI). Автоматична перевірка типів/build для цих двох останніх комітів ще не запускалася; потрібно дочекатися CI/Preview.
 
 ### Безпека релізу
 - Робити невеликі перевірені етапи та оновлювати цей README після кожного milestone.
