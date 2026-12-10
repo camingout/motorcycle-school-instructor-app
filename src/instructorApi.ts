@@ -18,9 +18,21 @@ export type InstructorCalendarDeletedLesson = {
   organizationId: string;
   localLessonId: string | null;
 };
+export type InstructorCalendarProposalUpdate = {
+  id: string;
+  organizationId: string;
+  lessonId: string;
+  status: "pending" | "accepted" | "rejected" | "withdrawn" | "expired";
+  proposedStartsAt: string;
+  proposedEndsAt: string;
+  expiresAt: string;
+  version: number;
+  updatedAt: string;
+};
 export type InstructorCalendarChanges = {
   lessons: InstructorCalendarLesson[];
   deletedLessonIds: InstructorCalendarDeletedLesson[];
+  proposals?: InstructorCalendarProposalUpdate[];
   serverTime: string;
 };
 export type InstructorCalendarLesson = {
