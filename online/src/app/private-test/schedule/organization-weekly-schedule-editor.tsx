@@ -86,7 +86,7 @@ export function OrganizationWeeklyScheduleEditor() {
       <button className="button" type="button" onClick={save} disabled={loading || saving}>{saving ? "Зберігаємо…" : "Зберегти графік школи"}</button>
     </div>
     {loading ? <p>Завантажуємо графік…</p> : <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
-      {values.map((day, index) => <div key={days[index][1]} style={{ display: "grid", gridTemplateColumns: "minmax(130px, 1fr) repeat(4, minmax(95px, 1fr))", gap: 10, alignItems: "center" }}>
+      {values.map((day, index) => <div key={days[index][1]} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, alignItems: "center" }}>
         <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <input type="checkbox" checked={day.enabled} onChange={e => update(index, { enabled: e.target.checked })} />
           <strong>{days[index][0]}</strong>
