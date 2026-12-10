@@ -581,3 +581,33 @@ html[data-theme="dark"] .instructor-app-tool:hover{background:#19364c;border-col
 .management-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 0 22px}
 .management-tabs .button{width:100%;min-height:48px;padding:10px 8px;text-align:center;line-height:1.25}
 @media(max-width:560px){.management-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.management-tabs .button{font-size:12px;padding:10px 6px}}
+
+
+/* Compact accordion navigation for the instructor workspace on mobile */
+.instructor-app-mobile-menu-toggle{display:none}
+@media(max-width:850px){
+  .instructor-app-header-inner{position:relative}
+  .instructor-app-mobile-menu-toggle{
+    display:inline-flex;align-items:center;justify-content:center;gap:9px;
+    min-height:40px;padding:0 13px;border:1px solid #dce6df;border-radius:9px;
+    background:#fff;color:#405349;font:inherit;font-size:12px;font-weight:800;
+    cursor:pointer;white-space:nowrap;
+  }
+  .instructor-app-mobile-menu-chevron{font-size:17px;line-height:1}
+  .instructor-app-nav{display:none;order:4;width:100%;padding:8px 0 2px;overflow:visible}
+  .instructor-app-nav.mobile-open{
+    display:flex;flex-direction:column;align-items:stretch;gap:6px;
+  }
+  .instructor-app-nav-link{width:100%;justify-content:flex-start;min-height:46px;padding:0 14px}
+  .instructor-app-header-actions{margin-left:auto}
+}
+@media(max-width:480px){
+  .instructor-app-mobile-menu-toggle{min-height:38px;padding:0 11px}
+  .instructor-app-nav-link{font-size:13px}
+}
+html[data-theme="dark"] .instructor-app-mobile-menu-toggle{
+  background:#13283d;border-color:#30465b;color:#dce6ef;
+}
+html[data-theme="dark"] .instructor-app-mobile-menu-toggle:hover{
+  background:#19364c;border-color:#4a8e76;
+}
