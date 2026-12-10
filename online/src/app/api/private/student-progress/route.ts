@@ -56,9 +56,9 @@ export async function GET(request: Request) {
     const roundUnits = (value: number) => Math.round(value * 10) / 10;
     const completedLessons = roundUnits(validLessons
       .filter(item => item.status === "completed")
-      .reduce((sum, item) => sum + item.durationMinutes / 60, 0));
+      .reduce((sum, item) => sum + Math.round(item.durationMinutes / 60 * 10) / 10, 0));
     const plannedLessons = roundUnits(validLessons
-      .reduce((sum, item) => sum + item.durationMinutes / 60, 0));
+      .reduce((sum, item) => sum + Math.round(item.durationMinutes / 60 * 10) / 10, 0));
     return { ...course, completedLessons, plannedLessons };
   });
 
