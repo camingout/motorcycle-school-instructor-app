@@ -59,6 +59,16 @@ export async function POST(request: Request) {
   if (!instructor[0]) return error("Активного інструктора не знайдено.", 404);
   if (!template[0]) return error("Активний шаблон курсу не знайдено.", 404);
 
+  const [existingActiveCourse] = await db.select({ id: studentCourses.id }).from(studentCourses).where(and(
+    eq(studentCourses.organizationId, context.organizationId),
+    eq(studentCourses.studentId, studentId),
+    eq(studentCourses.courseTemplateId, courseTemplateId),
+    eq(studentCourses.status, "active"),
+  )).limit(1);
+  if (existingActiveCourse) {
+    return error("Учень уже має активний курс за цим шаблоном. Спочатку завершіть або скасуйте попередній курс.", 409);
+  }
+
   const [created] = await db.insert(studentCourses).values({
     organizationId: context.organizationId,
     studentId, instructorId, courseTemplateId,
