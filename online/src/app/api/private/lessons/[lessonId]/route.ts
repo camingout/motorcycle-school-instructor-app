@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, lessons, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
+import { instructorCalendarProposals, lessons, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,7 +75,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${auth.context.organizationId + ":" + instructorId}))`);
     const [current] = await tx.select({
       id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
-      status: lessons.status, durationMinutes: lessons.durationMinutes,
+      status: lessons.status, durationMinutes: lessons.durationMinutes, studentCourseId: lessons.studentCourseId,
     }).from(lessons).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
@@ -212,6 +212,34 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
+    if (lesson && current.studentCourseId) {
+      const [course] = await tx.select({
+        id: studentCourses.id, totalLessons: studentCourses.totalLessons,
+        isClosed: studentCourses.isClosed, status: studentCourses.status,
+      }).from(studentCourses).where(and(
+        eq(studentCourses.id, current.studentCourseId),
+        eq(studentCourses.organizationId, auth.context.organizationId),
+      )).limit(1);
+      if (course && ["active", "completed"].includes(course.status)) {
+        const courseLessons = await tx.select({
+          durationMinutes: lessons.durationMinutes, status: lessons.status,
+        }).from(lessons).where(and(
+          eq(lessons.organizationId, auth.context.organizationId),
+          eq(lessons.studentCourseId, current.studentCourseId),
+          isNull(lessons.deletedAt),
+        ));
+        const completedUnits = Math.round(courseLessons
+          .filter(item => item.status === "completed")
+          .reduce((sum, item) => sum + item.durationMinutes / 60, 0) * 10) / 10;
+        await tx.update(studentCourses).set({
+          status: course.isClosed || completedUnits >= course.totalLessons ? "completed" : "active",
+          updatedAt: new Date(),
+        }).where(and(
+          eq(studentCourses.id, current.studentCourseId),
+          eq(studentCourses.organizationId, auth.context.organizationId),
+        ));
+      }
+    }
     return lesson ? { lesson, warnings } : { missing: true as const };
   });
   if ("missing" in result) return error("Lesson not found", 404);
