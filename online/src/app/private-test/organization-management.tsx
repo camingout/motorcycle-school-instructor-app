@@ -59,9 +59,6 @@ export function OrganizationManagement({
               </li>
             ))}
           </ul>
-          <a className="text-link" href="/private-test/organizations/select">
-            {t("Змінити активну організацію")}
-          </a>
         </section>
       ) : null}
       <section className="panel">
