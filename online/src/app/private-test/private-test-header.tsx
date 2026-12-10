@@ -7,15 +7,17 @@ import { usePreferences } from "../preferences-provider";
 const links = [
   { href: "/private-test/schedule#lessons-calendar-title", path: "/private-test/schedule", labelUk: "Календар занять", labelEn: "Lesson calendar" },
   { href: "/private-test/students", path: "/private-test/students", labelUk: "Учні", labelEn: "Students" },
+  { href: "/private-test/learning", path: "/private-test/learning", labelUk: "Навчальні програми", labelEn: "Learning programs" },
   { href: "/private-test/schedule#working-days-hours", path: "/private-test/schedule", labelUk: "Робочі дні та години", labelEn: "Working hours" },
 ];
 
-export function PrivateTestHeader({ showOrganizations = false }: { showOrganizations?: boolean }) {
+export function PrivateTestHeader({ showOrganizations = false, canManageLearning = false }: { showOrganizations?: boolean; canManageLearning?: boolean }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => setMobileMenuOpen(false), [pathname]);
   const { language, setLanguage, theme, setTheme } = usePreferences();
-  const visibleLinks = showOrganizations ? [...links, { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" }] : links;
+  const roleLinks = canManageLearning ? links : links.filter(link => link.path !== "/private-test/learning");
+  const visibleLinks = showOrganizations ? [...roleLinks, { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" }] : roleLinks;
 
   return (
     <header className="instructor-app-header">
