@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { lessons, schools, students } from "@/lib/db/schema";
+import { instructors, lessons, schools, students } from "@/lib/db/schema";
+import { canEditStudent } from "@/lib/student-permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,9 @@ function sameOrigin(request: Request) {
 async function authorizedContext(request: Request) {
   const context = await getRequestOrganizationContext(request);
   if (!context) return { response: error("Unauthorized", 401) } as const;
-  if (!context.instructorId) return { response: error("Active instructor profile required", 403) } as const;
+  if (context.role === "instructor" && !context.instructorId) {
+    return { response: error("Active instructor profile required", 403) } as const;
+  }
   return { context } as const;
 }
 
@@ -84,9 +87,41 @@ export async function POST(request: Request) {
       (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return error("Перевірте ім’я, телефон, Telegram та email учня.", 400);
   }
+  const requestedPrimaryInstructorId = body.primaryInstructorId;
+  if (requestedPrimaryInstructorId !== undefined && requestedPrimaryInstructorId !== null &&
+      (typeof requestedPrimaryInstructorId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedPrimaryInstructorId))) {
+    return error("Invalid instructor", 400);
+  }
+
+  let primaryInstructorId: string | null = null;
+  if (auth.context.role === "instructor") {
+    if (!auth.context.instructorId) return error("Active instructor profile required", 403);
+    if (requestedPrimaryInstructorId && requestedPrimaryInstructorId !== auth.context.instructorId) {
+      return error("Cannot assign a student to another instructor", 403);
+    }
+    primaryInstructorId = auth.context.instructorId;
+  } else {
+    const selectedInstructorId = typeof requestedPrimaryInstructorId === "string"
+      ? requestedPrimaryInstructorId
+      : auth.context.instructorId;
+    if (selectedInstructorId) {
+      const [selectedInstructor] = await getDb().select({ id: instructors.id }).from(instructors).where(and(
+        eq(instructors.id, selectedInstructorId),
+        eq(instructors.organizationId, auth.context.organizationId),
+        eq(instructors.isActive, true),
+      )).limit(1);
+      if (!selectedInstructor) return error("Instructor not found", 404);
+      primaryInstructorId = selectedInstructorId;
+    }
+  }
+
+  const creatorRole = auth.context.role === "instructor" ? "instructor" : "admin";
   const [created] = await getDb().insert(students).values({
     organizationId: auth.context.organizationId,
-    primaryInstructorId: auth.context.instructorId,
+    primaryInstructorId,
+    createdByUserId: auth.context.userId,
+    createdByInstructorId: creatorRole === "instructor" ? auth.context.instructorId : null,
+    createdByRole: creatorRole,
     fullName, phone: phone || null, email: email || null, telegram,
   }).returning({ id: students.id, fullName: students.fullName, phone: students.phone, telegram: students.telegram });
   return NextResponse.json({ student: created }, { status: 201, headers });
@@ -111,6 +146,26 @@ export async function PUT(request: Request) {
       (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return error("Перевірте ім’я, телефон, Telegram та email учня.", 400);
   }
+  const [existing] = await getDb().select({
+    id: students.id,
+    createdByRole: students.createdByRole,
+    createdByUserId: students.createdByUserId,
+    createdByInstructorId: students.createdByInstructorId,
+  }).from(students).where(and(
+    eq(students.id, id),
+    eq(students.organizationId, auth.context.organizationId),
+    eq(students.status, "active"),
+    isNull(students.deletedAt),
+  )).limit(1);
+  if (!existing) return error("Учня не знайдено.", 404);
+  if (!canEditStudent({
+    role: auth.context.role,
+    userId: auth.context.userId,
+    instructorId: auth.context.instructorId,
+  }, existing)) {
+    return error("Редагувати цю картку може лише її автор або адміністратор мотошколи.", 403);
+  }
+
   const [updated] = await getDb().update(students).set({
     fullName, phone: phone || null, email: email || null, telegram, updatedAt: new Date(),
   }).where(and(
