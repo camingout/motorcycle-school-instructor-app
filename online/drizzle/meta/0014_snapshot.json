@@ -1,6 +1,6 @@
 {
   "id": "f084f684-4c98-46df-95f3-61c665104951",
-  "prevId": "a80a30b7-2a50-49d3-b977-b81f3994f1b9",
+  "prevId": "a1b2c3d4-e5f6-4789-8abc-123456789013",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2789,7 +2789,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "organization_weekly_schedules_slot_step_check": {
+          "name": "organization_weekly_schedules_slot_step_check",
+          "value": "\"organization_weekly_schedules\".\"slot_step_minutes\" in (15, 30, 60)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.organizations": {
@@ -4305,6 +4310,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "slot_step_minutes": {
+          "name": "slot_step_minutes",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 15
         }
       },
       "indexes": {},
@@ -4350,7 +4362,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "weekly_schedules_slot_step_check": {
+          "name": "weekly_schedules_slot_step_check",
+          "value": "\"weekly_schedules\".\"slot_step_minutes\" in (15, 30, 60)"
+        }
+      },
       "isRLSEnabled": false
     }
   },
