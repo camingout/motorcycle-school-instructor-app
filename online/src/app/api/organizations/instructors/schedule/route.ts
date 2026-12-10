@@ -95,6 +95,7 @@ export async function GET(request: Request) {
     id: weeklySchedules.id,
     name: weeklySchedules.name,
     timezone: weeklySchedules.timezone,
+    slotStepMinutes: weeklySchedules.slotStepMinutes,
     effectiveFrom: weeklySchedules.effectiveFrom,
     updatedAt: weeklySchedules.updatedAt,
   }).from(weeklySchedules).where(and(
@@ -149,6 +150,8 @@ export async function PUT(request: Request) {
   const timezone = typeof record.timezone === "string" && record.timezone.trim()
     ? record.timezone.trim().slice(0, 80)
     : "Europe/Kyiv";
+  const slotStepMinutes = record.slotStepMinutes === undefined ? 15 : record.slotStepMinutes;
+  if (![15, 30, 60].includes(slotStepMinutes as number)) return error("Invalid slot step; use 15, 30 or 60 minutes", 400);
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: timezone });
   } catch {
@@ -177,6 +180,7 @@ export async function PUT(request: Request) {
       await tx.update(weeklySchedules).set({
         name,
         timezone,
+        slotStepMinutes: slotStepMinutes as number,
         updatedAt: now,
       }).where(and(
         eq(weeklySchedules.id, scheduleId),
@@ -192,6 +196,7 @@ export async function PUT(request: Request) {
         instructorId,
         name,
         timezone,
+        slotStepMinutes: slotStepMinutes as number,
         isActive: true,
       }).returning({ id: weeklySchedules.id });
       scheduleId = created.id;
@@ -208,7 +213,7 @@ export async function PUT(request: Request) {
       })));
     }
 
-    return { id: scheduleId, name, timezone, intervalCount: intervals.length };
+    return { id: scheduleId, name, timezone, slotStepMinutes, intervalCount: intervals.length };
   });
 
   if (!result) return error("Instructor not found", 404);
