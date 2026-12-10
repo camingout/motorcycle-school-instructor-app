@@ -149,7 +149,8 @@ export function LessonsCalendarPanel() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося оновити заняття."));
-      setEditingId(""); await triggerCalendarSync(); await load();
+      setScheduleWarnings(Array.isArray(data.warnings) ? data.warnings.filter((item: unknown): item is string => typeof item === "string") : []);
+      setEditingId(""); setMessage(t("Час заняття оновлено.")); await triggerCalendarSync(); await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка оновлення.")); }
     finally { setBusy(false); }
   }
