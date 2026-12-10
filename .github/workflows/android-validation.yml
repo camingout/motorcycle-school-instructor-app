@@ -2,13 +2,41 @@ name: Android build validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/web-calendar-and-day-swipe, feat/interface-languages, feat/payment-tracking, feat/phone-mask-current-base, feat/lesson-form-course-rules-current-base]
+    paths:
+      - "App.tsx"
+      - "src/**"
+      - "modules/**"
+      - "package.json"
+      - "package-lock.json"
+      - "app.json"
+      - "app.config.*"
+      - "babel.config.*"
+      - "metro.config.*"
+      - "android/**"
+      - ".github/workflows/android-validation.yml"
   push:
-    branches: [main]
+    branches: [main, feat/interface-languages, feat/payment-tracking, feat/single-directory-defaults-port, feat/phone-mask-current-base, feat/lesson-form-course-rules-current-base, feat/multi-school-instructor-calendar, feat/organization-scheduling-cluster]
+    paths:
+      - "App.tsx"
+      - "src/**"
+      - "modules/**"
+      - "package.json"
+      - "package-lock.json"
+      - "app.json"
+      - "app.config.*"
+      - "babel.config.*"
+      - "metro.config.*"
+      - "android/**"
+      - ".github/workflows/android-validation.yml"
   workflow_dispatch:
 
+concurrency:
+  group: android-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validate:
@@ -17,30 +45,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
-      - name: Install dependencies and commit npm lockfile
-        run: |
-          if [ ! -f package-lock.json ]; then
-            npm install --no-audit --no-fund
-            git add package-lock.json
-            if ! git diff --cached --quiet; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git commit -m "chore: add npm lockfile"
-              git push origin HEAD:"${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
-            fi
-          else
-            npm ci --no-audit --no-fund
-          fi
-
-      - name: Verify lockfile reproducibility
+      - name: Install dependencies from lockfile
         run: npm ci --no-audit --no-fund
 
       - name: Check Expo dependency compatibility
@@ -49,8 +61,29 @@ jobs:
       - name: Check Expo project configuration
         run: npx expo-doctor
 
+      - name: Run application unit tests
+        run: npm test -- --runInBand
+
       - name: Export Android bundle
         run: npx expo export --platform android
+
+      - name: Set up Java for native Android validation
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --non-interactive
+
+      - name: Verify Google auth compatibility with Android API 23
+        run: |
+          grep -q 'play-services-auth:21.2.0' modules/google-calendar-auth/android/build.gradle
+          ! grep -R -n 'RevokeAccessRequest\|revokeAccess(email' modules/google-calendar-auth
+
+      - name: Compile native Android release sources
+        working-directory: android
+        run: ./gradlew --no-daemon :app:compileReleaseKotlin
 
       - name: Verify existing web export
         run: npm run build

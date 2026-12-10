@@ -1,0 +1,267 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { StudentContactFields } from "./student-contact-fields";
+import { SlotDateTimeInput } from "./slot-date-time-input";
+import { usePreferences } from "../../preferences-provider";
+
+type Student = { id: string; fullName: string; phone: string | null };
+type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
+type Lesson = {
+  id: string; studentId: string; studentName: string; lessonTypeName: string;
+  durationMinutes: number; startsAt: string; endsAt: string; status: string; notes: string | null;
+};
+
+function localInputValue(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+function monthRange(date: Date) {
+  const from = new Date(date.getFullYear(), date.getMonth(), 1);
+  const to = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+  return { from: from.toISOString(), to: to.toISOString() };
+}
+function formatDate(value: string, language: "uk" | "en" = "uk") {
+  return new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+}
+const statusLabels: Record<string, string> = {
+  scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано", no_show: "Не прийшов",
+};
+
+export function LessonsCalendarPanel() {
+  const { t, language } = usePreferences();
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [scheduleWarnings, setScheduleWarnings] = useState<string[]>([]);
+  const [slotStepMinutes, setSlotStepMinutes] = useState(0);
+  const [studentId, setStudentId] = useState("");
+  const [addingStudent, setAddingStudent] = useState(false);
+  const [newStudentName, setNewStudentName] = useState("");
+  const [newStudentPhone, setNewStudentPhone] = useState("");
+  const [newStudentEmail, setNewStudentEmail] = useState("");
+  const [newStudentTelegram, setNewStudentTelegram] = useState("");
+  const [startsAt, setStartsAt] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
+  const [duration, setDuration] = useState("60");
+  const [lessonTypeName, setLessonTypeName] = useState("Практичне заняття");
+  const [notes, setNotes] = useState("");
+  const [editingId, setEditingId] = useState("");
+  const [editStart, setEditStart] = useState("");
+  const [editDuration, setEditDuration] = useState("60");
+
+  async function triggerCalendarSync() {
+    try {
+      await fetch("/api/private/google-calendar/sync", { method: "POST" });
+    } catch {
+      // Lesson persistence remains authoritative; queued sync can be retried later.
+    }
+  }
+
+  const range = useMemo(() => monthRange(month), [month]);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse] = await Promise.all([
+        fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`, { cache: "no-store" }),
+        fetch("/api/private/students", { cache: "no-store" }),
+        fetch("/api/private/student-progress", { cache: "no-store" }),
+        fetch("/api/private/lessons/slot-settings", { cache: "no-store" }),
+      ]);
+      if (!lessonResponse.ok || !studentResponse.ok) throw new Error(t("Не вдалося завантажити заняття або список учнів."));
+      const [lessonData, studentData, progressData] = await Promise.all([
+        lessonResponse.json(), studentResponse.json(),
+        progressResponse.ok ? progressResponse.json() : Promise.resolve({ payments: [] }),
+      ]);
+      setLessons(lessonData.lessons ?? []);
+      setStudents(studentData.students ?? []);
+      setPayments(progressData.payments ?? []);
+      if (slotSettingsResponse.ok) {
+        const slotSettings = await slotSettingsResponse.json();
+        setSlotStepMinutes(Number(slotSettings.effectiveStepMinutes) || 0);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Помилка завантаження."));
+    } finally {
+      setLoading(false);
+    }
+  }, [range]);
+  useEffect(() => { void load(); }, [load]);
+
+  async function createStudent() {
+    if (!newStudentName.trim()) { setError(t("Вкажіть ім’я учня.")); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/students", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fullName: newStudentName, phone: newStudentPhone, email: newStudentEmail, telegram: newStudentTelegram }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося додати учня."));
+      setStudents(current => [...current, data.student].sort((a, b) => a.fullName.localeCompare(b.fullName, "uk")));
+      setStudentId(data.student.id);
+      setNewStudentName(""); setNewStudentPhone(""); setNewStudentEmail(""); setNewStudentTelegram("");
+      setAddingStudent(false); setMessage(t("Учня додано до списку."));
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка додавання учня.")); }
+    finally { setBusy(false); }
+  }
+
+  async function createLesson(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!studentId || !startsAt) { setError(t("Оберіть учня та час заняття.")); return; }
+    setBusy(true); setError(""); setMessage(""); setScheduleWarnings([]);
+    const start = new Date(startsAt);
+    const end = new Date(start.getTime() + Number(duration) * 60_000);
+    try {
+      const response = await fetch("/api/private/lessons", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId, startsAt: start.toISOString(), endsAt: end.toISOString(),
+          durationMinutes: Number(duration), lessonTypeName, notes: notes || null,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося створити заняття."));
+      setScheduleWarnings(Array.isArray(data.warnings) ? data.warnings.filter((item: unknown): item is string => typeof item === "string") : []);
+      setNotes("");
+      setMessage(t("Заняття додано."));
+      await triggerCalendarSync();
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка збереження.")); }
+    finally { setBusy(false); }
+  }
+
+  function beginEdit(lesson: Lesson) {
+    setEditingId(lesson.id);
+    setEditStart(localInputValue(new Date(lesson.startsAt)));
+    setEditDuration(String(lesson.durationMinutes));
+  }
+  async function saveEdit(lesson: Lesson) {
+    const start = new Date(editStart);
+    if (!Number.isFinite(start.getTime())) { setError(t("Перевірте дату й час.")); return; }
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/private/lessons/${lesson.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startsAt: start.toISOString(),
+          endsAt: new Date(start.getTime() + Number(editDuration) * 60_000).toISOString(),
+          durationMinutes: Number(editDuration),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося оновити заняття."));
+      setScheduleWarnings(Array.isArray(data.warnings) ? data.warnings.filter((item: unknown): item is string => typeof item === "string") : []);
+      setEditingId(""); setMessage(t("Час заняття оновлено.")); await triggerCalendarSync(); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка оновлення.")); }
+    finally { setBusy(false); }
+  }
+  async function changeStatus(lesson: Lesson, status: string) {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/private/lessons/${lesson.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося змінити статус."));
+      await triggerCalendarSync();
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка зміни статусу.")); }
+    finally { setBusy(false); }
+  }
+  async function deleteLesson(lesson: Lesson) {
+    if (!window.confirm(`${t("Скасувати заняття")} з учнем «${lesson.studentName}»?`)) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/private/lessons/${lesson.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося скасувати заняття."));
+      await triggerCalendarSync();
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка скасування.")); }
+    finally { setBusy(false); }
+  }
+
+  const monthLabel = new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { month: "long", year: "numeric" }).format(month);
+  return <section className="schedule-card" aria-labelledby="lessons-calendar-title">
+    <div className="schedule-card-title">
+      <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
+    </div>
+    <form onSubmit={createLesson} style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--border, #ddd)", borderRadius: 12, marginBottom: 20 }}>
+      <h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3>
+      <label>Учень
+        <select required value={studentId} onChange={e => setStudentId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
+          <option value="">{t("Оберіть учня")}</option>
+          {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
+        </select>
+      </label>
+      <div>
+        <button type="button" className="button secondary" onClick={() => setAddingStudent(value => !value)}>
+          {addingStudent ? t("Скасувати додавання учня") : "+ Новий учень"}
+        </button>
+      </div>
+      {addingStudent && <div style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--border, #ddd)", borderRadius: 10 }}>
+        <strong>{t("Новий учень")}</strong>
+        <label>{t("Ім’я та прізвище")}<input required value={newStudentName} maxLength={160} onChange={e => setNewStudentName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <StudentContactFields phone={newStudentPhone} onPhoneChange={setNewStudentPhone} telegram={newStudentTelegram} onTelegramChange={setNewStudentTelegram} />
+        <label>Email<input type="email" value={newStudentEmail} maxLength={254} onChange={e => setNewStudentEmail(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <div><button type="button" className="button" disabled={busy || !newStudentName.trim()} onClick={() => void createStudent()}>{t("Зберегти учня")}</button></div>
+      </div>}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+        <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} />
+        <label>{t("Тривалість")}<select value={duration} onChange={e => setDuration(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
+      </div>
+      <label>{t("Тип заняття")}<input value={lessonTypeName} maxLength={160} onChange={e => setLessonTypeName(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+      <label>{t("Примітка")}<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+      <div><button className="button" type="submit" disabled={busy || students.length === 0}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
+      {students.length === 0 && !loading && <p className="schedule-help">{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
+    </form>
+    {scheduleWarnings.length > 0 && <div role="status" aria-live="polite" style={{ padding: 12, marginBottom: 16, border: "1px solid #D97706", borderRadius: 10, background: "var(--surface-muted, #FFFAEB)", color: "var(--foreground, #7A2E0E)" }}>
+      <strong>{t("Заняття збережено, але зверніть увагу:")}</strong>
+      <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{scheduleWarnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
+    </div>}
+    <div className="month-toolbar">
+      <button type="button" className="month-nav" aria-label={t("Попередній місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
+      <strong>{monthLabel}</strong>
+      <button type="button" className="month-nav" aria-label={t("Наступний місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
+    </div>
+    {error && <p role="alert" className="google-calendar-error">{t(error)}</p>}
+    {message && <p role="status" className="google-calendar-message">{message}</p>}
+    {loading ? <p>{t("Завантаження занять…")}</p> : lessons.length === 0 ? <p className="schedule-help">{t("На цей місяць занять немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
+      {lessons.map(lesson => <article key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <strong>{lesson.studentName}</strong>
+          <span style={(() => {
+            const isPaid = payments.some(payment => payment.status === "paid" && payment.lessonId === lesson.id);
+            const colors = lesson.status === "completed"
+              ? (isPaid ? { color: "#067647", background: "#ECFDF3", border: "1px solid #ABEFC6" } : { color: "#B42318", background: "#FEF3F2", border: "1px solid #FECDCA" })
+              : lesson.status === "scheduled"
+                ? (isPaid ? { color: "#175CD3", background: "#EFF8FF", border: "1px solid #B2DDFF" } : { color: "#B54708", background: "#FFFAEB", border: "1px solid #FEDF89" })
+                : { color: "var(--muted, #667085)", background: "var(--surface-muted, #F2F4F7)", border: "1px solid var(--border, #D0D5DD)" };
+            return { ...colors, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const };
+          })()}>{t(statusLabels[lesson.status] ?? lesson.status)}</span>
+        </div>
+        <div>{formatDate(lesson.startsAt, language)} · {lesson.durationMinutes} хв</div>
+        <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
+        {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
+          <SlotDateTimeInput label={t("Початок")} value={editStart} onChange={setEditStart} stepMinutes={slotStepMinutes} />
+          <label>{t("Тривалість")}<select value={editDuration} onChange={e => setEditDuration(e.target.value)}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="button" type="button" disabled={busy} onClick={() => void saveEdit(lesson)}>{t("Зберегти")}</button>
+            <button className="button secondary" type="button" onClick={() => setEditingId("")}>{t("Скасувати")}</button>
+          </div>
+        </div> : <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="button secondary" type="button" disabled={busy || lesson.status === "cancelled"} onClick={() => beginEdit(lesson)}>{t("Перенести")}</button>
+          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "completed")}>{t("Проведено")}</button>}
+          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "no_show")}>{t("Не прийшов")}</button>}
+          {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void deleteLesson(lesson)}>{t("Скасувати заняття")}</button>}
+        </div>}
+      </article>)}
+    </div>}
+  </section>;
+}

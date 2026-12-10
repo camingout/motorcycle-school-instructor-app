@@ -1,0 +1,36 @@
+{
+  "name": "instructor-pro-online",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:check": "drizzle-kit check",
+    "typecheck": "tsc --noEmit",
+    "test:auth": "node --experimental-loader ./scripts/server-only-loader.mjs --experimental-strip-types --test scripts/*.test.ts",
+    "test:db:connection": "node scripts/db-connectivity-check.mjs",
+    "test:tenant-db": "node --experimental-strip-types --test scripts/organization-repository.integration.test.ts",
+    "test:sync-queue": "node --experimental-strip-types --test scripts/lesson-sync-queue.integration.test.ts",
+    "test:google-calendar-api": "node --conditions=react-server --experimental-loader ./scripts/server-only-loader.mjs --experimental-strip-types --test scripts/google-calendar-api.test.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.44.7",
+    "next": "16.5.0",
+    "next-auth": "4.24.15",
+    "postgres": "^3.4.7",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "drizzle-kit": "^0.31.7",
+    "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}

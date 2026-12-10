@@ -8,12 +8,28 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://motorcycle-school-instructor-app.vercel.app"
       }
     },
     "production": {
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://motorcycle-school-instructor-app.vercel.app"
+      }
+    },
+    "test": {
+      "extends": "preview",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://motorcycle-school-instructo-git-108a0f-yuriis-projects-4fb2027f.vercel.app"
       }
     }
   }

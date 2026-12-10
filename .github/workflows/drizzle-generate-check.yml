@@ -1,0 +1,245 @@
+name: Check Drizzle migration generation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/instructor-pro-online-foundation
+    paths:
+      - ".github/workflows/drizzle-generate-check.yml"
+      - "online/src/lib/db/schema.ts"
+      - "online/drizzle.config.ts"
+      - "online/drizzle/**"
+      - "online/drizzle.introspect.config.ts"
+      - "online/package.json"
+      - "online/scripts/normalize-drizzle-snapshot.mjs"
+      - "online/scripts/verify-check-constraints.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  check-schema-drift:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: online
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Introspect test database (read-only)
+        env:
+          NEON_DATABASE_URL_TEST: ${{ secrets.NEON_DATABASE_URL_TEST }}
+        run: npx drizzle-kit pull --config=drizzle.introspect.config.ts
+
+      - name: Normalize introspection constraint column order
+        env:
+          NEON_DATABASE_URL_TEST: ${{ secrets.NEON_DATABASE_URL_TEST }}
+        run: node scripts/normalize-drizzle-snapshot.mjs drizzle-introspection/meta/0000_snapshot.json
+
+      - name: Upload normalized test database snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drizzle-test-baseline-snapshot
+          path: online/drizzle-introspection/meta/0000_snapshot.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Generate historical baseline snapshot
+        run: |
+          git show 570ca752e00c887fbade01b6d0e4872d84dfd7a4:online/src/lib/db/schema.ts > src/lib/db/schema.baseline.ts
+          cat > drizzle.generate-baseline.config.ts <<'EOF'
+          import { defineConfig } from "drizzle-kit";
+
+          export default defineConfig({
+            schema: "./src/lib/db/schema.baseline.ts",
+            out: "./drizzle-baseline",
+            dialect: "postgresql",
+            dbCredentials: {
+              // Snapshot generation is local and must not connect to any database.
+              url: "postgres://drizzle:drizzle@127.0.0.1:5432/drizzle",
+            },
+            strict: true,
+            verbose: true,
+          });
+          EOF
+          npx drizzle-kit generate --config=drizzle.generate-baseline.config.ts --name=baseline
+          test -s drizzle-baseline/meta/0000_snapshot.json
+
+          # Reconstruct the next historical snapshot from the schema version that
+          # introduced Google Calendar, using the baseline snapshot as its parent.
+          git show 36d532a8869fc5ec14fe73a948ce3efd13df6501:online/src/lib/db/schema.ts > src/lib/db/schema.calendar-baseline.ts
+          # Match the constraint names used by the committed 0001 SQL migration.
+          sed -i 's/google_calendar_connections_organization_id_instructor_id_provider_key/gcal_conn_org_instructor_provider_key/' src/lib/db/schema.calendar-baseline.ts
+          sed -i 's/lesson_calendar_sync_organization_id_lesson_id_connection_id_key/lesson_cal_sync_org_lesson_connection_key/' src/lib/db/schema.calendar-baseline.ts
+          mkdir -p drizzle-calendar-baseline/meta
+          cp drizzle-baseline/meta/0000_snapshot.json drizzle-calendar-baseline/meta/0000_snapshot.json
+          cat > drizzle-calendar-baseline/meta/_journal.json <<'EOF'
+          {
+            "version": "7",
+            "dialect": "postgresql",
+            "entries": [
+              {
+                "idx": 0,
+                "version": "7",
+                "when": 1796630400000,
+                "tag": "0000_baseline",
+                "breakpoints": true
+              }
+            ]
+          }
+          EOF
+          cat > drizzle.generate-calendar-baseline.config.ts <<'EOF'
+          import { defineConfig } from "drizzle-kit";
+
+          export default defineConfig({
+            schema: "./src/lib/db/schema.calendar-baseline.ts",
+            out: "./drizzle-calendar-baseline",
+            dialect: "postgresql",
+            dbCredentials: {
+              // Historical snapshot generation is local and must not connect to a database.
+              url: "postgres://drizzle:drizzle@127.0.0.1:5432/drizzle",
+            },
+            strict: true,
+            verbose: true,
+          });
+          EOF
+          npx drizzle-kit generate --config=drizzle.generate-calendar-baseline.config.ts --name=google_calendar_sync
+          test -s drizzle-calendar-baseline/meta/0001_snapshot.json
+
+          # Reconstruct the OAuth transaction schema snapshot from the commit that
+          # introduced its Drizzle definition, using the committed 0001 snapshot as parent.
+          git show dd214bfb1bcd713a4e10b43a5ba265782b962333:online/src/lib/db/schema.ts > src/lib/db/schema.oauth-baseline.ts
+          mkdir -p drizzle-oauth-baseline/meta
+          cp drizzle-calendar-baseline/meta/0001_snapshot.json drizzle-oauth-baseline/meta/0001_snapshot.json
+          cat > drizzle-oauth-baseline/meta/_journal.json <<'EOF'
+          {
+            "version": "7",
+            "dialect": "postgresql",
+            "entries": [
+              {
+                "idx": 0,
+                "version": "7",
+                "when": 1796630400000,
+                "tag": "0000_baseline",
+                "breakpoints": true
+              },
+              {
+                "idx": 1,
+                "version": "7",
+                "when": 1796644085184,
+                "tag": "0001_google_calendar_sync",
+                "breakpoints": true
+              }
+            ]
+          }
+          EOF
+          cat > drizzle.generate-oauth-baseline.config.ts <<'EOF'
+          import { defineConfig } from "drizzle-kit";
+
+          export default defineConfig({
+            schema: "./src/lib/db/schema.oauth-baseline.ts",
+            out: "./drizzle-oauth-baseline",
+            dialect: "postgresql",
+            dbCredentials: {
+              // Historical snapshot generation is local and must not connect to a database.
+              url: "postgres://drizzle:drizzle@127.0.0.1:5432/drizzle",
+            },
+            strict: true,
+            verbose: true,
+          });
+          EOF
+          npx drizzle-kit generate --config=drizzle.generate-oauth-baseline.config.ts --name=google_oauth_transactions
+          test -s drizzle-oauth-baseline/meta/0002_snapshot.json
+          # Drizzle may omit the final newline; normalize both files before comparing SQL content.
+          node -e 'const fs = require("node:fs"); for (const file of ["drizzle/0002_google_oauth_transactions.sql", "drizzle-oauth-baseline/0002_google_oauth_transactions.sql"]) { const content = fs.readFileSync(file, "utf8").replace(/\n+$/, "") + "\n"; fs.writeFileSync(file, content); }'
+          diff -u drizzle/0002_google_oauth_transactions.sql drizzle-oauth-baseline/0002_google_oauth_transactions.sql
+
+      - name: Prepare isolated baseline snapshot
+        run: |
+          test -s drizzle-introspection/meta/0000_snapshot.json
+          test -s drizzle-baseline/meta/0000_snapshot.json
+          mkdir -p drizzle-generation-probe/meta drizzle-generation-test/meta
+          cp drizzle-introspection/meta/0000_snapshot.json drizzle-generation-probe/meta/0000_snapshot.json
+          cp drizzle-baseline/meta/0000_snapshot.json drizzle-generation-test/meta/0000_snapshot.json
+          cp drizzle-calendar-baseline/meta/0001_snapshot.json drizzle-generation-test/meta/0001_snapshot.json
+          cp drizzle-oauth-baseline/meta/0002_snapshot.json drizzle-generation-test/meta/0002_snapshot.json
+          cp drizzle/meta/_journal.json drizzle-generation-probe/meta/_journal.json
+          cp drizzle/meta/_journal.json drizzle-generation-test/meta/_journal.json
+          cat > drizzle.generate-probe.config.ts <<'EOF'
+          import { defineConfig } from "drizzle-kit";
+
+          export default defineConfig({
+            schema: "./src/lib/db/schema.ts",
+            out: "./drizzle-generation-probe",
+            dialect: "postgresql",
+            dbCredentials: {
+              // generate compares local schema and snapshots; it must not connect to a database.
+              url: "postgres://drizzle:drizzle@127.0.0.1:5432/drizzle",
+            },
+            strict: true,
+            verbose: true,
+          });
+          EOF
+          cat > drizzle.generate-test.config.ts <<'EOF'
+          import { defineConfig } from "drizzle-kit";
+
+          export default defineConfig({
+            schema: "./src/lib/db/schema.ts",
+            out: "./drizzle-generation-test",
+            dialect: "postgresql",
+            dbCredentials: {
+              // generate compares local schema and snapshots; it must not connect to a database.
+              url: "postgres://drizzle:drizzle@127.0.0.1:5432/drizzle",
+            },
+            strict: true,
+            verbose: true,
+          });
+          EOF
+
+      - name: Probe schema and verify CHECK equivalence
+        run: |
+          npx drizzle-kit generate --config=drizzle.generate-probe.config.ts --name=schema_drift_probe
+          generated_snapshot="$(find drizzle-generation-probe/meta -maxdepth 1 -type f -name '*_snapshot.json' | sort | tail -n 1)"
+          test -n "$generated_snapshot"
+          node scripts/verify-check-constraints.mjs drizzle-generation-test/meta/0000_snapshot.json "$generated_snapshot"
+
+      - name: Generate migration in isolated directory
+        run: npx drizzle-kit generate --config=drizzle.generate-test.config.ts --name=schema_drift_check
+
+      - name: Reject unexpected migration SQL
+        run: |
+          if find drizzle-generation-test -maxdepth 1 -type f -name '*.sql' -print -quit | grep -q .; then
+            echo "::error::Drizzle detected schema differences. Generated SQL is shown below for review; no migration was applied."
+            for file in drizzle-generation-test/*.sql; do
+              if [ -f "$file" ]; then
+                echo "===== $file ====="
+                cat "$file"
+              fi
+            done
+            exit 1
+          fi
+          echo "No schema drift detected. No migration SQL was generated."
+
+      - name: Upload isolated generation output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drizzle-generation-check
+          path: |
+            online/drizzle-generation-test/
+          if-no-files-found: ignore
+          retention-days: 7
+# trigger validation again
