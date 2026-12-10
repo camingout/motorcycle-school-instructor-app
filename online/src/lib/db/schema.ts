@@ -182,6 +182,7 @@ export const instructorSchoolPreferences = pgTable("instructor_school_preference
   foreignKey({ name: "instructor_school_preferences_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
   foreignKey({ name: "instructor_school_preferences_organization_id_school_id_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }),
   unique("instructor_school_preferences_org_instructor_school_key").on(t.organizationId, t.instructorId, t.schoolId),
+  index("idx_instructor_school_preferences_instructor").on(t.organizationId, t.instructorId),
   check("instructor_school_preferences_color_check", sql`${t.color} ~ '^#[0-9A-Fa-f]{6}$'`),
 ]);
 
