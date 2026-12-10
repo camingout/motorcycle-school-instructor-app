@@ -56,6 +56,23 @@ export function StudentsDirectory() {
     );
   }, [students, query]);
 
+  async function manageCourse(course: ProgressCourse, action: "extend" | "close", alsoPay = false) {
+    if (action === "close" && !window.confirm(t("Закрити курс? Історія занять збережеться, але продовжити цей курс буде неможливо."))) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/student-courses", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courseId: course.id, action, alsoPay }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося оновити курс."));
+      setMessage(action === "close" ? t("Курс закрито.") : alsoPay ? t("Додано й оплачено одне заняття.") : t("До курсу додано одне заняття."));
+      await loadStudents();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Помилка оновлення курсу."));
+    } finally { setBusy(false); }
+  }
+
   async function updatePaidLessons(course: ProgressCourse, paidLessons: number) {
     if (paidLessons < 0 || paidLessons > course.totalLessons || paidLessons === course.paidLessons) return;
     setBusy(true); setError(""); setMessage("");
@@ -147,7 +164,7 @@ export function StudentsDirectory() {
                     {!student.phone && !student.email && !student.telegram && <span>{t("Контактні дані не вказані")}</span>}
                   </div>
                   <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
-                    {courses.filter(course => course.studentId === student.id && !course.isClosed && course.status === "active").map(course => {
+                    {courses.filter(course => course.studentId === student.id && !course.isClosed && course.status !== "cancelled").map(course => {
                       const courseLessons = progressLessons.filter(lesson => lesson.studentCourseId === course.id);
                       return <div key={course.id} style={{ display: "grid", gap: 4 }}>
                         <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{course.name} · {course.completedLessons}/{course.totalLessons}</span>
@@ -164,6 +181,11 @@ export function StudentsDirectory() {
                           <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>Оплачено: {course.paidLessons}/{course.totalLessons} · залишилось оплатити: {Math.max(0, course.totalLessons - course.paidLessons)}</span>
                           <button className="button secondary" type="button" disabled={busy || course.paidLessons <= 0} onClick={() => void updatePaidLessons(course, course.paidLessons - 1)} aria-label={t("Зменшити кількість оплачених занять")}>−</button>
                           <button className="button secondary" type="button" disabled={busy || course.paidLessons >= course.totalLessons} onClick={() => void updatePaidLessons(course, course.paidLessons + 1)} aria-label={t("Додати одне оплачене заняття")}>+ {t("Оплата")}</button>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <button className="button secondary" type="button" disabled={busy} onClick={() => void manageCourse(course, "extend")}>＋ {t("Додати 1 заняття")}</button>
+                          <button className="button secondary" type="button" disabled={busy} onClick={() => void manageCourse(course, "extend", true)}>＋ {t("Додати й оплатити")}</button>
+                          <button className="button secondary" type="button" disabled={busy} onClick={() => void manageCourse(course, "close")}>{t("Закрити курс")}</button>
                         </div>
                       </div>;
                     })}
