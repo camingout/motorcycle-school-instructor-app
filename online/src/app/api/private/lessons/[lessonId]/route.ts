@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, lessons, weeklySchedules, scheduleIntervals } from "@/lib/db/schema";
+import { instructorCalendarProposals, lessons, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -142,6 +142,38 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
         );
         if (!withinWork) warnings.push("Заняття виходить за межі робочого часу інструктора.");
         if (overlapsBreak) warnings.push("Заняття перетинається з перервою інструктора.");
+      }
+      const [schoolSchedule] = await tx.select({
+        id: organizationWeeklySchedules.id, timezone: organizationWeeklySchedules.timezone,
+      }).from(organizationWeeklySchedules).where(and(
+        eq(organizationWeeklySchedules.organizationId, auth.context.organizationId),
+        eq(organizationWeeklySchedules.isActive, true),
+      )).orderBy(desc(organizationWeeklySchedules.effectiveFrom)).limit(1);
+      if (!schoolSchedule) {
+        warnings.push("Для мотошколи не налаштовано графік роботи.");
+      } else {
+        const timezone = schoolSchedule.timezone || "Europe/Kyiv";
+        const schoolStart = localDateTime(nextStartsAt, timezone);
+        const schoolEnd = localDateTime(nextEndsAt, timezone);
+        const schoolIntervals = await tx.select({
+          dayOfWeek: organizationScheduleIntervals.dayOfWeek,
+          intervalType: organizationScheduleIntervals.intervalType,
+          startsAt: organizationScheduleIntervals.startsAt,
+          endsAt: organizationScheduleIntervals.endsAt,
+        }).from(organizationScheduleIntervals).where(and(
+          eq(organizationScheduleIntervals.organizationId, auth.context.organizationId),
+          eq(organizationScheduleIntervals.weeklyScheduleId, schoolSchedule.id),
+        ));
+        const schoolWork = schoolIntervals.filter(item => item.dayOfWeek === schoolStart.dayOfWeek && item.intervalType === "work");
+        const schoolBreaks = schoolIntervals.filter(item => item.dayOfWeek === schoolStart.dayOfWeek && item.intervalType === "break");
+        const withinSchoolWork = schoolStart.date === schoolEnd.date && schoolWork.some(item =>
+          schoolStart.time >= item.startsAt.slice(0, 5) && schoolEnd.time <= item.endsAt.slice(0, 5)
+        );
+        const overlapsSchoolBreak = schoolBreaks.some(item =>
+          schoolStart.time < item.endsAt.slice(0, 5) && schoolEnd.time > item.startsAt.slice(0, 5)
+        );
+        if (!withinSchoolWork) warnings.push("Заняття виходить за межі робочого часу мотошколи.");
+        if (overlapsSchoolBreak) warnings.push("Заняття перетинається з перервою мотошколи.");
       }
     }
 
