@@ -114,7 +114,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     const warnings: string[] = [];
     if (changesTime) {
       const [weeklySchedule] = await tx.select({
-        id: weeklySchedules.id, timezone: weeklySchedules.timezone,
+        id: weeklySchedules.id, timezone: weeklySchedules.timezone, slotStepMinutes: weeklySchedules.slotStepMinutes,
       }).from(weeklySchedules).where(and(
         eq(weeklySchedules.organizationId, auth.context.organizationId),
         eq(weeklySchedules.instructorId, instructorId),
@@ -144,7 +144,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
         if (overlapsBreak) warnings.push("Заняття перетинається з перервою інструктора.");
       }
       const [schoolSchedule] = await tx.select({
-          id: organizationWeeklySchedules.id, timezone: organizationWeeklySchedules.timezone,
+          id: organizationWeeklySchedules.id, timezone: organizationWeeklySchedules.timezone, slotStepMinutes: organizationWeeklySchedules.slotStepMinutes,
         }).from(organizationWeeklySchedules).where(and(
           eq(organizationWeeklySchedules.organizationId, auth.context.organizationId),
           eq(organizationWeeklySchedules.isActive, true),
@@ -152,6 +152,10 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
         const timezone = schoolSchedule?.timezone || "Europe/Kyiv";
         const schoolStart = localDateTime(nextStartsAt, timezone);
         const schoolEnd = localDateTime(nextEndsAt, timezone);
+        const effectiveSlotStep = Math.max(weeklySchedule?.slotStepMinutes ?? 15, schoolSchedule?.slotStepMinutes ?? 15);
+        if (Number(schoolStart.time.slice(3, 5)) % effectiveSlotStep !== 0) {
+          return { conflict: `Початок заняття має відповідати кроку ${effectiveSlotStep} хвилин.` };
+        }
         const [dateOverride] = await tx.select({
           id: organizationScheduleOverrides.id,
           isWorkingDay: organizationScheduleOverrides.isWorkingDay,
