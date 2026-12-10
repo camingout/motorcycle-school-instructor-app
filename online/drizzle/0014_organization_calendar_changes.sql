@@ -1,1 +1,6 @@
-ALTER TABLE "organization_weekly_schedules" ADD COLUMN "slot_step_minutes" smallint DEFAULT 15 NOT NULL;
+ALTER TABLE "organization_weekly_schedules"
+  ADD COLUMN "slot_step_minutes" smallint NOT NULL DEFAULT 15;
+--> statement-breakpoint
+ALTER TABLE "organization_weekly_schedules"
+  ADD CONSTRAINT "organization_weekly_schedules_slot_step_check"
+  CHECK ("slot_step_minutes" IN (15, 30, 60));
