@@ -227,6 +227,7 @@ export function LessonsCalendarPanel() {
           {instructorOptions.map(instructor => <option key={instructor.id} value={instructor.id}>{instructor.displayName}</option>)}
         </select> : <div style={{ marginTop: 6, padding: "9px 12px", border: "1px solid var(--border, #ddd)", borderRadius: 8 }}>{currentInstructorName || t("Поточний інструктор")}</div>}
       </label>
+      <p className="schedule-help">{t("Заняття буде закріплене за вибраним інструктором.")}</p>
       <label>Учень
         <select required value={studentId} onChange={e => setStudentId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
           <option value="">{t("Оберіть учня")}</option>
