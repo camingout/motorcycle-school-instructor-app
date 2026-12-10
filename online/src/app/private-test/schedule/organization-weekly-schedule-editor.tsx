@@ -19,15 +19,18 @@ export function OrganizationWeeklyScheduleEditor() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [slotStepMinutes, setSlotStepMinutes] = useState("15");
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
         const response = await fetch("/api/organizations/schedule", { cache: "no-store" });
-        const data = await response.json() as { intervals?: StoredInterval[]; error?: string };
+        const data = await response.json() as { intervals?: StoredInterval[]; schedule?: { slotStepMinutes?: number } | null; error?: string };
         if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити графік мотошколи.");
-        if (!data.intervals?.length || cancelled) return;
+        if (cancelled) return;
+        if (data.schedule?.slotStepMinutes) setSlotStepMinutes(String(data.schedule.slotStepMinutes));
+        if (!data.intervals?.length) return;
         const next = days.map(() => ({ enabled: false, start: "09:00", end: "18:00", breakEnabled: false, breakStart: "13:00", breakEnd: "14:00" }));
         for (const item of data.intervals) {
           const index = days.findIndex(([, day]) => day === item.dayOfWeek);
@@ -70,7 +73,7 @@ export function OrganizationWeeklyScheduleEditor() {
     try {
       const response = await fetch("/api/organizations/schedule", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Графік мотошколи", timezone: "Europe/Kyiv", intervals }),
+        body: JSON.stringify({ name: "Графік мотошколи", timezone: "Europe/Kyiv", slotStepMinutes: Number(slotStepMinutes), intervals }),
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Не вдалося зберегти графік мотошколи.");
@@ -85,7 +88,9 @@ export function OrganizationWeeklyScheduleEditor() {
       <div><h2 style={{ margin: 0 }}>Графік роботи мотошколи</h2><p className="schedule-help">Загальні години роботи школи. Вони застосовуються до всіх інструкторів.</p></div>
       <button className="button" type="button" onClick={save} disabled={loading || saving}>{saving ? "Зберігаємо…" : "Зберегти графік школи"}</button>
     </div>
-    {loading ? <p>Завантажуємо графік…</p> : <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
+    {loading ? <p>Завантажуємо графік…</p> : <>
+      <label style={{ display: "grid", gap: 6, maxWidth: 320, marginTop: 16 }}><strong>Крок початку заняття</strong><select value={slotStepMinutes} onChange={e => { setSlotStepMinutes(e.target.value); setMessage(""); }}><option value="15">15 хвилин</option><option value="30">30 хвилин</option><option value="60">60 хвилин</option></select><small className="schedule-help">Визначає допустимі хвилини початку занять у мотошколі.</small></label>
+      <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
       {values.map((day, index) => <div key={days[index][1]} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, alignItems: "center" }}>
         <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <input type="checkbox" checked={day.enabled} onChange={e => update(index, { enabled: e.target.checked })} />
