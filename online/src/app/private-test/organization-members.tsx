@@ -13,7 +13,8 @@ type Member = {
   instructorId: string | null;
   isCurrentUser: boolean;
 };
-type Draft = { role: "admin" | "instructor"; status: "active" | "suspended" };\ntype SchoolAssignment = { id: string; name: string; assigned: boolean };
+type Draft = { role: "admin" | "instructor"; status: "active" | "suspended" };
+type SchoolAssignment = { id: string; name: string; assigned: boolean };
 
 export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin" }) {
   const { t } = usePreferences();
@@ -21,7 +22,10 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [savingId, setSavingId] = useState("");\n  const [expandedSchoolsId, setExpandedSchoolsId] = useState("");\n  const [schoolAssignments, setSchoolAssignments] = useState<Record<string, SchoolAssignment[]>>({});\n  const [loadingSchoolsId, setLoadingSchoolsId] = useState("");
+  const [savingId, setSavingId] = useState("");
+  const [expandedSchoolsId, setExpandedSchoolsId] = useState("");
+  const [schoolAssignments, setSchoolAssignments] = useState<Record<string, SchoolAssignment[]>>({});
+  const [loadingSchoolsId, setLoadingSchoolsId] = useState("");
 
   const loadMembers = useCallback(async () => {
     setIsLoading(true);
