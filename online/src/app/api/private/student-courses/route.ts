@@ -177,7 +177,7 @@ export async function PATCH(request: Request) {
       return { course: updated };
     });
 
-    if ("error" in result) return error(result.error, result.status);
+    if ("error" in result && result.error) return error(result.error, result.status ?? 500);
     return NextResponse.json({ course: result.course }, { headers });
   } catch {
     return error("Не вдалося оновити курс. Спробуйте ще раз.", 500);
