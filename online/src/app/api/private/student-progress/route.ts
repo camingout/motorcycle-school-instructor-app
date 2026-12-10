@@ -50,10 +50,10 @@ export async function GET(request: Request) {
     )),
   ]);
 
+  const roundUnits = (value: number) => Math.round(value * 10) / 10;
   const coursesWithProgress = courses.map(course => {
     const courseLessons = lessonRows.filter(item => item.studentCourseId === course.id);
     const validLessons = courseLessons.filter(item => !["cancelled", "no_show"].includes(item.status));
-    const roundUnits = (value: number) => Math.round(value * 10) / 10;
     const completedLessons = roundUnits(validLessons
       .filter(item => item.status === "completed")
       .reduce((sum, item) => sum + Math.round(item.durationMinutes / 60 * 10) / 10, 0));
