@@ -32,7 +32,7 @@ export function calculateCourseHourProgress(
     byCourse.set(lesson.studentCourseId, group);
   }
 
-  for (const [courseId, group] of byCourse) {
+  for (const [courseId, group] of Array.from(byCourse.entries())) {
     const ordered = [...group].sort((a, b) =>
       new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime() ||
       a.id.localeCompare(b.id)
