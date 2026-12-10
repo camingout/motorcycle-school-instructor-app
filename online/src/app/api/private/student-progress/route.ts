@@ -11,7 +11,9 @@ const headers = { "Cache-Control": "private, no-store, max-age=0" };
 export async function GET(request: Request) {
   const context = await getRequestOrganizationContext(request);
   if (!context) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
-  if (!context.instructorId) return NextResponse.json({ error: "Active instructor profile required" }, { status: 403, headers });
+  if (context.role === "instructor" && !context.instructorId) {
+    return NextResponse.json({ error: "Active instructor profile required" }, { status: 403, headers });
+  }
 
   const db = getDb();
   const studentRows = await db.select({ id: students.id })
@@ -27,7 +29,6 @@ export async function GET(request: Request) {
       paidLessons: studentCourses.paidLessons, status: studentCourses.status, isClosed: studentCourses.isClosed,
     }).from(studentCourses).where(and(
       eq(studentCourses.organizationId, context.organizationId),
-      eq(studentCourses.instructorId, context.instructorId),
       inArray(studentCourses.studentId, studentIds),
       eq(studentCourses.status, "active"),
     )).orderBy(asc(studentCourses.createdAt)),
@@ -37,7 +38,6 @@ export async function GET(request: Request) {
       status: lessons.status, startsAt: lessons.startsAt,
     }).from(lessons).where(and(
       eq(lessons.organizationId, context.organizationId),
-      eq(lessons.instructorId, context.instructorId),
       inArray(lessons.studentId, studentIds),
       isNull(lessons.deletedAt),
     )).orderBy(asc(lessons.startsAt)),
