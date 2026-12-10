@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { ACTIVE_ORGANIZATION_COOKIE, getActiveOrganizationCookieOptions } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { instructors, organizationInvites, organizationMembers, organizations, users } from "@/lib/db/schema";
 
@@ -117,6 +119,12 @@ export async function POST(request: Request) {
       return { organizationId: invite.organizationId, organizationName: organization.name, alreadyMember: false };
     });
 
+    const cookieStore = await cookies();
+    cookieStore.set(
+      ACTIVE_ORGANIZATION_COOKIE,
+      accepted.organizationId,
+      getActiveOrganizationCookieOptions(),
+    );
     return NextResponse.json({ accepted: true, ...accepted }, { headers });
   } catch (cause) {
     const code = cause instanceof Error ? cause.message : "";
