@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     db.select({
       id: lessons.id, studentId: lessons.studentId, studentCourseId: lessons.studentCourseId,
       lessonTypeName: lessons.lessonTypeNameSnapshot, lessonNumber: lessons.lessonNumber,
-      status: lessons.status, startsAt: lessons.startsAt,
+      status: lessons.status, startsAt: lessons.startsAt, durationMinutes: lessons.durationMinutes,
     }).from(lessons).where(and(
       eq(lessons.organizationId, context.organizationId),
       inArray(lessons.studentId, studentIds),
@@ -50,7 +50,19 @@ export async function GET(request: Request) {
     )),
   ]);
 
-  return NextResponse.json({ courses, lessons: lessonRows, payments: paymentRows }, { headers });
+  const coursesWithProgress = courses.map(course => {
+    const courseLessons = lessonRows.filter(item => item.studentCourseId === course.id);
+    const validLessons = courseLessons.filter(item => !["cancelled", "no_show"].includes(item.status));
+    const roundUnits = (value: number) => Math.round(value * 10) / 10;
+    const completedLessons = roundUnits(validLessons
+      .filter(item => item.status === "completed")
+      .reduce((sum, item) => sum + item.durationMinutes / 60, 0));
+    const plannedLessons = roundUnits(validLessons
+      .reduce((sum, item) => sum + item.durationMinutes / 60, 0));
+    return { ...course, completedLessons, plannedLessons };
+  });
+
+  return NextResponse.json({ courses: coursesWithProgress, lessons: lessonRows, payments: paymentRows }, { headers });
 }
 
 
