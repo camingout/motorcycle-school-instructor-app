@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, lt, lte } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, lte, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
@@ -70,6 +70,7 @@ export async function GET(request: Request) {
   }).from(lessons).where(and(
     eq(lessons.organizationId, context.organizationId),
     isNull(lessons.deletedAt),
+    ne(lessons.status, "cancelled"),
     lt(lessons.startsAt, occupancyTo),
     gt(lessons.endsAt, occupancyFrom),
   ));
