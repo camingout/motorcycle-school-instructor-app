@@ -1,7 +1,18 @@
-import { getAvailableOrganizationsForCurrentUser } from "@/lib/organization-context";
+import {
+  getAvailableOrganizationsForCurrentUser,
+  getCurrentOrganizationContext,
+} from "@/lib/organization-context";
 import { OrganizationManagement } from "../organization-management";
 
 export default async function OrganizationsPage() {
-  const organizations = await getAvailableOrganizationsForCurrentUser();
-  return <OrganizationManagement organizations={organizations} />;
+  const [organizations, context] = await Promise.all([
+    getAvailableOrganizationsForCurrentUser(),
+    getCurrentOrganizationContext(),
+  ]);
+  return (
+    <OrganizationManagement
+      organizations={organizations}
+      selectedOrganizationId={context?.organizationId ?? null}
+    />
+  );
 }
