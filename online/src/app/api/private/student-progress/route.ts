@@ -62,7 +62,29 @@ export async function GET(request: Request) {
     return { ...course, completedLessons, plannedLessons };
   });
 
-  return NextResponse.json({ courses: coursesWithProgress, lessons: lessonRows, payments: paymentRows }, { headers });
+  // Android recalculates each lesson's position from chronological order.
+  // Return the same hour-based cumulative value so moving a lesson changes
+  // its displayed course position without changing its course identity.
+  const progressByLessonId = new Map<string, { courseProgressEnd: number | null; courseTotal: number | null }>();
+  const totalsByCourseId = new Map(coursesWithProgress.map(course => [course.id, course.totalLessons]));
+  const progressByCourseId = new Map<string, number>();
+  for (const item of lessonRows) {
+    if (!item.studentCourseId) continue;
+    if (["cancelled", "no_show"].includes(item.status)) {
+      progressByLessonId.set(item.id, { courseProgressEnd: null, courseTotal: totalsByCourseId.get(item.studentCourseId) ?? null });
+      continue;
+    }
+    const next = roundUnits((progressByCourseId.get(item.studentCourseId) ?? 0) + Math.round(item.durationMinutes / 60 * 10) / 10);
+    progressByCourseId.set(item.studentCourseId, next);
+    progressByLessonId.set(item.id, { courseProgressEnd: next, courseTotal: totalsByCourseId.get(item.studentCourseId) ?? null });
+  }
+  const lessonsWithProgress = lessonRows.map(item => ({
+    ...item,
+    courseProgressEnd: progressByLessonId.get(item.id)?.courseProgressEnd ?? null,
+    courseTotal: progressByLessonId.get(item.id)?.courseTotal ?? null,
+  }));
+
+  return NextResponse.json({ courses: coursesWithProgress, lessons: lessonsWithProgress, payments: paymentRows }, { headers });
 }
 
 
