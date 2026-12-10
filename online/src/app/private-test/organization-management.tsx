@@ -6,17 +6,20 @@ import { usePreferences } from "../preferences-provider";
 import type { AvailableOrganization } from "@/lib/organization-context";
 import { OrganizationInvitations } from "./organization-invitations";
 import { OrganizationMembers } from "./organization-members";
+import { SelfInstructorProfile } from "./self-instructor-profile";
 
 export function OrganizationManagement({
   organizations,
   selectedOrganizationId,
   canManage,
   actorRole,
+  canCreateInstructorProfile,
 }: {
   organizations: AvailableOrganization[];
   selectedOrganizationId?: string | null;
   canManage: boolean;
   actorRole: "owner" | "admin" | "instructor" | null;
+  canCreateInstructorProfile: boolean;
 }) {
   const router = useRouter();
   const { t } = usePreferences();
@@ -125,10 +128,13 @@ export function OrganizationManagement({
           </button>
         </form>
       </section>
+      {canCreateInstructorProfile ? <SelfInstructorProfile /> : null}
       {canManage && (actorRole === "owner" || actorRole === "admin")
         ? <OrganizationMembers actorRole={actorRole} />
         : null}
-      {canManage ? <OrganizationInvitations /> : null}
+      {canManage && (actorRole === "owner" || actorRole === "admin")
+        ? <OrganizationInvitations actorRole={actorRole} />
+        : null}
     </main>
   );
 }
