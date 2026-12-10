@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     }).from(studentCourses).where(and(
       eq(studentCourses.organizationId, context.organizationId),
       inArray(studentCourses.studentId, studentIds),
-      eq(studentCourses.status, "active"),
+      inArray(studentCourses.status, ["active", "completed"]),
     )).orderBy(asc(studentCourses.createdAt)),
     db.select({
       id: lessons.id, studentId: lessons.studentId, studentCourseId: lessons.studentCourseId,
