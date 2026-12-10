@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, eq, gte, gt, isNull, lt, lte, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, lessons, students, studentCourses, lessonTypes } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructors, lessons, students, studentCourses, lessonTypes } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,19 +25,37 @@ function sameOrigin(request: Request) {
 export async function GET(request: Request) {
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
-  if (!context.instructorId) return error("Active instructor profile required", 403);
 
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
-  if ((from && !validDate(from)) || (to && !validDate(to))) return error("Invalid date range", 400);
+  const requestedInstructorId = url.searchParams.get("instructorId");
+  if ((from && !validDate(from)) || (to && !validDate(to)) || (requestedInstructorId && !UUID.test(requestedInstructorId))) {
+    return error("Invalid query", 400);
+  }
   if (from && to && Date.parse(from) > Date.parse(to)) return error("Invalid date range", 400);
+
+  const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
+  let instructorFilter: string | null = null;
+  if (isMobileBearer || context.role === "instructor") {
+    if (!context.instructorId) return error("Active instructor profile required", 403);
+    if (requestedInstructorId && requestedInstructorId !== context.instructorId) return error("Cannot access another instructor", 403);
+    instructorFilter = context.instructorId;
+  } else if (requestedInstructorId) {
+    const [selectedInstructor] = await getDb().select({ id: instructors.id }).from(instructors).where(and(
+      eq(instructors.id, requestedInstructorId),
+      eq(instructors.organizationId, context.organizationId),
+      eq(instructors.isActive, true),
+    )).limit(1);
+    if (!selectedInstructor) return error("Instructor not found", 404);
+    instructorFilter = requestedInstructorId;
+  }
 
   const conditions = [
     eq(lessons.organizationId, context.organizationId),
-    eq(lessons.instructorId, context.instructorId),
     isNull(lessons.deletedAt),
   ];
+  if (instructorFilter) conditions.push(eq(lessons.instructorId, instructorFilter) as never);
   if (from) conditions.push(gte(lessons.startsAt, new Date(from)) as never);
   if (to) conditions.push(lte(lessons.startsAt, new Date(to)) as never);
 
@@ -60,11 +78,36 @@ export async function POST(request: Request) {
   if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
-  if (!context.instructorId) return error("Active instructor profile required", 403);
-  const instructorId = context.instructorId;
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+
+  const requestedInstructorId = body.instructorId;
+  if (requestedInstructorId !== undefined && requestedInstructorId !== null &&
+      (typeof requestedInstructorId !== "string" || !UUID.test(requestedInstructorId))) {
+    return error("Invalid instructor", 400);
+  }
+
+  let instructorId: string;
+  if (isMobileBearer || context.role === "instructor") {
+    if (!context.instructorId) return error("Active instructor profile required", 403);
+    if (requestedInstructorId && requestedInstructorId !== context.instructorId) {
+      return error("Cannot create a lesson for another instructor", 403);
+    }
+    instructorId = context.instructorId;
+  } else {
+    const selectedInstructorId = typeof requestedInstructorId === "string"
+      ? requestedInstructorId
+      : context.instructorId;
+    if (!selectedInstructorId) return error("Select an active instructor for this lesson", 400);
+    const [selectedInstructor] = await getDb().select({ id: instructors.id }).from(instructors).where(and(
+      eq(instructors.id, selectedInstructorId),
+      eq(instructors.organizationId, context.organizationId),
+      eq(instructors.isActive, true),
+    )).limit(1);
+    if (!selectedInstructor) return error("Instructor not found", 404);
+    instructorId = selectedInstructorId;
+  }
   const studentId = body.studentId;
   const startsAt = body.startsAt;
   const endsAt = body.endsAt;
