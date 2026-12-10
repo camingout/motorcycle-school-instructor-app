@@ -107,7 +107,7 @@ export async function POST(request: Request) {
   try {
     const result = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":" + instructorId}))`);
-      await await tx.update(instructorCalendarProposals).set({
+      await tx.update(instructorCalendarProposals).set({
         status: "expired",
         resolvedAt: now,
         version: sql`${instructorCalendarProposals.version} + 1`,
@@ -177,7 +177,7 @@ export async function POST(request: Request) {
       const expiresAt = new Date(now.getTime() + 48 * 60 * 60 * 1000);
       const [proposal] = await tx.insert(instructorCalendarProposals).values({
         organizationId: context.organizationId,
-        instructorId: context.instructorId,
+        instructorId,
         lessonId,
         createdByUserId: context.userId,
         originalStartsAt: lesson.startsAt,
