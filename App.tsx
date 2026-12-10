@@ -247,6 +247,7 @@ const SCHOOL_COLORS = ['#2563EB', '#0F9D78', '#D97706', '#8B5CF6', '#DB2777', '#
 const DEFAULT_LESSON_COLOR = '#64748B';
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
+const PERSONAL_SLOT_STEP_KEY = 'moto-instructor-personal-slot-step-v1';
 const MOBILE_SESSION_KEY = 'instructor-pro-mobile-session-v1';
 const GOOGLE_CONNECTED_KEY = 'instructor-pro-google-calendar-connected-v1';
 const GOOGLE_CALENDAR_ID_KEY = 'instructor-pro-google-calendar-id-v1';
@@ -546,21 +547,39 @@ export default function App() {
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [slotStepsByOrganization, setSlotStepsByOrganization] = useState<Record<string, number>>({});
+  const [schoolSlotStepsByOrganization, setSchoolSlotStepsByOrganization] = useState<Record<string, number>>({});
+  const [personalSlotStep, setPersonalSlotStep] = useState(0);
+  const [personalSlotStepReady, setPersonalSlotStepReady] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
   const [studentSuggestionDismissed, setStudentSuggestionDismissed] = useState(false);
   useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(PERSONAL_SLOT_STEP_KEY).then(saved => {
+      if (!active) return;
+      const parsed = Number(saved);
+      setPersonalSlotStep([0, 15, 30, 60].includes(parsed) ? parsed : 0);
+    }).catch(() => {}).finally(() => { if (active) setPersonalSlotStepReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (personalSlotStepReady) AsyncStorage.setItem(PERSONAL_SLOT_STEP_KEY, String(personalSlotStep)).catch(() => {});
+  }, [personalSlotStep, personalSlotStepReady]);
+  useEffect(() => {
     let cancelled = false;
-    async function loadSlotSteps() {
-      if (!mobileSession) { setSlotStepsByOrganization({}); return; }
+    async function loadSchoolSlotSteps() {
+      if (!mobileSession) { setSchoolSlotStepsByOrganization({}); return; }
       const organizations = mobileSession.organizations.filter(item => Boolean(item.instructorId));
       const entries = await Promise.all(organizations.map(async item => {
-        try { const settings = await fetchLessonSlotSettings(mobileSession, item.organizationId); return [item.organizationId, settings.effectiveStepMinutes] as const; }
-        catch { return [item.organizationId, -1] as const; }
+        try {
+          const settings = await fetchLessonSlotSettings(mobileSession, item.organizationId);
+          return [item.organizationId, [0, 15, 30, 60].includes(settings.schoolStepMinutes) ? settings.schoolStepMinutes : 0] as const;
+        } catch {
+          return [item.organizationId, 0] as const;
+        }
       }));
-      if (!cancelled) setSlotStepsByOrganization(Object.fromEntries(entries));
+      if (!cancelled) setSchoolSlotStepsByOrganization(Object.fromEntries(entries));
     }
-    void loadSlotSteps();
+    void loadSchoolSlotSteps();
     return () => { cancelled = true; };
   }, [mobileSession?.user.id]);
   const [voiceTranscript, setVoiceTranscript] = useState('');
@@ -1594,10 +1613,10 @@ export default function App() {
     setModalVisible(true);
   };
   const selectedOrganizationId = schools.find(item => item.name === form.school && item.source === 'organization')?.organizationId;
-  const effectiveSlotStep = selectedOrganizationId ? slotStepsByOrganization[selectedOrganizationId] : 0;
-  const allowedMinutes = effectiveSlotStep === -1 ? [] : effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
+  const schoolSlotStep = selectedOrganizationId ? (schoolSlotStepsByOrganization[selectedOrganizationId] || 0) : 0;
+  const effectiveSlotStep = Math.max(personalSlotStep, schoolSlotStep);
+  const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
   const saveLesson = () => {
-    if (effectiveSlotStep === -1) { localizedAlert('Не вдалося завантажити графік', 'Підключись до мережі та повтори завантаження правил часу для цієї мотошколи.'); return; }
     const timePattern = new RegExp('^(0[7-9]|1\\d|2[01]):(' + allowedMinutes.join('|') + ')$');
     const duration = Number(form.duration);
     if (!form.student.trim()) {
@@ -2370,6 +2389,11 @@ export default function App() {
             <View style={styles.directoryChoices}>
               {([{value:'uk',flag:'🇺🇦',code:'UA'},{value:'en',flag:'🇬🇧',code:'EN'},{value:'ru',flag:'🇷🇺',code:'RU'}] as const).map(option => <Pressable key={option.value} onPress={() => setUiLanguage(option.value)} style={[styles.directoryChoice,{flex:1,justifyContent:'center',paddingHorizontal:8,borderColor:uiLanguage===option.value?'#176B55':palette.border,borderWidth:uiLanguage===option.value?2:1,backgroundColor:uiLanguage===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800',textAlign:'center'}}>{option.flag}  {option.code}</Text></Pressable>)}
             </View>
+            <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Створення занять</Text>
+            <Text style={{fontSize:11,color:palette.muted,lineHeight:17,marginBottom:9}}>Особисте налаштування Android. Працює автономно; підключена мотошкола може встановити суворіший крок.</Text>
+            <View style={styles.directoryChoices}>
+              {([{value:0,label:'Без обмежень'},{value:15,label:'15 хв'},{value:30,label:'30 хв'},{value:60,label:'60 хв'}] as const).map(option => <Pressable key={option.value} onPress={() => setPersonalSlotStep(option.value)} style={[styles.directoryChoice,{flex:1,justifyContent:'center',paddingHorizontal:6,borderColor:personalSlotStep===option.value?'#176B55':palette.border,borderWidth:personalSlotStep===option.value?2:1,backgroundColor:personalSlotStep===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800',textAlign:'center',fontSize:11}}>{option.label}</Text></Pressable>)}
+            </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мотошколи</Text>
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewSchoolName(''); setSchoolColorDraft(SCHOOL_COLORS[0]); setSchoolEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ {t('Додати мотошколу')}</Text></Pressable>
             {schools.map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
@@ -2618,7 +2642,7 @@ export default function App() {
         {allowedMinutes.map(minute=><Pressable key={minute} onPress={()=>setField('time',form.time.slice(0,2)+':'+minute)} style={{paddingHorizontal:9,paddingVertical:9,borderRadius:8,borderWidth:1,borderColor:form.time.slice(3,5)===minute?'#176B55':palette.border,backgroundColor:form.time.slice(3,5)===minute?(isDark?'#176B5540':'#DDF3E9'):palette.panel}}><Text style={{color:palette.text,fontWeight:'700'}}>{minute}</Text></Pressable>)}
       </ScrollView>
     </View>
-    <Text style={{fontSize:10,color:palette.muted,marginTop:4}}>{effectiveSlotStep === -1 ? 'Не вдалося завантажити правила мотошколи' : effectiveSlotStep > 0 ? 'Крок ' + effectiveSlotStep + ' хв' : 'Без обмежень'}</Text>
+    <Text style={{fontSize:10,color:palette.muted,marginTop:4}}>{effectiveSlotStep > 0 ? 'Крок ' + effectiveSlotStep + ' хв' : 'Без обмежень'}{selectedOrganizationId && schoolSlotStep > 0 ? ' · обмеження мотошколи' : ''}</Text>
   </View>
   <View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View>
 </View>
