@@ -448,7 +448,7 @@ export const organizationWeeklySchedules = pgTable("organization_weekly_schedule
 }, (t) => [
   foreignKey({ name: "organization_weekly_schedules_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("organization_weekly_schedules_organization_id_id_key").on(t.organizationId, t.id),
-  check("organization_weekly_schedules_slot_step_check", sql`${t.slotStepMinutes} in (15, 30, 60)`),
+  check("organization_weekly_schedules_slot_step_check", sql`${t.slotStepMinutes} in (0, 15, 30, 60)`),
 ]);
 
 export const organizationScheduleIntervals = pgTable("organization_schedule_intervals", {
