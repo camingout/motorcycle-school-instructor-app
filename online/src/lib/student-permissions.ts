@@ -1,5 +1,5 @@
 export type StudentPermissionActor = {
-  role: "owner" | "admin" | "instructor";
+  role: string;
   userId: string;
   instructorId: string | null;
 };
