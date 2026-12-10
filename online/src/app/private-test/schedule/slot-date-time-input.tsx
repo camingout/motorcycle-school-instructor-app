@@ -45,7 +45,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
     return [...new Set(result)].sort();
   }, [intervals, stepMinutes, durationMinutes]);
 
-  const hours = [...new Set(slots.map(slot => slot.slice(0,2)))];
+  const hours = Array.from(new Set(slots.map(slot => slot.slice(0,2))));
   const selectedHour = hours.includes(current.hour) ? current.hour : hours[0] ?? "";
   const minutes = slots.filter(slot => slot.startsWith(`${selectedHour}:`)).map(slot => slot.slice(3));
   const selectedMinute = minutes.includes(current.minute) ? current.minute : minutes[0] ?? "";
