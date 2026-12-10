@@ -142,11 +142,11 @@ export async function POST(request: Request) {
 
   const studentCourseId = typeof body.studentCourseId === "string" && UUID.test(body.studentCourseId) ? body.studentCourseId : null;
   if (body.studentCourseId !== undefined && body.studentCourseId !== null && !studentCourseId) return error("Invalid course", 400);
-  let course: { id: string; nameSnapshot: string; totalLessons: number; completedLessons: number } | undefined;
+  let course: { id: string; nameSnapshot: string; totalLessons: number } | undefined;
   if (studentCourseId) {
     const [found] = await db.select({
       id: studentCourses.id, nameSnapshot: studentCourses.nameSnapshot,
-      totalLessons: studentCourses.totalLessons, completedLessons: studentCourses.completedLessons,
+      totalLessons: studentCourses.totalLessons,
     }).from(studentCourses).where(and(
       eq(studentCourses.id, studentCourseId), eq(studentCourses.organizationId, context.organizationId),
       eq(studentCourses.studentId, studentId), eq(studentCourses.instructorId, instructorId),
@@ -313,15 +313,29 @@ export async function POST(request: Request) {
       }
     let lessonNumber: number | null = null;
     if (course && studentCourseId) {
+      const courseLessons = await tx.select({
+        durationMinutes: lessons.durationMinutes,
+        status: lessons.status,
+      }).from(lessons).where(and(
+        eq(lessons.organizationId, context.organizationId),
+        eq(lessons.studentCourseId, studentCourseId),
+        isNull(lessons.deletedAt),
+      ));
+      const plannedUnits = Math.round(courseLessons
+        .filter(item => !["cancelled", "no_show"].includes(item.status))
+        .reduce((sum, item) => sum + item.durationMinutes / 60, 0) * 10) / 10;
+      const addedUnits = ["cancelled", "no_show"].includes(String(status)) ? 0 : Number(durationMinutes) / 60;
+      if (plannedUnits + addedUnits > course.totalLessons + 0.000001) {
+        return { error: "Запланована тривалість занять перевищує залишок годин цього курсу.", status: 409 } as const;
+      }
       const [lastAssigned] = await tx.select({ value: max(lessons.lessonNumber) }).from(lessons).where(and(
         eq(lessons.organizationId, context.organizationId),
         eq(lessons.studentCourseId, studentCourseId),
         isNull(lessons.deletedAt),
       ));
-      lessonNumber = Math.max(course.completedLessons, Number(lastAssigned?.value ?? 0)) + 1;
-      if (lessonNumber > course.totalLessons) {
-        return { error: "Усі заняття цього курсу вже заплановані або проведені.", status: 409 } as const;
-      }
+      // lessonNumber is a session ordinal for compatibility; course progress
+      // is calculated separately from durationMinutes in hours.
+      lessonNumber = Number(lastAssigned?.value ?? 0) + 1;
     }
 
     const [lesson] = await tx.insert(lessons).values({
