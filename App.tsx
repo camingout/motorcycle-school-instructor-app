@@ -2093,6 +2093,17 @@ export default function App() {
                   return;
                 }
                 if (lesson.isServer) {
+                  const proposalConflicts = findOverlappingLessons(
+                    calendarLessons.filter(item => item.date === lesson.date),
+                    newTime,
+                    lesson.duration,
+                    lesson.id,
+                  );
+                  if (proposalConflicts.local.length > 0 || proposalConflicts.remote.length > 0) {
+                    const conflict = proposalConflicts.local[0] ?? proposalConflicts.remote[0];
+                    localizedAlert('Новий час зайнятий', `Перетин із ${conflict.school || 'іншим заняттям'} о ${conflict.time}. Оберіть вільний слот для пропозиції.`);
+                    return;
+                  }
                   if (!mobileSession || !lesson.organizationId || !lesson.serverLessonId) {
                     localizedAlert('Не вдалося надіслати пропозицію', 'Не знайдено зв’язок заняття з мотошколою.');
                     return;
