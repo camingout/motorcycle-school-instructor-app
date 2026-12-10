@@ -611,3 +611,38 @@ html[data-theme="dark"] .instructor-app-mobile-menu-toggle{
 html[data-theme="dark"] .instructor-app-mobile-menu-toggle:hover{
   background:#19364c;border-color:#4a8e76;
 }
+
+
+/* Mobile workspace header: keep brand, navigation and controls on one line */
+@media(max-width:850px){
+  .instructor-app-header-inner{
+    width:calc(100% - 20px);min-height:62px;padding:7px 0;
+    display:flex;flex-wrap:nowrap;align-items:center;gap:7px;
+  }
+  .instructor-app-brand{flex:0 0 auto;gap:6px;font-size:14px;letter-spacing:-.045em}
+  .instructor-app-brand-mark{width:30px;height:30px;border-radius:9px;font-size:11px}
+  .instructor-app-nav{
+    display:flex;flex:1 1 auto;order:0;min-width:0;width:auto;
+    justify-content:flex-start;gap:2px;padding:0;overflow-x:auto;
+    scrollbar-width:none;white-space:nowrap;
+  }
+  .instructor-app-nav::-webkit-scrollbar{display:none}
+  .instructor-app-nav-link{
+    flex:0 0 auto;min-height:36px;padding:0 6px;
+    border-radius:7px;font-size:10px;letter-spacing:-.02em;
+  }
+  .instructor-app-header-actions{flex:0 0 auto;margin-left:0;gap:4px}
+  .instructor-app-tool{min-height:34px;padding:0 7px;gap:0;font-size:11px}
+  .instructor-app-tool span:first-child{font-size:17px}
+  .instructor-app-tool-label{display:none}
+  .instructor-app-tool.language{min-width:34px;padding:0 5px;font-size:10px}
+  .instructor-app-mobile-menu-toggle{display:none!important}
+}
+@media(max-width:380px){
+  .instructor-app-header-inner{width:calc(100% - 14px);gap:4px}
+  .instructor-app-brand{font-size:12px;gap:4px}
+  .instructor-app-brand-mark{width:27px;height:27px}
+  .instructor-app-nav-link{padding:0 4px;font-size:9px}
+  .instructor-app-header-actions{gap:3px}
+  .instructor-app-tool{min-width:30px;padding:0 5px}
+}
