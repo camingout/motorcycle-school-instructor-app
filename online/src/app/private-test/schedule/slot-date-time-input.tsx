@@ -33,7 +33,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
 
   const slots = useMemo(() => {
     const step = [15, 30, 60].includes(stepMinutes) ? stepMinutes : 1;
-    const windows = intervals ?? [{ startsAt: "00:00", endsAt: "24:00" }];
+    // Manual lesson scheduling remains available even when the selected date has no\n    // configured working hours (or the school/instructor schedules do not overlap).\n    // The API accepts such lessons and returns an out-of-hours warning.\n    const windows = intervals?.length ? intervals : [{ startsAt: "00:00", endsAt: "24:00" }];
     const result: string[] = [];
     for (const interval of windows) {
       const start = toMinutes(interval.startsAt);
@@ -77,7 +77,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
       </select>
     </div>
     <small style={{ display: "block", opacity: .7, marginTop: 4 }}>
-      {!availabilityLoaded ? "Завантаження графіка…" : !slots.length ? "На цю дату робочого часу немає" : stepMinutes > 0 ? `Крок ${stepMinutes} хв · лише робочий час` : "Лише робочий час"}
+      {!availabilityLoaded ? "Завантаження графіка…" : intervals?.length === 0 ? "На цю дату робочого часу немає — час можна вибрати вручну" : stepMinutes > 0 ? `Крок ${stepMinutes} хв · робочий час` : "Робочий час"}
     </small>
   </fieldset>;
 }
