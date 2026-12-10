@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, lessons } from "@/lib/db/schema";
@@ -39,6 +39,16 @@ export async function PATCH(
   const now = new Date();
   try {
     const result = await getDb().transaction(async (tx) => {
+      const [scope] = await tx.select({
+        instructorId: instructorCalendarProposals.instructorId,
+      }).from(instructorCalendarProposals).where(and(
+        eq(instructorCalendarProposals.id, proposalId),
+        eq(instructorCalendarProposals.organizationId, context.organizationId),
+      )).limit(1);
+      if (!scope) return { error: "Proposal not found", status: 404 } as const;
+
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":" + scope.instructorId}))`);
+
       const [proposal] = await tx.select({
         id: instructorCalendarProposals.id,
         instructorId: instructorCalendarProposals.instructorId,
@@ -53,9 +63,7 @@ export async function PATCH(
         eq(instructorCalendarProposals.id, proposalId),
         eq(instructorCalendarProposals.organizationId, context.organizationId),
       )).limit(1);
-
       if (!proposal) return { error: "Proposal not found", status: 404 } as const;
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":" + proposal.instructorId}))`);
 
       if (proposal.status !== "pending") return { error: "Proposal is no longer pending", status: 409 } as const;
       if (proposal.expiresAt <= now) {
@@ -141,7 +149,7 @@ export async function PATCH(
         version: instructorCalendarProposals.version,
       });
 
-      if (!updated) return { error: "Proposal changed concurrently; reload and try again", status: 409 } as const;
+      if (!updated) throw new Error("PROPOSAL_CHANGED_CONCURRENTLY");
       return { proposal: updated };
     });
 
@@ -150,6 +158,9 @@ export async function PATCH(
     }
     return NextResponse.json(result, { headers });
   } catch (cause) {
+    if (cause instanceof Error && cause.message === "PROPOSAL_CHANGED_CONCURRENTLY") {
+      return error("Proposal changed concurrently; reload and try again", 409);
+    }
     console.error("Instructor calendar proposal decision failed", cause);
     return error("Unable to update proposal", 500);
   }
