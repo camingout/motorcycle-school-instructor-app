@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { usePreferences } from "../../preferences-provider";
 
 type LessonType = {
@@ -8,7 +8,7 @@ type LessonType = {
   priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean;
 };
 type Student = { id: string; fullName: string };
-type Instructor = { id: string; fullName?: string | null; email?: string };
+type Instructor = { id: string; fullName?: string | null; email?: string; instructorName?: string | null; instructorIsActive?: boolean };
 type CourseTemplate = {
   id: string; lessonTypeId: string | null; name: string; totalLessons: number;
   description: string | null; priceAmount: string | null; currency: string; isActive: boolean;
@@ -55,9 +55,9 @@ export function LearningCatalog() {
       setTemplates(data.courseTemplates ?? []);
       setStudents(studentData.students ?? []);
       const activeInstructors = (memberData.members ?? [])
-        .filter((member: { status?: string; instructorId?: string | null }) => member.status === "active" && member.instructorId)
+        .filter((member: { status?: string; instructorId?: string | null; instructorIsActive?: boolean }) => member.status === "active" && member.instructorId && member.instructorIsActive === true)
         .map((member: Instructor & { instructorId: string }) => ({
-          id: member.instructorId, name: member.fullName?.trim() || member.email || t("Інструктор"),
+          id: member.instructorId, name: member.instructorName?.trim() || member.fullName?.trim() || member.email || t("Інструктор"),
         }));
       setInstructors(activeInstructors);
       setEnrollInstructorId(current => activeInstructors.some((item: { id: string }) => item.id === current) ? current : (activeInstructors[0]?.id ?? ""));
@@ -66,7 +66,7 @@ export function LearningCatalog() {
   }
   useEffect(() => { void load(); }, []);
 
-  async function enrollStudent(event: React.FormEvent<HTMLFormElement>) {
+  async function enrollStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!enrollStudentId || !enrollInstructorId || !enrollTemplateId) {
       setError(t("Оберіть учня, інструктора та курс.")); return;
