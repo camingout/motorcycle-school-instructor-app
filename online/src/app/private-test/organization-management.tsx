@@ -5,15 +5,18 @@ import { useRouter } from "next/navigation";
 import { usePreferences } from "../preferences-provider";
 import type { AvailableOrganization } from "@/lib/organization-context";
 import { OrganizationInvitations } from "./organization-invitations";
+import { OrganizationMembers } from "./organization-members";
 
 export function OrganizationManagement({
   organizations,
   selectedOrganizationId,
   canManage,
+  actorRole,
 }: {
   organizations: AvailableOrganization[];
   selectedOrganizationId?: string | null;
   canManage: boolean;
+  actorRole: "owner" | "admin" | "instructor" | null;
 }) {
   const router = useRouter();
   const { t } = usePreferences();
@@ -122,6 +125,7 @@ export function OrganizationManagement({
           </button>
         </form>
       </section>
+      {canManage && actorRole ? <OrganizationMembers actorRole={actorRole} /> : null}
       {canManage ? <OrganizationInvitations /> : null}
     </main>
   );
