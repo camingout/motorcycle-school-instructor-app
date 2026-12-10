@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import {
   weeklySchedules, scheduleIntervals, scheduleOverrides, scheduleOverrideIntervals,
   organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides,
-  organizationScheduleOverrideIntervals,
+  organizationScheduleOverrideIntervals, instructors,
 } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
@@ -44,13 +44,28 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Valid date is required" }, { status: 400, headers });
   }
   const db = getDb();
+  const requestedInstructorId = new URL(request.url).searchParams.get("instructorId");
+  let instructorId = context.instructorId;
+  if (requestedInstructorId) {
+    if (context.role === "instructor" && requestedInstructorId !== context.instructorId) {
+      return NextResponse.json({ error: "Cannot access another instructor" }, { status: 403, headers });
+    }
+    if (context.role !== "instructor") {
+      const [selected] = await db.select({ id: instructors.id }).from(instructors).where(and(
+        eq(instructors.id, requestedInstructorId), eq(instructors.organizationId, context.organizationId), eq(instructors.isActive, true),
+      )).limit(1);
+      if (!selected) return NextResponse.json({ error: "Instructor not found" }, { status: 404, headers });
+      instructorId = selected.id;
+    }
+  }
   const weekday = new Date(date + "T00:00:00Z").getUTCDay();
   const constraints: Interval[][] = [];
+  const breakIntervals: Interval[] = [];
 
-  if (context.instructorId) {
+  if (instructorId) {
     const [schedule] = await db.select({ id: weeklySchedules.id }).from(weeklySchedules).where(and(
       eq(weeklySchedules.organizationId, context.organizationId),
-      eq(weeklySchedules.instructorId, context.instructorId),
+      eq(weeklySchedules.instructorId, instructorId),
       eq(weeklySchedules.isActive, true),
       lte(weeklySchedules.effectiveFrom, date),
     )).orderBy(desc(weeklySchedules.effectiveFrom)).limit(1);
@@ -58,7 +73,7 @@ export async function GET(request: Request) {
       const [override] = await db.select({ id: scheduleOverrides.id, isWorkingDay: scheduleOverrides.isWorkingDay })
         .from(scheduleOverrides).where(and(
           eq(scheduleOverrides.organizationId, context.organizationId),
-          eq(scheduleOverrides.instructorId, context.instructorId),
+          eq(scheduleOverrides.instructorId, instructorId),
           eq(scheduleOverrides.overrideDate, date),
         )).limit(1);
       if (override) {
@@ -69,6 +84,8 @@ export async function GET(request: Request) {
               eq(scheduleOverrideIntervals.organizationId, context.organizationId),
               eq(scheduleOverrideIntervals.scheduleOverrideId, override.id),
             ));
+          
+          breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
           constraints.push(subtractBreaks(rows));
         }
       } else {
@@ -78,6 +95,7 @@ export async function GET(request: Request) {
             eq(scheduleIntervals.weeklyScheduleId, schedule.id),
             eq(scheduleIntervals.dayOfWeek, weekday),
           ));
+        breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
         constraints.push(subtractBreaks(rows));
       }
     }
@@ -102,6 +120,7 @@ export async function GET(request: Request) {
             eq(organizationScheduleOverrideIntervals.organizationId, context.organizationId),
             eq(organizationScheduleOverrideIntervals.scheduleOverrideId, override.id),
           ));
+        breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
         constraints.push(subtractBreaks(rows));
       }
     } else {
@@ -111,11 +130,12 @@ export async function GET(request: Request) {
           eq(organizationScheduleIntervals.weeklyScheduleId, schoolSchedule.id),
           eq(organizationScheduleIntervals.dayOfWeek, weekday),
         ));
+      breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
       constraints.push(subtractBreaks(rows));
     }
   }
 
-  if (!constraints.length) return NextResponse.json({ intervals: null }, { headers });
+  if (!constraints.length) return NextResponse.json({ intervals: null, breaks: breakIntervals }, { headers });
   const intervals = constraints.slice(1).reduce((current, next) => intersect(current, next), constraints[0]);
-  return NextResponse.json({ intervals }, { headers });
+  return NextResponse.json({ intervals, breaks: breakIntervals }, { headers });
 }
