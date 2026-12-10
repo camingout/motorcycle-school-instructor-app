@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import {
@@ -23,26 +23,6 @@ function error(message: string, status: number) {
 function validDate(value: unknown): value is string {
   return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
-async function expirePendingProposals(
-  tx: Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0],
-  organizationId: string,
-  instructorId: string | null,
-  now: Date,
-) {
-  const conditions = [
-    eq(instructorCalendarProposals.organizationId, organizationId),
-    eq(instructorCalendarProposals.status, "pending"),
-    lte(instructorCalendarProposals.expiresAt, now),
-  ];
-  if (instructorId) conditions.push(eq(instructorCalendarProposals.instructorId, instructorId) as never);
-  await tx.update(instructorCalendarProposals).set({
-    status: "expired",
-    resolvedAt: now,
-    version: sql`${instructorCalendarProposals.version} + 1`,
-    updatedAt: now,
-  }).where(and(...conditions));
-}
-
 export async function GET() {
   const context = await requireOrganizationContext(["owner", "admin"]);
   if (!context) return error("Organization administrator access required", 403);
@@ -103,6 +83,7 @@ export async function POST(request: Request) {
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized or organization not selected", 401);
   if (!context.instructorId) return error("Active instructor profile required", 403);
+  const instructorId = context.instructorId;
 
   let body: unknown;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
@@ -125,8 +106,18 @@ export async function POST(request: Request) {
   const db = getDb();
   try {
     const result = await db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":" + context.instructorId}))`);
-      await expirePendingProposals(tx, context.organizationId, context.instructorId, now);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":" + instructorId}))`);
+      await await tx.update(instructorCalendarProposals).set({
+        status: "expired",
+        resolvedAt: now,
+        version: sql`${instructorCalendarProposals.version} + 1`,
+        updatedAt: now,
+      }).where(and(
+        eq(instructorCalendarProposals.organizationId, context.organizationId),
+        eq(instructorCalendarProposals.instructorId, instructorId),
+        eq(instructorCalendarProposals.status, "pending"),
+        lte(instructorCalendarProposals.expiresAt, now),
+      ));
 
       const [lesson] = await tx.select({
         id: lessons.id,
@@ -136,7 +127,7 @@ export async function POST(request: Request) {
       }).from(lessons).where(and(
         eq(lessons.id, lessonId),
         eq(lessons.organizationId, context.organizationId),
-        eq(lessons.instructorId, context.instructorId),
+        eq(lessons.instructorId, instructorId),
         isNull(lessons.deletedAt),
       )).limit(1);
       if (!lesson) return { error: "Lesson not found in this school", status: 404 } as const;
@@ -161,7 +152,7 @@ export async function POST(request: Request) {
 
       const [lessonConflict] = await tx.select({ id: lessons.id }).from(lessons).where(and(
         eq(lessons.organizationId, context.organizationId),
-        eq(lessons.instructorId, context.instructorId),
+        eq(lessons.instructorId, instructorId),
         ne(lessons.id, lessonId),
         isNull(lessons.deletedAt),
         ne(lessons.status, "cancelled"),
@@ -174,7 +165,7 @@ export async function POST(request: Request) {
       const [proposalConflict] = await tx.select({ id: instructorCalendarProposals.id })
         .from(instructorCalendarProposals).where(and(
           eq(instructorCalendarProposals.organizationId, context.organizationId),
-          eq(instructorCalendarProposals.instructorId, context.instructorId),
+          eq(instructorCalendarProposals.instructorId, instructorId),
           eq(instructorCalendarProposals.status, "pending"),
           gt(instructorCalendarProposals.expiresAt, now),
           ne(instructorCalendarProposals.lessonId, lessonId),
@@ -205,7 +196,9 @@ export async function POST(request: Request) {
       return { proposal };
     });
 
-    if ("error" in result && typeof result.error === "string") return error(result.error, result.status);
+    if ("error" in result && typeof result.error === "string" && typeof result.status === "number") {
+      return error(result.error, result.status);
+    }
     return NextResponse.json(result, { status: 201, headers });
   } catch (cause) {
     const code = typeof cause === "object" && cause !== null && "code" in cause
