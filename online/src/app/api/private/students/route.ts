@@ -32,6 +32,9 @@ export async function GET(request: Request) {
   const [rows, latestLessons] = await Promise.all([
     db.select({
       id: students.id, fullName: students.fullName, phone: students.phone, email: students.email, telegram: students.telegram,
+      createdByRole: students.createdByRole,
+      createdByUserId: students.createdByUserId,
+      createdByInstructorId: students.createdByInstructorId,
     }).from(students).where(and(
       eq(students.organizationId, auth.context.organizationId),
       eq(students.status, "active"),
@@ -63,7 +66,16 @@ export async function GET(request: Request) {
   }
   return NextResponse.json({
     students: rows.map(student => ({
-      ...student,
+      id: student.id,
+      fullName: student.fullName,
+      phone: student.phone,
+      email: student.email,
+      telegram: student.telegram,
+      canEdit: canEditStudent({
+        role: auth.context.role,
+        userId: auth.context.userId,
+        instructorId: auth.context.instructorId,
+      }, student),
       latestSchoolName: latestByStudent.get(student.id)?.schoolName ?? null,
       latestSchoolColor: latestByStudent.get(student.id)?.schoolColor ?? null,
     })),
