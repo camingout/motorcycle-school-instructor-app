@@ -15,7 +15,7 @@ describe("findOverlappingLessons", () => {
   });
 
   it("allows adjacent intervals without treating them as overlaps", () => {
-    const result = findOverlappingLessons(lessons, "11:00", 30);
+    const result = findOverlappingLessons(lessons, "11:30", 30);
     expect(result.local).toHaveLength(0);
     expect(result.remote).toHaveLength(0);
   });
