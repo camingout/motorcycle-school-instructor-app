@@ -342,3 +342,20 @@ export async function uploadLocalDataToCloud(
     }),
   }, stage);
 }
+
+export type LessonSlotSettings = {
+  organizationId: string;
+  instructorId: string | null;
+  schoolStepMinutes: number;
+  instructorStepMinutes: number;
+  effectiveStepMinutes: number;
+};
+
+export async function fetchLessonSlotSettings(session: MobileSignInResult, organizationId?: string) {
+  const result = await request<LessonSlotSettings>(
+    session,
+    "/api/private/lessons/slot-settings",
+    organizationId ? { headers: { "X-Organization-ID": organizationId } } : {},
+  );
+  return result;
+}
