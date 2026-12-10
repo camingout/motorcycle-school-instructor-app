@@ -86,7 +86,7 @@ export async function PUT(request: Request) {
   const name = typeof record.name === "string" && record.name.trim() ? record.name.trim().slice(0, 120) : "Графік мотошколи";
   const timezone = typeof record.timezone === "string" && record.timezone.trim() ? record.timezone.trim().slice(0, 80) : "Europe/Kyiv";
   const slotStepMinutes = record.slotStepMinutes === undefined ? 15 : record.slotStepMinutes;
-  if (![15, 30, 60].includes(slotStepMinutes as number)) return error("Invalid slot step; use 15, 30 or 60 minutes", 400);
+  if (![0, 15, 30, 60].includes(slotStepMinutes as number)) return error("Invalid slot step; use unrestricted, 15, 30 or 60 minutes", 400);
   try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); }
   catch { return error("Invalid timezone", 400); }
 
