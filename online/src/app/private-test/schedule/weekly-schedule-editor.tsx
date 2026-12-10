@@ -38,6 +38,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
   const exceptionsStorageKey = `instructor-pro-schedule-date-overrides-demo:${organizationId}`;
   const [schedule, setSchedule] = useState<Schedule>(defaults);
   const [instructors, setInstructors] = useState<InstructorMember[]>([]);
+  const [canCreateProfile, setCanCreateProfile] = useState(false);
   const [selectedInstructorId, setSelectedInstructorId] = useState("");
   const [scheduleLoading, setScheduleLoading] = useState(true);
   const [scheduleSaving, setScheduleSaving] = useState(false);
@@ -65,7 +66,9 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
         const response = await fetch("/api/organizations/members", { cache: "no-store" });
         const data = await response.json() as { members?: InstructorMember[]; error?: string };
         if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити інструкторів.");
-        const available = (data.members ?? []).filter((member) =>
+        const allMembers = data.members ?? [];
+        if (!cancelled) setCanCreateProfile(allMembers.some(member => member.isCurrentUser && (member.role === "owner" || member.role === "admin") && !member.instructorId));
+        const available = allMembers.filter((member) =>
           member.status === "active" && member.instructorId
         );
         if (!cancelled) {
@@ -315,7 +318,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
           {instructors.map(member => <option key={member.instructorId!} value={member.instructorId!}>{member.fullName || member.email}</option>)}
         </select>
         {instructors.length === 0 && !scheduleLoading ? <p className="schedule-help">{t("У цій мотошколі поки немає активних профілів інструкторів. Додайте інструктора або створіть профіль у керуванні учасниками.")}</p> : null}
-        {instructors.some(member => member.isCurrentUser && member.instructorId) ? null : <button type="button" className="button secondary" onClick={() => void createMyInstructorProfile()} disabled={profileCreating}>{profileCreating ? t("Створюємо профіль…") : t("Створити мій профіль інструктора")}</button>}
+        {canCreateProfile ? <button type="button" className="button secondary" onClick={() => void createMyInstructorProfile()} disabled={profileCreating}>{profileCreating ? t("Створюємо профіль…") : t("Створити мій профіль інструктора")}</button>}
       </div>
       {scheduleError ? <p className="google-calendar-error" role="alert">{t(scheduleError)}</p> : null}
       {scheduleMessage ? <p className="google-calendar-message" role="status">{t(scheduleMessage)}</p> : null}
