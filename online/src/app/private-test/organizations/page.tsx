@@ -1,20 +1,7 @@
-import { redirect } from "next/navigation";
-import {
-  getAvailableOrganizationsForCurrentUser,
-  getCurrentOrganizationContext,
-} from "@/lib/organization-context";
-import { OrganizationSelector } from "../organization-selector";
+import { getAvailableOrganizationsForCurrentUser } from "@/lib/organization-context";
+import { OrganizationManagement } from "../organization-management";
 
 export default async function OrganizationsPage() {
   const organizations = await getAvailableOrganizationsForCurrentUser();
-  if (organizations.length === 0) redirect("/sign-in");
-  if (organizations.length === 1) redirect("/private-test");
-
-  const context = await getCurrentOrganizationContext();
-  return (
-    <OrganizationSelector
-      organizations={organizations}
-      selectedOrganizationId={context?.organizationId ?? null}
-    />
-  );
+  return <OrganizationManagement organizations={organizations} />;
 }
