@@ -7,8 +7,6 @@ export type CourseHourLesson = {
 };
 
 export type CourseHourProgress = {
-  completedLessons: number;
-  plannedLessons: number;
   courseProgressEnd: number | null;
   courseTotal: number | null;
 };
@@ -41,22 +39,15 @@ export function calculateCourseHourProgress(
     );
     const total = courseTotals.get(courseId) ?? null;
     let planned = 0;
-    let completed = 0;
 
     for (const lesson of ordered) {
       if (["cancelled", "no_show"].includes(lesson.status || "scheduled")) {
-        result.set(lesson.id, { completedLessons: 0, plannedLessons: 0, courseProgressEnd: null, courseTotal: total });
+        result.set(lesson.id, { courseProgressEnd: null, courseTotal: total });
         continue;
       }
       const units = lessonCourseUnits(lesson.durationMinutes);
       planned = roundCourseUnits(planned + units);
-      if (lesson.status === "completed") completed = roundCourseUnits(completed + units);
-      result.set(lesson.id, {
-        completedLessons: completed,
-        plannedLessons: planned,
-        courseProgressEnd: planned,
-        courseTotal: total,
-      });
+      result.set(lesson.id, { courseProgressEnd: planned, courseTotal: total });
     }
   }
   return result;
