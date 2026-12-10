@@ -1,4 +1,5 @@
 import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles } from './src/courseProgress';
+import { findOverlappingLessons } from './src/schedulingConflicts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -1588,12 +1589,8 @@ export default function App() {
       return;
     }
     const sameDayLessons = calendarLessons.filter(item => item.date === dateKey(selectedDate) && item.id !== editing?.id);
-    const conflict = sameDayLessons.find(item => {
-      const otherStart = minutesOf(item.time);
-      const otherEnd = otherStart + item.duration;
-      return start < otherEnd && end > otherStart;
-    });
-    if (conflict) {
+    const conflicts = findOverlappingLessons(sameDayLessons, form.time, duration);
+    if (conflicts.local.length > 0) {
       const latestStart = HOUR_END * 60 - duration;
       const candidates: number[] = [];
       for (let candidate = HOUR_START * 60; candidate <= latestStart; candidate += 15) {
@@ -1612,6 +1609,15 @@ export default function App() {
       setTimeSuggestions(nearest);
       setTimeConflictDetected(true);
       return;
+    }
+    if (conflicts.remote.length > 0) {
+      const details = conflicts.remote.slice(0, 3)
+        .map(item => `${item.school || 'мотошкола'} · ${item.time} · ${item.student}`)
+        .join('\\n');
+      localizedAlert(
+        'Перетин із заняттям мотошколи',
+        `${details}\\n\\nПервинне заняття буде збережено. Конфлікт відображається в єдиному календарі та може бути узгоджений окремо.`,
+      );
     }
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
@@ -2071,10 +2077,24 @@ export default function App() {
                   localizedAlert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
                   return;
                 }
-                const conflict = calendarLessons.find(item => item.date === lesson.date && item.id !== lesson.id && newStart < minutesOf(item.time)+item.duration && newEnd > minutesOf(item.time));
-                if (conflict) {
-                  localizedAlert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
+                if (lesson.isServer) {
+                  localizedAlert('Заняття мотошколи', 'Цей запис доступний лише для перегляду. Перенесення через пропозицію адміністратору буде додано окремо.');
                   return;
+                }
+                const conflicts = findOverlappingLessons(
+                  calendarLessons.filter(item => item.date === lesson.date),
+                  newTime,
+                  lesson.duration,
+                  lesson.id,
+                );
+                if (conflicts.local.length > 0) {
+                  const conflict = conflicts.local[0];
+                  localizedAlert('Час уже зайнятий', `Перетин із вашим заняттям о ${conflict.time} (${conflict.student}).`);
+                  return;
+                }
+                if (conflicts.remote.length > 0) {
+                  const conflict = conflicts.remote[0];
+                  localizedAlert('Перетин із заняттям мотошколи', `Перетин із ${conflict.school || 'мотошколою'} о ${conflict.time}. Переміщення збережено, конфлікт лишається видимим у календарі.`);
                 }
                 const moved = {...lesson, time:newTime};
                 setLessons(prev => prev.map(item => item.id === lesson.id ? moved : item));
