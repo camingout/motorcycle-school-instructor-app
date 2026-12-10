@@ -347,6 +347,25 @@ export async function POST(request: Request) {
       durationMinutes: Number(durationMinutes), startsAt: starts, endsAt: ends,
       status, notes, priceAmount,
     }).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status });
+    if (course && studentCourseId) {
+      const updatedCourseLessons = await tx.select({
+        durationMinutes: lessons.durationMinutes, status: lessons.status,
+      }).from(lessons).where(and(
+        eq(lessons.organizationId, context.organizationId),
+        eq(lessons.studentCourseId, studentCourseId),
+        isNull(lessons.deletedAt),
+      ));
+      const completedUnits = Math.round(updatedCourseLessons
+        .filter(item => item.status === "completed")
+        .reduce((sum, item) => sum + item.durationMinutes / 60, 0) * 10) / 10;
+      await tx.update(studentCourses).set({
+        status: completedUnits >= course.totalLessons ? "completed" : "active",
+        updatedAt: new Date(),
+      }).where(and(
+        eq(studentCourses.id, studentCourseId),
+        eq(studentCourses.organizationId, context.organizationId),
+      ));
+    }
     return { lesson, warnings };
   });
   if ("error" in created && typeof created.error === "string" && typeof created.status === "number") {
