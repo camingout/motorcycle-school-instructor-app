@@ -547,7 +547,7 @@ export default function App() {
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [schoolSlotStepsByOrganization, setSchoolSlotStepsByOrganization] = useState<Record<string, number>>({});
+  const [organizationSlotStepsByOrganization, setOrganizationSlotStepsByOrganization] = useState<Record<string, { school: number; instructor: number }>>({});
   const [personalSlotStep, setPersonalSlotStep] = useState(0);
   const [personalSlotStepReady, setPersonalSlotStepReady] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
@@ -567,17 +567,17 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     async function loadSchoolSlotSteps() {
-      if (!mobileSession) { setSchoolSlotStepsByOrganization({}); return; }
+      if (!mobileSession) { setOrganizationSlotStepsByOrganization({}); return; }
       const organizations = mobileSession.organizations.filter(item => Boolean(item.instructorId));
       const entries = await Promise.all(organizations.map(async item => {
         try {
           const settings = await fetchLessonSlotSettings(mobileSession, item.organizationId);
-          return [item.organizationId, [0, 15, 30, 60].includes(settings.schoolStepMinutes) ? settings.schoolStepMinutes : 0] as const;
+          return [item.organizationId, { school: [0, 15, 30, 60].includes(settings.schoolStepMinutes) ? settings.schoolStepMinutes : 0, instructor: [0, 15, 30, 60].includes(settings.instructorStepMinutes) ? settings.instructorStepMinutes : 0 }] as const;
         } catch {
-          return [item.organizationId, 0] as const;
+          return [item.organizationId, { school: -1, instructor: -1 }] as const;
         }
       }));
-      if (!cancelled) setSchoolSlotStepsByOrganization(Object.fromEntries(entries));
+      if (!cancelled) setOrganizationSlotStepsByOrganization(Object.fromEntries(entries));
     }
     void loadSchoolSlotSteps();
     return () => { cancelled = true; };
@@ -1613,10 +1613,14 @@ export default function App() {
     setModalVisible(true);
   };
   const selectedOrganizationId = schools.find(item => item.name === form.school && item.source === 'organization')?.organizationId;
-  const schoolSlotStep = selectedOrganizationId ? (schoolSlotStepsByOrganization[selectedOrganizationId] || 0) : 0;
-  const effectiveSlotStep = Math.max(personalSlotStep, schoolSlotStep);
+  const organizationSlotSettings = selectedOrganizationId ? organizationSlotStepsByOrganization[selectedOrganizationId] : undefined;
+  const schoolSlotStep = organizationSlotSettings?.school ?? 0;
+  const instructorSlotStep = organizationSlotSettings?.instructor ?? 0;
+  const organizationRulesUnavailable = Boolean(selectedOrganizationId && (!organizationSlotSettings || schoolSlotStep < 0 || instructorSlotStep < 0));
+  const effectiveSlotStep = Math.max(personalSlotStep, schoolSlotStep, instructorSlotStep);
   const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
   const saveLesson = () => {
+    if (organizationRulesUnavailable) { localizedAlert('Налаштування мотошколи недоступні', 'Підключись до мережі та повтори спробу. Приватні заняття можна створювати автономно.'); return; }
     const timePattern = new RegExp('^(0[7-9]|1\\d|2[01]):(' + allowedMinutes.join('|') + ')$');
     const duration = Number(form.duration);
     if (!form.student.trim()) {
@@ -2642,7 +2646,7 @@ export default function App() {
         {allowedMinutes.map(minute=><Pressable key={minute} onPress={()=>setField('time',form.time.slice(0,2)+':'+minute)} style={{paddingHorizontal:9,paddingVertical:9,borderRadius:8,borderWidth:1,borderColor:form.time.slice(3,5)===minute?'#176B55':palette.border,backgroundColor:form.time.slice(3,5)===minute?(isDark?'#176B5540':'#DDF3E9'):palette.panel}}><Text style={{color:palette.text,fontWeight:'700'}}>{minute}</Text></Pressable>)}
       </ScrollView>
     </View>
-    <Text style={{fontSize:10,color:palette.muted,marginTop:4}}>{effectiveSlotStep > 0 ? 'Крок ' + effectiveSlotStep + ' хв' : 'Без обмежень'}{selectedOrganizationId && schoolSlotStep > 0 ? ' · обмеження мотошколи' : ''}</Text>
+    <Text style={{fontSize:10,color:palette.muted,marginTop:4}}>{effectiveSlotStep > 0 ? 'Крок ' + effectiveSlotStep + ' хв' : 'Без обмежень'}{selectedOrganizationId && (schoolSlotStep > 0 || instructorSlotStep > 0) ? ' · правила мотошколи та інструктора' : ''}</Text>
   </View>
   <View style={{flex:1}}><Text style={styles.fieldLabel}>Тривалість, хв</Text><TextInput style={styles.input} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" /></View>
 </View>
