@@ -33,6 +33,7 @@ export function LessonsCalendarPanel() {
   const { t, language } = usePreferences();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [calendarView, setCalendarView] = useState<"list" | "load">("list");
   const [students, setStudents] = useState<Student[]>([]);
   const [instructorOptions, setInstructorOptions] = useState<Instructor[]>([]);
   const [instructorId, setInstructorId] = useState("");
@@ -216,6 +217,23 @@ export function LessonsCalendarPanel() {
   }
 
   const monthLabel = new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { month: "long", year: "numeric" }).format(month);
+  const monthDays = useMemo(() => {
+    const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const offset = (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
+    const days = Array.from({ length: count }, (_, index) => {
+      const date = new Date(month.getFullYear(), month.getMonth(), index + 1);
+      const dayLessons = lessons.filter(lesson => {
+        const starts = new Date(lesson.startsAt);
+        return starts.getFullYear() === date.getFullYear() && starts.getMonth() === date.getMonth() && starts.getDate() === date.getDate();
+      }).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+      const totalMinutes = dayLessons.reduce((sum, lesson) => sum + (lesson.status === "cancelled" ? 0 : lesson.durationMinutes), 0);
+      return { date, lessons: dayLessons, totalMinutes };
+    });
+    return { offset, days };
+  }, [month, lessons]);
+  const weekdayLabels = language === "en" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
+  const statusBarColors: Record<string, string> = { scheduled: "#E6A23C", completed: "#16A36A", cancelled: "#98A2B3", no_show: "#D92D20" };
+
   return <section className="schedule-card" aria-labelledby="lessons-calendar-title">
     <div className="schedule-card-title">
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
@@ -266,7 +284,39 @@ export function LessonsCalendarPanel() {
     </div>
     {error && <p role="alert" className="google-calendar-error">{t(error)}</p>}
     {message && <p role="status" className="google-calendar-message">{message}</p>}
-    {loading ? <p>{t("Завантаження занять…")}</p> : lessons.length === 0 ? <p className="schedule-help">{t("На цей місяць занять немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
+
+    <div role="tablist" aria-label={t("Вигляд календаря")} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+      <button type="button" role="tab" aria-selected={calendarView === "list"} className={calendarView === "list" ? "button" : "button secondary"} onClick={() => setCalendarView("list")}>{t("Список занять")}</button>
+      <button type="button" role="tab" aria-selected={calendarView === "load"} className={calendarView === "load" ? "button" : "button secondary"} onClick={() => setCalendarView("load")}>{t("Завантаження місяця")}</button>
+    </div>
+    {loading ? <p>{t("Завантаження занять…")}</p> : calendarView === "load" ? <div style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 12 }}>
+        {Object.entries({ scheduled: t("Заплановано"), completed: t("Проведено"), no_show: t("Не прийшов"), cancelled: t("Скасовано") }).map(([status, label]) => <span key={status} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: statusBarColors[status] }} />{label}</span>)}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 5 }}>
+        {weekdayLabels.map(label => <div key={label} style={{ textAlign: "center", fontSize: 12, fontWeight: 700, color: "var(--muted, #667085)", padding: "4px 0" }}>{label}</div>)}
+        {Array.from({ length: monthDays.offset }, (_, index) => <div key={"empty-" + index} aria-hidden="true" />)}
+        {monthDays.days.map(day => {
+          const activeLessons = day.lessons.filter(lesson => lesson.status !== "cancelled");
+          const hours = day.totalMinutes / 60;
+          const fill = Math.min(100, hours / 8 * 100);
+          return <div key={day.date.toISOString()} style={{ minWidth: 0, minHeight: 94, padding: 7, border: "1px solid var(--border, #ddd)", borderRadius: 9, background: "var(--surface, transparent)", display: "flex", flexDirection: "column", gap: 5 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 3 }}>
+              <strong style={{ fontSize: 13 }}>{day.date.getDate()}</strong>
+              {hours > 0 && <span style={{ fontSize: 10, color: "var(--muted, #667085)", whiteSpace: "nowrap" }}>{Number(hours.toFixed(1))} г</span>}
+            </div>
+            <div title={t("Завантаження відносно 8 робочих годин")} style={{ height: 5, borderRadius: 4, background: "var(--surface-muted, #EAECF0)", overflow: "hidden" }}>
+              <div style={{ height: "100%", width: fill + "%", background: "#667085", borderRadius: 4 }} />
+            </div>
+            {activeLessons.length > 0 && <div title={activeLessons.map(lesson => lesson.studentName + ": " + lesson.durationMinutes + " хв — " + t(statusLabels[lesson.status] ?? lesson.status)).join("; ")} style={{ display: "flex", height: 8, gap: 1, overflow: "hidden", borderRadius: 3 }}>
+              {activeLessons.map(lesson => <span key={lesson.id} style={{ display: "block", minWidth: 2, flex: lesson.durationMinutes + " 1 0", background: statusBarColors[lesson.status] ?? "#667085" }} />)}
+            </div>}
+            <span style={{ fontSize: 10, color: "var(--muted, #667085)", lineHeight: 1.2 }}>{day.lessons.length ? day.lessons.length + " " + t("зан.") : "—"}</span>
+          </div>;
+        })}
+      </div>
+      <p className="schedule-help" style={{ margin: 0 }}>{t("Сіра шкала показує зайнятість відносно 8 годин на день. Кольорова смужка поділена між заняттями пропорційно їх тривалості; скасовані заняття не враховуються в годинах.")}</p>
+    </div> : lessons.length === 0 ? <p className="schedule-help">{t("На цей місяць занять немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
       {lessons.map(lesson => <article key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <strong>{lesson.studentName}</strong>
