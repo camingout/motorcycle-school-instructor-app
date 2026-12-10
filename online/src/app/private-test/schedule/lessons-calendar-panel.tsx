@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StudentContactFields } from "./student-contact-fields";
+import { SlotDateTimeInput } from "./slot-date-time-input";
 import { usePreferences } from "../../preferences-provider";
 
 type Student = { id: string; fullName: string; phone: string | null };
@@ -38,6 +39,7 @@ export function LessonsCalendarPanel() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [scheduleWarnings, setScheduleWarnings] = useState<string[]>([]);
+  const [slotStepMinutes, setSlotStepMinutes] = useState(0);
   const [studentId, setStudentId] = useState("");
   const [addingStudent, setAddingStudent] = useState(false);
   const [newStudentName, setNewStudentName] = useState("");
@@ -65,10 +67,11 @@ export function LessonsCalendarPanel() {
     setLoading(true);
     setError("");
     try {
-      const [lessonResponse, studentResponse, progressResponse] = await Promise.all([
+      const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse] = await Promise.all([
         fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`, { cache: "no-store" }),
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
+        fetch("/api/private/lessons/slot-settings", { cache: "no-store" }),
       ]);
       if (!lessonResponse.ok || !studentResponse.ok) throw new Error(t("Не вдалося завантажити заняття або список учнів."));
       const [lessonData, studentData, progressData] = await Promise.all([
@@ -78,6 +81,10 @@ export function LessonsCalendarPanel() {
       setLessons(lessonData.lessons ?? []);
       setStudents(studentData.students ?? []);
       setPayments(progressData.payments ?? []);
+      if (slotSettingsResponse.ok) {
+        const slotSettings = await slotSettingsResponse.json();
+        setSlotStepMinutes(Number(slotSettings.effectiveStepMinutes) || 0);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Помилка завантаження."));
     } finally {
@@ -206,7 +213,7 @@ export function LessonsCalendarPanel() {
         <div><button type="button" className="button" disabled={busy || !newStudentName.trim()} onClick={() => void createStudent()}>{t("Зберегти учня")}</button></div>
       </div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
-        <label>{t("Дата й час")}<input required type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} />
         <label>{t("Тривалість")}<select value={duration} onChange={e => setDuration(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
       </div>
       <label>{t("Тип заняття")}<input value={lessonTypeName} maxLength={160} onChange={e => setLessonTypeName(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
@@ -242,7 +249,7 @@ export function LessonsCalendarPanel() {
         <div>{formatDate(lesson.startsAt, language)} · {lesson.durationMinutes} хв</div>
         <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
         {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
-          <label>{t("Початок")}<input type="datetime-local" value={editStart} onChange={e => setEditStart(e.target.value)} /></label>
+          <SlotDateTimeInput label={t("Початок")} value={editStart} onChange={setEditStart} stepMinutes={slotStepMinutes} />
           <label>{t("Тривалість")}<select value={editDuration} onChange={e => setEditDuration(e.target.value)}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="button" type="button" disabled={busy} onClick={() => void saveEdit(lesson)}>{t("Зберегти")}</button>
