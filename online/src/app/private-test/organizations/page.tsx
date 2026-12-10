@@ -14,6 +14,7 @@ export default async function OrganizationsPage() {
       organizations={organizations}
       selectedOrganizationId={context?.organizationId ?? null}
       canManage={context?.role === "owner" || context?.role === "admin"}
+      actorRole={context?.role ?? null}
     />
   );
 }
