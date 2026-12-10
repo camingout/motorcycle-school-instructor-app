@@ -40,7 +40,9 @@ export function LessonsCalendarPanel() {
   const [instructorOptions, setInstructorOptions] = useState<Instructor[]>([]);
   const [instructorId, setInstructorId] = useState("");
   const [currentInstructorName, setCurrentInstructorName] = useState("");
-  const [payments, setPayments] = useState<Payment[]>([]);\n  const [progressCourses, setProgressCourses] = useState<ProgressCourse[]>([]);\n  const [progressLessons, setProgressLessons] = useState<ProgressLesson[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [progressCourses, setProgressCourses] = useState<ProgressCourse[]>([]);
+  const [progressLessons, setProgressLessons] = useState<ProgressLesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -111,7 +113,9 @@ export function LessonsCalendarPanel() {
           }
         }
       }
-      setPayments(progressData.payments ?? []);\n      setProgressCourses(progressData.courses ?? []);\n      setProgressLessons(progressData.lessons ?? []);
+      setPayments(progressData.payments ?? []);
+      setProgressCourses(progressData.courses ?? []);
+      setProgressLessons(progressData.lessons ?? []);
       if (slotSettingsResponse.ok) {
         const slotSettings = await slotSettingsResponse.json();
         setSlotStepMinutes(Number(slotSettings.effectiveStepMinutes) || 0);
