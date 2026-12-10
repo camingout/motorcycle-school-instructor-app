@@ -51,6 +51,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
   const [buffer, setBuffer] = useState("15");
   const [minimumNotice, setMinimumNotice] = useState("3");
   const [bookingHorizon, setBookingHorizon] = useState("14");
+  const [slotStepMinutes, setSlotStepMinutes] = useState("15");
   const [saved, setSaved] = useState(false);
   const [confirmMonthReset, setConfirmMonthReset] = useState(false);
   const [googleCalendars, setGoogleCalendars] = useState<GoogleCalendar[]>([]);
@@ -106,8 +107,9 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       setScheduleMessage("");
       try {
         const response = await fetch(`/api/organizations/instructors/schedule?instructorId=${encodeURIComponent(selectedInstructorId)}`, { cache: "no-store" });
-        const data = await response.json() as { intervals?: StoredInterval[]; error?: string };
+        const data = await response.json() as { intervals?: StoredInterval[]; schedule?: { slotStepMinutes?: number } | null; error?: string };
         if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити графік.");
+        if (data.schedule?.slotStepMinutes) setSlotStepMinutes(String(data.schedule.slotStepMinutes));
         const next: Schedule = Object.fromEntries(days.map(([key], index) => [
           key,
           { enabled: false, periods: [], breaks: [] },
@@ -277,7 +279,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       const response = await fetch(`/api/organizations/instructors/schedule?instructorId=${encodeURIComponent(selectedInstructorId)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Основний графік", timezone: "Europe/Kyiv", intervals }),
+        body: JSON.stringify({ name: "Основний графік", timezone: "Europe/Kyiv", slotStepMinutes: Number(slotStepMinutes), intervals }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Не вдалося зберегти графік.");
@@ -430,6 +432,12 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     </section>
 
     <section className="schedule-card">
+      <h2>{t("Крок початку заняття")}</h2>
+      <p className="schedule-help">{t("Визначає допустимі хвилини початку занять для цього інструктора. Якщо крок школи більший, застосовується крок школи.")}</p>
+      <label>{t("Крок початку заняття (інструктор)")}<select value={slotStepMinutes} onChange={e => { setSlotStepMinutes(e.target.value); setSaved(false); }}><option value="15">{t("15 хвилин")}</option><option value="30">{t("30 хвилин")}</option><option value="60">{t("60 хвилин")}</option></select></label>
+    </section>
+
+    <section className="schedule-card">
       <h2>{t("Правила онлайн-запису")}</h2>
       <p className="schedule-help">{t("Ці параметри впливають на те, які вільні години побачить учень")}</p>
       <div className="rules-grid">
@@ -444,6 +452,6 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       <button type="button" className="button" onClick={save}>{t("Зберегти графік")}</button>
       {saved && <span className="saved-note">{t("✓ Збережено на цьому пристрої")}</span>}
     </div>
-    <p className="schedule-demo-note">{t("Тижневий графік інструктора зберігається на сервері мотошколи. Календар винятків для окремих дат і параметри онлайн-запису поки залишаються локальними демонстраційними налаштуваннями.")}</p>
+    <p className="schedule-demo-note">{t("Тижневий графік і крок початку заняття інструктора зберігаються на сервері мотошколи. Календар винятків для окремих дат і параметри онлайн-запису поки залишаються локальними демонстраційними налаштуваннями.")}</p>
   </div>;
 }
