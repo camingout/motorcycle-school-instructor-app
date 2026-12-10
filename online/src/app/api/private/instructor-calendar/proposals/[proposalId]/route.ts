@@ -190,6 +190,7 @@ export async function DELETE(
       eq(instructorCalendarProposals.id, proposalId),
       eq(instructorCalendarProposals.organizationId, context.organizationId),
       eq(instructorCalendarProposals.createdByUserId, context.userId),
+      eq(instructorCalendarProposals.instructorId, context.instructorId),
     )).limit(1);
     if (!scope) return { error: "Proposal not found", status: 404 } as const;
 
@@ -202,6 +203,7 @@ export async function DELETE(
       eq(instructorCalendarProposals.id, proposalId),
       eq(instructorCalendarProposals.organizationId, context.organizationId),
       eq(instructorCalendarProposals.createdByUserId, context.userId),
+      eq(instructorCalendarProposals.instructorId, context.instructorId),
     )).limit(1);
 
     if (!proposal) return { error: "Proposal not found", status: 404 } as const;
