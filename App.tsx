@@ -2614,7 +2614,7 @@ export default function App() {
     <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
       <TextInput style={[styles.input,{flex:1}]} value={form.time.slice(0,2)} keyboardType="number-pad" maxLength={2} onChangeText={hour=>setField('time',hour.replace(/[^0-9]/g,'').slice(0,2)+':'+form.time.slice(3,5))} placeholder="09" />
       <Text style={{color:palette.text,fontWeight:'800'}}>:</Text>
-      <View style={{flex:2,flexDirection:'row',flexWrap:'wrap',gap:5}}>
+      <ScrollView horizontal style={{flex:2}} contentContainerStyle={{flexDirection:'row',gap:5}} keyboardShouldPersistTaps="handled">
         {allowedMinutes.map(minute=><Pressable key={minute} onPress={()=>setField('time',form.time.slice(0,2)+':'+minute)} style={{paddingHorizontal:9,paddingVertical:9,borderRadius:8,borderWidth:1,borderColor:form.time.slice(3,5)===minute?'#176B55':palette.border,backgroundColor:form.time.slice(3,5)===minute?(isDark?'#176B5540':'#DDF3E9'):palette.panel}}><Text style={{color:palette.text,fontWeight:'700'}}>{minute}</Text></Pressable>)}
       </View>
     </View>
