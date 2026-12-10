@@ -514,6 +514,7 @@ export default function App() {
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>(PHONE_COUNTRIES[0]);
   const [phoneCountryPickerVisible, setPhoneCountryPickerVisible] = useState(false);
   const [phoneCountrySearch, setPhoneCountrySearch] = useState('');
+  const [phoneCountryTarget, setPhoneCountryTarget] = useState<'lesson' | 'student'>('lesson');
   const [modalVisible, setModalVisible] = useState(false);
   const [studentCardVisible, setStudentCardVisible] = useState(false);
   const [studentsListVisible, setStudentsListVisible] = useState(false);
@@ -1376,6 +1377,8 @@ export default function App() {
     setEditingStudentId('');
     setStudentNameDraft('');
     setStudentPhoneDraft('');
+    setPhoneCountry(findPhoneCountry(''));
+    setPhoneCountryTarget('student');
     setStudentTelegramDraft('');
     setStudentEditorMode('create');
     setStudentEditorVisible(true);
@@ -1386,13 +1389,15 @@ export default function App() {
     setEditingStudentId(student.id);
     setStudentNameDraft(student.name);
     setStudentPhoneDraft(student.phone);
+    setPhoneCountry(findPhoneCountry(student.phone));
+    setPhoneCountryTarget('student');
     setStudentTelegramDraft(student.telegram || '');
     setStudentEditorVisible(true);
   };
   const saveStudentEdits = () => {
     const current = students.find(item => item.id === editingStudentId);
     const name = studentNameDraft.trim().replace(/\s+/g, ' ');
-    const phone = studentPhoneDraft.trim();
+    const phone = formatPhone(studentPhoneDraft, phoneCountry);
     const telegram = studentTelegramDraft.trim().replace(/^@+/, '');
     if ((studentEditorMode === 'edit' && !current) || !name) {
       localizedAlert('Не вказано ім’я', 'Вкажіть ім’я та прізвище учня.');
@@ -2134,7 +2139,12 @@ export default function App() {
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Ім’я та прізвище</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={studentNameDraft} onChangeText={setStudentNameDraft} placeholder="Ім’я та прізвище" autoCapitalize="words" />
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Телефон</Text>
-            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={studentPhoneDraft} onChangeText={setStudentPhoneDraft} placeholder="+380…" keyboardType="phone-pad" />
+            <View style={{flexDirection:'row',gap:8,alignItems:'center'}}>
+              <Pressable onPress={() => { setPhoneCountryTarget('student'); setPhoneCountrySearch(''); setPhoneCountryPickerVisible(true); }} style={{minHeight:48,paddingHorizontal:10,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.input,justifyContent:'center',flexDirection:'row',alignItems:'center',gap:6}}>
+                <Text style={{color:palette.text,fontSize:14}}>{phoneCountry.flag} +{phoneCountry.code} ▾</Text>
+              </Pressable>
+              <TextInput style={[styles.input,{flex:1,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={formatPhone(studentPhoneDraft,phoneCountry).replace(`+${phoneCountry.code} `,'')} onChangeText={value=>setStudentPhoneDraft(formatPhone(value,phoneCountry))} placeholder={phoneCountry.groups.map(n=>'•'.repeat(n)).join(' ')} keyboardType="phone-pad" />
+            </View>
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Telegram (нікнейм)</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={studentTelegramDraft} onChangeText={setStudentTelegramDraft} placeholder="@username" autoCapitalize="none" autoCorrect={false} />
             <Text style={{fontSize:10,color:palette.muted,marginTop:6}}>Якщо Telegram нікнейм не вказано, кнопка Telegram використовуватиме номер телефону.</Text>
@@ -2366,7 +2376,7 @@ export default function App() {
           <View style={styles.modalHeader}><Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть країну</Text><Pressable onPress={() => setPhoneCountryPickerVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text,marginBottom:10}]} value={phoneCountrySearch} onChangeText={setPhoneCountrySearch} placeholder="Пошук країни або коду" autoCapitalize="none" />
           <ScrollView keyboardShouldPersistTaps="handled">
-            {PHONE_COUNTRIES.filter(country => !phoneCountrySearch || country.name.toLowerCase().includes(phoneCountrySearch.toLowerCase()) || country.code.includes(phoneCountrySearch.replace(/\D/g,''))).map(country => <Pressable key={country.code} onPress={() => { const currentDigits=form.studentPhone.replace(/\D/g,''); const oldNational=currentDigits.startsWith(phoneCountry.code)?currentDigits.slice(phoneCountry.code.length):currentDigits; const national=phoneCountry.code==='380' && oldNational.startsWith('0')?oldNational.slice(1):oldNational; setPhoneCountry(country); setField('studentPhone',formatPhone(national,country)); setPhoneCountryPickerVisible(false); }} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',justifyContent:'space-between'}}>
+            {PHONE_COUNTRIES.filter(country => !phoneCountrySearch || country.name.toLowerCase().includes(phoneCountrySearch.toLowerCase()) || country.code.includes(phoneCountrySearch.replace(/\D/g,''))).map(country => <Pressable key={country.code} onPress={() => { const source = phoneCountryTarget === 'student' ? studentPhoneDraft : form.studentPhone; const currentDigits=source.replace(/\D/g,''); const oldNational=currentDigits.startsWith(phoneCountry.code)?currentDigits.slice(phoneCountry.code.length):currentDigits; const national=phoneCountry.code==='380' && oldNational.startsWith('0')?oldNational.slice(1):oldNational; setPhoneCountry(country); if (phoneCountryTarget === 'student') setStudentPhoneDraft(formatPhone(national,country)); else setField('studentPhone',formatPhone(national,country)); setPhoneCountryPickerVisible(false); }} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border,flexDirection:'row',justifyContent:'space-between'}}>
               <Text style={{color:palette.text}}>{country.flag}  {country.name}</Text><Text style={{color:palette.muted}}>+{country.code}</Text>
             </Pressable>)}
           </ScrollView>
