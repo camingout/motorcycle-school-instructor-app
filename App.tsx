@@ -34,6 +34,7 @@ type Student = { id: string; name: string; phone: string; telegram?: string };
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
+const isOrganizationSchool = (school: Partial<School>) => school.source === 'organization' && typeof school.organizationId === 'string' && school.organizationId.length > 0 && typeof school.schoolId === 'string' && school.schoolId.length > 0 && school.id === school.organizationId + ':' + school.schoolId;
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
@@ -413,7 +414,7 @@ export default function App() {
   const signOutMobile = async () => {
     await SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
     setMobileSession(null);
-    setSchools(previous => previous.filter(item => item.source === 'manual'));
+    setSchools(previous => previous.filter(item => !isOrganizationSchool(item)));
     setMobileAuthError('');
   };
 
@@ -777,7 +778,7 @@ export default function App() {
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
         if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string').map((item, index) => ({
-          id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' ? 'organization' : 'manual', ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId } : {}), ...(typeof item.schoolId === 'string' ? { schoolId: item.schoolId } : {}),
+          id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? 'organization' : 'manual', ...(item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? { organizationId: item.organizationId, schoolId: item.schoolId } : {}),
         })));
       } else {
         const storedLessons = await AsyncStorage.getItem(STORAGE_KEY);
@@ -970,20 +971,25 @@ export default function App() {
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
       if (!active) return;
       setSchools(previous => {
-        const previousById = new Map(previous.filter(item => item.source === 'organization').map(item => [item.id, item]));
-        const manualSchools = previous.filter(item => item.source === 'manual');
-        const importedSchools: School[] = remoteSchools.map(item => {
-          const existing = previousById.get(item.id);
-          return {
-            id: item.id,
-            schoolId: item.schoolId,
-            organizationId: item.organizationId,
-            name: item.name,
-            color: item.color,
-            active: existing?.active ?? true,
-            source: 'organization',
-          };
-        });
+        const previousById = new Map(previous.filter(isOrganizationSchool).map(item => [item.id, item]));
+        const manualSchools = previous.filter(item => !isOrganizationSchool(item));
+        const importedSchools: School[] = remoteSchools
+          .filter(item => typeof item.organizationId === 'string' && item.organizationId.length > 0 &&
+            typeof item.schoolId === 'string' && item.schoolId.length > 0 &&
+            item.id === item.organizationId + ':' + item.schoolId)
+          .map(item => {
+            const id = item.organizationId + ':' + item.schoolId;
+            const existing = previousById.get(id);
+            return {
+              id,
+              schoolId: item.schoolId,
+              organizationId: item.organizationId,
+              name: item.name,
+              color: item.color,
+              active: existing?.active ?? true,
+              source: 'organization' as const,
+            };
+          });
         return [...manualSchools, ...importedSchools];
       });
     }).catch(error => {
