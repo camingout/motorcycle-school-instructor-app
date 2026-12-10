@@ -104,7 +104,8 @@ export function OrganizationWeeklyScheduleEditor() {
           <input aria-label={`Кінець перерви: ${days[index][0]}`} type="time" value={day.breakEnd} disabled={!day.enabled || !day.breakEnabled} onChange={e => update(index, { breakEnd: e.target.value })} />
         </div>
       </div>)}
-    </div>}
+      </div>
+    </>}
     {error ? <p role="alert" style={{ color: "var(--danger, #b42318)" }}>{error}</p> : null}
     {message ? <p role="status">{message}</p> : null}
   </section>;
