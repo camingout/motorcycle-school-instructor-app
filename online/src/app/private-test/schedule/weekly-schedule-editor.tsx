@@ -318,7 +318,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
           {instructors.map(member => <option key={member.instructorId!} value={member.instructorId!}>{member.fullName || member.email}</option>)}
         </select>
         {instructors.length === 0 && !scheduleLoading ? <p className="schedule-help">{t("У цій мотошколі поки немає активних профілів інструкторів. Додайте інструктора або створіть профіль у керуванні учасниками.")}</p> : null}
-        {canCreateProfile ? <button type="button" className="button secondary" onClick={() => void createMyInstructorProfile()} disabled={profileCreating}>{profileCreating ? t("Створюємо профіль…") : t("Створити мій профіль інструктора")}</button>}
+        {canCreateProfile ? <button type="button" className="button secondary" onClick={() => void createMyInstructorProfile()} disabled={profileCreating}>{profileCreating ? t("Створюємо профіль…") : t("Створити мій профіль інструктора")}</button> : null}
       </div>
       {scheduleError ? <p className="google-calendar-error" role="alert">{t(scheduleError)}</p> : null}
       {scheduleMessage ? <p className="google-calendar-message" role="status">{t(scheduleMessage)}</p> : null}
