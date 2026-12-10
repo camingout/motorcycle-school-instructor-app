@@ -41,6 +41,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
   const [selectedInstructorId, setSelectedInstructorId] = useState("");
   const [scheduleLoading, setScheduleLoading] = useState(true);
   const [scheduleSaving, setScheduleSaving] = useState(false);
+  const [profileCreating, setProfileCreating] = useState(false);
   const [scheduleError, setScheduleError] = useState("");
   const [scheduleMessage, setScheduleMessage] = useState("");
   const [dateOverrides, setDateOverrides] = useState<DateOverrides>({});
@@ -65,7 +66,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
         const data = await response.json() as { members?: InstructorMember[]; error?: string };
         if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити інструкторів.");
         const available = (data.members ?? []).filter((member) =>
-          member.status === "active" && member.role === "instructor" && member.instructorId
+          member.status === "active" && member.instructorId
         );
         if (!cancelled) {
           setInstructors(available);
@@ -152,6 +153,21 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     if (result === "error") setCalendarMessage(t("Не вдалося підключити Google Calendar. Спробуйте ще раз."));
     return () => { cancelled = true; };
   }, []);
+
+  async function createMyInstructorProfile() {
+    if (profileCreating) return;
+    setProfileCreating(true);
+    setScheduleError("");
+    try {
+      const response = await fetch("/api/organizations/instructors/self", { method: "POST" });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Не вдалося створити профіль інструктора.");
+      window.location.reload();
+    } catch (cause) {
+      setScheduleError(cause instanceof Error ? cause.message : "Не вдалося створити профіль інструктора.");
+      setProfileCreating(false);
+    }
+  }
 
   async function selectGoogleCalendar(calendarId: string) {
     setSelectedCalendarId(calendarId);
@@ -299,6 +315,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
           {instructors.map(member => <option key={member.instructorId!} value={member.instructorId!}>{member.fullName || member.email}</option>)}
         </select>
         {instructors.length === 0 && !scheduleLoading ? <p className="schedule-help">{t("У цій мотошколі поки немає активних профілів інструкторів. Додайте інструктора або створіть профіль у керуванні учасниками.")}</p> : null}
+        {instructors.some(member => member.isCurrentUser && member.instructorId) ? null : <button type="button" className="button secondary" onClick={() => void createMyInstructorProfile()} disabled={profileCreating}>{profileCreating ? t("Створюємо профіль…") : t("Створити мій профіль інструктора")}</button>}
       </div>
       {scheduleError ? <p className="google-calendar-error" role="alert">{t(scheduleError)}</p> : null}
       {scheduleMessage ? <p className="google-calendar-message" role="status">{t(scheduleMessage)}</p> : null}
