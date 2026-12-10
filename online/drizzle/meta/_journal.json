@@ -64,6 +64,13 @@
       "when": 1796905650248,
       "tag": "0008_organization_calendar_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796908000000,
+      "tag": "0009_organization_weekly_schedule",
+      "breakpoints": true
     }
   ]
 }
