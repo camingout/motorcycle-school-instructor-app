@@ -177,6 +177,19 @@ export const schools = pgTable("schools", {
   unique("schools_organization_id_name_key").on(t.organizationId, t.name),
 ]);
 
+export const instructorSchoolAssignments = pgTable("instructor_school_assignments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  schoolId: uuid("school_id").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "instructor_school_assignments_org_instructor_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }).onDelete("cascade"),
+  foreignKey({ name: "instructor_school_assignments_org_school_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }).onDelete("cascade"),
+  unique("instructor_school_assignments_org_instructor_school_key").on(t.organizationId, t.instructorId, t.schoolId),
+  index("idx_instructor_school_assignments_instructor").on(t.organizationId, t.instructorId),
+]);
+
 /** Instructor-specific presentation settings for a school's lessons. */
 export const instructorSchoolPreferences = pgTable("instructor_school_preferences", {
   id: uuid("id").defaultRandom().primaryKey(),
