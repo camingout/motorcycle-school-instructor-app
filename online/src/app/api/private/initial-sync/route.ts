@@ -194,8 +194,13 @@ export async function POST(request: Request) {
         if (existingStudentId) {
           remoteId = existingStudentId;
         } else {
+          const creatorRole = context.role === "instructor" ? "instructor" : "admin";
           const [created] = await tx.insert(students).values({
-            organizationId: orgId, primaryInstructorId: instructorId,
+            organizationId: orgId,
+            primaryInstructorId: instructorId,
+            createdByUserId: context.userId,
+            createdByInstructorId: creatorRole === "instructor" ? instructorId : null,
+            createdByRole: creatorRole,
             fullName: text(local.name, 160), phone, telegram,
           }).returning({ id: students.id });
           remoteId = created.id; summary.studentsCreated++;
