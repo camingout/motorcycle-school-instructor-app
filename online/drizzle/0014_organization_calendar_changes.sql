@@ -1,0 +1,1 @@
+ALTER TABLE "organization_weekly_schedules" ADD COLUMN "slot_step_minutes" smallint DEFAULT 15 NOT NULL;
