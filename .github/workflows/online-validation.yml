@@ -77,11 +77,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin feat/organization-scheduling-cluster
-          git rebase origin/feat/organization-scheduling-cluster
           git add drizzle
           if ! git diff --cached --quiet; then
             git commit -m "chore: generate organization calendar migration"
+            git fetch origin feat/organization-scheduling-cluster
+            git rebase origin/feat/organization-scheduling-cluster
             git push origin HEAD:feat/organization-scheduling-cluster
           fi
 
