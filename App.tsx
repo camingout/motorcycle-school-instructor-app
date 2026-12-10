@@ -2616,7 +2616,7 @@ export default function App() {
       <Text style={{color:palette.text,fontWeight:'800'}}>:</Text>
       <ScrollView horizontal style={{flex:2}} contentContainerStyle={{flexDirection:'row',gap:5}} keyboardShouldPersistTaps="handled">
         {allowedMinutes.map(minute=><Pressable key={minute} onPress={()=>setField('time',form.time.slice(0,2)+':'+minute)} style={{paddingHorizontal:9,paddingVertical:9,borderRadius:8,borderWidth:1,borderColor:form.time.slice(3,5)===minute?'#176B55':palette.border,backgroundColor:form.time.slice(3,5)===minute?(isDark?'#176B5540':'#DDF3E9'):palette.panel}}><Text style={{color:palette.text,fontWeight:'700'}}>{minute}</Text></Pressable>)}
-      </View>
+      </ScrollView>
     </View>
     <Text style={{fontSize:10,color:palette.muted,marginTop:4}}>{effectiveSlotStep === -1 ? 'Не вдалося завантажити правила мотошколи' : effectiveSlotStep > 0 ? 'Крок ' + effectiveSlotStep + ' хв' : 'Без обмежень'}</Text>
   </View>
