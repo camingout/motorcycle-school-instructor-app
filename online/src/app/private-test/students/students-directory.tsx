@@ -56,6 +56,22 @@ export function StudentsDirectory() {
     );
   }, [students, query]);
 
+  async function updatePaidLessons(course: ProgressCourse, paidLessons: number) {
+    if (paidLessons < 0 || paidLessons > course.totalLessons || paidLessons === course.paidLessons) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/student-progress", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courseId: course.id, paidLessons }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося оновити оплату курсу."));
+      setCourses(current => current.map(item => item.id === course.id ? { ...item, paidLessons: data.course.paidLessons } : item));
+      setMessage(t("Кількість оплачених занять оновлено."));
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка оновлення оплати.")); }
+    finally { setBusy(false); }
+  }
+
   function startEdit(student: Student) {
     setEditingId(student.id);
     setName(student.fullName);
@@ -143,6 +159,11 @@ export function StudentsDirectory() {
                               : paid ? "#2563EB" : lesson ? "#D97706" : "var(--border, #dfe3eb)";
                             return <span key={index} title={`Заняття ${index + 1}/${course.totalLessons}`} style={{ width: 13, height: 13, borderRadius: 7, background: color, display: "inline-block" }} />;
                           })}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>Оплачено: {course.paidLessons}/{course.totalLessons}</span>
+                          <button className="button secondary" type="button" disabled={busy || course.paidLessons <= 0} onClick={() => void updatePaidLessons(course, course.paidLessons - 1)} aria-label={t("Зменшити кількість оплачених занять")}>−</button>
+                          <button className="button secondary" type="button" disabled={busy || course.paidLessons >= course.totalLessons} onClick={() => void updatePaidLessons(course, course.paidLessons + 1)} aria-label={t("Додати одне оплачене заняття")}>+ {t("Оплата")}</button>
                         </div>
                       </div>;
                     })}
