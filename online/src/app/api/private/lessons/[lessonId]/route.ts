@@ -152,7 +152,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     return lesson ? { lesson, warnings } : { missing: true as const };
   });
   if ("missing" in result) return error("Lesson not found", 404);
-  if ("conflict" in result) return error(result.conflict, 409);
+  if ("conflict" in result && typeof result.conflict === "string") return error(result.conflict, 409);
   return NextResponse.json({ lesson: result.lesson, warnings: result.warnings }, { headers });
 }
 
