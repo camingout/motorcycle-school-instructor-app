@@ -13,7 +13,7 @@ type Invitation = {
   status: "pending" | "accepted" | "expired";
 };
 
-export function OrganizationInvitations() {
+export function OrganizationInvitations({ actorRole }: { actorRole: "owner" | "admin" }) {
   const { t } = usePreferences();
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [email, setEmail] = useState("");
@@ -38,6 +38,9 @@ export function OrganizationInvitations() {
   }, []);
 
   useEffect(() => { void loadInvitations(); }, [loadInvitations]);
+  useEffect(() => {
+    if (actorRole === "admin") setRole("instructor");
+  }, [actorRole]);
 
   async function createInvitation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,7 +104,7 @@ export function OrganizationInvitations() {
           disabled={isSaving}
         >
           <option value="instructor">{t("Інструктор")}</option>
-          <option value="admin">{t("Адміністратор")}</option>
+          {actorRole === "owner" ? <option value="admin">{t("Адміністратор")}</option> : null}
         </select>
         <button className="button" type="submit" disabled={isSaving || !email.trim()}>
           {isSaving ? t("Створюємо…") : t("Створити запрошення")}
