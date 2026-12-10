@@ -59,6 +59,9 @@ export async function POST(request: Request) {
   if (role !== "admin" && role !== "instructor") {
     return error("Можна запросити лише адміністратора або інструктора.", 400);
   }
+  if (role === "admin" && context.role !== "owner") {
+    return error("Лише власник мотошколи може запрошувати адміністраторів.", 403);
+  }
   if (email === context.email) {
     return error("Ви вже є учасником цієї організації.", 409);
   }
