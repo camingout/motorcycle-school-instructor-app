@@ -42,7 +42,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
         result.push(`${String(Math.floor(minute / 60)).padStart(2,"0")}:${String(minute % 60).padStart(2,"0")}`);
       }
     }
-    return [...new Set(result)].sort();
+    return Array.from(new Set(result)).sort();
   }, [intervals, stepMinutes, durationMinutes]);
 
   const hours = Array.from(new Set(slots.map(slot => slot.slice(0,2))));
