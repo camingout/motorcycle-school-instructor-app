@@ -18,6 +18,51 @@ function error(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers });
 }
 
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ memberId: string }> },
+) {
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
+  const context = await requireOrganizationContext();
+  if (!context) return error("Organization membership required", 403);
+
+  const { memberId } = await params;
+  if (!UUID.test(memberId)) return error("Invalid member", 400);
+
+  const result = await getDb().transaction(async (tx) => {
+    const [member] = await tx.select({
+      id: organizationMembers.id,
+      userId: organizationMembers.userId,
+      role: organizationMembers.role,
+      status: organizationMembers.status,
+    }).from(organizationMembers).where(and(
+      eq(organizationMembers.id, memberId),
+      eq(organizationMembers.organizationId, context.organizationId),
+    )).limit(1);
+
+    if (!member) return { error: "Membership not found", status: 404 } as const;
+    if (member.userId !== context.userId) {
+      return { error: "You can only leave your own membership", status: 403 } as const;
+    }
+    if (member.role === "owner") {
+      return { error: "Transfer ownership before leaving this organization", status: 409 } as const;
+    }
+    if (member.status === "left") return { left: true } as const;
+
+    await tx.update(organizationMembers).set({ status: "left" })
+      .where(eq(organizationMembers.id, member.id));
+    await tx.update(instructors).set({ isActive: false, updatedAt: new Date() })
+      .where(and(
+        eq(instructors.organizationId, context.organizationId),
+        eq(instructors.userId, context.userId),
+      ));
+    return { left: true } as const;
+  });
+
+  if ("error" in result) return error(result.error, result.status);
+  return NextResponse.json(result, { headers });
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ memberId: string }> },
