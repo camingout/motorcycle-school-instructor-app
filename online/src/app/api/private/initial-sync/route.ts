@@ -439,7 +439,7 @@ export async function POST(request: Request) {
         }
 
       }
-      for (const [cycleId, courseId] of courseIds) {
+      for (const [cycleId, courseId] of Array.from(courseIds.entries())) {
         const total = courseTotalByCycleId.get(cycleId);
         if (!total) continue;
         const [course] = await tx.select({
