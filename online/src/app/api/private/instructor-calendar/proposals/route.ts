@@ -132,7 +132,7 @@ export async function POST(request: Request) {
         isNull(lessons.deletedAt),
       )).limit(1);
       if (!lesson) return { error: "Lesson not found in this school", status: 404 } as const;
-      if (lesson.status === "cancelled" || lesson.status === "no_show") {
+      if (lesson.status === "cancelled" || lesson.status === "no_show" || lesson.status === "completed") {
         return { error: "This lesson cannot be rescheduled", status: 409 } as const;
       }
       if (proposedEndsAt.getTime() - proposedStartsAt.getTime() !== lesson.endsAt.getTime() - lesson.startsAt.getTime()) {
