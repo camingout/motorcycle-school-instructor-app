@@ -51,6 +51,23 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
     }));
   }
 
+  async function leaveOrganization(member: Member) {
+    if (!member.isCurrentUser || member.role === "owner" || savingId) return;
+    const confirmed = window.confirm(t("Ви справді хочете вийти з цієї мотошколи? Доступ до її учнів і занять буде припинено."));
+    if (!confirmed) return;
+    setSavingId(member.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/organizations/members/${member.id}`, { method: "DELETE" });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Не вдалося вийти з мотошколи.");
+      window.location.assign("/private-test/organizations");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
+      setSavingId("");
+    }
+  }
+
   async function saveMember(member: Member) {
     const draft = drafts[member.id];
     if (!draft || savingId) return;
@@ -90,6 +107,12 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
                   <strong>{member.fullName || member.email}</strong>
                   <div>{member.email} · {t(member.role)} · {t(member.status)}</div>
                 </div>
+                {member.isCurrentUser && member.role !== "owner" && member.status === "active" ? (
+                  <button className="button secondary" type="button"
+                    onClick={() => void leaveOrganization(member)} disabled={savingId === member.id}>
+                    {savingId === member.id ? t("Виходимо…") : t("Вийти з мотошколи")}
+                  </button>
+                ) : null}
                 {editable && draft ? (
                   <div>
                     <label className="field-label" htmlFor={`member-role-${member.id}`}>{t("Роль")}</label>
