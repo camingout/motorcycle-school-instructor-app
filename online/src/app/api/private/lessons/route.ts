@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, eq, gte, gt, isNull, lt, lte, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, instructors, lessons, students, studentCourses, lessonTypes } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructors, lessons, students, studentCourses, lessonTypes, weeklySchedules, scheduleIntervals } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +20,20 @@ function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return false;
   try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
+}
+
+function localDateTime(value: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(value);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const weekdays: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return {
+    date: get("year") + "-" + get("month") + "-" + get("day"),
+    dayOfWeek: weekdays[get("weekday")] ?? -1,
+    time: get("hour") + ":" + get("minute"),
+  };
 }
 
 export async function GET(request: Request) {
@@ -177,6 +191,46 @@ export async function POST(request: Request) {
       } as const;
     }
 
+    // Weekly instructor hours are advisory: keep the lesson valid, but return
+    // a warning so the calendar/client can surface an out-of-hours booking.
+    const warnings: string[] = [];
+    const [weeklySchedule] = await tx.select({
+      id: weeklySchedules.id,
+      timezone: weeklySchedules.timezone,
+    }).from(weeklySchedules).where(and(
+      eq(weeklySchedules.organizationId, context.organizationId),
+      eq(weeklySchedules.instructorId, instructorId),
+      eq(weeklySchedules.isActive, true),
+      lte(weeklySchedules.effectiveFrom, starts.toISOString().slice(0, 10)),
+    )).orderBy(asc(weeklySchedules.effectiveFrom)).limit(1);
+
+    if (!weeklySchedule) {
+      warnings.push("Для інструктора не налаштовано тижневий графік.");
+    } else {
+      const timezone = weeklySchedule.timezone || "Europe/Kyiv";
+      const localStart = localDateTime(starts, timezone);
+      const localEnd = localDateTime(ends, timezone);
+      const intervals = await tx.select({
+        dayOfWeek: scheduleIntervals.dayOfWeek,
+        intervalType: scheduleIntervals.intervalType,
+        startsAt: scheduleIntervals.startsAt,
+        endsAt: scheduleIntervals.endsAt,
+      }).from(scheduleIntervals).where(and(
+        eq(scheduleIntervals.organizationId, context.organizationId),
+        eq(scheduleIntervals.weeklyScheduleId, weeklySchedule.id),
+      ));
+      const work = intervals.filter((item) => item.dayOfWeek === localStart.dayOfWeek && item.intervalType === "work");
+      const breaks = intervals.filter((item) => item.dayOfWeek === localStart.dayOfWeek && item.intervalType === "break");
+      const withinWork = localStart.date === localEnd.date && work.some((item) =>
+        localStart.time >= item.startsAt.slice(0, 5) && localEnd.time <= item.endsAt.slice(0, 5)
+      );
+      const overlapsBreak = breaks.some((item) =>
+        localStart.time < item.endsAt.slice(0, 5) && localEnd.time > item.startsAt.slice(0, 5)
+      );
+      if (!withinWork) warnings.push("Заняття виходить за межі робочого часу інструктора.");
+      if (overlapsBreak) warnings.push("Заняття перетинається з перервою інструктора.");
+    }
+
     const [lesson] = await tx.insert(lessons).values({
       organizationId: context.organizationId, instructorId,
       studentId, studentCourseId, lessonTypeId, lessonTypeNameSnapshot: typeName,
@@ -186,10 +240,10 @@ export async function POST(request: Request) {
       durationMinutes: Number(durationMinutes), startsAt: starts, endsAt: ends,
       status, notes, priceAmount,
     }).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status });
-    return { lesson };
+    return { lesson, warnings };
   });
   if ("error" in created && typeof created.error === "string" && typeof created.status === "number") {
     return error(created.error, created.status);
   }
-  return NextResponse.json({ lesson: created.lesson }, { status: 201, headers });
+  return NextResponse.json({ lesson: created.lesson, warnings: created.warnings }, { status: 201, headers });
 }
