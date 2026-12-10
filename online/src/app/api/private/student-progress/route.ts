@@ -52,3 +52,41 @@ export async function GET(request: Request) {
 
   return NextResponse.json({ courses, lessons: lessonRows, payments: paymentRows }, { headers });
 }
+
+
+export async function PATCH(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin || (() => { try { return new URL(origin).origin !== new URL(request.url).origin; } catch { return true; } })()) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403, headers });
+  }
+  const context = await getRequestOrganizationContext(request);
+  if (!context) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
+  if (context.role === "instructor" && !context.instructorId) {
+    return NextResponse.json({ error: "Active instructor profile required" }, { status: 403, headers });
+  }
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON body" }, { status: 400, headers }); }
+  const courseId = typeof body.courseId === "string" ? body.courseId : "";
+  const paidLessons = body.paidLessons;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(courseId) ||
+      typeof paidLessons !== "number" || !Number.isInteger(paidLessons) || paidLessons < 0) {
+    return NextResponse.json({ error: "Invalid course payment amount" }, { status: 400, headers });
+  }
+  const db = getDb();
+  const conditions = [
+    eq(studentCourses.id, courseId),
+    eq(studentCourses.organizationId, context.organizationId),
+    eq(studentCourses.status, "active"),
+  ];
+  if (context.role === "instructor") conditions.push(eq(studentCourses.instructorId, context.instructorId!));
+  const [course] = await db.select({ id: studentCourses.id, totalLessons: studentCourses.totalLessons })
+    .from(studentCourses).where(and(...conditions)).limit(1);
+  if (!course) return NextResponse.json({ error: "Course not found" }, { status: 404, headers });
+  if (paidLessons > course.totalLessons) {
+    return NextResponse.json({ error: "Paid lessons cannot exceed course length" }, { status: 400, headers });
+  }
+  const [updated] = await db.update(studentCourses).set({ paidLessons, updatedAt: new Date() })
+    .where(and(eq(studentCourses.id, courseId), eq(studentCourses.organizationId, context.organizationId)))
+    .returning({ id: studentCourses.id, paidLessons: studentCourses.paidLessons });
+  return NextResponse.json({ course: updated }, { headers });
+}
