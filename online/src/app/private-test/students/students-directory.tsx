@@ -161,7 +161,7 @@ export function StudentsDirectory() {
                           })}
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                          <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>Оплачено: {course.paidLessons}/{course.totalLessons}</span>
+                          <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>Оплачено: {course.paidLessons}/{course.totalLessons} · залишилось оплатити: {Math.max(0, course.totalLessons - course.paidLessons)}</span>
                           <button className="button secondary" type="button" disabled={busy || course.paidLessons <= 0} onClick={() => void updatePaidLessons(course, course.paidLessons - 1)} aria-label={t("Зменшити кількість оплачених занять")}>−</button>
                           <button className="button secondary" type="button" disabled={busy || course.paidLessons >= course.totalLessons} onClick={() => void updatePaidLessons(course, course.paidLessons + 1)} aria-label={t("Додати одне оплачене заняття")}>+ {t("Оплата")}</button>
                         </div>
