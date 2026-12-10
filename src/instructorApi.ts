@@ -284,6 +284,7 @@ export async function uploadLocalDataToCloud(
   localLessons: LocalLessonForSync[],
   coursePayments: Record<string, LocalCoursePaymentForSync>,
   preview = false,
+  organizationId?: string,
 ) {
   const lessons = localLessons.map(lesson => {
     const start = localDateTime(lesson.date, lesson.time);
@@ -302,6 +303,7 @@ export async function uploadLocalDataToCloud(
     };
   }>(session, "/api/private/initial-sync", {
     method: "POST",
+    ...(organizationId ? { headers: { "X-Organization-ID": organizationId } } : {}),
     body: JSON.stringify({
       schools: localSchools,
       students: localStudents,
