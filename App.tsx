@@ -352,6 +352,7 @@ export default function App() {
   const [mobileAuthError, setMobileAuthError] = useState('');
   const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
   const [cloudSyncMessage, setCloudSyncMessage] = useState('');
+  const [cloudSyncOrganizationPickerVisible, setCloudSyncOrganizationPickerVisible] = useState(false);
   const [serverCalendarLessons, setServerCalendarLessons] = useState<InstructorCalendarLesson[]>([]);
   const [serverCalendarError, setServerCalendarError] = useState('');
   const [serverCalendarCacheReady, setServerCalendarCacheReady] = useState(false);
@@ -422,7 +423,7 @@ export default function App() {
   const [lessonDragging, setLessonDragging] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
 
-  const runInitialCloudSync = async () => {
+  const runInitialCloudSyncForOrganization = async (organizationId: string) => {
     if (!mobileSession || cloudSyncBusy) return;
     if (!storageReady || !studentsReady || !directoriesReady || !coursePaymentsReady) {
       localizedAlert('Дані ще завантажуються', 'Зачекайте, поки локальні дані будуть готові до синхронізації.');
@@ -431,17 +432,18 @@ export default function App() {
     setCloudSyncBusy(true);
     setCloudSyncMessage('');
     try {
-      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true);
+      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true, organizationId);
       const summary = preview.summary;
-      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}.`;
+      const organizationName = mobileSession.organizations.find(item => item.organizationId === organizationId)?.organizationName || 'мотошкола';
+      const previewMessage = `Місце призначення: ${organizationName}. Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}.`;
       setCloudSyncMessage(previewMessage);
-      Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nЦе лише попередній перегляд. Дані ще не записані.', [
+      Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nДані буде передано лише до вибраної мотошколи. Це лише попередній перегляд.', [
         { text: 'Скасувати', style: 'cancel' },
         { text: 'Підтвердити імпорт', onPress: () => {
           void (async () => {
             setCloudSyncBusy(true);
             try {
-              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments);
+              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, false, organizationId);
               const done = result.summary;
               const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}.`;
               setCloudSyncMessage(message);
@@ -461,6 +463,20 @@ export default function App() {
     } finally {
       setCloudSyncBusy(false);
     }
+  };
+
+  const runInitialCloudSync = async () => {
+    if (!mobileSession || cloudSyncBusy) return;
+    const instructorOrganizations = mobileSession.organizations.filter(item => Boolean(item.instructorId));
+    if (instructorOrganizations.length === 0) {
+      localizedAlert('Немає профілю інструктора', 'Для передавання даних потрібен активний профіль інструктора в мотошколі.');
+      return;
+    }
+    if (instructorOrganizations.length === 1) {
+      void runInitialCloudSyncForOrganization(instructorOrganizations[0].organizationId);
+      return;
+    }
+    setCloudSyncOrganizationPickerVisible(true);
   };
 
   const [coursePayments, setCoursePayments] = useState<Record<string, CoursePayment>>({});
@@ -2309,6 +2325,38 @@ export default function App() {
             <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
           </ScrollView>
         </View></View>
+      </Modal>
+
+      <Modal visible={cloudSyncOrganizationPickerVisible} transparent animationType="fade" onRequestClose={() => setCloudSyncOrganizationPickerVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.settingsModalCard,{backgroundColor:palette.panel,maxHeight:'75%'}]}>
+            <View style={styles.modalHeader}>
+              <View style={{flex:1}}>
+                <Text style={styles.modalEyebrow}>ХМАРНА СИНХРОНІЗАЦІЯ</Text>
+                <Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть мотошколу</Text>
+              </View>
+              <Pressable onPress={() => setCloudSyncOrganizationPickerVisible(false)}>
+                <Text style={[styles.closeButton,{color:palette.muted}]}>×</Text>
+              </Pressable>
+            </View>
+            <Text style={{color:palette.muted,fontSize:13,marginBottom:12}}>Локальні дані будуть імпортовані лише до вибраної організації. Календар усіх шкіл залишається спільним.</Text>
+            <ScrollView>
+              {(mobileSession?.organizations ?? []).filter(item => Boolean(item.instructorId)).map(organization => (
+                <Pressable
+                  key={organization.organizationId}
+                  onPress={() => {
+                    setCloudSyncOrganizationPickerVisible(false);
+                    void runInitialCloudSyncForOrganization(organization.organizationId);
+                  }}
+                  style={{padding:14,borderWidth:1,borderColor:palette.border,borderRadius:10,marginBottom:8}}
+                >
+                  <Text style={{color:palette.text,fontSize:15,fontWeight:'800'}}>{organization.organizationName}</Text>
+                  <Text style={{color:palette.muted,fontSize:12,marginTop:3}}>{organization.role}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
       </Modal>
 
       <Modal visible={schoolEditorVisible} transparent animationType="fade" onRequestClose={() => setSchoolEditorVisible(false)}>
