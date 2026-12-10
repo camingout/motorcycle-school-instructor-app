@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
-const TIME = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 type Interval = { dayOfWeek: number; intervalType: "work" | "break"; startsAt: string; endsAt: string };
 
 function error(message: string, status: number) {
