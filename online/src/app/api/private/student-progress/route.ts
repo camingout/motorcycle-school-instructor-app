@@ -66,7 +66,8 @@ export async function GET(request: Request) {
   // Return the same hour-based cumulative value so moving a lesson changes
   // its displayed course position without changing its course identity.
   const progressByLessonId = new Map<string, { courseProgressEnd: number | null; courseTotal: number | null }>();
-  const totalsByCourseId = new Map(coursesWithProgress.map(course => [course.id, course.totalLessons]));
+  const totalsByCourseId = new Map<string, number>();
+  for (const course of coursesWithProgress) totalsByCourseId.set(course.id, course.totalLessons);
   const progressByCourseId = new Map<string, number>();
   for (const item of lessonRows) {
     if (!item.studentCourseId) continue;
