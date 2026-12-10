@@ -190,6 +190,23 @@ export function StudentsDirectory() {
                       </div>;
                     })}
                     {(() => {
+                      const closedCourses = courses.filter(course => course.studentId === student.id && course.isClosed);
+                      if (!closedCourses.length) return null;
+                      return <div style={{ display: "grid", gap: 6, marginTop: 4, paddingTop: 8, borderTop: "1px solid var(--border, #dfe3eb)" }}>
+                        <strong style={{ fontSize: 12, color: "var(--muted, #667085)" }}>{t("Історія курсів")}</strong>
+                        {closedCourses.map(course => {
+                          const courseLessons = progressLessons.filter(lesson => lesson.studentCourseId === course.id);
+                          return <div key={course.id} style={{ display: "grid", gap: 3, padding: "7px 9px", borderRadius: 8, background: "var(--surface-muted, rgba(127,127,127,.07))" }}>
+                            <span style={{ fontSize: 13 }}>{course.name} · {t("Закрито")}</span>
+                            <span style={{ fontSize: 11, color: "var(--muted, #667085)" }}>
+                              {t("Завершено")}: {course.completedLessons}/{course.totalLessons} · {t("Оплачено")}: {course.paidLessons}/{course.totalLessons}
+                              {courseLessons.length ? ` · ${courseLessons.length} ${t("занять у журналі")}` : ""}
+                            </span>
+                          </div>;
+                        })}
+                      </div>;
+                    })()}
+                    {(() => {
                       const oneOff = progressLessons.filter(lesson => lesson.studentId === student.id && !lesson.studentCourseId && !["cancelled", "no_show"].includes(lesson.status));
                       if (!oneOff.length) return null;
                       return <div style={{ display: "grid", gap: 4 }}>
@@ -204,7 +221,7 @@ export function StudentsDirectory() {
                         </div>
                       </div>;
                     })()}
-                    {!courses.some(course => course.studentId === student.id && !course.isClosed && course.status === "active") &&
+                    {!courses.some(course => course.studentId === student.id && course.status !== "cancelled") &&
                       !progressLessons.some(lesson => lesson.studentId === student.id && !lesson.studentCourseId && !["cancelled", "no_show"].includes(lesson.status)) &&
                       <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{t("Курсів і разових занять ще немає")}</span>}
                   </div>
