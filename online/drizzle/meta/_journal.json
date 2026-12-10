@@ -134,13 +134,6 @@
       "when": 1796925452653,
       "tag": "0018_instructor_school_assignments",
       "breakpoints": true
-    },
-    {
-      "idx": 19,
-      "version": "7",
-      "when": 1796930626493,
-      "tag": "0019_organization_calendar_changes",
-      "breakpoints": true
     }
   ]
 }
