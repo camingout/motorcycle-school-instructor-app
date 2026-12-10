@@ -3,10 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
-  schools, students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
-  mobileSyncMappings,
+  students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
+  schools, instructorSchoolPreferences, mobileSyncMappings,
 } from "@/lib/db/schema";
-import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
 import { assignCourseLessonNumbers } from "@/lib/mobile-initial-sync";
 
 export const runtime = "nodejs";
@@ -20,7 +19,7 @@ type StudentInput = { id: string; name: string; phone?: string; telegram?: strin
 type LessonTypeInput = { id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean };
 type LessonInput = {
   id: string; date: string; time: string; startsAt?: string; endsAt?: string; duration: number; student: string;
-  school?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string; studentPhone?: string;
+  school?: string; color?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string; studentPhone?: string;
   status?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
 };
@@ -136,7 +135,7 @@ export async function POST(request: Request) {
   const summary = {
     schoolsCreated: 0, studentsCreated: 0, lessonTypesCreated: 0,
     courseTemplatesCreated: 0, studentCoursesCreated: 0, lessonsCreated: 0,
-    paymentsCreated: 0, alreadySynced: 0, calendarEventsQueued: 0,
+    paymentsCreated: 0, alreadySynced: 0,
   };
 
   try {
@@ -156,7 +155,10 @@ export async function POST(request: Request) {
           organizationId: orgId, instructorId, entityType, localId, remoteId,
         });
       };
-      const schoolIds = new Map<string, string>();
+      // Personal Android school-directory entries are intentionally not imported into
+      // the organization's shared school catalog. Organization-linked schools are
+      // managed by the organization and will be synchronized through the dedicated
+      // instructor directory endpoint.
       const studentIds = new Map<string, string>();
       const existingStudents = await tx.select({
         id: students.id, fullName: students.fullName, phone: students.phone,
@@ -167,25 +169,6 @@ export async function POST(request: Request) {
       const typeIds = new Map<string, string>();
       const courseIds = new Map<string, string>();
       const lessonIds = new Map<string, string>();
-
-      for (const local of schoolsInput) {
-        let remoteId = await mapping("school", local.id);
-        if (remoteId) { schoolIds.set(local.id, remoteId); summary.alreadySynced++; continue; }
-        const name = text(local.name, 160);
-        const [existing] = await tx.select({ id: schools.id }).from(schools).where(and(
-          eq(schools.organizationId, orgId), eq(schools.name, name),
-        )).limit(1);
-        if (existing) remoteId = existing.id;
-        else {
-          const [created] = await tx.insert(schools).values({
-            organizationId: orgId, name, color: /^#[0-9a-f]{6}$/i.test(text(local.color, 7)) ? text(local.color, 7) : "#64748B",
-            isActive: local.active !== false,
-          }).returning({ id: schools.id });
-          remoteId = created.id; summary.schoolsCreated++;
-        }
-        await saveMapping("school", local.id, remoteId);
-        schoolIds.set(local.id, remoteId);
-      }
 
       for (const local of studentsInput) {
         let remoteId = await mapping("student", local.id);
@@ -387,6 +370,28 @@ export async function POST(request: Request) {
         const price = amount(local.price);
         const rent = amount(local.rent);
         const schoolName = text(local.school, 160) || null;
+        let schoolIdSnapshot: string | null = null;
+        let schoolColorSnapshot = typeof local.color === "string" && /^#[0-9a-f]{6}$/i.test(local.color)
+          ? local.color.toUpperCase()
+          : null;
+        if (schoolName) {
+          const [linkedSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
+            eq(schools.organizationId, orgId),
+            eq(schools.name, schoolName),
+            eq(schools.isActive, true),
+          )).limit(1);
+          if (linkedSchool) {
+            schoolIdSnapshot = linkedSchool.id;
+            const [preference] = await tx.select({
+              color: instructorSchoolPreferences.color,
+            }).from(instructorSchoolPreferences).where(and(
+              eq(instructorSchoolPreferences.organizationId, orgId),
+              eq(instructorSchoolPreferences.instructorId, instructorId),
+              eq(instructorSchoolPreferences.schoolId, linkedSchool.id),
+            )).limit(1);
+            schoolColorSnapshot = preference?.color ?? schoolColorSnapshot;
+          }
+        }
         const [created] = await tx.insert(lessons).values({
           organizationId: orgId, instructorId, studentId: remoteStudentId,
           studentCourseId: courseId ?? null, lessonTypeId: remoteTypeId ?? null,
@@ -396,6 +401,7 @@ export async function POST(request: Request) {
           courseTotalSnapshot: hasCourseNumber ? Number(courseTotal) : null,
           durationMinutes: local.duration, startsAt: start, endsAt: end, status,
           priceAmount: price, rentAmount: rent, schoolNameSnapshot: schoolName,
+          schoolIdSnapshot, schoolColorSnapshot,
           notes: text(local.comment, 4000) || null,
         }).returning({ id: lessons.id });
         remoteId = created.id; summary.lessonsCreated++;
@@ -422,11 +428,6 @@ export async function POST(request: Request) {
           }
         }
 
-        if (start.getTime() > Date.now() && (status === "scheduled" || status === "needs_confirmation")) {
-          summary.calendarEventsQueued += await enqueueLessonCalendarSync({
-            organizationId: orgId, instructorId, lessonId: remoteId, desiredAction: "upsert",
-          }, tx);
-        }
       }
       if (previewOnly) throw new PreviewRollback("Preview complete; transaction rolled back");
     });

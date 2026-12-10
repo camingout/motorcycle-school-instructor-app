@@ -3,7 +3,6 @@ import { and, eq, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { lessons } from "@/lib/db/schema";
-import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,7 +64,6 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
     if (!lesson) return null;
-    await enqueueLessonCalendarSync({ organizationId: auth.context.organizationId, instructorId, lessonId, desiredAction: lesson.status === "cancelled" ? "delete" : "upsert" }, tx);
     return lesson;
   });
   if (!updated) return error("Lesson not found", 404);
@@ -91,7 +89,6 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).returning({ id: lessons.id });
     if (!lesson) return null;
-    await enqueueLessonCalendarSync({ organizationId: auth.context.organizationId, instructorId, lessonId, desiredAction: "delete" }, tx);
     return lesson;
   });
   if (!deleted) return error("Lesson not found", 404);

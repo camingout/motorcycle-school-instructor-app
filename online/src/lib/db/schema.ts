@@ -169,6 +169,23 @@ export const schools = pgTable("schools", {
   unique("schools_organization_id_name_key").on(t.organizationId, t.name),
 ]);
 
+/** Instructor-specific presentation settings for a school's lessons. */
+export const instructorSchoolPreferences = pgTable("instructor_school_preferences", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  schoolId: uuid("school_id").notNull(),
+  color: text("color").notNull().default("#64748B"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "instructor_school_preferences_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "instructor_school_preferences_organization_id_school_id_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }),
+  unique("instructor_school_preferences_org_instructor_school_key").on(t.organizationId, t.instructorId, t.schoolId),
+  index("idx_instructor_school_preferences_instructor").on(t.organizationId, t.instructorId),
+  check("instructor_school_preferences_color_check", sql`${t.color} ~ '^#[0-9A-Fa-f]{6}$'`),
+]);
+
 export const lessonTypes = pgTable("lesson_types", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
@@ -262,6 +279,8 @@ export const lessons = pgTable("lessons", {
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
   notes: text("notes"),
   schoolNameSnapshot: text("school_name_snapshot"),
+  schoolIdSnapshot: uuid("school_id_snapshot"),
+  schoolColorSnapshot: text("school_color_snapshot"),
   rentAmount: numeric("rent_amount", { precision: 12, scale: 2 }),
   externalCalendarEventId: text("external_calendar_event_id"),
   createdAt: createdAt(),
@@ -274,6 +293,8 @@ export const lessons = pgTable("lessons", {
   index("idx_lessons_student_start").on(t.organizationId, t.studentId, t.startsAt),
   foreignKey({ name: "lessons_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
   foreignKey({ name: "lessons_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "lessons_organization_id_school_id_snapshot_fkey", columns: [t.organizationId, t.schoolIdSnapshot], foreignColumns: [schools.organizationId, schools.id] }),
+  check("lessons_school_color_snapshot_check", sql`${t.schoolColorSnapshot} is null or ${t.schoolColorSnapshot} ~ '^#[0-9A-Fa-f]{6}$'`),
   foreignKey({ name: "lessons_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.organizationId, studentCourses.id] }),
   foreignKey({ name: "lessons_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }),
   check("lessons_check", sql`${t.endsAt} > ${t.startsAt}`),

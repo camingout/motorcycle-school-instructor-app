@@ -3,7 +3,6 @@ import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { lessons, students, studentCourses, lessonTypes } from "@/lib/db/schema";
-import { enqueueLessonCalendarSync } from "@/lib/google-calendar/lesson-sync-queue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -126,7 +125,6 @@ export async function POST(request: Request) {
       durationMinutes: Number(durationMinutes), startsAt: starts, endsAt: ends,
       status, notes, priceAmount,
     }).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status });
-    await enqueueLessonCalendarSync({ organizationId: context.organizationId, instructorId: instructorId, lessonId: lesson.id, desiredAction: "upsert" }, tx);
     return lesson;
   });
   return NextResponse.json({ lesson: created }, { status: 201, headers });

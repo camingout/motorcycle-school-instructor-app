@@ -12,8 +12,8 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { uploadLocalDataToCloud } from './src/instructorApi';
-import { deleteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent } from './src/googleCalendarApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
 const TextInput = (props: React.ComponentProps<typeof NativeTextInput>) => <NativeTextInput {...props} placeholder={props.placeholder ? t(props.placeholder) : props.placeholder} placeholderTextColor={props.placeholderTextColor || '#8A96A6'} />;
@@ -26,16 +26,22 @@ type Lesson = {
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
+  isServer?: boolean; serverLessonId?: string; organizationId?: string;
 };
 
 type Student = { id: string; name: string; phone: string; telegram?: string };
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
-type School = { id: string; name: string; color: string; active: boolean };
+type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
+const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
+const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v1';
+const SERVER_GOOGLE_MAP_KEY = 'moto-instructor-server-google-map-v1';
+const SERVER_GOOGLE_QUEUE_KEY = 'moto-instructor-server-google-queue-v1';
+type ServerGoogleQueueItem = { key: string; organizationId: string; lessonId: string; localLessonId?: string; operation: 'upsert' | 'delete' };
 
 
 
@@ -271,6 +277,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const pan = useMemo(() => Gesture.Pan()
+    .enabled(!lesson.isServer)
     .maxPointers(1)
     .activateAfterLongPress(500)
     .runOnJS(true)
@@ -345,6 +352,21 @@ export default function App() {
   const [mobileAuthError, setMobileAuthError] = useState('');
   const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
   const [cloudSyncMessage, setCloudSyncMessage] = useState('');
+  const [serverCalendarLessons, setServerCalendarLessons] = useState<InstructorCalendarLesson[]>([]);
+  const [serverCalendarError, setServerCalendarError] = useState('');
+  const [serverCalendarCacheReady, setServerCalendarCacheReady] = useState(false);
+  const [serverCalendarCacheUserId, setServerCalendarCacheUserId] = useState<string | null>(null);
+  const [serverCalendarCursor, setServerCalendarCursor] = useState<string | null>(null);
+  const serverCalendarCursorRef = useRef<string | null>(null);
+  const serverCalendarLessonsRef = useRef<InstructorCalendarLesson[]>([]);
+  const serverCalendarSyncRunning = useRef(false);
+  const [serverGoogleEventMap, setServerGoogleEventMap] = useState<Record<string, string>>({});
+  const [serverGoogleQueue, setServerGoogleQueue] = useState<ServerGoogleQueueItem[]>([]);
+  const [serverGoogleStorageReady, setServerGoogleStorageReady] = useState(false);
+  const [serverGoogleStorageUserId, setServerGoogleStorageUserId] = useState<string | null>(null);
+  const serverGoogleEventMapRef = useRef<Record<string, string>>({});
+  const serverGoogleQueueRef = useRef<ServerGoogleQueueItem[]>([]);
+  const serverGoogleSyncRunning = useRef(false);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -387,6 +409,7 @@ export default function App() {
   const signOutMobile = async () => {
     await SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
     setMobileSession(null);
+    setSchools(previous => previous.filter(item => item.source === 'manual'));
     setMobileAuthError('');
   };
 
@@ -410,7 +433,7 @@ export default function App() {
     try {
       const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true);
       const summary = preview.summary;
-      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}. Подій календаря буде поставлено в чергу: ${summary.calendarEventsQueued}.`;
+      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}.`;
       setCloudSyncMessage(previewMessage);
       Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nЦе лише попередній перегляд. Дані ще не записані.', [
         { text: 'Скасувати', style: 'cancel' },
@@ -420,7 +443,7 @@ export default function App() {
             try {
               const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments);
               const done = result.summary;
-              const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}. Подій календаря поставлено в чергу: ${done.calendarEventsQueued}.`;
+              const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}.`;
               setCloudSyncMessage(message);
               localizedAlert('Передавання в хмару завершено', message);
             } catch (error) {
@@ -700,7 +723,7 @@ export default function App() {
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
         if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string').map((item, index) => ({
-          id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false,
+          id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' ? 'organization' : 'manual', ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId } : {}), ...(typeof item.schoolId === 'string' ? { schoolId: item.schoolId } : {}),
         })));
       } else {
         const storedLessons = await AsyncStorage.getItem(STORAGE_KEY);
@@ -708,7 +731,7 @@ export default function App() {
         const lessonsForMigration: Lesson[] = storedLessons ? JSON.parse(storedLessons) : lessons;
         const names = Array.from(new Set(lessonsForMigration.map(item => item.school).filter(name => typeof name === 'string' && name.trim() && name !== 'Без мотошколи')));
         setSchools(names.map((name, index) => ({
-          id: name.trim().toLowerCase(), name, color: lessonsForMigration.find(item => item.school === name)?.color || COLORS[index % COLORS.length], active: true,
+          id: name.trim().toLowerCase(), name, color: lessonsForMigration.find(item => item.school === name)?.color || COLORS[index % COLORS.length], active: true, source: 'manual',
         })));
       }
       if (savedTypes) {
@@ -728,6 +751,178 @@ export default function App() {
       AsyncStorage.setItem(LESSON_TYPES_KEY, JSON.stringify(lessonTypes)).catch(() => {});
     }
   }, [schools, lessonTypes, directoriesReady]);
+
+  useEffect(() => {
+    if (!mobileSession || Platform.OS === 'web') {
+      setServerCalendarLessons([]);
+      serverCalendarLessonsRef.current = [];
+      setServerCalendarCursor(null);
+      serverCalendarCursorRef.current = null;
+      setServerCalendarError('');
+      setServerCalendarCacheUserId(null);
+      setServerCalendarCacheReady(true);
+      setServerGoogleEventMap({});
+      serverGoogleEventMapRef.current = {};
+      setServerGoogleQueue([]);
+      serverGoogleQueueRef.current = [];
+      setServerGoogleStorageUserId(null);
+      setServerGoogleStorageReady(true);
+      return;
+    }
+    let active = true;
+    setServerCalendarCacheReady(false);
+    setServerGoogleStorageReady(false);
+    const userId = mobileSession.user.id;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${userId}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${userId}`;
+    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${userId}`;
+    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${userId}`;
+    Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey), AsyncStorage.getItem(mapKey), AsyncStorage.getItem(queueKey)])
+      .then(async ([cache, cursor, savedMap, savedQueue]) => {
+        if (!active) return;
+        let parsedLessons: InstructorCalendarLesson[] = [];
+        let parsedMap: Record<string, string> = {};
+        let parsedQueue: ServerGoogleQueueItem[] = [];
+        let validCache = true;
+        try {
+          if (cache) {
+            const value = JSON.parse(cache);
+            if (!Array.isArray(value)) throw new Error('invalid_cache');
+            parsedLessons = value;
+          }
+        } catch { validCache = false; }
+        try {
+          if (savedMap) {
+            const value = JSON.parse(savedMap);
+            if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid_map');
+            parsedMap = value;
+          }
+        } catch { parsedMap = {}; }
+        try {
+          if (savedQueue) {
+            const value = JSON.parse(savedQueue);
+            if (!Array.isArray(value)) throw new Error('invalid_queue');
+            parsedQueue = value;
+          }
+        } catch { parsedQueue = []; }
+        if (!validCache) {
+          parsedLessons = [];
+          await Promise.all([AsyncStorage.removeItem(cacheKey), AsyncStorage.removeItem(cursorKey)]);
+        }
+        if (!active) return;
+        serverCalendarLessonsRef.current = parsedLessons;
+        setServerCalendarLessons(parsedLessons);
+        serverCalendarCursorRef.current = validCache ? (cursor || null) : null;
+        setServerCalendarCursor(validCache ? (cursor || null) : null);
+        setServerCalendarCacheUserId(userId);
+        serverGoogleEventMapRef.current = parsedMap;
+        setServerGoogleEventMap(parsedMap);
+        serverGoogleQueueRef.current = parsedQueue;
+        setServerGoogleQueue(parsedQueue);
+        setServerGoogleStorageUserId(userId);
+      })
+      .catch(() => {
+        if (active) {
+          setServerCalendarError('Не вдалося прочитати локальний кеш календаря шкіл.');
+          serverCalendarLessonsRef.current = [];
+          serverCalendarCursorRef.current = null;
+          serverGoogleEventMapRef.current = {};
+          serverGoogleQueueRef.current = [];
+          setServerCalendarLessons([]);
+          setServerCalendarCursor(null);
+          setServerCalendarCacheUserId(userId);
+          setServerGoogleEventMap({});
+          setServerGoogleQueue([]);
+          setServerGoogleStorageUserId(userId);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setServerCalendarCacheReady(true);
+          setServerGoogleStorageReady(true);
+        }
+      });
+    return () => { active = false; };
+  }, [mobileSession?.user.id, Platform.OS]);
+
+  useEffect(() => {
+    if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
+    let active = true;
+    serverCalendarSyncRunning.current = true;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}`;
+    const sync = async () => {
+      try {
+        const changes = await fetchInstructorCalendarChanges(mobileSession, serverCalendarCursorRef.current || undefined);
+        if (!active) return;
+        const next = new Map(serverCalendarLessonsRef.current.map(item => [`${item.organizationId}:${item.id}`, item]));
+        changes.deletedLessonIds.forEach(item => next.delete(`${item.organizationId}:${item.id}`));
+        changes.lessons.forEach(item => next.set(`${item.organizationId}:${item.id}`, item));
+        const merged = Array.from(next.values());
+        const pending = new Map(serverGoogleQueueRef.current.map(item => [`${item.key}:${item.operation}`, item]));
+        changes.lessons.forEach(item => {
+          const key = `${item.organizationId}:${item.id}`;
+          const operation = item.status === 'cancelled' ? 'delete' : 'upsert';
+          pending.set(`${key}:${operation}`, { key, organizationId: item.organizationId, lessonId: item.id, localLessonId: item.localLessonId || undefined, operation });
+          pending.delete(`${key}:${operation === 'delete' ? 'upsert' : 'delete'}`);
+        });
+        changes.deletedLessonIds.forEach(item => {
+          const key = `${item.organizationId}:${item.id}`;
+          pending.delete(`${key}:upsert`);
+          pending.set(`${key}:delete`, { key, organizationId: item.organizationId, lessonId: item.id, localLessonId: item.localLessonId || undefined, operation: 'delete' });
+        });
+        const nextQueue = Array.from(pending.values());
+        // Persist the cache and pending Google work before advancing the server cursor.
+        await AsyncStorage.setItem(cacheKey, JSON.stringify(merged));
+        await AsyncStorage.setItem(`${SERVER_GOOGLE_QUEUE_KEY}:${mobileSession.user.id}`, JSON.stringify(nextQueue));
+        await AsyncStorage.setItem(cursorKey, changes.serverTime);
+        if (active) {
+          serverCalendarLessonsRef.current = merged;
+          serverCalendarCursorRef.current = changes.serverTime;
+          serverGoogleQueueRef.current = nextQueue;
+          setServerCalendarLessons(merged);
+          setServerGoogleQueue(nextQueue);
+          setServerCalendarCursor(changes.serverTime);
+          setServerCalendarError('');
+        }
+      } catch (error) {
+        if (active) setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити календар зі шкіл.');
+      } finally {
+        serverCalendarSyncRunning.current = false;
+        if (!active) setSyncTrigger(value => value + 1);
+      }
+    };
+    void sync();
+    return () => { active = false; };
+  }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
+
+  useEffect(() => {
+    if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
+    let active = true;
+    fetchInstructorDirectory(mobileSession).then(remoteSchools => {
+      if (!active) return;
+      setSchools(previous => {
+        const previousById = new Map(previous.filter(item => item.source === 'organization').map(item => [item.id, item]));
+        const manualSchools = previous.filter(item => item.source === 'manual');
+        const importedSchools: School[] = remoteSchools.map(item => {
+          const existing = previousById.get(item.id);
+          return {
+            id: item.id,
+            schoolId: item.schoolId,
+            organizationId: item.organizationId,
+            name: item.name,
+            color: item.color,
+            active: existing?.active ?? true,
+            source: 'organization',
+          };
+        });
+        return [...manualSchools, ...importedSchools];
+      });
+    }).catch(error => {
+      console.warn('[Instructor Pro directory] refresh failed', error instanceof Error ? error.message : 'Unknown error');
+    });
+    return () => { active = false; };
+  }, [mobileSession, directoriesReady]);
 
   useEffect(() => {
     if (!storageReady || !directoriesReady) return;
@@ -750,10 +945,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS === 'web' || !syncQueue.length || googleState !== 'connected' || !selectedCalendarId) return;
+    if (Platform.OS === 'web' || (!syncQueue.length && !serverGoogleQueue.length) || googleState !== 'connected' || !selectedCalendarId) return;
     const retry = setInterval(() => setSyncTrigger(value => value + 1), 30000);
     return () => clearInterval(retry);
-  }, [syncQueue.length, googleState, selectedCalendarId]);
+  }, [syncQueue.length, serverGoogleQueue.length, googleState, selectedCalendarId]);
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -832,6 +1027,118 @@ export default function App() {
 
 
   useEffect(() => {
+    if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId ||
+        !mobileSession || !serverCalendarCacheReady || !serverGoogleStorageReady ||
+        serverGoogleStorageUserId !== mobileSession.user.id || serverGoogleSyncRunning.current ||
+        serverGoogleQueue.length === 0) return;
+    let active = true;
+    serverGoogleSyncRunning.current = true;
+    const userId = mobileSession.user.id;
+    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${userId}`;
+    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${userId}`;
+    const flushRemoteQueue = async () => {
+      try {
+        const token = await authorizeGoogleCalendar();
+        let pendingLocalQueue = [...syncQueue];
+        for (const item of [...serverGoogleQueueRef.current]) {
+          if (!active || mobileSession.user.id !== userId) break;
+          let eventMap = { ...serverGoogleEventMapRef.current };
+          let nextQueue = [...serverGoogleQueueRef.current];
+          const remote = serverCalendarLessonsRef.current.find(lesson =>
+            lesson.organizationId === item.organizationId && lesson.id === item.lessonId
+          );
+          if (item.localLessonId) {
+            const localId = item.localLessonId;
+            if (item.operation === 'delete' || !remote || remote.status === 'cancelled') {
+              pendingLocalQueue = [...pendingLocalQueue.filter(entry => entry.lessonId !== localId), {
+                lessonId: localId, operation: 'delete', ...(googleEventIds[localId] ? { eventId: googleEventIds[localId] } : {}),
+              }];
+              await AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(pendingLocalQueue));
+              setSyncQueue(pendingLocalQueue);
+            } else {
+              const start = new Date(remote.startsAt);
+              const localDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
+              const localTime = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
+              const lesson: Lesson = {
+                id: localId, date: localDate, time: localTime, duration: remote.durationMinutes,
+                student: remote.studentName, studentPhone: remote.studentPhone || undefined,
+                school: remote.schoolName || remote.organizationName, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
+                type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined,
+                price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
+                status: (['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status : 'scheduled') as LessonStatus,
+                courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
+                isServer: false,
+              };
+              pendingLocalQueue = [...pendingLocalQueue.filter(entry => entry.lessonId !== localId), {
+                lessonId: localId, operation: 'upsert', lesson, ...(googleEventIds[localId] ? { eventId: googleEventIds[localId] } : {}),
+              }];
+              await AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(pendingLocalQueue));
+              setSyncQueue(pendingLocalQueue);
+            }
+          } else {
+          const shouldDelete = item.operation === 'delete' || !remote || remote.status === 'cancelled';
+          if (shouldDelete) {
+            const eventId = eventMap[item.key];
+            if (eventId) {
+              await deleteRemoteGoogleCalendarEvent(token, selectedCalendarId, eventId, {
+                remoteKey: item.key, organizationId: item.organizationId, lessonId: item.lessonId,
+              });
+              delete eventMap[item.key];
+              await AsyncStorage.setItem(mapKey, JSON.stringify(eventMap));
+              serverGoogleEventMapRef.current = eventMap;
+              if (active) setServerGoogleEventMap(eventMap);
+            }
+          } else if (remote) {
+            const start = new Date(remote.startsAt);
+            const end = new Date(remote.endsAt);
+            if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
+              throw new Error('Некоректний час серверного заняття для Google Calendar.');
+            }
+            const course = remote.lessonNumber && remote.courseTotal ? ` · ${remote.lessonNumber}/${remote.courseTotal}` : '';
+            const school = remote.schoolName || remote.organizationName;
+            const summary = [remote.studentName, remote.lessonTypeName + course, school].filter(Boolean).join(' · ');
+            const description = [
+              `Учень: ${remote.studentName}`,
+              `Тип: ${remote.lessonTypeName}`,
+              `Статус: ${remote.status}`,
+              school ? `Мотошкола: ${school}` : '',
+              remote.courseName ? `Курс: ${remote.courseName}` : '',
+              remote.notes ? `Примітка: ${remote.notes}` : '',
+            ].filter(Boolean).join('\n');
+            const eventId = await upsertRemoteGoogleCalendarEvent(token, selectedCalendarId, {
+              remoteKey: item.key, organizationId: item.organizationId, lessonId: item.lessonId,
+            }, {
+              summary, description,
+              start: { dateTime: start.toISOString(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' },
+              end: { dateTime: end.toISOString(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' },
+            }, eventMap[item.key]);
+            eventMap[item.key] = eventId;
+            await AsyncStorage.setItem(mapKey, JSON.stringify(eventMap));
+            serverGoogleEventMapRef.current = eventMap;
+            if (active) setServerGoogleEventMap(eventMap);
+          }
+          }
+          nextQueue = nextQueue.filter(entry => !(entry.key === item.key && entry.operation === item.operation));
+          await AsyncStorage.setItem(queueKey, JSON.stringify(nextQueue));
+          serverGoogleQueueRef.current = nextQueue;
+          if (active) setServerGoogleQueue(nextQueue);
+        }
+        if (active && serverGoogleQueueRef.current.length === 0) setGoogleMessage('');
+      } catch (error) {
+        if (active) setGoogleMessage(error instanceof Error
+          ? `Google Calendar: ${error.message}. Синхронізацію буде повторено.`
+          : 'Не вдалося синхронізувати серверні заняття з Google Calendar. Спробу буде повторено.');
+      } finally {
+        serverGoogleSyncRunning.current = false;
+        if (!active) setSyncTrigger(value => value + 1);
+      }
+    };
+    void flushRemoteQueue();
+    return () => { active = false; };
+  }, [googleState, selectedCalendarId, mobileSession, serverCalendarCacheReady, serverGoogleStorageReady,
+    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, googleEventIds, syncQueue, syncTrigger]);
+
+  useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
     let active = true;
     syncRunning.current = true;
@@ -842,7 +1149,7 @@ export default function App() {
           if (!active) break;
           if (item.operation === 'delete') {
             const eventId = item.eventId || googleEventIds[item.lessonId] || stableGoogleEventId(item.lessonId);
-            await deleteGoogleCalendarEvent(token, selectedCalendarId, eventId);
+            await deleteOwnedGoogleCalendarEvent(token, selectedCalendarId, eventId, item.lessonId);
             setGoogleEventIds(current => {
               const next = { ...current };
               delete next[item.lessonId];
@@ -949,17 +1256,37 @@ export default function App() {
     if (!query || studentSuggestionDismissed) return [];
     return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
   }, [form.student, students, studentSuggestionDismissed]);
-  const dayLessons = useMemo(() => lessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [lessons, selectedDate]);
+  const serverCalendarAsLessons = useMemo<Lesson[]>(() => serverCalendarLessons.map(remote => {
+    const start = new Date(remote.startsAt);
+    const date = `${start.getFullYear()}-${pad(start.getMonth()+1)}-${pad(start.getDate())}`;
+    const time = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
+    const status: LessonStatus = ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status as LessonStatus : 'scheduled';
+    return {
+      id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, isServer: true,
+      date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
+      school: remote.schoolName || remote.organizationName, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
+      type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
+      status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
+    };
+  }), [serverCalendarLessons, schools]);
+  const calendarLessons = useMemo(() => [...lessons, ...serverCalendarAsLessons], [lessons, serverCalendarAsLessons]);
+  const dayLessons = useMemo(() => calendarLessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [calendarLessons, selectedDate]);
   const numberedLessons = useMemo(() => {
     const labels: Record<string,string> = {};
-    const eligible = lessons.filter(x => !['cancelled','no_show'].includes(x.status || 'scheduled'));
+    const eligible = calendarLessons.filter(x => !['cancelled','no_show'].includes(x.status || 'scheduled'));
     const studentsMap = new Map<string,Lesson[]>();
-    eligible.forEach(x => { const key=normalizeStudentName(x.student); if(!studentsMap.has(key)) studentsMap.set(key,[]); studentsMap.get(key)!.push(x); });
+    eligible.forEach(x => { const key=x.isServer ? `server:${x.organizationId}:${normalizeStudentName(x.student)}` : normalizeStudentName(x.student); if(!studentsMap.has(key)) studentsMap.set(key,[]); studentsMap.get(key)!.push(x); });
     studentsMap.forEach(items => {
       items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
       let oneOff=0;
       const courseGroups=new Map<string,Lesson[]>();
       items.forEach(item=>{
+        if (item.isServer) {
+          if (item.courseLessonNumber && item.courseLengthSnapshot) labels[item.id]=`${item.courseLessonNumber}/${item.courseLengthSnapshot}`;
+          else if (getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття') labels[item.id]='Пробне';
+          else { oneOff++; labels[item.id]=`+${oneOff}`; }
+          return;
+        }
         const course=item.courseLengthSnapshot || getLessonTypeForLesson(item,lessonTypes)?.courseLength;
         if(getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття'){labels[item.id]='Пробне';return;}
         if(course){const key=item.courseCycleId || `legacy-single-${item.id}`; if(!courseGroups.has(key)) courseGroups.set(key,[]); courseGroups.get(key)!.push(item);}
@@ -1228,7 +1555,7 @@ export default function App() {
       localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.');
       return;
     }
-    const sameDayLessons = lessons.filter(item => item.date === dateKey(selectedDate) && item.id !== editing?.id);
+    const sameDayLessons = calendarLessons.filter(item => item.date === dateKey(selectedDate) && item.id !== editing?.id);
     const conflict = sameDayLessons.find(item => {
       const otherStart = minutesOf(item.time);
       const otherEnd = otherStart + item.duration;
@@ -1481,15 +1808,40 @@ export default function App() {
       localizedAlert('Така мотошкола вже є', 'Змініть назву або відредагуйте наявний запис.');
       return;
     }
-    setSchools(prev => [...prev, { id: `school-${Date.now()}`, name, color: schoolColorDraft, active: true }]);
+    setSchools(prev => [...prev, { id: `school-${Date.now()}`, name, color: SCHOOL_COLORS[prev.length % SCHOOL_COLORS.length], active: true, source: 'manual' }]);
     setNewSchoolName('');
     setSchoolEditorVisible(false);
   };
-  const saveSchoolName = (id: string) => {
+  const saveSchoolName = async (id: string) => {
+    const current = schools.find(item => item.id === id);
+    if (!current) return;
     const name = schoolDraft.trim();
-    if (name && !schools.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
-      setSchools(prev => prev.map(item => item.id === id ? { ...item, name, color: schoolColorDraft } : item));
+    const duplicate = current.source === 'manual' && schools.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase());
+    if (duplicate || (current.source === 'manual' && !name)) {
+      localizedAlert('Не вдалося зберегти', 'Перевірте назву мотошколи: вона має бути заповнена й унікальна.');
+      return;
     }
+    if (current.source === 'organization') {
+      if (!mobileSession || !current.organizationId || !current.schoolId) {
+        localizedAlert('Немає підключення', 'Щоб змінити колір підключеної мотошколи, увійдіть в Instructor Pro.');
+        return;
+      }
+      try {
+        await updateInstructorSchoolColor(mobileSession, {
+          organizationId: current.organizationId,
+          schoolId: current.schoolId,
+          color: schoolColorDraft,
+        });
+      } catch (error) {
+        localizedAlert('Не вдалося зберегти колір', error instanceof Error ? error.message : 'Спробуйте ще раз.');
+        return;
+      }
+    }
+    setSchools(prev => prev.map(item => item.id === id ? {
+      ...item,
+      ...(item.source === 'manual' ? { name } : {}),
+      color: schoolColorDraft,
+    } : item));
     setEditingSchoolId('');
     setSchoolDraft('');
     setSchoolColorDraft(SCHOOL_COLORS[0]);
@@ -1509,6 +1861,7 @@ export default function App() {
     setTypeEditorLength('10');
   };
   const deleteSchool = (school: School) => {
+    if (school.source === 'organization') return;
     const used = lessons.some(lesson => lesson.school === school.name);
     localizedAlert('Видалити мотошколу?', used ? 'Школа вже є в історії занять. Її буде прибрано з довідника, але старі заняття залишаться без змін.' : 'Цю мотошколу буде видалено.', [
       { text: 'Скасувати', style: 'cancel' },
@@ -1645,7 +1998,7 @@ export default function App() {
                   const date=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),dayNumber);
                   const selected=dateKey(date)===dateKey(selectedDate);
                   const today=dateKey(date)===dateKey(new Date());
-                  const hasLessons=lessons.some(item=>item.date===dateKey(date));
+                  const hasLessons=calendarLessons.some(item=>item.date===dateKey(date));
                   return <Pressable key={index} accessibilityRole="button" accessibilityLabel={date.toLocaleDateString(getLocale())} onPress={() => { setSelectedDate(date); setDatePickerVisible(false); }} style={{width:'14.2857%',height:43,alignItems:'center',justifyContent:'center'}}>
                     <View style={{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',backgroundColor:selected?'#176B55':'transparent',borderWidth:today&&!selected?1.5:0,borderColor:'#176B55'}}>
                       <Text style={{fontSize:13,fontWeight:selected||today?'900':'500',color:selected?'#FFFFFF':palette.text}}>{dayNumber}</Text>
@@ -1679,14 +2032,14 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => lesson.isServer ? localizedAlert(lesson.school || 'Заняття зі школи', `${lesson.student} · ${lesson.time} · ${lesson.duration} хв\\n${lesson.type}\\nЦей запис отримано із серверного календаря. Редагування буде доступне після реалізації безпечної синхронізації змін.`) : openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
                   localizedAlert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
                   return;
                 }
-                const conflict = lessons.find(item => item.date === lesson.date && item.id !== lesson.id && newStart < minutesOf(item.time)+item.duration && newEnd > minutesOf(item.time));
+                const conflict = calendarLessons.find(item => item.date === lesson.date && item.id !== lesson.id && newStart < minutesOf(item.time)+item.duration && newEnd > minutesOf(item.time));
                 if (conflict) {
                   localizedAlert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
                   return;
@@ -1701,7 +2054,7 @@ export default function App() {
             })}
           </ScrollView>
         </Animated.View>
-        <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>Дані зберігаються на цьому пристрої</Text></View>
+        <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>{serverCalendarError ? 'Помилка синхронізації шкіл' : mobileSession ? 'Єдиний календар: пристрій + школи' : 'Дані зберігаються на цьому пристрої'}</Text></View>
       </View>
 
       <Modal visible={studentsListVisible} transparent animationType="fade" onRequestClose={() => setStudentsListVisible(false)}>
@@ -1902,15 +2255,15 @@ export default function App() {
               <View style={styles.settingsItemHeader}>
                 <View style={{flex:1,minWidth:0,gap:4}}><View style={{flexDirection:'row',alignItems:'center',gap:8}}>
                   <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
-                  {editingSchoolId === item.id ? <View style={{flex:1,gap:8}}><TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border,backgroundColor:palette.panel,minHeight:42}]} value={schoolDraft} onChangeText={setSchoolDraft} /><View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={`${t('Колір')} ${color}`} onPress={() => setSchoolColorDraft(color)} style={{width:27,height:27,borderRadius:14,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:schoolColorDraft===color?palette.text:palette.border,alignItems:'center',justifyContent:'center'}}>{schoolColorDraft===color?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</Pressable>)}</View></View> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>}
+                  {editingSchoolId === item.id ? <View style={{flex:1,gap:8}}>{item.source === 'manual' ? <TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border,backgroundColor:palette.panel,minHeight:42}]} value={schoolDraft} onChangeText={setSchoolDraft} /> : <Text style={[styles.settingsItemName,{color:palette.text}]}>{item.name}</Text>}<View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={`${t('Колір')} ${color}`} onPress={() => setSchoolColorDraft(color)} style={{width:27,height:27,borderRadius:14,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:schoolColorDraft===color?palette.text:palette.border,alignItems:'center',justifyContent:'center'}}>{schoolColorDraft===color?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</Pressable>)}</View></View> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>}
                 </View>
-                  <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>{item.active ? 'Активна' : 'Неактивна'}</Text></View>
+                  <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>{item.active ? 'Активна' : 'Неактивна'} · {item.source === 'organization' ? 'Підключена · назва зі школи' : 'Додана вручну'}</Text></View>
                 </View>
               </View>
               <View style={styles.settingsItemDivider} />
               <View style={styles.settingsItemActions}>
-                {editingSchoolId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingSchoolId(item.id); setSchoolDraft(item.name); setSchoolColorDraft(item.color); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {t('Змінити')}</Text></Pressable>}
-                <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteSchool(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  {t('Видалити')}</Text></Pressable>
+                {editingSchoolId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingSchoolId(item.id); setSchoolDraft(item.name); setSchoolColorDraft(item.color); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {item.source === 'manual' ? t('Змінити') : 'Змінити колір'}</Text></Pressable>}
+                {item.source === 'manual' ? <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteSchool(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  {t('Видалити')}</Text></Pressable> : null}
                 <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? { ...school, active: !school.active } : school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? `⏻  ${t('Вимкнути')}` : `✓  ${t('Увімкнути')}`}</Text></Pressable>
               </View>
             </View>)}
@@ -1942,8 +2295,7 @@ export default function App() {
           <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Нова мотошкола</Text></View><Pressable onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <Text style={[styles.fieldLabel,{color:palette.muted}]}>Назва мотошколи</Text>
           <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={newSchoolName} onChangeText={setNewSchoolName} placeholder="Наприклад: Мотошкола" autoFocus returnKeyType="done" onSubmitEditing={addSchool} />
-          <Text style={[styles.fieldLabel,{color:palette.muted,marginTop:16}]}>Колір мотошколи</Text>
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:4}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={t(`Колір ${color}`)} onPress={() => setSchoolColorDraft(color)} style={{width:34,height:34,borderRadius:18,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:schoolColorDraft===color?palette.text:palette.border,alignItems:'center',justifyContent:'center'}}>{schoolColorDraft===color?<Text style={{color:'#fff',fontSize:16,fontWeight:'900'}}>✓</Text>:null}</Pressable>)}</View>
+          <Text style={{fontSize:12,color:palette.muted,marginTop:12}}>Колір буде призначено автоматично. За потреби його можна змінити в налаштуваннях довідника.</Text>
           <View style={styles.modalActions}><Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => setSchoolEditorVisible(false)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>{t('Скасувати')}</Text></Pressable><Pressable style={styles.saveButton} onPress={addSchool}><Text style={styles.saveText}>{t('Зберегти мотошколу')}</Text></Pressable></View>
         </View></View>
       </Modal>

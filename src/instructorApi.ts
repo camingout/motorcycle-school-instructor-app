@@ -3,6 +3,52 @@ import type { MobileSignInResult } from "./mobileAuth";
 export type LocalSchoolForSync = {
   id: string; name: string; color?: string; active?: boolean;
 };
+export type InstructorDirectorySchool = {
+  id: string;
+  schoolId: string;
+  organizationId: string;
+  organizationName: string;
+  name: string;
+  color: string;
+  active: boolean;
+  source: "organization";
+};
+export type InstructorCalendarDeletedLesson = {
+  id: string;
+  organizationId: string;
+  localLessonId: string | null;
+};
+export type InstructorCalendarChanges = {
+  lessons: InstructorCalendarLesson[];
+  deletedLessonIds: InstructorCalendarDeletedLesson[];
+  serverTime: string;
+};
+export type InstructorCalendarLesson = {
+  id: string;
+  organizationId: string;
+  localLessonId: string | null;
+  organizationName: string;
+  studentId: string;
+  studentName: string;
+  studentPhone: string | null;
+  studentCourseId: string | null;
+  lessonTypeId: string | null;
+  lessonTypeName: string;
+  courseName: string | null;
+  lessonNumber: number | null;
+  courseTotal: number | null;
+  durationMinutes: number;
+  startsAt: string;
+  endsAt: string;
+  status: string;
+  priceAmount: string | null;
+  currency: string;
+  notes: string | null;
+  schoolName: string | null;
+  schoolId: string | null;
+  schoolColor: string | null;
+  rentAmount: string | null;
+};
 export type LocalStudentForSync = {
   id: string; name: string; phone?: string; telegram?: string;
 };
@@ -109,6 +155,54 @@ export async function updateRemoteStudent(
   return result.student;
 }
 
+export async function fetchInstructorDirectory(session: MobileSignInResult) {
+  const result = await request<{ schools: InstructorDirectorySchool[] }>(
+    session,
+    "/api/private/instructor-directory",
+  );
+  return result.schools;
+}
+
+export async function updateInstructorSchoolColor(
+  session: MobileSignInResult,
+  school: { organizationId: string; schoolId: string; color: string },
+) {
+  return request<{ updated: boolean; organizationId: string; schoolId: string; color: string }>(
+    session,
+    "/api/private/instructor-directory",
+    { method: "PATCH", body: JSON.stringify(school) },
+  );
+}
+
+export async function fetchInstructorCalendarChanges(
+  session: MobileSignInResult,
+  since?: string,
+): Promise<InstructorCalendarChanges> {
+  const params = new URLSearchParams();
+  if (since) params.set("since", since);
+  const query = params.toString();
+  return request<InstructorCalendarChanges>(
+    session,
+    `/api/private/instructor-calendar${query ? `?${query}` : ""}`,
+  );
+}
+
+export async function fetchInstructorCalendar(
+  session: MobileSignInResult,
+  from?: string,
+  to?: string,
+) {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const query = params.toString();
+  const result = await request<{ lessons: InstructorCalendarLesson[] }>(
+    session,
+    `/api/private/instructor-calendar${query ? `?${query}` : ""}`,
+  );
+  return result.lessons;
+}
+
 export async function fetchRemoteLessons(
   session: MobileSignInResult,
   from?: string,
@@ -204,7 +298,7 @@ export async function uploadLocalDataToCloud(
     summary: {
       schoolsCreated: number; studentsCreated: number; lessonTypesCreated: number;
       courseTemplatesCreated: number; studentCoursesCreated: number; lessonsCreated: number;
-      paymentsCreated: number; alreadySynced: number; calendarEventsQueued: number;
+      paymentsCreated: number; alreadySynced: number;
     };
   }>(session, "/api/private/initial-sync", {
     method: "POST",
