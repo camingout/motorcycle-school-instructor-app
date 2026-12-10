@@ -13,6 +13,7 @@ export default async function OrganizationsPage() {
     <OrganizationManagement
       organizations={organizations}
       selectedOrganizationId={context?.organizationId ?? null}
+      canManage={context?.role === "owner" || context?.role === "admin"}
     />
   );
 }
