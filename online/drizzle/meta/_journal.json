@@ -127,6 +127,13 @@
       "when": 1796916240000,
       "tag": "0017_unrestricted_instructor_slot_step",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796925452653,
+      "tag": "0018_instructor_school_assignments",
+      "breakpoints": true
     }
   ]
 }
