@@ -8,6 +8,7 @@ import { OrganizationInvitations } from "./organization-invitations";
 import { OrganizationMembers } from "./organization-members";
 import { SelfInstructorProfile } from "./self-instructor-profile";
 import { OrganizationProposals } from "./organization-proposals";
+import { OrganizationBusySlots } from "./organization-busy-slots";
 
 export function OrganizationManagement({
   organizations,
@@ -130,6 +131,9 @@ export function OrganizationManagement({
         </form>
       </section>
       {canCreateInstructorProfile ? <SelfInstructorProfile /> : null}
+      {canManage && (actorRole === "owner" || actorRole === "admin")
+        ? <OrganizationBusySlots />
+        : null}
       {canManage && (actorRole === "owner" || actorRole === "admin")
         ? <OrganizationProposals />
         : null}
