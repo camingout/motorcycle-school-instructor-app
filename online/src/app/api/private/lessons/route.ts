@@ -213,6 +213,7 @@ export async function POST(request: Request) {
     const [weeklySchedule] = await tx.select({
       id: weeklySchedules.id,
       timezone: weeklySchedules.timezone,
+      slotStepMinutes: weeklySchedules.slotStepMinutes,
     }).from(weeklySchedules).where(and(
       eq(weeklySchedules.organizationId, context.organizationId),
       eq(weeklySchedules.instructorId, instructorId),
@@ -248,6 +249,7 @@ export async function POST(request: Request) {
 
     const [schoolSchedule] = await tx.select({
         id: organizationWeeklySchedules.id, timezone: organizationWeeklySchedules.timezone,
+        slotStepMinutes: organizationWeeklySchedules.slotStepMinutes,
       }).from(organizationWeeklySchedules).where(and(
         eq(organizationWeeklySchedules.organizationId, context.organizationId),
         eq(organizationWeeklySchedules.isActive, true),
@@ -255,6 +257,10 @@ export async function POST(request: Request) {
       const timezone = schoolSchedule?.timezone || "Europe/Kyiv";
       const schoolStart = localDateTime(starts, timezone);
       const schoolEnd = localDateTime(ends, timezone);
+      const effectiveSlotStep = Math.max(weeklySchedule?.slotStepMinutes ?? 15, schoolSchedule?.slotStepMinutes ?? 15);
+      if (Number(schoolStart.time.slice(3, 5)) % effectiveSlotStep !== 0) {
+        return { error: `Початок заняття має відповідати кроку ${effectiveSlotStep} хвилин.`, status: 400 } as const;
+      }
       const [dateOverride] = await tx.select({
         id: organizationScheduleOverrides.id,
         isWorkingDay: organizationScheduleOverrides.isWorkingDay,
