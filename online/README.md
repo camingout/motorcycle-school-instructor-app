@@ -54,4 +54,7 @@ npm run dev
 - Виняток має пріоритет над щотижневим графіком лише для своєї дати. Видалення винятку повертає дію щотижневого графіка.
 - Створення та перенесення занять враховують винятки й додають попередження; графік не блокує запис. Реальні перетини занять і активні блокування пропозицій перенесення залишаються блокуючими.
 - Додано міграцію `0011_organization_schedule_overrides.sql` та Drizzle snapshot `0011_snapshot.json`.
-- Міграцію не застосовували до жодної бази даних. Production DB і Production deployment не змінювалися.
+- Міграції `0009` і `0011` перевірено SQL-застосуванням на ізольованій дочірній гілці Preview Neon (`schedule-exceptions-validation`), створеній від актуальної тестової схеми; smoke test створення/читання/видалення графіка й винятку пройшов. Це не є повним запуском `drizzle-kit migrate`.
+- `0010` і `0012` виправлено як no-op: попередні SQL повторно створювали таблиці та видаляли неіснуюче обмеження.
+- CI для коміту `4bd75ce` пройшов: Drizzle generation/journal, TypeScript, Next.js build, read-only Neon connectivity та PostgreSQL integration tests.
+- Окремий порожній Neon test project `instructor-schedule-exceptions-test` створено, але не підключено до застосунку й не змінювано. Production DB і Production deployment не змінювалися.
