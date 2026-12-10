@@ -73,14 +73,14 @@ export function SelectedDayAvailabilityPanel({
   const slots = useMemo(() => {
     if (!intervals?.length) return [];
     const all = [...intervals, ...breaks];
-    const start = Math.floor(Math.min(...all.map(item => minutes(item.startsAt))) / 30) * 30;
-    const end = Math.ceil(Math.max(...all.map(item => minutes(item.endsAt))) / 30) * 30;
+    const start = Math.floor(Math.min(...all.map(item => minutes(item.startsAt))) / 60) * 60;
+    const end = Math.ceil(Math.max(...all.map(item => minutes(item.endsAt))) / 60) * 60;
     const result: { start: number; end: number; kind: "free" | "break" | "busy"; title: string }[] = [];
-    for (let at = start; at < end; at += 30) {
-      const finish = at + 30;
+    for (let at = start; at < end; at += 60) {
+      const finish = at + 60;
       const lesson = dayLessons.find(item => localMinutes(item.startsAt) < finish && localMinutes(item.endsAt) > at);
       const pause = breaks.find(item => minutes(item.startsAt) < finish && minutes(item.endsAt) > at);
-      const working = intervals.some(item => minutes(item.startsAt) <= at && minutes(item.endsAt) >= finish);
+      const working = intervals.some(item => minutes(item.startsAt) < finish && minutes(item.endsAt) > at);
       if (lesson) result.push({ start: at, end: finish, kind: "busy", title: lesson.studentName });
       else if (pause) result.push({ start: at, end: finish, kind: "break", title: "Перерва" });
       else if (working) result.push({ start: at, end: finish, kind: "free", title: "Вільно" });
