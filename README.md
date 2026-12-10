@@ -227,6 +227,9 @@
 - **Vercel Preview:** останній доступний Preview застарів відносно поточних змін. Створити новий Preview не вдалося через досягнення денного ліміту Vercel API deployments (100/день). GitHub CI production build для поточного коду проходить. Production deployment, Production DB migration та APK build не виконувалися.
 - Ручне тестування повного invite lifecycle з кількома реальними Google-акаунтами та окремі DB integration tests для invitation lifecycle ще потрібні.
 
+
+- **Milestone 1 — графік інструктора, початок реалізації (10.12.2026):** додано окремий organization-scoped API `/api/organizations/instructors/schedule` для читання та збереження тижневого графіка вибраного активного instructor profile. Доступ обмежено owner/admin; API перевіряє UUID інструктора, формат часу, межі днів тижня, перетини робочих інтервалів, вкладеність перерв у робочі інтервали та часову зону. Запис інтервалів виконується транзакційно в межах поточної організації. Коміти: `db24cac12e34e6c311624293ab0bc6a9d64a32fc`, `0dbfff6d18f52726ecd5748926874b702e10a2ba`. Це лише API: UI налаштування, перевірки CI/Preview та інтеграція графіка в перевірку доступності ще не виконані. Production DB не змінювалася.
+
 ### Поточний план — наступні етапи
 
 1. **Робочий графік школи:** підключити weeklySchedules, scheduleIntervals та overrides до серверного API; дати owner/admin змогу налаштовувати графік для вибраного instructor profile.
