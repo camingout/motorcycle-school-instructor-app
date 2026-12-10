@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { usePreferences } from "../preferences-provider";
 
 const links = [
@@ -11,6 +12,8 @@ const links = [
 
 export function PrivateTestHeader({ showOrganizations = false }: { showOrganizations?: boolean }) {
   const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  useEffect(() => setMobileMenuOpen(false), [pathname]);
   const { language, setLanguage, theme, setTheme } = usePreferences();
   const visibleLinks = showOrganizations ? [...links, { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" }] : links;
 
@@ -21,7 +24,7 @@ export function PrivateTestHeader({ showOrganizations = false }: { showOrganizat
           <span className="instructor-app-brand-mark" aria-hidden="true">IP</span>
           <span>Instructor <b>Pro</b></span>
         </a>
-        <nav id="instructor-app-primary-nav" className="instructor-app-nav" aria-label={language === "uk" ? "Основна навігація" : "Main navigation"}>
+        <nav id="instructor-app-primary-nav" className={`instructor-app-nav${mobileMenuOpen ? " mobile-open" : ""}`} aria-label={language === "uk" ? "Основна навігація" : "Main navigation"}>
           {visibleLinks.map((link, index) => {
             const active = pathname === link.path && index !== 2;
             return <a key={link.href} href={link.href} className={active ? "instructor-app-nav-link active" : "instructor-app-nav-link"} aria-current={active ? "page" : undefined}>
@@ -37,6 +40,9 @@ export function PrivateTestHeader({ showOrganizations = false }: { showOrganizat
             {language === "uk" ? "EN" : "УКР"}
           </button>
         </div>
+        <button type="button" className="instructor-app-mobile-menu-toggle" aria-expanded={mobileMenuOpen} aria-controls="instructor-app-primary-nav" onClick={() => setMobileMenuOpen(open => !open)}>
+          {language === "uk" ? "Меню" : "Menu"}
+        </button>
       </div>
     </header>
   );
