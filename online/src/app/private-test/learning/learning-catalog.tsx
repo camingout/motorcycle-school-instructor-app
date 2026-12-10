@@ -125,23 +125,23 @@ export function LearningCatalog() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
           <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" value={typeDuration} onChange={event => setTypeDuration(event.target.value)} /></label>
           <label>{t("Вартість, грн")}<input type="number" min="0" step="0.01" value={typePrice} onChange={event => setTypePrice(event.target.value)} placeholder="—" /></label>
-          <label>{t("Кількість занять (якщо курс)")}<input type="number" min="1" max="100" value={typeCourseLength} onChange={event => setTypeCourseLength(event.target.value)} placeholder="—" /></label>
+          <label>{t("Тривалість курсу, год (якщо курс)")}<input type="number" min="1" max="100" value={typeCourseLength} onChange={event => setTypeCourseLength(event.target.value)} placeholder="—" /></label>
         </div>
         <div><button className="button" type="submit" disabled={busy}>{t("Додати тип заняття")}</button></div>
       </form>
       <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
         {lessonTypes.map(item => <div key={item.id} style={{ padding: 10, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10 }}>
-          <strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.defaultDurationMinutes ? `${item.defaultDurationMinutes} ${t("хв")}` : ""}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.courseLength ? ` · ${item.courseLength} ${t("занять")}` : ""}</div>
+          <strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.defaultDurationMinutes ? `${item.defaultDurationMinutes} ${t("хв")}` : ""}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.courseLength ? ` · ${item.courseLength} ${t("год")}` : ""}</div>
         </div>)}
         {!loading && lessonTypes.length === 0 && <p className="google-calendar-muted">{t("Типів занять поки немає.")}</p>}
       </div>
     </section>
     <section className="schedule-card">
-      <div className="schedule-card-title"><div><h2>{t("Шаблони курсів")}</h2><p>{t("Наприклад, курс на 10 або 15 практичних занять.")}</p></div></div>
+      <div className="schedule-card-title"><div><h2>{t("Шаблони курсів")}</h2><p>{t("Наприклад, курс на 10 або 15 годин практики.")}</p></div></div>
       <form onSubmit={event => { event.preventDefault(); void createItem("course_template"); }} style={{ display: "grid", gap: 10 }}>
         <label>{t("Назва курсу")}<input required maxLength={160} value={courseName} onChange={event => setCourseName(event.target.value)} placeholder={t("Наприклад, Базовий курс категорії A")} /></label>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
-          <label>{t("Кількість занять")}<select value={courseLength} onChange={event => setCourseLength(event.target.value)}><option value="10">10</option><option value="15">15</option></select></label>
+          <label>{t("Тривалість курсу, год")}<select value={courseLength} onChange={event => setCourseLength(event.target.value)}><option value="10">10</option><option value="15">15</option></select></label>
           <label>{t("Тип заняття")}<select value={courseTypeId} onChange={event => setCourseTypeId(event.target.value)}><option value="">{t("Не прив’язувати")}</option>{lessonTypes.filter(item => item.isActive).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label>{t("Вартість курсу, грн")}<input type="number" min="0" step="0.01" value={coursePrice} onChange={event => setCoursePrice(event.target.value)} placeholder="—" /></label>
         </div>
@@ -149,7 +149,7 @@ export function LearningCatalog() {
       </form>
       <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
         {templates.map(item => <div key={item.id} style={{ padding: 10, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10 }}>
-          <strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("занять")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.lessonTypeId ? ` · ${lessonTypes.find(type => type.id === item.lessonTypeId)?.name ?? ""}` : ""}</div>
+          <strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("год")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.lessonTypeId ? ` · ${lessonTypes.find(type => type.id === item.lessonTypeId)?.name ?? ""}` : ""}</div>
         </div>)}
         {!loading && templates.length === 0 && <p className="google-calendar-muted">{t("Шаблонів курсів поки немає.")}</p>}
       </div>
