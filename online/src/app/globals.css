@@ -646,3 +646,51 @@ html[data-theme="dark"] .instructor-app-mobile-menu-toggle:hover{
   .instructor-app-header-actions{gap:3px}
   .instructor-app-tool{min-width:30px;padding:0 5px}
 }
+
+
+/* Mobile header: brand | theme | language | Menu; links open below */
+@media(max-width:850px){
+  .instructor-app-header-inner{
+    position:relative;width:calc(100% - 24px);min-height:64px;
+    padding:8px 0;display:flex;flex-wrap:nowrap;align-items:center;
+    justify-content:flex-start;gap:8px;
+  }
+  .instructor-app-brand{flex:0 0 auto;font-size:16px;gap:7px}
+  .instructor-app-brand-mark{width:31px;height:31px;border-radius:10px;font-size:11px}
+  .instructor-app-header-actions{display:flex;flex:0 0 auto;order:0;margin-left:auto;gap:5px}
+  .instructor-app-tool{min-width:36px;min-height:36px;padding:0 8px;gap:0}
+  .instructor-app-tool-label{display:none}
+  .instructor-app-tool.language{min-width:38px;padding:0 7px}
+  .instructor-app-mobile-menu-toggle{
+    display:inline-flex!important;flex:0 0 auto;order:1;align-items:center;
+    justify-content:center;min-height:36px;padding:0 10px;
+    border:1px solid #dce6df;border-radius:9px;background:#fff;
+    color:#405349;font:inherit;font-size:11px;font-weight:800;white-space:nowrap;
+  }
+  .instructor-app-nav{display:none!important}
+  .instructor-app-nav.mobile-open{
+    display:flex!important;position:absolute;z-index:1200;top:calc(100% + 1px);
+    left:0;right:0;width:100%;padding:9px;flex-direction:column;
+    align-items:stretch;gap:5px;background:#f7faf8;
+    border:1px solid #dce6df;border-radius:0 0 13px 13px;
+    box-shadow:0 12px 28px #193d2b20;
+  }
+  .instructor-app-nav.mobile-open .instructor-app-nav-link{
+    width:100%;justify-content:flex-start;min-height:43px;padding:0 12px;
+    font-size:12px;
+  }
+}
+@media(max-width:360px){
+  .instructor-app-header-inner{width:calc(100% - 16px);gap:5px}
+  .instructor-app-brand{font-size:14px;gap:5px}
+  .instructor-app-brand-mark{width:28px;height:28px}
+  .instructor-app-tool{min-width:32px;padding:0 6px}
+  .instructor-app-tool.language{min-width:34px;padding:0 5px}
+  .instructor-app-mobile-menu-toggle{min-height:34px;padding:0 8px;font-size:10px}
+}
+html[data-theme="dark"] .instructor-app-mobile-menu-toggle{
+  background:#13283d;border-color:#30465b;color:#dce6ef;
+}
+html[data-theme="dark"] .instructor-app-nav.mobile-open{
+  background:#191c22;border-color:#303540;box-shadow:0 12px 28px #0005;
+}
