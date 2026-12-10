@@ -26,7 +26,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
     fetch(`/api/private/lessons/availability?date=${encodeURIComponent(current.date)}`, { cache: "no-store" })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("availability unavailable")))
       .then(data => { if (active) setIntervals(Array.isArray(data.intervals) ? data.intervals : null); })
-      .catch(() => { if (active) setIntervals(null); })
+      .catch(() => { if (active) setIntervals([]); })
       .finally(() => { if (active) setAvailabilityLoaded(true); });
     return () => { active = false; };
   }, [current.date]);
