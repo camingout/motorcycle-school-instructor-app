@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorSchoolPreferences, lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
@@ -106,6 +106,26 @@ export async function GET(request: Request) {
       .where(and(...conditions))
       .orderBy(asc(lessons.startsAt));
 
+    const proposalConditions = [
+      eq(instructorCalendarProposals.organizationId, context.organizationId),
+      eq(instructorCalendarProposals.instructorId, context.instructorId),
+    ];
+    if (sinceDate) proposalConditions.push(gte(instructorCalendarProposals.updatedAt, sinceDate) as never);
+    else proposalConditions.push(eq(instructorCalendarProposals.status, "pending") as never);
+    const proposals = await db.select({
+      id: instructorCalendarProposals.id,
+      organizationId: instructorCalendarProposals.organizationId,
+      lessonId: instructorCalendarProposals.lessonId,
+      status: instructorCalendarProposals.status,
+      proposedStartsAt: instructorCalendarProposals.proposedStartsAt,
+      proposedEndsAt: instructorCalendarProposals.proposedEndsAt,
+      expiresAt: instructorCalendarProposals.expiresAt,
+      version: instructorCalendarProposals.version,
+      updatedAt: instructorCalendarProposals.updatedAt,
+    }).from(instructorCalendarProposals)
+      .where(and(...proposalConditions))
+      .orderBy(asc(instructorCalendarProposals.updatedAt));
+
     const deleted = sinceDate
       ? await db.select({
           id: lessons.id,
@@ -125,13 +145,14 @@ export async function GET(request: Request) {
         ))
       : [];
 
-    return { rows, deleted };
+    return { rows, deleted, proposals };
   }));
 
   return NextResponse.json(
     {
       lessons: groups.flatMap(group => group.rows).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
       deletedLessonIds: groups.flatMap(group => group.deleted),
+      proposals: groups.flatMap(group => group.proposals),
       serverTime: serverTime.toISOString(),
     },
     { headers },
