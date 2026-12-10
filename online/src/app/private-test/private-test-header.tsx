@@ -7,6 +7,7 @@ const links = [
   { href: "/private-test/schedule#lessons-calendar-title", path: "/private-test/schedule", labelUk: "Календар занять", labelEn: "Lesson calendar" },
   { href: "/private-test/students", path: "/private-test/students", labelUk: "Учні", labelEn: "Students" },
   { href: "/private-test/schedule#working-days-hours", path: "/private-test/schedule", labelUk: "Робочі дні та години", labelEn: "Working hours" },
+  { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" },
 ];
 
 export function PrivateTestHeader() {
