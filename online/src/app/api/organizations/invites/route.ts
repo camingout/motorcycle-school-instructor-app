@@ -3,7 +3,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { requireOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { organizationInvites } from "@/lib/db/schema";
+import { organizationInvites, organizationMembers, users } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,7 +67,21 @@ export async function POST(request: Request) {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const db = getDb();
-  const invite = await db.transaction(async (tx) => {
+  let invite;
+  try {
+    invite = await db.transaction(async (tx) => {
+    const [existingUser] = await tx.select({ id: users.id }).from(users)
+      .where(eq(users.email, email)).limit(1);
+    if (existingUser) {
+      const [membership] = await tx.select({ status: organizationMembers.status })
+        .from(organizationMembers).where(and(
+          eq(organizationMembers.organizationId, context.organizationId),
+          eq(organizationMembers.userId, existingUser.id),
+        )).limit(1);
+      if (membership?.status === "active") throw new Error("INVITE_ALREADY_MEMBER");
+      if (membership?.status === "suspended") throw new Error("INVITE_MEMBER_SUSPENDED");
+    }
+
     await tx.update(organizationInvites)
       .set({ expiresAt: now })
       .where(and(
@@ -91,7 +105,16 @@ export async function POST(request: Request) {
       expiresAt: organizationInvites.expiresAt,
     });
     return created;
-  });
+    });
+  } catch (cause) {
+    if (cause instanceof Error && cause.message === "INVITE_ALREADY_MEMBER") {
+      return error("Цей користувач уже є учасником мотошколи.", 409);
+    }
+    if (cause instanceof Error && cause.message === "INVITE_MEMBER_SUSPENDED") {
+      return error("Доступ цього користувача призупинено. Спочатку поновіть його членство.", 409);
+    }
+    throw cause;
+  }
 
   return NextResponse.json({
     invitation: invite,
