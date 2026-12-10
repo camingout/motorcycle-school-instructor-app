@@ -276,7 +276,7 @@ export async function POST(request: Request) {
         if (plannedUnits > total) invalid("Курс " + cycleId + " перевищує заплановану тривалість програми за годинами.");
         const explicitNumbers = group.map(item => item.courseLessonNumber);
         if (explicitNumbers.some(value => value !== undefined &&
-            (!Number.isInteger(value) || value < 1 || value > total)) ||
+            (!Number.isInteger(value) || value < 1)) ||
             new Set(explicitNumbers.filter((value): value is number => value !== undefined)).size !==
               explicitNumbers.filter((value): value is number => value !== undefined).length) {
           invalid("Курс " + cycleId + " містить некоректні або повторювані номери занять.");
