@@ -187,6 +187,22 @@ export async function fetchInstructorCalendarChanges(
   );
 }
 
+export async function createInstructorCalendarProposal(
+  session: MobileSignInResult,
+  organizationId: string,
+  lessonId: string,
+  proposedStartsAt: string,
+  proposedEndsAt: string,
+) {
+  return request<{
+    proposal: { id: string; status: string; expiresAt: string; version: number };
+  }>(session, "/api/private/instructor-calendar/proposals", {
+    method: "POST",
+    headers: { "X-Organization-ID": organizationId },
+    body: JSON.stringify({ lessonId, proposedStartsAt, proposedEndsAt }),
+  });
+}
+
 export async function fetchInstructorCalendar(
   session: MobileSignInResult,
   from?: string,
