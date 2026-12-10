@@ -11,7 +11,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
-const DATE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 type Interval = { startsAt: string; endsAt: string };
 
 function subtractBreaks(rows: { intervalType: string; startsAt: string; endsAt: string }[]): Interval[] {
