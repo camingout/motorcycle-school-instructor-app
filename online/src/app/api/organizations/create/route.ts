@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { cookies } from "next/headers";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { ACTIVE_ORGANIZATION_COOKIE, getActiveOrganizationCookieOptions } from "@/lib/organization-context";
 import { organizationMembers, organizations } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
@@ -68,6 +70,12 @@ export async function POST(request: Request) {
       return organization;
     });
 
+    const cookieStore = await cookies();
+    cookieStore.set(
+      ACTIVE_ORGANIZATION_COOKIE,
+      created.organizationId,
+      getActiveOrganizationCookieOptions(),
+    );
     return NextResponse.json({ organization: created, role: "owner" }, { status: 201, headers });
   } catch (cause) {
     console.error("Organization creation failed", cause);
