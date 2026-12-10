@@ -1269,7 +1269,18 @@ export default function App() {
       status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
     };
   }), [serverCalendarLessons, schools]);
-  const calendarLessons = useMemo(() => [...lessons, ...serverCalendarAsLessons], [lessons, serverCalendarAsLessons]);
+  // A server lesson can represent a local Android lesson imported earlier.
+  // Hide that local copy once the server confirms the mapping, so the calendar
+  // renders one canonical server-backed card instead of two overlapping cards.
+  const syncedLocalLessonIds = useMemo(() => new Set(
+    serverCalendarLessons
+      .map(item => item.localLessonId)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0)
+  ), [serverCalendarLessons]);
+  const calendarLessons = useMemo(
+    () => [...lessons.filter(item => !syncedLocalLessonIds.has(item.id)), ...serverCalendarAsLessons],
+    [lessons, serverCalendarAsLessons, syncedLocalLessonIds]
+  );
   const dayLessons = useMemo(() => calendarLessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [calendarLessons, selectedDate]);
   const numberedLessons = useMemo(() => {
     const labels: Record<string,string> = {};
