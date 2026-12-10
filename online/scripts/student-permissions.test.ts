@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canEditStudent } from "../src/lib/student-permissions";
+import { canEditStudent } from "../src/lib/student-permissions.ts";
 
 const author = {
   role: "instructor" as const,
