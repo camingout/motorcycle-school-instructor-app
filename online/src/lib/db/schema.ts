@@ -435,6 +435,38 @@ export const mobileSyncMappings = pgTable("mobile_sync_mappings", {
   check("mobile_sync_mappings_local_id_check", sql`length(${t.localId}) between 1 and 200`),
 ]);
 
+export const organizationWeeklySchedules = pgTable("organization_weekly_schedules", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  name: text("name").notNull().default("Графік мотошколи"),
+  timezone: text("timezone").notNull().default("Europe/Kyiv"),
+  isActive: boolean("is_active").notNull().default(true),
+  effectiveFrom: date("effective_from").notNull().default(sql`CURRENT_DATE`),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  foreignKey({ name: "organization_weekly_schedules_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("organization_weekly_schedules_organization_id_id_key").on(t.organizationId, t.id),
+]);
+
+export const organizationScheduleIntervals = pgTable("organization_schedule_intervals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: uuid("organization_id").notNull(),
+  weeklyScheduleId: uuid("weekly_schedule_id").notNull(),
+  dayOfWeek: smallint("day_of_week").notNull(),
+  intervalType: text("interval_type").notNull(),
+  startsAt: time("starts_at").notNull(),
+  endsAt: time("ends_at").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "organization_schedule_intervals_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  index("idx_organization_schedule_intervals_weekly_day").on(t.weeklyScheduleId, t.dayOfWeek),
+  foreignKey({ name: "organization_schedule_intervals_organization_id_weekly_schedule_id_fkey", columns: [t.organizationId, t.weeklyScheduleId], foreignColumns: [organizationWeeklySchedules.organizationId, organizationWeeklySchedules.id] }),
+  check("organization_schedule_intervals_check", sql`${t.endsAt} > ${t.startsAt}`),
+  check("organization_schedule_intervals_day_of_week_check", sql`${t.dayOfWeek} between 0 and 6`),
+  check("organization_schedule_intervals_interval_type_check", sql`${t.intervalType} in ('work', 'break')`),
+]);
+
 export const weeklySchedules = pgTable("weekly_schedules", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
