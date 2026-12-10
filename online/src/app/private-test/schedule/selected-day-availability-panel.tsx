@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 type Interval = { startsAt: string; endsAt: string };
+type SchoolLesson = { studentId: string; startsAt: string; endsAt: string };
 type DayLesson = {
   id: string;
   studentName: string;
@@ -35,6 +36,7 @@ export function SelectedDayAvailabilityPanel({
 }) {
   const [intervals, setIntervals] = useState<Interval[] | null>(null);
   const [breaks, setBreaks] = useState<Interval[]>([]);
+  const [schoolLessons, setSchoolLessons] = useState<SchoolLesson[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -42,6 +44,7 @@ export function SelectedDayAvailabilityPanel({
     if (!date || !instructorId) {
       setIntervals(null);
       setBreaks([]);
+      setSchoolLessons([]);
       return;
     }
     let active = true;
@@ -53,11 +56,13 @@ export function SelectedDayAvailabilityPanel({
         if (!active) return;
         setIntervals(Array.isArray(data.intervals) ? data.intervals : data.intervals === null ? null : []);
         setBreaks(Array.isArray(data.breaks) ? data.breaks : []);
+        setSchoolLessons(Array.isArray(data.schoolLessons) ? data.schoolLessons : []);
       })
       .catch(() => {
         if (!active) return;
         setIntervals([]);
         setBreaks([]);
+        setSchoolLessons([]);
         setFailed(true);
       })
       .finally(() => { if (active) setLoading(false); });
@@ -75,18 +80,25 @@ export function SelectedDayAvailabilityPanel({
     const all = [...intervals, ...breaks];
     const start = Math.floor(Math.min(...all.map(item => minutes(item.startsAt))) / 60) * 60;
     const end = Math.ceil(Math.max(...all.map(item => minutes(item.endsAt))) / 60) * 60;
-    const result: { start: number; end: number; kind: "free" | "break" | "busy"; title: string }[] = [];
+    const result: { start: number; end: number; kind: "free" | "break" | "busy"; title: string; schoolStudentCount: number }[] = [];
     for (let at = start; at < end; at += 60) {
       const finish = at + 60;
       const lesson = dayLessons.find(item => localMinutes(item.startsAt) < finish && localMinutes(item.endsAt) > at);
       const pause = breaks.find(item => minutes(item.startsAt) < finish && minutes(item.endsAt) > at);
       const working = intervals.some(item => minutes(item.startsAt) < finish && minutes(item.endsAt) > at);
-      if (lesson) result.push({ start: at, end: finish, kind: "busy", title: lesson.studentName });
-      else if (pause) result.push({ start: at, end: finish, kind: "break", title: "Перерва" });
-      else if (working) result.push({ start: at, end: finish, kind: "free", title: "Вільно" });
+      const hourStart = new Date(date + "T00:00:00");
+      hourStart.setMinutes(at);
+      const hourEnd = new Date(hourStart.getTime() + 60 * 60 * 1000);
+      const occupyingStudents = new Set(schoolLessons
+        .filter(item => new Date(item.startsAt) < hourEnd && new Date(item.endsAt) > hourStart)
+        .map(item => item.studentId));
+      const schoolStudentCount = occupyingStudents.size;
+      if (lesson) result.push({ start: at, end: finish, kind: "busy", title: lesson.studentName, schoolStudentCount });
+      else if (pause) result.push({ start: at, end: finish, kind: "break", title: "Перерва", schoolStudentCount });
+      else if (working) result.push({ start: at, end: finish, kind: "free", title: "Вільно", schoolStudentCount });
     }
     return result;
-  }, [intervals, breaks, dayLessons]);
+  }, [intervals, breaks, dayLessons, schoolLessons, date]);
 
   const dateLabel = date ? new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(new Date(date + "T12:00:00")) : "Оберіть дату";
 
@@ -119,6 +131,7 @@ export function SelectedDayAvailabilityPanel({
             <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
               <span aria-hidden="true" style={{ width: 7, height: 7, flex: "0 0 7px", borderRadius: 8, background: colors.dot }} />
               <span style={{ overflowWrap: "anywhere" }}>{slot.title}</span>
+              <span style={{ marginLeft: "auto", color: "var(--muted, #667085)", whiteSpace: "nowrap" }}>У школі: {slot.schoolStudentCount}</span>
             </span>
           </div>;
         })}
