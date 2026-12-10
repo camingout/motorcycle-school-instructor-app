@@ -185,6 +185,7 @@ export async function DELETE(
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized or organization not selected", 401);
   if (!context.instructorId) return error("Active instructor profile required", 403);
+  const instructorId = context.instructorId;
 
   const { proposalId } = await params;
   if (!UUID.test(proposalId)) return error("Invalid proposal", 400);
@@ -197,7 +198,7 @@ export async function DELETE(
       eq(instructorCalendarProposals.id, proposalId),
       eq(instructorCalendarProposals.organizationId, context.organizationId),
       eq(instructorCalendarProposals.createdByUserId, context.userId),
-      eq(instructorCalendarProposals.instructorId, context.instructorId),
+      eq(instructorCalendarProposals.instructorId, instructorId),
     )).limit(1);
     if (!scope) return { error: "Proposal not found", status: 404 } as const;
 
@@ -210,7 +211,7 @@ export async function DELETE(
       eq(instructorCalendarProposals.id, proposalId),
       eq(instructorCalendarProposals.organizationId, context.organizationId),
       eq(instructorCalendarProposals.createdByUserId, context.userId),
-      eq(instructorCalendarProposals.instructorId, context.instructorId),
+      eq(instructorCalendarProposals.instructorId, instructorId),
     )).limit(1);
 
     if (!proposal) return { error: "Proposal not found", status: 404 } as const;
