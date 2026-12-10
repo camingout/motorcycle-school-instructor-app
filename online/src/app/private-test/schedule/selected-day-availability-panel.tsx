@@ -90,7 +90,7 @@ export function SelectedDayAvailabilityPanel({
 
   const dateLabel = date ? new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(new Date(date + "T12:00:00")) : "Оберіть дату";
 
-  return <aside aria-label="Зайнятість вибраного дня" style={{ border: "1px solid var(--border, #ddd)", borderRadius: 12, padding: 14, minWidth: 0, alignSelf: "start", background: "var(--surface, transparent)" }}>
+  return <aside aria-label="Зайнятість вибраного дня" style={{ border: "1px solid var(--border, #ddd)", borderRadius: 12, padding: 14, minWidth: 0, alignSelf: "start", background: "var(--surface, transparent)", flex: "1 1 280px" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
       <h3 style={{ margin: 0, fontSize: 16 }}>Графік дня</h3>
       <span style={{ fontSize: 12, color: "var(--muted, #667085)" }}>{dateLabel}</span>
