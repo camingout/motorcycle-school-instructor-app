@@ -439,6 +439,31 @@ export async function POST(request: Request) {
         }
 
       }
+      for (const [cycleId, courseId] of courseIds) {
+        const total = courseTotalByCycleId.get(cycleId);
+        if (!total) continue;
+        const [course] = await tx.select({
+          isClosed: studentCourses.isClosed, status: studentCourses.status,
+        }).from(studentCourses).where(and(
+          eq(studentCourses.id, courseId), eq(studentCourses.organizationId, orgId),
+        )).limit(1);
+        if (!course || !["active", "completed"].includes(course.status)) continue;
+        const syncedCourseLessons = await tx.select({
+          durationMinutes: lessons.durationMinutes, status: lessons.status,
+        }).from(lessons).where(and(
+          eq(lessons.organizationId, orgId), eq(lessons.studentCourseId, courseId),
+        ));
+        const completedUnits = Math.round(syncedCourseLessons
+          .filter(item => item.status === "completed")
+          .reduce((sum, item) => sum + item.durationMinutes / 60, 0) * 10) / 10;
+        await tx.update(studentCourses).set({
+          completedLessons: Math.min(total, Math.floor(completedUnits)),
+          status: course.isClosed || completedUnits >= total ? "completed" : "active",
+          updatedAt: new Date(),
+        }).where(and(
+          eq(studentCourses.id, courseId), eq(studentCourses.organizationId, orgId),
+        ));
+      }
       if (previewOnly) throw new PreviewRollback("Preview complete; transaction rolled back");
     });
   } catch (cause) {
