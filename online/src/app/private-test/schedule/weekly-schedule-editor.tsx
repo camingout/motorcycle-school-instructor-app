@@ -263,16 +263,16 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     setScheduleError("");
     setScheduleMessage("");
     const intervals: StoredInterval[] = [];
-    for (const [index, [key]] of days.entries()) {
+    days.forEach(([key], index) => {
       const day = schedule[key];
-      if (!day.enabled) continue;
+      if (!day.enabled) return;
       for (const period of day.periods) intervals.push({
         dayOfWeek: (index + 1) % 7, intervalType: "work", startsAt: period.start, endsAt: period.end,
       });
       for (const period of day.breaks) intervals.push({
         dayOfWeek: (index + 1) % 7, intervalType: "break", startsAt: period.start, endsAt: period.end,
       });
-    }
+    });
     try {
       const response = await fetch(`/api/organizations/instructors/schedule?instructorId=${encodeURIComponent(selectedInstructorId)}`, {
         method: "PUT",
