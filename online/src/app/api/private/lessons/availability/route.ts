@@ -84,9 +84,9 @@ export async function GET(request: Request) {
               eq(scheduleOverrideIntervals.organizationId, context.organizationId),
               eq(scheduleOverrideIntervals.scheduleOverrideId, override.id),
             ));
+          
           breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
-          breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
-        constraints.push(subtractBreaks(rows));
+          constraints.push(subtractBreaks(rows));
         }
       } else {
         const rows = await db.select({ intervalType: scheduleIntervals.intervalType, startsAt: scheduleIntervals.startsAt, endsAt: scheduleIntervals.endsAt })
@@ -95,6 +95,7 @@ export async function GET(request: Request) {
             eq(scheduleIntervals.weeklyScheduleId, schedule.id),
             eq(scheduleIntervals.dayOfWeek, weekday),
           ));
+        breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
         constraints.push(subtractBreaks(rows));
       }
     }
@@ -119,6 +120,7 @@ export async function GET(request: Request) {
             eq(organizationScheduleOverrideIntervals.organizationId, context.organizationId),
             eq(organizationScheduleOverrideIntervals.scheduleOverrideId, override.id),
           ));
+        breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
         constraints.push(subtractBreaks(rows));
       }
     } else {
