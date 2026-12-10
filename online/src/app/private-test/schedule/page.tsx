@@ -4,6 +4,7 @@ import {
   getCurrentOrganizationContext,
 } from "@/lib/organization-context";
 import { WeeklyScheduleEditor } from "./weekly-schedule-editor";
+import { OrganizationWeeklyScheduleEditor } from "./organization-weekly-schedule-editor";
 
 export default async function ScheduleSettingsPage() {
   const context = await getCurrentOrganizationContext();
@@ -15,5 +16,5 @@ export default async function ScheduleSettingsPage() {
     redirect("/private-test");
   }
 
-  return <main className="shell"><WeeklyScheduleEditor key={context.organizationId} organizationId={context.organizationId} /></main>;
+  return <main className="shell"><OrganizationWeeklyScheduleEditor /><WeeklyScheduleEditor key={context.organizationId} organizationId={context.organizationId} /></main>;
 }
