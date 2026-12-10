@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StudentContactFields } from "./student-contact-fields";
 import { SlotDateTimeInput } from "./slot-date-time-input";
+import { SelectedDayAvailabilityPanel } from "./selected-day-availability-panel";
 import { usePreferences } from "../../preferences-provider";
 
 type Student = { id: string; fullName: string; phone: string | null };
@@ -78,7 +79,7 @@ export function LessonsCalendarPanel() {
     setError("");
     try {
       const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse, membersResponse] = await Promise.all([
-        fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`, { cache: "no-store" }),
+        fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&instructorId=${encodeURIComponent(instructorId)}`, { cache: "no-store" }),
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
         fetch("/api/private/lessons/slot-settings", { cache: "no-store" }),
@@ -126,7 +127,7 @@ export function LessonsCalendarPanel() {
     } finally {
       setLoading(false);
     }
-  }, [range]);
+  }, [range, instructorId]);
   useEffect(() => { void load(); }, [load]);
 
   async function createStudent() {
@@ -245,7 +246,8 @@ export function LessonsCalendarPanel() {
     <div className="schedule-card-title">
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
     </div>
-    <form onSubmit={createLesson} style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--border, #ddd)", borderRadius: 12, marginBottom: 20 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.55fr) minmax(280px, .85fr)", gap: 14, alignItems: "start", marginBottom: 20 }}>
+    <form onSubmit={createLesson} style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--border, #ddd)", borderRadius: 12, marginBottom: 0, minWidth: 0 }}>
       <h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3>
       <label>{t("Інструктор")}
         {instructorOptions.length > 0 ? <select required value={instructorId} onChange={e => setInstructorId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
@@ -289,6 +291,8 @@ export function LessonsCalendarPanel() {
       <div><button className="button" type="submit" disabled={busy || students.length === 0 || !instructorId}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
       {students.length === 0 && !loading && <p className="schedule-help">{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
     </form>
+    <SelectedDayAvailabilityPanel date={startsAt.slice(0, 10)} instructorId={instructorId} lessons={lessons} />
+    </div>
     {scheduleWarnings.length > 0 && <div role="status" aria-live="polite" style={{ padding: 12, marginBottom: 16, border: "1px solid #D97706", borderRadius: 10, background: "var(--surface-muted, #FFFAEB)", color: "var(--foreground, #7A2E0E)" }}>
       <strong>{t("Заняття збережено, але зверніть увагу:")}</strong>
       <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{scheduleWarnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
