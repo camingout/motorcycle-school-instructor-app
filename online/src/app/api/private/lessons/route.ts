@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, gt, isNull, lt, lte, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { lessons, students, studentCourses, lessonTypes } from "@/lib/db/schema";
+import { instructorCalendarProposals, lessons, students, studentCourses, lessonTypes } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -116,8 +116,26 @@ export async function POST(request: Request) {
   const starts = new Date(startsAt);
   const ends = new Date(endsAt);
   const created = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":" + instructorId}))`);
+    const now = new Date();
+    const [blockedSlot] = await tx.select({ id: instructorCalendarProposals.id })
+      .from(instructorCalendarProposals).where(and(
+        eq(instructorCalendarProposals.organizationId, context.organizationId),
+        eq(instructorCalendarProposals.instructorId, instructorId),
+        eq(instructorCalendarProposals.status, "pending"),
+        gt(instructorCalendarProposals.expiresAt, now),
+        lt(instructorCalendarProposals.proposedStartsAt, ends),
+        gt(instructorCalendarProposals.proposedEndsAt, starts),
+      )).limit(1);
+    if (blockedSlot) {
+      return {
+        error: "Цей час тимчасово недоступний. Інструктор запропонував перенесення іншого заняття.",
+        status: 409,
+      } as const;
+    }
+
     const [lesson] = await tx.insert(lessons).values({
-      organizationId: context.organizationId, instructorId: instructorId,
+      organizationId: context.organizationId, instructorId,
       studentId, studentCourseId, lessonTypeId, lessonTypeNameSnapshot: typeName,
       courseNameSnapshot: course?.nameSnapshot ?? null,
       lessonNumber: course ? course.completedLessons + 1 : null,
@@ -125,7 +143,10 @@ export async function POST(request: Request) {
       durationMinutes: Number(durationMinutes), startsAt: starts, endsAt: ends,
       status, notes, priceAmount,
     }).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status });
-    return lesson;
+    return { lesson };
   });
-  return NextResponse.json({ lesson: created }, { status: 201, headers });
+  if ("error" in created && typeof created.error === "string" && typeof created.status === "number") {
+    return error(created.error, created.status);
+  }
+  return NextResponse.json({ lesson: created.lesson }, { status: 201, headers });
 }
