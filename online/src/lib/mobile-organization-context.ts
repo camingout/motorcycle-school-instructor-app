@@ -55,6 +55,14 @@ export async function getMobileOrganizationContexts(
  * Legacy single-organization resolver. Existing endpoints remain deliberately
  * single-tenant until they are migrated to an explicitly multi-organization API.
  */
+export async function getMobileOrganizationContextForOrganization(
+  authorization: string | null,
+  organizationId: string,
+) {
+  const contexts = await getMobileOrganizationContexts(authorization);
+  return contexts.find((context) => context.organizationId === organizationId) ?? null;
+}
+
 export async function getMobileOrganizationContext(authorization: string | null) {
   const contexts = await getMobileOrganizationContexts(authorization);
   return contexts.length === 1 ? contexts[0] : null;
