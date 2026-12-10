@@ -160,7 +160,7 @@ export function LearningCatalog() {
         <label>{t("Учень")}<select required value={enrollStudentId} onChange={event => setEnrollStudentId(event.target.value)}><option value="">{t("Оберіть учня")}</option>{students.map(item => <option key={item.id} value={item.id}>{item.fullName}</option>)}</select></label>
         <label>{t("Інструктор")}<select required value={enrollInstructorId} onChange={event => setEnrollInstructorId(event.target.value)}><option value="">{t("Оберіть інструктора")}</option>{instructors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label>{t("Шаблон курсу")}<select required value={enrollTemplateId} onChange={event => setEnrollTemplateId(event.target.value)}><option value="">{t("Оберіть курс")}</option>{templates.filter(item => item.isActive).map(item => <option key={item.id} value={item.id}>{item.name} · {item.totalLessons} {t("занять")}</option>)}</select></label>
-        <label>{t("Дата початку (необов’язково")}<input type="date" value={startedOn} onChange={event => setStartedOn(event.target.value)} /></label>
+        <label>{t("Дата початку (необов’язково)")}<input type="date" value={startedOn} onChange={event => setStartedOn(event.target.value)} /></label>
         <div><button className="button" type="submit" disabled={busy || !students.length || !instructors.length || !templates.length}>{t("Записати на курс")}</button></div>
       </form>
       {!loading && (!students.length || !instructors.length || !templates.length) && <p className="google-calendar-muted">{t("Для запису потрібні учень, активний інструктор і створений шаблон курсу.")}</p>}
