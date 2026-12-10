@@ -1,0 +1,168 @@
+name: Validate Instructor Pro Online
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "online/**"
+      - ".github/workflows/online-validation.yml"
+  push:
+    branches:
+      - feat/instructor-pro-online-foundation
+      - feat/organization-scheduling-cluster
+    paths:
+      - "online/**"
+      - ".github/workflows/online-validation.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    name: Typecheck and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: online
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate deterministic lockfile when missing
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Drizzle migration for organization calendar changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/organization-scheduling-cluster'
+        run: npm run db:generate -- --name=organization_calendar_changes
+
+      - name: Check Drizzle migration journal
+        run: npm run db:check
+
+      - name: TypeScript validation
+        run: npm run typecheck
+
+      - name: Google admin sign-in policy tests
+        run: npm run test:auth
+
+      - name: Android-compatible course hour progress tests
+        run: npm run test:course-progress
+
+      - name: Next.js production build
+        env:
+          NEXTAUTH_URL: https://example.invalid
+          NEXTAUTH_SECRET: ci-placeholder-secret-not-for-production
+          GOOGLE_CLIENT_ID: ci-placeholder
+          GOOGLE_CLIENT_SECRET: ci-placeholder
+          ADMIN_EMAIL: ci@example.invalid
+        run: npm run build
+
+      - name: Upload generated lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: instructor-pro-online-package-lock
+          path: online/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit generated Drizzle migration on organization cluster branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/organization-scheduling-cluster'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add drizzle
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: generate organization calendar migration"
+            git fetch origin feat/organization-scheduling-cluster
+            git rebase origin/feat/organization-scheduling-cluster
+            git push origin HEAD:feat/organization-scheduling-cluster
+          fi
+
+      - name: Commit bootstrapped lockfile on branch pushes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/instructor-pro-online-foundation'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin feat/instructor-pro-online-foundation
+          git rebase origin/feat/instructor-pro-online-foundation
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Add Instructor Pro Online package lockfile"
+            git push origin HEAD:feat/instructor-pro-online-foundation
+          fi
+
+  test-neon-connection:
+    name: Read-only test Neon connectivity
+    runs-on: ubuntu-latest
+    env:
+      NEON_DATABASE_URL_TEST: ${{ secrets.NEON_DATABASE_URL_TEST }}
+    defaults:
+      run:
+        working-directory: online
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check test database connection (read-only)
+        run: npm run test:db:connection
+
+  tenant-isolation-integration:
+    name: PostgreSQL tenant isolation integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tenant_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tenant_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: online
+    env:
+      TENANT_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/tenant_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run tenant isolation integration test against disposable PostgreSQL
+        run: npm run test:tenant-db
+
+      - name: Run Google Calendar queue concurrency tests against disposable PostgreSQL
+        run: npm run test:sync-queue
+
+      - name: Run Google Calendar provider lifecycle tests
+        run: npm run test:google-calendar-api

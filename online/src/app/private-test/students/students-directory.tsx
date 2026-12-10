@@ -1,0 +1,236 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { StudentContactFields } from "../schedule/student-contact-fields";
+import { usePreferences } from "../../preferences-provider";
+
+type Student = { id: string; fullName: string; phone: string | null; email: string | null; telegram: string | null; latestSchoolName: string | null; latestSchoolColor: string | null };
+type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; paidLessons: number; status: string; isClosed: boolean };
+type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string };
+type ProgressPayment = { lessonId: string | null; studentCourseId: string | null; status: string };
+
+export function StudentsDirectory() {
+  const { t, language } = usePreferences();
+  const [students, setStudents] = useState<Student[]>([]);
+  const [courses, setCourses] = useState<ProgressCourse[]>([]);
+  const [progressLessons, setProgressLessons] = useState<ProgressLesson[]>([]);
+  const [progressPayments, setProgressPayments] = useState<ProgressPayment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [telegram, setTelegram] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function loadStudents() {
+    setLoading(true); setError("");
+    try {
+      const [response, progressResponse] = await Promise.all([
+        fetch("/api/private/students", { cache: "no-store" }),
+        fetch("/api/private/student-progress", { cache: "no-store" }),
+      ]);
+      const [data, progressData] = await Promise.all([response.json(), progressResponse.json()]);
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося завантажити учнів."));
+      if (!progressResponse.ok) throw new Error(progressData.error ?? t("Не вдалося завантажити прогрес учнів."));
+      setStudents(data.students ?? []);
+      setCourses(progressData.courses ?? []);
+      setProgressLessons(progressData.lessons ?? []);
+      setProgressPayments(progressData.payments ?? []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Помилка завантаження учнів."));
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { void loadStudents(); }, []);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase("uk");
+    if (!needle) return students;
+    return students.filter(student =>
+      [student.fullName, student.phone ?? "", student.email ?? "", student.telegram ?? ""]
+        .some(value => value.toLocaleLowerCase("uk").includes(needle))
+    );
+  }, [students, query]);
+
+  async function manageCourse(course: ProgressCourse, action: "extend" | "close", alsoPay = false) {
+    if (action === "close" && !window.confirm(t("Закрити курс? Історія занять збережеться, але продовжити цей курс буде неможливо."))) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/student-courses", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courseId: course.id, action, alsoPay }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося оновити курс."));
+      setMessage(action === "close" ? t("Курс закрито.") : alsoPay ? t("Додано й оплачено одне заняття.") : t("До курсу додано одне заняття."));
+      await loadStudents();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Помилка оновлення курсу."));
+    } finally { setBusy(false); }
+  }
+
+  async function updatePaidLessons(course: ProgressCourse, paidLessons: number) {
+    if (paidLessons < 0 || paidLessons > course.totalLessons || paidLessons === course.paidLessons) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/student-progress", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courseId: course.id, paidLessons }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося оновити оплату курсу."));
+      setCourses(current => current.map(item => item.id === course.id ? { ...item, paidLessons: data.course.paidLessons } : item));
+      setMessage(t("Кількість оплачених занять оновлено."));
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка оновлення оплати.")); }
+    finally { setBusy(false); }
+  }
+
+  function startEdit(student: Student) {
+    setEditingId(student.id);
+    setName(student.fullName);
+    setPhone(student.phone ?? "");
+    setEmail(student.email ?? "");
+    setTelegram(student.telegram ?? "");
+    setError(""); setMessage("");
+  }
+
+  function cancelEdit() { setEditingId(null); setName(""); setPhone(""); setEmail(""); setTelegram(""); }
+
+  async function saveStudent() {
+    if (!editingId || !name.trim()) { setError(t("Вкажіть ім’я учня.")); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/students", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingId, fullName: name, phone, email, telegram }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося зберегти зміни."));
+      setStudents(current => current.map(student => student.id === editingId ? { ...data.student, latestSchoolName: student.latestSchoolName, latestSchoolColor: student.latestSchoolColor } : student)
+        .sort((a, b) => a.fullName.localeCompare(b.fullName, "uk")));
+      cancelEdit(); setMessage(t("Дані учня оновлено."));
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка збереження.")); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="schedule-page">
+    <a className="back" href="/private-test/schedule">{t("← До графіка занять")}</a>
+    <header className="schedule-heading">
+      <span className="eyebrow">INSTRUCTOR PRO</span>
+      <h1>{t("Довідник учнів")}</h1>
+      <p>{t("Контактні дані учнів вашої організації. Оберіть учня, щоб переглянути або відредагувати інформацію.")}</p>
+    </header>
+
+    <section className="schedule-card">
+      <div className="schedule-card-title">
+        <div><h2>{t("Учні")}</h2><p>{students.length ? `${t("Усього")}: ${students.length}` : t("Список учнів")}</p></div>
+        <button className="button secondary" type="button" onClick={() => void loadStudents()} disabled={loading}>{t("Оновити")}</button>
+      </div>
+      <input aria-label={t("Пошук учнів")} type="search" value={query} onChange={event => setQuery(event.target.value)}
+        placeholder={t("Пошук за ім’ям, телефоном, email або Telegram")} style={{ width: "100%", margin: "8px 0 16px" }} />
+      {message && <p className="google-calendar-message" role="status">{message}</p>}
+      {error && <p className="google-calendar-error" role="alert">{t(error)}</p>}
+      {loading ? <p className="google-calendar-muted">{t("Завантажуємо список учнів…")}</p> :
+        filtered.length === 0 ? <p className="google-calendar-muted">{students.length ? t("За вашим запитом нікого не знайдено.") : t("Учнів поки немає. Додайте першого під час створення заняття.")}</p> :
+        <div style={{ display: "grid", gap: 10 }}>
+          {filtered.map(student => <article key={student.id} style={{ border: "1px solid var(--border, #dfe3eb)", borderRadius: 12, padding: 14 }}>
+            {editingId === student.id ? <>
+              <div style={{ display: "grid", gap: 12 }}>
+                <label>{t("Ім’я та прізвище")}<input value={name} maxLength={160} onChange={event => setName(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+                <StudentContactFields phone={phone} onPhoneChange={setPhone} telegram={telegram} onTelegramChange={setTelegram} />
+                <label>Email<input type="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button className="button" type="button" disabled={busy || !name.trim()} onClick={() => void saveStudent()}>{busy ? t("Зберігаємо…") : t("Зберегти")}</button>
+                  <button className="button secondary" type="button" disabled={busy} onClick={cancelEdit}>{t("Скасувати")}</button>
+                </div>
+              </div>
+            </> : <>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <strong>{student.fullName}</strong>
+                    {student.latestSchoolName && <span title={student.latestSchoolName} aria-label={`Остання мотошкола: ${student.latestSchoolName}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "3px 9px", background: student.latestSchoolColor ?? "#64748B", color: "#fff", fontSize: 12, lineHeight: 1.4 }}>
+                      <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: "#fff", opacity: 0.9 }} />{student.latestSchoolName}
+                    </span>}
+                  </div>
+                  <div style={{ display: "grid", gap: 4, marginTop: 8, color: "var(--muted, #667085)", fontSize: 14 }}>
+                    {student.phone && <span>Телефон: {student.phone}</span>}
+                    {student.email && <span>Email: {student.email}</span>}
+                    {student.telegram && <span>Telegram: {student.telegram}</span>}
+                    {!student.phone && !student.email && !student.telegram && <span>{t("Контактні дані не вказані")}</span>}
+                  </div>
+                  <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+                    {courses.filter(course => course.studentId === student.id && !course.isClosed && course.status !== "cancelled").map(course => {
+                      const courseLessons = progressLessons.filter(lesson => lesson.studentCourseId === course.id);
+                      return <div key={course.id} style={{ display: "grid", gap: 4 }}>
+                        <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{course.name} · {course.completedLessons}/{course.totalLessons}</span>
+                        <div aria-label={`Прогрес курсу ${course.name}`} style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                          {Array.from({ length: course.totalLessons }, (_, index) => {
+                            const lesson = courseLessons.find(item => item.lessonNumber === index + 1);
+                            const paid = index < course.paidLessons;
+                            const color = lesson?.status === "completed" ? (paid ? "#16A36A" : "#B42318")
+                              : paid ? "#2563EB" : lesson ? "#D97706" : "var(--border, #dfe3eb)";
+                            return <span key={index} title={`Заняття ${index + 1}/${course.totalLessons}`} style={{ width: 13, height: 13, borderRadius: 7, background: color, display: "inline-block" }} />;
+                          })}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>Оплачено: {course.paidLessons}/{course.totalLessons} · залишилось оплатити: {Math.max(0, course.totalLessons - course.paidLessons)}</span>
+                          <button className="button secondary" type="button" disabled={busy || course.paidLessons <= 0} onClick={() => void updatePaidLessons(course, course.paidLessons - 1)} aria-label={t("Зменшити кількість оплачених занять")}>−</button>
+                          <button className="button secondary" type="button" disabled={busy || course.paidLessons >= course.totalLessons} onClick={() => void updatePaidLessons(course, course.paidLessons + 1)} aria-label={t("Додати одне оплачене заняття")}>+ {t("Оплата")}</button>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <button className="button secondary" type="button" disabled={busy} onClick={() => void manageCourse(course, "extend")}>＋ {t("Додати 1 заняття")}</button>
+                          <button className="button secondary" type="button" disabled={busy} onClick={() => void manageCourse(course, "extend", true)}>＋ {t("Додати й оплатити")}</button>
+                          <button className="button secondary" type="button" disabled={busy} onClick={() => void manageCourse(course, "close")}>{t("Закрити курс")}</button>
+                        </div>
+                      </div>;
+                    })}
+                    {(() => {
+                      const closedCourses = courses.filter(course => course.studentId === student.id && course.isClosed);
+                      if (!closedCourses.length) return null;
+                      return <div style={{ display: "grid", gap: 6, marginTop: 4, paddingTop: 8, borderTop: "1px solid var(--border, #dfe3eb)" }}>
+                        <strong style={{ fontSize: 12, color: "var(--muted, #667085)" }}>{t("Історія курсів")}</strong>
+                        {closedCourses.map(course => {
+                          const courseLessons = progressLessons.filter(lesson => lesson.studentCourseId === course.id);
+                          return <div key={course.id} style={{ display: "grid", gap: 3, padding: "7px 9px", borderRadius: 8, background: "var(--surface-muted, rgba(127,127,127,.07))" }}>
+                            <span style={{ fontSize: 13 }}>{course.name} · {t("Закрито")}</span>
+                            <span style={{ fontSize: 11, color: "var(--muted, #667085)" }}>
+                              {t("Завершено")}: {course.completedLessons}/{course.totalLessons} · {t("Оплачено")}: {course.paidLessons}/{course.totalLessons}
+                              {courseLessons.length ? ` · ${courseLessons.length} ${t("занять у журналі")}` : ""}
+                            </span>
+                          </div>;
+                        })}
+                      </div>;
+                    })()}
+                    {(() => {
+                      const oneOff = progressLessons.filter(lesson => lesson.studentId === student.id && !lesson.studentCourseId && !["cancelled", "no_show"].includes(lesson.status));
+                      if (!oneOff.length) return null;
+                      return <div style={{ display: "grid", gap: 4 }}>
+                        <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>Разові заняття · {oneOff.length}</span>
+                        <div aria-label="Статуси разових занять" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                          {oneOff.map(lesson => {
+                            const paid = progressPayments.some(payment => payment.lessonId === lesson.id && payment.status === "paid");
+                            const color = lesson.status === "completed" ? (paid ? "#16A36A" : "#B42318")
+                              : paid ? "#2563EB" : "#D97706";
+                            return <span key={lesson.id} title={`${lesson.lessonTypeName}: ${lesson.status}`} style={{ width: 13, height: 13, borderRadius: 7, background: color, display: "inline-block" }} />;
+                          })}
+                        </div>
+                      </div>;
+                    })()}
+                    {!courses.some(course => course.studentId === student.id && course.status !== "cancelled") &&
+                      !progressLessons.some(lesson => lesson.studentId === student.id && !lesson.studentCourseId && !["cancelled", "no_show"].includes(lesson.status)) &&
+                      <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{t("Курсів і разових занять ще немає")}</span>}
+                  </div>
+                </div>
+                <button className="button secondary" type="button" onClick={() => startEdit(student)}>{t("Редагувати")}</button>
+              </div>
+            </>}
+          </article>)}
+        </div>}
+    </section>
+  </div>;
+}

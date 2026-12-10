@@ -1,0 +1,7 @@
+ALTER TABLE "students" ADD COLUMN "created_by_user_id" uuid;--> statement-breakpoint
+ALTER TABLE "students" ADD COLUMN "created_by_instructor_id" uuid;--> statement-breakpoint
+ALTER TABLE "students" ADD COLUMN "created_by_role" text;--> statement-breakpoint
+ALTER TABLE "students" ADD CONSTRAINT "students_created_by_user_id_fkey" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "students" ADD CONSTRAINT "students_organization_id_created_by_instructor_id_fkey" FOREIGN KEY ("organization_id","created_by_instructor_id") REFERENCES "public"."instructors"("organization_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "students" ADD CONSTRAINT "students_created_by_role_check" CHECK ("students"."created_by_role" is null or "students"."created_by_role" in ('admin', 'instructor'));--> statement-breakpoint
+ALTER TABLE "students" ADD CONSTRAINT "students_creator_metadata_check" CHECK (("students"."created_by_role" is null and "students"."created_by_user_id" is null and "students"."created_by_instructor_id" is null) or ("students"."created_by_role" = 'admin' and "students"."created_by_user_id" is not null and "students"."created_by_instructor_id" is null) or ("students"."created_by_role" = 'instructor' and "students"."created_by_user_id" is not null and "students"."created_by_instructor_id" is not null));
