@@ -246,7 +246,7 @@ export function LessonsCalendarPanel() {
     <div className="schedule-card-title">
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
     </div>
-    <div style={{ display: "grid", display: "flex", flexWrap: "wrap", gap: 14, alignItems: "start", marginBottom: 20 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "start", marginBottom: 20 }}>
     <form onSubmit={createLesson} style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--border, #ddd)", borderRadius: 12, marginBottom: 0, minWidth: 0, flex: "1 1 520px" }}>
       <h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3>
       <label>{t("Інструктор")}
