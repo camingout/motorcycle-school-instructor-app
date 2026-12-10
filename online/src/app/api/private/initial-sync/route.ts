@@ -272,7 +272,7 @@ export async function POST(request: Request) {
         const total = snapshotLengths[0] ?? (typeLength || Math.max(1, group.length,
           ...group.map(item => Number(item.courseLessonNumber) || 0)));
         const validCourseLessons = group.filter(item => !["cancelled", "no_show"].includes(item.status || "scheduled"));
-        const plannedUnits = Math.round(validCourseLessons.reduce((sum, item) => sum + item.duration / 60, 0) * 10) / 10;
+        const plannedUnits = Math.round(validCourseLessons.reduce((sum, item) => sum + Math.round(item.duration / 60 * 10) / 10, 0) * 10) / 10;
         if (plannedUnits > total) invalid("Курс " + cycleId + " перевищує заплановану тривалість програми за годинами.");
         const explicitNumbers = group.map(item => item.courseLessonNumber);
         if (explicitNumbers.some(value => value !== undefined &&
@@ -307,7 +307,7 @@ export async function POST(request: Request) {
           const localStudent = resolveLocalStudent(studentsInput, first);
           const remoteStudentId = localStudent ? studentIds.get(localStudent.id) : undefined;
           if (!remoteStudentId) invalid("Не вдалося визначити учня для курсу " + cycleId);
-          const completedUnits = Math.round(group.filter(item => item.status === "completed").reduce((sum, item) => sum + item.duration / 60, 0) * 10) / 10;
+          const completedUnits = Math.round(group.filter(item => item.status === "completed").reduce((sum, item) => sum + Math.round(item.duration / 60 * 10) / 10, 0) * 10) / 10;
           // completedLessons remains a legacy integer cache; progress APIs derive
           // the authoritative fractional hour total from lesson durations.
           const completed = Math.min(total, Math.floor(completedUnits));
@@ -455,7 +455,7 @@ export async function POST(request: Request) {
         ));
         const completedUnits = Math.round(syncedCourseLessons
           .filter(item => item.status === "completed")
-          .reduce((sum, item) => sum + item.durationMinutes / 60, 0) * 10) / 10;
+          .reduce((sum, item) => sum + Math.round(item.durationMinutes / 60 * 10) / 10, 0) * 10) / 10;
         await tx.update(studentCourses).set({
           completedLessons: Math.min(total, Math.floor(completedUnits)),
           status: course.isClosed || completedUnits >= total ? "completed" : "active",
