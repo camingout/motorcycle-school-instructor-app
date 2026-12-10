@@ -33,9 +33,9 @@ export function calculateCourseHourProgress(
   }
 
   for (const [courseId, group] of Array.from(byCourse.entries())) {
+    const timestamp = (value: Date | string) => value instanceof Date ? value.getTime() : Date.parse(value);
     const ordered = [...group].sort((a, b) =>
-      new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime() ||
-      a.id.localeCompare(b.id)
+      timestamp(a.startsAt) - timestamp(b.startsAt) || a.id.localeCompare(b.id)
     );
     const total = courseTotals.get(courseId) ?? null;
     let planned = 0;
