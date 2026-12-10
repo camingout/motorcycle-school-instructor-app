@@ -15,6 +15,21 @@ function sameOrigin(request: Request) {
   try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
 
+export async function GET() {
+  const context = await requireOrganizationContext();
+  if (!context) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
+  const [profile] = await getDb().select({
+    id: instructors.id,
+    displayName: instructors.displayName,
+  }).from(instructors).where(and(
+    eq(instructors.organizationId, context.organizationId),
+    eq(instructors.userId, context.userId),
+    eq(instructors.isActive, true),
+  )).limit(1);
+  if (!profile) return NextResponse.json({ instructor: null }, { headers });
+  return NextResponse.json({ instructor: profile }, { headers });
+}
+
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Invalid request origin" }, { status: 403, headers });
 
