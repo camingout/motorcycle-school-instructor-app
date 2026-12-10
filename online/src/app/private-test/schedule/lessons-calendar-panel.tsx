@@ -6,6 +6,7 @@ import { SlotDateTimeInput } from "./slot-date-time-input";
 import { usePreferences } from "../../preferences-provider";
 
 type Student = { id: string; fullName: string; phone: string | null };
+type Instructor = { id: string; displayName: string };
 type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
 type Lesson = {
   id: string; studentId: string; studentName: string; lessonTypeName: string;
@@ -33,6 +34,9 @@ export function LessonsCalendarPanel() {
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [instructorOptions, setInstructorOptions] = useState<Instructor[]>([]);
+  const [instructorId, setInstructorId] = useState("");
+  const [currentInstructorName, setCurrentInstructorName] = useState("");
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -67,11 +71,12 @@ export function LessonsCalendarPanel() {
     setLoading(true);
     setError("");
     try {
-      const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse] = await Promise.all([
+      const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse, membersResponse] = await Promise.all([
         fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`, { cache: "no-store" }),
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
         fetch("/api/private/lessons/slot-settings", { cache: "no-store" }),
+        fetch("/api/organizations/members", { cache: "no-store" }),
       ]);
       if (!lessonResponse.ok || !studentResponse.ok) throw new Error(t("Не вдалося завантажити заняття або список учнів."));
       const [lessonData, studentData, progressData] = await Promise.all([
@@ -80,6 +85,27 @@ export function LessonsCalendarPanel() {
       ]);
       setLessons(lessonData.lessons ?? []);
       setStudents(studentData.students ?? []);
+      if (membersResponse.ok) {
+        const memberData = await membersResponse.json();
+        const options: Instructor[] = (memberData.members ?? [])
+          .filter((member: { status?: string; instructorId?: string | null; fullName?: string | null }) => member.status === "active" && member.instructorId)
+          .map((member: { instructorId: string; fullName?: string | null; email?: string }) => ({ id: member.instructorId, displayName: member.fullName?.trim() || member.email || "Інструктор" }));
+        setInstructorOptions(options);
+        if (options.length) {
+          setInstructorId(current => options.some(option => option.id === current) ? current : options[0].id);
+          setCurrentInstructorName("");
+        }
+      }
+      if (!membersResponse.ok || instructorOptions.length === 0) {
+        const selfResponse = await fetch("/api/organizations/instructors/self", { cache: "no-store" });
+        if (selfResponse.ok) {
+          const selfData = await selfResponse.json();
+          if (selfData.instructor?.id) {
+            setInstructorId(selfData.instructor.id);
+            setCurrentInstructorName(selfData.instructor.displayName || "Поточний інструктор");
+          }
+        }
+      }
       setPayments(progressData.payments ?? []);
       if (slotSettingsResponse.ok) {
         const slotSettings = await slotSettingsResponse.json();
@@ -121,7 +147,7 @@ export function LessonsCalendarPanel() {
       const response = await fetch("/api/private/lessons", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          studentId, startsAt: start.toISOString(), endsAt: end.toISOString(),
+          studentId, instructorId: instructorId || undefined, startsAt: start.toISOString(), endsAt: end.toISOString(),
           durationMinutes: Number(duration), lessonTypeName, notes: notes || null,
         }),
       });
@@ -194,6 +220,11 @@ export function LessonsCalendarPanel() {
     </div>
     <form onSubmit={createLesson} style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--border, #ddd)", borderRadius: 12, marginBottom: 20 }}>
       <h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3>
+      <label>{t("Інструктор")}
+        {instructorOptions.length > 0 ? <select required value={instructorId} onChange={e => setInstructorId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
+          {instructorOptions.map(instructor => <option key={instructor.id} value={instructor.id}>{instructor.displayName}</option>)}
+        </select> : <div style={{ marginTop: 6, padding: "9px 12px", border: "1px solid var(--border, #ddd)", borderRadius: 8 }}>{currentInstructorName || t("Поточний інструктор")}</div>}
+      </label>
       <label>Учень
         <select required value={studentId} onChange={e => setStudentId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
           <option value="">{t("Оберіть учня")}</option>
@@ -218,7 +249,7 @@ export function LessonsCalendarPanel() {
       </div>
       <label>{t("Тип заняття")}<input value={lessonTypeName} maxLength={160} onChange={e => setLessonTypeName(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <label>{t("Примітка")}<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-      <div><button className="button" type="submit" disabled={busy || students.length === 0}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
+      <div><button className="button" type="submit" disabled={busy || students.length === 0 || !instructorId}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
       {students.length === 0 && !loading && <p className="schedule-help">{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
     </form>
     {scheduleWarnings.length > 0 && <div role="status" aria-live="polite" style={{ padding: 12, marginBottom: 16, border: "1px solid #D97706", borderRadius: 10, background: "var(--surface-muted, #FFFAEB)", color: "var(--foreground, #7A2E0E)" }}>
