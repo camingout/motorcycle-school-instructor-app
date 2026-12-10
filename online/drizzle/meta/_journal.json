@@ -113,6 +113,13 @@
       "when": 1796913600000,
       "tag": "0015_unrestricted_schedule_slot_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796915755501,
+      "tag": "0016_organization_calendar_changes",
+      "breakpoints": true
     }
   ]
 }
