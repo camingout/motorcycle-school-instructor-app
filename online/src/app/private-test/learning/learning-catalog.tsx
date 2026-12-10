@@ -7,6 +7,8 @@ type LessonType = {
   id: string; name: string; description: string | null; defaultDurationMinutes: number | null;
   priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean;
 };
+type Student = { id: string; fullName: string };
+type Instructor = { id: string; fullName?: string | null; email?: string };
 type CourseTemplate = {
   id: string; lessonTypeId: string | null; name: string; totalLessons: number;
   description: string | null; priceAmount: string | null; currency: string; isActive: boolean;
@@ -16,6 +18,12 @@ export function LearningCatalog() {
   const { t } = usePreferences();
   const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
   const [templates, setTemplates] = useState<CourseTemplate[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [instructors, setInstructors] = useState<{ id: string; name: string }[]>([]);
+  const [enrollStudentId, setEnrollStudentId] = useState("");
+  const [enrollInstructorId, setEnrollInstructorId] = useState("");
+  const [enrollTemplateId, setEnrollTemplateId] = useState("");
+  const [startedOn, setStartedOn] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,15 +40,53 @@ export function LearningCatalog() {
   async function load() {
     setLoading(true); setError("");
     try {
-      const response = await fetch("/api/private/learning-catalog", { cache: "no-store" });
-      const data = await response.json();
+      const [response, studentResponse, memberResponse] = await Promise.all([
+        fetch("/api/private/learning-catalog", { cache: "no-store" }),
+        fetch("/api/private/students", { cache: "no-store" }),
+        fetch("/api/organizations/members", { cache: "no-store" }),
+      ]);
+      const [data, studentData, memberData] = await Promise.all([
+        response.json(), studentResponse.json(), memberResponse.json(),
+      ]);
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося завантажити навчальні програми."));
+      if (!studentResponse.ok) throw new Error(studentData.error ?? t("Не вдалося завантажити учнів."));
+      if (!memberResponse.ok) throw new Error(memberData.error ?? t("Не вдалося завантажити інструкторів."));
       setLessonTypes(data.lessonTypes ?? []);
       setTemplates(data.courseTemplates ?? []);
+      setStudents(studentData.students ?? []);
+      const activeInstructors = (memberData.members ?? [])
+        .filter((member: { status?: string; instructorId?: string | null }) => member.status === "active" && member.instructorId)
+        .map((member: Instructor & { instructorId: string }) => ({
+          id: member.instructorId, name: member.fullName?.trim() || member.email || t("Інструктор"),
+        }));
+      setInstructors(activeInstructors);
+      setEnrollInstructorId(current => activeInstructors.some((item: { id: string }) => item.id === current) ? current : (activeInstructors[0]?.id ?? ""));
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка завантаження.")); }
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, []);
+
+  async function enrollStudent(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!enrollStudentId || !enrollInstructorId || !enrollTemplateId) {
+      setError(t("Оберіть учня, інструктора та курс.")); return;
+    }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/student-courses", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: enrollStudentId, instructorId: enrollInstructorId,
+          courseTemplateId: enrollTemplateId, startedOn: startedOn || null,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося записати учня на курс."));
+      setMessage(t("Учня записано на курс. Тепер можна додавати заняття з нумерацією курсу."));
+      setEnrollStudentId(""); setEnrollTemplateId(""); setStartedOn("");
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка запису на курс.")); }
+    finally { setBusy(false); }
+  }
 
   async function createItem(kind: "lesson_type" | "course_template") {
     const name = kind === "lesson_type" ? typeName.trim() : courseName.trim();
@@ -107,6 +153,17 @@ export function LearningCatalog() {
         </div>)}
         {!loading && templates.length === 0 && <p className="google-calendar-muted">{t("Шаблонів курсів поки немає.")}</p>}
       </div>
+    </section>
+    <section className="schedule-card">
+      <div className="schedule-card-title"><div><h2>{t("Записати учня на курс")}</h2><p>{t("Створює персональний курс учня з окремим прогресом та обліком оплати.")}</p></div></div>
+      <form onSubmit={enrollStudent} style={{ display: "grid", gap: 10 }}>
+        <label>{t("Учень")}<select required value={enrollStudentId} onChange={event => setEnrollStudentId(event.target.value)}><option value="">{t("Оберіть учня")}</option>{students.map(item => <option key={item.id} value={item.id}>{item.fullName}</option>)}</select></label>
+        <label>{t("Інструктор")}<select required value={enrollInstructorId} onChange={event => setEnrollInstructorId(event.target.value)}><option value="">{t("Оберіть інструктора")}</option>{instructors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>{t("Шаблон курсу")}<select required value={enrollTemplateId} onChange={event => setEnrollTemplateId(event.target.value)}><option value="">{t("Оберіть курс")}</option>{templates.filter(item => item.isActive).map(item => <option key={item.id} value={item.id}>{item.name} · {item.totalLessons} {t("занять")}</option>)}</select></label>
+        <label>{t("Дата початку (необов’язково")}<input type="date" value={startedOn} onChange={event => setStartedOn(event.target.value)} /></label>
+        <div><button className="button" type="submit" disabled={busy || !students.length || !instructors.length || !templates.length}>{t("Записати на курс")}</button></div>
+      </form>
+      {!loading && (!students.length || !instructors.length || !templates.length) && <p className="google-calendar-muted">{t("Для запису потрібні учень, активний інструктор і створений шаблон курсу.")}</p>}
     </section>
   </div>;
 }
