@@ -42,6 +42,13 @@ jobs:
       - name: Install exact locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Generate Drizzle migration for organization calendar changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/organization-scheduling-cluster'
+        run: npm run db:generate -- --name=organization_calendar_changes
+
+      - name: Check Drizzle migration journal
+        run: npm run db:check
+
       - name: TypeScript validation
         run: npm run typecheck
 
@@ -64,6 +71,19 @@ jobs:
           path: online/package-lock.json
           if-no-files-found: error
           retention-days: 7
+
+      - name: Commit generated Drizzle migration on organization cluster branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/organization-scheduling-cluster'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin feat/organization-scheduling-cluster
+          git rebase origin/feat/organization-scheduling-cluster
+          git add drizzle
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: generate organization calendar migration"
+            git push origin HEAD:feat/organization-scheduling-cluster
+          fi
 
       - name: Commit bootstrapped lockfile on branch pushes
         if: github.event_name == 'push' && github.ref == 'refs/heads/feat/instructor-pro-online-foundation'
