@@ -9,7 +9,7 @@ type Student = { id: string; fullName: string; phone: string | null };
 type Instructor = { id: string; displayName: string };
 type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
 type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
-type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string };
+type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string; courseProgressEnd: number | null; courseTotal: number | null };
 type Lesson = {
   id: string; studentId: string; studentName: string; lessonTypeName: string;
   durationMinutes: number; startsAt: string; endsAt: string; status: string; notes: string | null;
@@ -347,7 +347,12 @@ export function LessonsCalendarPanel() {
           })()}>{t(statusLabels[lesson.status] ?? lesson.status)}</span>
         </div>
         <div>{formatDate(lesson.startsAt, language)} · {lesson.durationMinutes} хв</div>
-        <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
+        <div className="schedule-help">{lesson.lessonTypeName}{(() => {
+          const coursePosition = progressLessons.find(item => item.id === lesson.id);
+          return coursePosition?.courseProgressEnd != null && coursePosition.courseTotal
+            ? ` · ${coursePosition.courseProgressEnd.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}/${coursePosition.courseTotal} год`
+            : "";
+        })()}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
         {(() => {
           const activeCourses = progressCourses.filter(course => course.studentId === lesson.studentId && course.status === "active" && !course.isClosed);
           const courseDots = activeCourses.map(course => {
