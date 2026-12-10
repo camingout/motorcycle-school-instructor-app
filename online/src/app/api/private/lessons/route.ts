@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, gte, gt, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, instructors, lessons, students, studentCourses, lessonTypes, weeklySchedules, scheduleIntervals } from "@/lib/db/schema";
@@ -187,6 +187,22 @@ export async function POST(request: Request) {
     if (blockedSlot) {
       return {
         error: "Цей час тимчасово недоступний. Інструктор запропонував перенесення іншого заняття.",
+        status: 409,
+      } as const;
+    }
+
+    const [overlappingLesson] = await tx.select({ id: lessons.id })
+      .from(lessons).where(and(
+        eq(lessons.organizationId, context.organizationId),
+        eq(lessons.instructorId, instructorId),
+        isNull(lessons.deletedAt),
+        inArray(lessons.status, ["scheduled", "needs_confirmation"]),
+        lt(lessons.startsAt, ends),
+        gt(lessons.endsAt, starts),
+      )).limit(1);
+    if (overlappingLesson) {
+      return {
+        error: "Інструктор уже має заняття в цей час. Оберіть інший проміжок.",
         status: 409,
       } as const;
     }
