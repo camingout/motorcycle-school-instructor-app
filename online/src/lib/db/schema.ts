@@ -138,6 +138,9 @@ export const students = pgTable("students", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
   primaryInstructorId: uuid("primary_instructor_id"),
+  createdByUserId: uuid("created_by_user_id"),
+  createdByInstructorId: uuid("created_by_instructor_id"),
+  createdByRole: text("created_by_role"),
   fullName: text("full_name").notNull(),
   phone: text("phone"),
   email: text("email"),
@@ -153,6 +156,10 @@ export const students = pgTable("students", {
   index("idx_students_org_name").on(t.organizationId, t.fullName),
   index("idx_students_org_phone").on(t.organizationId, t.phone),
   foreignKey({ name: "students_organization_id_primary_instructor_id_fkey", columns: [t.organizationId, t.primaryInstructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "students_created_by_user_id_fkey", columns: [t.createdByUserId], foreignColumns: [users.id] }),
+  foreignKey({ name: "students_organization_id_created_by_instructor_id_fkey", columns: [t.organizationId, t.createdByInstructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  check("students_created_by_role_check", sql`${t.createdByRole} is null or ${t.createdByRole} in ('admin', 'instructor')`),
+  check("students_creator_metadata_check", sql`(${t.createdByRole} is null and ${t.createdByUserId} is null and ${t.createdByInstructorId} is null) or (${t.createdByRole} = 'admin' and ${t.createdByUserId} is not null and ${t.createdByInstructorId} is null) or (${t.createdByRole} = 'instructor' and ${t.createdByUserId} is not null and ${t.createdByInstructorId} is not null)`),
   check("students_status_check", sql`${t.status} in ('active', 'paused', 'completed', 'archived')`),
 ]);
 
