@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, lte } from "drizzle-orm";
+import { and, desc, eq, lte } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
-  instructors, weeklySchedules, scheduleIntervals, scheduleOverrides, scheduleOverrideIntervals,
+  weeklySchedules, scheduleIntervals, scheduleOverrides, scheduleOverrideIntervals,
   organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides,
   organizationScheduleOverrideIntervals,
 } from "@/lib/db/schema";
