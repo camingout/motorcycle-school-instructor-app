@@ -51,6 +51,7 @@ export async function GET() {
     id: organizationWeeklySchedules.id,
     name: organizationWeeklySchedules.name,
     timezone: organizationWeeklySchedules.timezone,
+    slotStepMinutes: organizationWeeklySchedules.slotStepMinutes,
     effectiveFrom: organizationWeeklySchedules.effectiveFrom,
     updatedAt: organizationWeeklySchedules.updatedAt,
   }).from(organizationWeeklySchedules).where(and(
@@ -84,6 +85,8 @@ export async function PUT(request: Request) {
   if (!intervals) return error("Invalid schedule intervals", 400);
   const name = typeof record.name === "string" && record.name.trim() ? record.name.trim().slice(0, 120) : "Графік мотошколи";
   const timezone = typeof record.timezone === "string" && record.timezone.trim() ? record.timezone.trim().slice(0, 80) : "Europe/Kyiv";
+  const slotStepMinutes = record.slotStepMinutes === undefined ? 15 : record.slotStepMinutes;
+  if (![15, 30, 60].includes(slotStepMinutes as number)) return error("Invalid slot step; use 15, 30 or 60 minutes", 400);
   try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); }
   catch { return error("Invalid timezone", 400); }
 
@@ -96,7 +99,7 @@ export async function PUT(request: Request) {
     let scheduleId: string;
     if (existing) {
       scheduleId = existing.id;
-      await tx.update(organizationWeeklySchedules).set({ name, timezone, updatedAt: new Date() }).where(and(
+      await tx.update(organizationWeeklySchedules).set({ name, timezone, slotStepMinutes: slotStepMinutes as number, updatedAt: new Date() }).where(and(
         eq(organizationWeeklySchedules.id, scheduleId),
         eq(organizationWeeklySchedules.organizationId, context.organizationId),
       ));
@@ -106,7 +109,7 @@ export async function PUT(request: Request) {
       ));
     } else {
       const [created] = await tx.insert(organizationWeeklySchedules).values({
-        organizationId: context.organizationId, name, timezone, isActive: true,
+        organizationId: context.organizationId, name, timezone, slotStepMinutes: slotStepMinutes as number, isActive: true,
       }).returning({ id: organizationWeeklySchedules.id });
       scheduleId = created.id;
     }
@@ -115,7 +118,7 @@ export async function PUT(request: Request) {
       dayOfWeek: item.dayOfWeek, intervalType: item.intervalType,
       startsAt: item.startsAt, endsAt: item.endsAt,
     })));
-    return { id: scheduleId, name, timezone, intervalCount: intervals.length };
+    return { id: scheduleId, name, timezone, slotStepMinutes, intervalCount: intervals.length };
   });
   return NextResponse.json({ schedule }, { headers });
 }
