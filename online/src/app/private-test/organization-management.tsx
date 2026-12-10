@@ -7,15 +7,41 @@ import type { AvailableOrganization } from "@/lib/organization-context";
 
 export function OrganizationManagement({
   organizations,
+  selectedOrganizationId,
 }: {
   organizations: AvailableOrganization[];
+  selectedOrganizationId?: string | null;
 }) {
   const router = useRouter();
   const { t } = usePreferences();
   const [name, setName] = useState("");
+  const [activeOrganizationId, setActiveOrganizationId] = useState(
+    selectedOrganizationId ?? organizations[0]?.organizationId ?? "",
+  );
+  const [isSelecting, setIsSelecting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [createdName, setCreatedName] = useState("");
+
+  async function handleOrganizationSelect() {
+    if (!activeOrganizationId || isSelecting) return;
+    setIsSelecting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/organizations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ organizationId: activeOrganizationId }),
+      });
+      const result = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) throw new Error(result?.error ?? "Не вдалося вибрати організацію.");
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
+    } finally {
+      setIsSelecting(false);
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,14 +77,23 @@ export function OrganizationManagement({
         <section className="panel">
           <span className="eyebrow">{t("РОБОЧІ ПРОСТОРИ")}</span>
           <h1>{t("Ваші організації")}</h1>
-          <ul>
+          <label className="field-label" htmlFor="active-organization">{t("Активна організація")}</label>
+          <select
+            id="active-organization"
+            className="field-control"
+            value={activeOrganizationId}
+            onChange={(event) => setActiveOrganizationId(event.target.value)}
+            disabled={isSelecting}
+          >
             {organizations.map((organization) => (
-              <li key={organization.organizationId}>
-                <strong>{organization.organizationName}</strong>
-                {" · "}{t(organization.role)}
-              </li>
+              <option key={organization.organizationId} value={organization.organizationId}>
+                {organization.organizationName} · {t(organization.role)}
+              </option>
             ))}
-          </ul>
+          </select>
+          <button className="button secondary" type="button" onClick={handleOrganizationSelect} disabled={isSelecting || !activeOrganizationId}>
+            {isSelecting ? t("Застосовуємо…") : t("Змінити активну організацію")}
+          </button>
         </section>
       ) : null}
       <section className="panel">
