@@ -7,6 +7,7 @@ import type { AvailableOrganization } from "@/lib/organization-context";
 import { OrganizationInvitations } from "./organization-invitations";
 import { OrganizationMembers } from "./organization-members";
 import { SelfInstructorProfile } from "./self-instructor-profile";
+import { OrganizationProposals } from "./organization-proposals";
 
 export function OrganizationManagement({
   organizations,
@@ -129,6 +130,9 @@ export function OrganizationManagement({
         </form>
       </section>
       {canCreateInstructorProfile ? <SelfInstructorProfile /> : null}
+      {canManage && (actorRole === "owner" || actorRole === "admin")
+        ? <OrganizationProposals />
+        : null}
       {canManage && (actorRole === "owner" || actorRole === "admin")
         ? <OrganizationMembers actorRole={actorRole} />
         : null}
