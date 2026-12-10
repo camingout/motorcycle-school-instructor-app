@@ -360,6 +360,7 @@ export default function App() {
   const [serverCalendarCacheUserId, setServerCalendarCacheUserId] = useState<string | null>(null);
   const [serverCalendarCursor, setServerCalendarCursor] = useState<string | null>(null);
   const serverCalendarCursorRef = useRef<string | null>(null);
+  const serverCalendarProposalVersionsRef = useRef<Record<string, number>>({});
   const serverCalendarLessonsRef = useRef<InstructorCalendarLesson[]>([]);
   const serverCalendarSyncRunning = useRef(false);
   const [serverGoogleEventMap, setServerGoogleEventMap] = useState<Record<string, string>>({});
@@ -873,6 +874,20 @@ export default function App() {
       try {
         const changes = await fetchInstructorCalendarChanges(mobileSession, serverCalendarCursorRef.current || undefined);
         if (!active) return;
+        for (const proposal of changes.proposals ?? []) {
+          const seenVersion = serverCalendarProposalVersionsRef.current[proposal.id] ?? 0;
+          if (proposal.version > seenVersion && proposal.status !== 'pending') {
+            const messages: Record<string, { title: string; message: string }> = {
+              accepted: { title: 'Перенесення погоджено', message: 'Адміністратор прийняв новий час. Календар оновлено.' },
+              rejected: { title: 'Перенесення відхилено', message: 'Адміністратор відхилив пропозицію. Початковий час заняття залишається чинним.' },
+              expired: { title: 'Пропозиція прострочена', message: 'Часове блокування знято. Початковий час заняття залишається чинним.' },
+              withdrawn: { title: 'Пропозицію відкликано', message: 'Часове блокування знято. Початковий час заняття залишається чинним.' },
+            };
+            const message = messages[proposal.status];
+            if (message) localizedAlert(message.title, message.message);
+          }
+          serverCalendarProposalVersionsRef.current[proposal.id] = proposal.version;
+        }
         const next = new Map(serverCalendarLessonsRef.current.map(item => [`${item.organizationId}:${item.id}`, item]));
         changes.deletedLessonIds.forEach(item => next.delete(`${item.organizationId}:${item.id}`));
         changes.lessons.forEach(item => next.set(`${item.organizationId}:${item.id}`, item));
