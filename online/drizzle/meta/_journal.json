@@ -120,6 +120,13 @@
       "when": 1796915917482,
       "tag": "0016_organization_calendar_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796916240000,
+      "tag": "0017_unrestricted_instructor_slot_step",
+      "breakpoints": true
     }
   ]
 }
