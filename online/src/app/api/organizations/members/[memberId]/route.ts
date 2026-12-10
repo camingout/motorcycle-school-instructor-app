@@ -107,6 +107,6 @@ export async function PATCH(
     return { member: updated };
   });
 
-  if ("error" in result) return error(result.error, result.status);
+  if ("error" in result && typeof result.error === "string") return error(result.error, result.status);
   return NextResponse.json(result, { headers });
 }
