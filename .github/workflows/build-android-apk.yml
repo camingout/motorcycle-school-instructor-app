@@ -1,6 +1,19 @@
 name: Build Android APK
 
 on:
+  push:
+    branches:
+      - feat/organization-scheduling-cluster
+    paths:
+      - "App.tsx"
+      - "src/**"
+      - "modules/**"
+      - "package.json"
+      - "package-lock.json"
+      - "app.json"
+      - "app.config.*"
+      - "eas.json"
+      - ".github/workflows/build-android-apk.yml"
   workflow_dispatch:
 
 permissions:
