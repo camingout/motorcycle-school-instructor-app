@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
@@ -451,7 +451,7 @@ export async function POST(request: Request) {
         const syncedCourseLessons = await tx.select({
           durationMinutes: lessons.durationMinutes, status: lessons.status,
         }).from(lessons).where(and(
-          eq(lessons.organizationId, orgId), eq(lessons.studentCourseId, courseId),
+          eq(lessons.organizationId, orgId), eq(lessons.studentCourseId, courseId), isNull(lessons.deletedAt),
         ));
         const completedUnits = Math.round(syncedCourseLessons
           .filter(item => item.status === "completed")
