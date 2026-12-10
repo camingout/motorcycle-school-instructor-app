@@ -8,7 +8,7 @@ import { usePreferences } from "../../preferences-provider";
 type Student = { id: string; fullName: string; phone: string | null };
 type Instructor = { id: string; displayName: string };
 type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
-type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; paidLessons: number; status: string; isClosed: boolean };
+type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
 type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string };
 type Lesson = {
   id: string; studentId: string; studentName: string; lessonTypeName: string;
@@ -351,18 +351,19 @@ export function LessonsCalendarPanel() {
         {(() => {
           const activeCourses = progressCourses.filter(course => course.studentId === lesson.studentId && course.status === "active" && !course.isClosed);
           const courseDots = activeCourses.map(course => {
-            const courseLessons = progressLessons.filter(item => item.studentCourseId === course.id);
+            const completed = Math.min(course.totalLessons, Math.max(0, course.completedLessons));
+            const planned = Math.min(course.totalLessons, Math.max(0, course.plannedLessons));
+            const percent = course.totalLessons > 0 ? Math.min(100, completed / course.totalLessons * 100) : 0;
             return <div key={course.id} style={{ display: "grid", gap: 4 }}>
-              <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>{course.name} · {course.completedLessons}/{course.totalLessons}</span>
-              <div aria-label={`Прогрес курсу ${course.name}`} style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                {Array.from({ length: course.totalLessons }, (_, index) => {
-                  const courseLesson = courseLessons.find(item => item.lessonNumber === index + 1);
-                  const paid = index < course.paidLessons;
-                  const color = courseLesson?.status === "completed" ? (paid ? "#16A36A" : "#B42318")
-                    : paid ? "#2563EB" : courseLesson ? "#D97706" : "var(--border, #dfe3eb)";
-                  return <span key={index} title={`Заняття ${index + 1}/${course.totalLessons}`} style={{ width: 12, height: 12, borderRadius: 7, background: color, display: "inline-block" }} />;
-                })}
+              <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>
+                {course.name} · {completed.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}/{course.totalLessons} год проведено
+              </span>
+              <div aria-label={`Прогрес курсу ${course.name}`} style={{ height: 7, borderRadius: 8, background: "var(--border, #dfe3eb)", overflow: "hidden" }}>
+                <div style={{ width: `${percent}%`, height: "100%", background: "#16A36A", borderRadius: 8 }} />
               </div>
+              <span style={{ color: "var(--muted, #667085)", fontSize: 10 }}>
+                Заплановано: {planned.toLocaleString("uk-UA", { maximumFractionDigits: 1 })} год · Оплачено занять: {course.paidLessons}
+              </span>
             </div>;
           });
           const oneOff = progressLessons.filter(item => item.studentId === lesson.studentId && !item.studentCourseId && !["cancelled", "no_show"].includes(item.status));
