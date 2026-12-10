@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorSchoolPreferences, schools } from "@/lib/db/schema";
+import { instructorSchoolAssignments, instructorSchoolPreferences, schools } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
@@ -40,7 +40,11 @@ export async function PATCH(request: Request) {
   if (!context) return NextResponse.json({ error: "Organization access denied" }, { status: 403, headers });
 
   const db = getDb();
-  const [school] = await db.select({ id: schools.id }).from(schools).where(and(
+  const [school] = await db.select({ id: schools.id }).from(schools).innerJoin(instructorSchoolAssignments, and(
+    eq(instructorSchoolAssignments.organizationId, schools.organizationId),
+    eq(instructorSchoolAssignments.instructorId, context.instructorId),
+    eq(instructorSchoolAssignments.schoolId, schools.id),
+  )).where(and(
     eq(schools.organizationId, organizationId),
     eq(schools.id, schoolId),
     eq(schools.isActive, true),
@@ -77,7 +81,11 @@ export async function GET(request: Request) {
       name: schools.name,
       createdAt: schools.createdAt,
       color: instructorSchoolPreferences.color,
-    }).from(schools).leftJoin(instructorSchoolPreferences, and(
+    }).from(schools).innerJoin(instructorSchoolAssignments, and(
+      eq(instructorSchoolAssignments.organizationId, schools.organizationId),
+      eq(instructorSchoolAssignments.instructorId, context.instructorId),
+      eq(instructorSchoolAssignments.schoolId, schools.id),
+    )).leftJoin(instructorSchoolPreferences, and(
       eq(instructorSchoolPreferences.organizationId, schools.organizationId),
       eq(instructorSchoolPreferences.instructorId, context.instructorId),
       eq(instructorSchoolPreferences.schoolId, schools.id),
@@ -117,7 +125,11 @@ export async function GET(request: Request) {
       id: schools.id,
       name: schools.name,
       color: instructorSchoolPreferences.color,
-    }).from(schools).innerJoin(instructorSchoolPreferences, and(
+    }).from(schools).innerJoin(instructorSchoolAssignments, and(
+      eq(instructorSchoolAssignments.organizationId, schools.organizationId),
+      eq(instructorSchoolAssignments.instructorId, context.instructorId),
+      eq(instructorSchoolAssignments.schoolId, schools.id),
+    )).innerJoin(instructorSchoolPreferences, and(
       eq(instructorSchoolPreferences.organizationId, schools.organizationId),
       eq(instructorSchoolPreferences.instructorId, context.instructorId),
       eq(instructorSchoolPreferences.schoolId, schools.id),
