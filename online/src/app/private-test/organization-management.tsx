@@ -4,13 +4,16 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePreferences } from "../preferences-provider";
 import type { AvailableOrganization } from "@/lib/organization-context";
+import { OrganizationInvitations } from "./organization-invitations";
 
 export function OrganizationManagement({
   organizations,
   selectedOrganizationId,
+  canManage,
 }: {
   organizations: AvailableOrganization[];
   selectedOrganizationId?: string | null;
+  canManage: boolean;
 }) {
   const router = useRouter();
   const { t } = usePreferences();
@@ -119,6 +122,7 @@ export function OrganizationManagement({
           </button>
         </form>
       </section>
+      {canManage ? <OrganizationInvitations /> : null}
     </main>
   );
 }
