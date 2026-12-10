@@ -40,6 +40,18 @@ export async function GET(request: Request) {
   const sinceDate = since ? new Date(since) : null;
   const db = getDb();
   const groups = await Promise.all(contexts.map(async (context) => {
+    await db.update(instructorCalendarProposals).set({
+      status: "expired",
+      resolvedAt: serverTime,
+      version: sql`${instructorCalendarProposals.version} + 1`,
+      updatedAt: serverTime,
+    }).where(and(
+      eq(instructorCalendarProposals.organizationId, context.organizationId),
+      eq(instructorCalendarProposals.instructorId, context.instructorId),
+      eq(instructorCalendarProposals.status, "pending"),
+      lte(instructorCalendarProposals.expiresAt, serverTime),
+    ));
+
     const conditions = [
       eq(lessons.organizationId, context.organizationId),
       eq(lessons.instructorId, context.instructorId),
