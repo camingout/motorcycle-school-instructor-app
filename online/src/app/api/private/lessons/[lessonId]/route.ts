@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { lessons } from "@/lib/db/schema";
+import { instructorCalendarProposals, lessons, weeklySchedules, scheduleIntervals } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +10,19 @@ const headers = { "Cache-Control": "private, no-store, max-age=0" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const statuses = ["scheduled", "completed", "cancelled", "no_show", "needs_confirmation"] as const;
 function error(message: string, status: number) { return NextResponse.json({ error: message }, { status, headers }); }
+function localDateTime(value: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(value);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const weekdays: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return {
+    date: get("year") + "-" + get("month") + "-" + get("day"),
+    dayOfWeek: weekdays[get("weekday")] ?? -1,
+    time: get("hour") + ":" + get("minute"),
+  };
+}
 function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return false;
@@ -58,16 +71,89 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   if (Object.keys(patch).length === 1) return error("No supported changes provided", 400);
 
   const db = getDb();
-  const updated = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${auth.context.organizationId + ":" + instructorId}))`);
+    const [current] = await tx.select({
+      id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
+      status: lessons.status, durationMinutes: lessons.durationMinutes,
+    }).from(lessons).where(and(
+      eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
+      eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
+    )).limit(1);
+    if (!current) return { missing: true as const };
+
+    const changesTime = patch.startsAt !== undefined || patch.endsAt !== undefined || patch.durationMinutes !== undefined;
+    const nextStartsAt = patch.startsAt instanceof Date ? patch.startsAt : current.startsAt;
+    const nextEndsAt = patch.endsAt instanceof Date ? patch.endsAt : patch.durationMinutes !== undefined
+      ? new Date(nextStartsAt.getTime() + Number(patch.durationMinutes) * 60_000)
+      : current.endsAt;
+    if (changesTime && ["scheduled", "needs_confirmation"].includes(current.status)) {
+      const now = new Date();
+      const [blockedSlot] = await tx.select({ id: instructorCalendarProposals.id })
+        .from(instructorCalendarProposals).where(and(
+          eq(instructorCalendarProposals.organizationId, auth.context.organizationId),
+          eq(instructorCalendarProposals.instructorId, instructorId),
+          eq(instructorCalendarProposals.status, "pending"),
+          gt(instructorCalendarProposals.expiresAt, now),
+          lt(instructorCalendarProposals.proposedStartsAt, nextEndsAt),
+          gt(instructorCalendarProposals.proposedEndsAt, nextStartsAt),
+        )).limit(1);
+      if (blockedSlot) return { conflict: "Цей час тимчасово недоступний: він зарезервований пропозицією перенесення." };
+      const [overlap] = await tx.select({ id: lessons.id }).from(lessons).where(and(
+        eq(lessons.organizationId, auth.context.organizationId),
+        eq(lessons.instructorId, instructorId),
+        isNull(lessons.deletedAt),
+        inArray(lessons.status, ["scheduled", "needs_confirmation"]),
+        sql`${lessons.id} <> ${lessonId}`,
+        lt(lessons.startsAt, nextEndsAt),
+        gt(lessons.endsAt, nextStartsAt),
+      )).limit(1);
+      if (overlap) return { conflict: "Інструктор уже має інше заняття в цей час. Оберіть інший проміжок." };
+    }
+
+    const warnings: string[] = [];
+    if (changesTime) {
+      const [weeklySchedule] = await tx.select({
+        id: weeklySchedules.id, timezone: weeklySchedules.timezone,
+      }).from(weeklySchedules).where(and(
+        eq(weeklySchedules.organizationId, auth.context.organizationId),
+        eq(weeklySchedules.instructorId, instructorId),
+        eq(weeklySchedules.isActive, true),
+      )).orderBy(desc(weeklySchedules.effectiveFrom)).limit(1);
+      if (!weeklySchedule) {
+        warnings.push("Для інструктора не налаштовано тижневий графік.");
+      } else {
+        const localStart = localDateTime(nextStartsAt, weeklySchedule.timezone || "Europe/Kyiv");
+        const localEnd = localDateTime(nextEndsAt, weeklySchedule.timezone || "Europe/Kyiv");
+        const intervals = await tx.select({
+          dayOfWeek: scheduleIntervals.dayOfWeek, intervalType: scheduleIntervals.intervalType,
+          startsAt: scheduleIntervals.startsAt, endsAt: scheduleIntervals.endsAt,
+        }).from(scheduleIntervals).where(and(
+          eq(scheduleIntervals.organizationId, auth.context.organizationId),
+          eq(scheduleIntervals.weeklyScheduleId, weeklySchedule.id),
+        ));
+        const work = intervals.filter((item) => item.dayOfWeek === localStart.dayOfWeek && item.intervalType === "work");
+        const breaks = intervals.filter((item) => item.dayOfWeek === localStart.dayOfWeek && item.intervalType === "break");
+        const withinWork = localStart.date === localEnd.date && work.some((item) =>
+          localStart.time >= item.startsAt.slice(0, 5) && localEnd.time <= item.endsAt.slice(0, 5)
+        );
+        const overlapsBreak = breaks.some((item) =>
+          localStart.time < item.endsAt.slice(0, 5) && localEnd.time > item.startsAt.slice(0, 5)
+        );
+        if (!withinWork) warnings.push("Заняття виходить за межі робочого часу інструктора.");
+        if (overlapsBreak) warnings.push("Заняття перетинається з перервою інструктора.");
+      }
+    }
+
     const [lesson] = await tx.update(lessons).set(patch).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
-    if (!lesson) return null;
-    return lesson;
+    return lesson ? { lesson, warnings } : { missing: true as const };
   });
-  if (!updated) return error("Lesson not found", 404);
-  return NextResponse.json({ lesson: updated }, { headers });
+  if ("missing" in result) return error("Lesson not found", 404);
+  if ("conflict" in result) return error(result.conflict, 409);
+  return NextResponse.json({ lesson: result.lesson, warnings: result.warnings }, { headers });
 }
 
 export async function DELETE(request: Request, routeContext: RouteContext) {
