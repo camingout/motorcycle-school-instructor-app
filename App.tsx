@@ -24,7 +24,7 @@ const localizedAlert = (title: string, message?: string, buttons?: any[]) => Ale
 type LessonStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 type Lesson = {
   id: string; date: string; time: string; duration: number; student: string;
-  school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
+  school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string; schoolId?: string; schoolSource?: 'manual' | 'organization';
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
   isServer?: boolean; serverLessonId?: string; organizationId?: string;
@@ -550,7 +550,7 @@ export default function App() {
   const [organizationSlotStepsByOrganization, setOrganizationSlotStepsByOrganization] = useState<Record<string, { school: number; instructor: number }>>({});
   const [personalSlotStep, setPersonalSlotStep] = useState(0);
   const [personalSlotStepReady, setPersonalSlotStepReady] = useState(false);
-  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
+  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', schoolId: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
   const [studentSuggestionDismissed, setStudentSuggestionDismissed] = useState(false);
   useEffect(() => {
     let active = true;
@@ -1129,7 +1129,7 @@ export default function App() {
               const lesson: Lesson = {
                 id: localId, date: localDate, time: localTime, duration: remote.durationMinutes,
                 student: remote.studentName, studentPhone: remote.studentPhone || undefined,
-                school: remote.schoolName || remote.organizationName, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
+                school: remote.schoolName || remote.organizationName, schoolId: remote.schoolId || undefined, schoolSource: 'organization', organizationId: remote.organizationId, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
                 type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined,
                 price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
                 status: (['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status : 'scheduled') as LessonStatus,
@@ -1589,8 +1589,16 @@ export default function App() {
     const activeSchools = schools.filter(item => item.active);
     const activeTypes = lessonTypes.filter(item => item.active);
     setPhoneCountry(PHONE_COUNTRIES[0]);
-    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: activeSchools.length === 1 ? activeSchools[0].name : '', type: activeTypes.length === 1 ? activeTypes[0].name : '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
+    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: activeSchools.length === 1 ? activeSchools[0].name : '', schoolId: activeSchools.length === 1 ? activeSchools[0].id : '', type: activeTypes.length === 1 ? activeTypes[0].name : '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
     setModalVisible(true);
+  };
+  const getSchoolDirectoryId = (lesson: Lesson) => {
+    const linked = lesson.schoolSource === 'organization'
+      ? schools.find(item => item.source === 'organization' && item.schoolId === lesson.schoolId && item.organizationId === lesson.organizationId)
+      : lesson.schoolId ? schools.find(item => item.id === lesson.schoolId) : undefined;
+    if (linked) return linked.id;
+    const matches = schools.filter(item => item.name === lesson.school);
+    return matches.length === 1 ? matches[0].id : '';
   };
   const openEdit = (lesson: Lesson) => {
     setTimeSuggestions([]);
@@ -1598,7 +1606,7 @@ export default function App() {
     setSelectedDate(new Date(`${lesson.date}T12:00:00`));
     setEditing(lesson);
     setPhoneCountry(findPhoneCountry(lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || ''));
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '', paidLessons: '0' });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, schoolId: getSchoolDirectoryId(lesson), type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '', paidLessons: '0' });
     setModalVisible(true);
   };
   const copyLesson = (lesson: Lesson) => {
@@ -1612,7 +1620,10 @@ export default function App() {
     setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '', paidLessons: '0' });
     setModalVisible(true);
   };
-  const selectedOrganizationId = schools.find(item => item.name === form.school && item.source === 'organization')?.organizationId;
+  const selectedSchool = schools.find(item => item.id === form.schoolId);
+  const selectedOrganizationId = selectedSchool?.source === 'organization' ? selectedSchool.organizationId : undefined;
+  const selectedSchoolIdentityUnavailable = selectedSchool?.source === 'organization' && (!selectedSchool.organizationId || !selectedSchool.schoolId);
+  const schoolSelectionAmbiguous = Boolean(form.school.trim() && !form.schoolId);
   const organizationSlotSettings = selectedOrganizationId ? organizationSlotStepsByOrganization[selectedOrganizationId] : undefined;
   const schoolSlotStep = organizationSlotSettings?.school ?? 0;
   const instructorSlotStep = organizationSlotSettings?.instructor ?? 0;
@@ -1620,6 +1631,8 @@ export default function App() {
   const effectiveSlotStep = selectedOrganizationId ? Math.max(schoolSlotStep, instructorSlotStep) : personalSlotStep;
   const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
   const saveLesson = () => {
+    if (schoolSelectionAmbiguous) { localizedAlert('Потрібно уточнити мотошколу', 'Є кілька мотошкіл з однаковою назвою. Обери конкретний запис із позначкою «ПРИЄДНАНА» або «ЛОКАЛЬНА».'); return; }
+    if (selectedSchoolIdentityUnavailable) { localizedAlert('Школа ще не синхронізована', 'Дочекайся, поки Android отримає підтверджену назву та ідентифікатор мотошколи із сервера.'); return; }
     if (organizationRulesUnavailable) { localizedAlert('Налаштування мотошколи недоступні', 'Підключись до мережі та повтори спробу. Приватні заняття можна створювати автономно.'); return; }
     const timePattern = new RegExp('^(0[7-9]|1\\d|2[01]):(' + allowedMinutes.join('|') + ')$');
     const duration = Number(form.duration);
@@ -1736,7 +1749,8 @@ export default function App() {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
       student: studentName, studentPhone, school: effectiveSchool,
-      color: getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
+      ...(selectedSchool ? { schoolId: selectedSchool.source === 'organization' ? selectedSchool.schoolId : selectedSchool.id, schoolSource: selectedSchool.source, ...(selectedSchool.source === 'organization' && selectedSchool.organizationId ? { organizationId: selectedSchool.organizationId } : {}) } : {}),
+      color: selectedSchool?.color || getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
       status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
@@ -1861,10 +1875,11 @@ export default function App() {
     const recognizedStudent = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(parsed.fields.student || ''));
     const recognizedCourses = recognizedStudent ? getCourseCycles(lessons, lessonTypes, recognizedStudent.name).filter(course => course.active && coursePayments[course.id]?.closed !== true) : [];
     setForm({
-      time: '09:00', duration: '60', student: '', studentPhone: '', school: '',
+      time: '09:00', duration: '60', student: '', studentPhone: '', school: '', schoolId: '',
       type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0',
       ...parsed.fields,
       ...(recognizedCourses.length === 1 ? { type: recognizedCourses[0].type, school: recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : recognizedCourses.length > 1 ? { type: '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}),
+      schoolId: schools.filter(item => item.name === (recognizedCourses.length === 1 ? recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' : parsed.fields.school || '')).length === 1 ? schools.find(item => item.name === (recognizedCourses.length === 1 ? recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' : parsed.fields.school || ''))?.id || '' : '',
       ...(recognizedStudent ? { studentPhone: recognizedStudent.phone } : {}),
     });
     setVoiceError(Object.keys(parsed.fields).length
@@ -1876,14 +1891,14 @@ export default function App() {
   const setField = (key: keyof typeof form, value: string) => {
     if (key === 'time' || key === 'duration') { setTimeSuggestions([]); setTimeConflictDetected(false); }
     if (key === 'student') setStudentSuggestionDismissed(false);
-    setForm(prev => ({ ...prev, [key]: value }));
+    setForm(prev => ({ ...prev, [key]: value, ...(key === 'school' ? { schoolId: schools.filter(item => item.name === value).length === 1 ? schools.find(item => item.name === value)?.id || '' : '' } : {}) }));
   };
   const selectExistingStudent = (student: Student) => {
     setStudentSuggestionDismissed(true);
     const activeCourses = getCourseCycles(lessons, lessonTypes, student.name).filter(course => course.active && coursePayments[course.id]?.closed !== true);
     setPhoneCountry(findPhoneCountry(student.phone));
     setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone,
-      ...(activeCourses.length === 1 ? { type: activeCourses[0].type, school: activeCourses[0].lessons[0]?.school || prev.school, price: '', rent: '', paymentReceived: false, receivedAmount: '' } : activeCourses.length > 1 ? { type: '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}),
+      ...(activeCourses.length === 1 ? { type: activeCourses[0].type, school: activeCourses[0].lessons[0]?.school || prev.school, schoolId: schools.filter(item => item.name === (activeCourses[0].lessons[0]?.school || prev.school)).length === 1 ? schools.find(item => item.name === (activeCourses[0].lessons[0]?.school || prev.school))?.id || '' : '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : activeCourses.length > 1 ? { type: '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}),
     }));
   };
   const handleLessonTypeSelect = (type: LessonType) => {
@@ -1899,7 +1914,7 @@ export default function App() {
       localizedAlert('Вкажіть назву', 'Введіть назву мотошколи.');
       return;
     }
-    if (schools.some(item => item.name.trim().toLowerCase() === name.toLowerCase())) {
+    if (schools.some(item => item.source === 'manual' && item.name.trim().toLowerCase() === name.toLowerCase())) {
       localizedAlert('Така мотошкола вже є', 'Змініть назву або відредагуйте наявний запис.');
       return;
     }
@@ -1911,7 +1926,7 @@ export default function App() {
     const current = schools.find(item => item.id === id);
     if (!current) return;
     const name = schoolDraft.trim();
-    const duplicate = current.source === 'manual' && schools.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase());
+    const duplicate = current.source === 'manual' && schools.some(item => item.id !== id && item.source === 'manual' && item.name.toLowerCase() === name.toLowerCase());
     if (duplicate || (current.source === 'manual' && !name)) {
       localizedAlert('Не вдалося зберегти', 'Перевірте назву мотошколи: вона має бути заповнена й унікальна.');
       return;
@@ -2598,7 +2613,7 @@ export default function App() {
               </Pressable>
 
               {schools.filter(item => item.active).map(item => {
-                const selected = form.school === item.name;
+                const selected = form.schoolId === item.id;
 
                 return (
                   <Pressable
@@ -2614,7 +2629,7 @@ export default function App() {
                         opacity: selected ? 1 : 0.48,
                       },
                     ]}
-                    onPress={() => setField('school', item.name)}
+                    onPress={() => setForm(prev => ({ ...prev, school: item.name, schoolId: item.id }))}
                   >
                     <View
                       style={[
@@ -2631,6 +2646,7 @@ export default function App() {
                     >
                       {selected ? '✓ ' : ''}
                       {item.name}
+                      {' · '}{item.source === 'organization' ? 'ПРИЄДНАНА' : 'ЛОКАЛЬНА'}
                     </Text>
                   </Pressable>
                 );
