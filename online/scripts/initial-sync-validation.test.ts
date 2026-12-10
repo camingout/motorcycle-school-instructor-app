@@ -27,10 +27,11 @@ test("rejects duplicate explicit numbers", () => {
   ], 10), /повторювані/);
 });
 
-test("rejects a course containing more lessons than its total", () => {
-  assert.throws(() => assignCourseLessonNumbers([
+test("allows more sessions than course hours", () => {
+  const result = assignCourseLessonNumbers([
     { id: "a", date: "2026-12-01", time: "09:00" },
     { id: "b", date: "2026-12-02", time: "09:00" },
     { id: "c", date: "2026-12-03", time: "09:00" },
-  ], 2), /більше занять/);
+  ], 2);
+  assert.deepEqual(Object.fromEntries(result), { a: 1, b: 2, c: 3 });
 });
