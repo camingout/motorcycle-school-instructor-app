@@ -85,18 +85,20 @@ export function LessonsCalendarPanel() {
       ]);
       setLessons(lessonData.lessons ?? []);
       setStudents(studentData.students ?? []);
+      let hasInstructorOptions = false;
       if (membersResponse.ok) {
         const memberData = await membersResponse.json();
         const options: Instructor[] = (memberData.members ?? [])
           .filter((member: { status?: string; instructorId?: string | null; fullName?: string | null }) => member.status === "active" && member.instructorId)
           .map((member: { instructorId: string; fullName?: string | null; email?: string }) => ({ id: member.instructorId, displayName: member.fullName?.trim() || member.email || "Інструктор" }));
         setInstructorOptions(options);
+        hasInstructorOptions = options.length > 0;
         if (options.length) {
           setInstructorId(current => options.some(option => option.id === current) ? current : options[0].id);
           setCurrentInstructorName("");
         }
       }
-      if (!membersResponse.ok || instructorOptions.length === 0) {
+      if (!hasInstructorOptions) {
         const selfResponse = await fetch("/api/organizations/instructors/self", { cache: "no-store" });
         if (selfResponse.ok) {
           const selfData = await selfResponse.json();
