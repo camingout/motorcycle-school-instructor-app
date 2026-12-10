@@ -13,7 +13,7 @@ type Member = {
   instructorId: string | null;
   isCurrentUser: boolean;
 };
-type Draft = { role: "admin" | "instructor"; status: "active" | "suspended" };
+type Draft = { role: "admin" | "instructor"; status: "active" | "suspended" };\ntype SchoolAssignment = { id: string; name: string; assigned: boolean };
 
 export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin" }) {
   const { t } = usePreferences();
@@ -21,7 +21,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [savingId, setSavingId] = useState("");
+  const [savingId, setSavingId] = useState("");\n  const [expandedSchoolsId, setExpandedSchoolsId] = useState("");\n  const [schoolAssignments, setSchoolAssignments] = useState<Record<string, SchoolAssignment[]>>({});\n  const [loadingSchoolsId, setLoadingSchoolsId] = useState("");
 
   const loadMembers = useCallback(async () => {
     setIsLoading(true);
@@ -64,6 +64,57 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
       window.location.assign("/private-test/organizations");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
+      setSavingId("");
+    }
+  }
+
+  async function toggleSchoolAssignments(member: Member) {
+    if (expandedSchoolsId === member.id) {
+      setExpandedSchoolsId("");
+      return;
+    }
+    setExpandedSchoolsId(member.id);
+    if (schoolAssignments[member.id]) return;
+    setLoadingSchoolsId(member.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/organizations/members/${member.id}/schools`, { cache: "no-store" });
+      const result = await response.json() as { schools?: SchoolAssignment[]; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Не вдалося завантажити призначення мотошкіл.");
+      setSchoolAssignments((current) => ({ ...current, [member.id]: result.schools ?? [] }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
+      setExpandedSchoolsId("");
+    } finally {
+      setLoadingSchoolsId("");
+    }
+  }
+
+  function toggleAssignedSchool(memberId: string, schoolId: string, assigned: boolean) {
+    setSchoolAssignments((current) => ({
+      ...current,
+      [memberId]: (current[memberId] ?? []).map((school) =>
+        school.id === schoolId ? { ...school, assigned } : school
+      ),
+    }));
+  }
+
+  async function saveSchoolAssignments(member: Member) {
+    const assignments = schoolAssignments[member.id] ?? [];
+    setSavingId(member.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/organizations/members/${member.id}/schools`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schoolIds: assignments.filter((school) => school.assigned).map((school) => school.id) }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Не вдалося зберегти призначення мотошкіл.");
+      setExpandedSchoolsId("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
+    } finally {
       setSavingId("");
     }
   }
@@ -112,6 +163,32 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
                     onClick={() => void leaveOrganization(member)} disabled={savingId === member.id}>
                     {savingId === member.id ? t("Виходимо…") : t("Вийти з мотошколи")}
                   </button>
+                ) : null}
+                {member.role === "instructor" && member.status === "active" && member.instructorId ? (
+                  <div>
+                    <button className="button secondary" type="button"
+                      onClick={() => void toggleSchoolAssignments(member)}
+                      disabled={savingId === member.id || loadingSchoolsId === member.id}>
+                      {loadingSchoolsId === member.id ? t("Завантаження…") : expandedSchoolsId === member.id ? t("Сховати мотошколи") : t("Призначити мотошколи")}
+                    </button>
+                    {expandedSchoolsId === member.id ? (
+                      <div className="panel">
+                        <p>{t("Інструктор бачитиме в Android лише призначені йому мотошколи.")}</p>
+                        {(schoolAssignments[member.id] ?? []).map((school) => (
+                          <label key={school.id} className="field-label">
+                            <input type="checkbox" checked={school.assigned}
+                              onChange={(event) => toggleAssignedSchool(member.id, school.id, event.target.checked)}
+                              disabled={savingId === member.id} />
+                            {school.name}
+                          </label>
+                        ))}
+                        <button className="button" type="button" onClick={() => void saveSchoolAssignments(member)}
+                          disabled={savingId === member.id}>
+                          {savingId === member.id ? t("Зберігаємо…") : t("Зберегти мотошколи")}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 ) : null}
                 {editable && draft ? (
                   <div>
