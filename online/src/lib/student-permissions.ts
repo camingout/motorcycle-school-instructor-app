@@ -5,7 +5,7 @@ export type StudentPermissionActor = {
 };
 
 export type StudentCreatorMetadata = {
-  createdByRole: "admin" | "instructor" | null;
+  createdByRole: string | null;
   createdByUserId: string | null;
   createdByInstructorId: string | null;
 };
