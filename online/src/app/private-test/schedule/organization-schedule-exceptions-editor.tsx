@@ -62,7 +62,9 @@ export function OrganizationScheduleExceptionsEditor({ schoolId, schoolName }: {
   async function remove(value: string) {
     setError(""); setMessage("");
     try {
-      const params = new URLSearchParams({ date: value });\n      if (schoolId) params.set("schoolId", schoolId);\n      const response = await fetch("/api/organizations/schedule/overrides?" + params.toString(), { method: "DELETE" });
+      const params = new URLSearchParams({ date: value });
+      if (schoolId) params.set("schoolId", schoolId);
+      const response = await fetch("/api/organizations/schedule/overrides?" + params.toString(), { method: "DELETE" });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Не вдалося видалити виняток.");
       setMessage("Виняток видалено. Для цієї дати знову діє щотижневий графік.");
