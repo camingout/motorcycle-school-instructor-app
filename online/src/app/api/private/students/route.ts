@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { lessons, schools, students } from "@/lib/db/schema";
+import { lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,8 +25,10 @@ async function authorizedContext(request: Request) {
 export async function GET(request: Request) {
   const auth = await authorizedContext(request);
   if ("response" in auth) return auth.response;
+  const instructorId = auth.context.instructorId;
+  if (!instructorId) return error("Active instructor profile required", 403);
   const db = getDb();
-  const [rows, latestLessons] = await Promise.all([
+  const [rows, latestLessons, studentMappings] = await Promise.all([
     db.select({
       id: students.id, fullName: students.fullName, phone: students.phone, email: students.email, telegram: students.telegram,
     }).from(students).where(and(
@@ -48,6 +50,14 @@ export async function GET(request: Request) {
         isNull(lessons.deletedAt),
       ))
       .orderBy(asc(lessons.studentId), desc(lessons.startsAt), desc(lessons.createdAt)),
+    db.select({
+      localId: mobileSyncMappings.localId,
+      remoteId: mobileSyncMappings.remoteId,
+    }).from(mobileSyncMappings).where(and(
+      eq(mobileSyncMappings.organizationId, auth.context.organizationId),
+      eq(mobileSyncMappings.instructorId, instructorId),
+      eq(mobileSyncMappings.entityType, "student"),
+    )),
   ]);
   const latestByStudent = new Map<string, { schoolName: string | null; schoolColor: string | null }>();
   for (const lesson of latestLessons) {
@@ -58,9 +68,11 @@ export async function GET(request: Request) {
       });
     }
   }
+  const localIdByRemoteId = new Map(studentMappings.map(item => [item.remoteId, item.localId]));
   return NextResponse.json({
     students: rows.map(student => ({
       ...student,
+      localId: localIdByRemoteId.get(student.id) ?? null,
       latestSchoolName: latestByStudent.get(student.id)?.schoolName ?? null,
       latestSchoolColor: latestByStudent.get(student.id)?.schoolColor ?? null,
     })),

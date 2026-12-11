@@ -49,6 +49,16 @@ export type InstructorCalendarLesson = {
   schoolColor: string | null;
   rentAmount: string | null;
 };
+export type RemoteStudent = {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  email: string | null;
+  telegram: string | null;
+  localId: string | null;
+  latestSchoolName: string | null;
+  latestSchoolColor: string | null;
+};
 export type LocalStudentForSync = {
   id: string; name: string; phone?: string; telegram?: string;
 };
