@@ -14,7 +14,6 @@ type SchoolRow = {
 export function OrganizationSchools() {
   const { t } = usePreferences();
   const [schools, setSchools] = useState<SchoolRow[]>([]);
-  const [organizationName, setOrganizationName] = useState("");
   const [mainSubname, setMainSubname] = useState("");
   const [subname, setSubname] = useState("");
   const [loading, setLoading] = useState(true);
@@ -29,7 +28,6 @@ export function OrganizationSchools() {
       if (!response.ok) throw new Error(result.error || "Не вдалося завантажити філії.");
       setSchools(result.schools || []);
       const orgName = result.organizationName || "";
-      setOrganizationName(orgName);
       const mainName = result.schools?.[0]?.name || orgName;
       setMainSubname(mainName.startsWith(orgName + " — ") ? mainName.slice(orgName.length + 3) : "");
       setError("");
