@@ -6,6 +6,7 @@ on:
       - main
       - feat/web-calendar-and-day-swipe
       - feat/android-aggregate-instructor-calendar
+      - feat/android-student-sync
   workflow_dispatch:
 
 permissions:
