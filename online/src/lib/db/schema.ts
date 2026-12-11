@@ -269,6 +269,7 @@ export const courseTemplates = pgTable("course_templates", {
  * Historical lessons and student-course snapshots are not affected by deleting this row.
  */
 export const lessonTypeSchoolAvailability = pgTable("lesson_type_school_availability", {
+  id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
   lessonTypeId: uuid("lesson_type_id").notNull(),
   schoolId: uuid("school_id").notNull(),
@@ -286,6 +287,7 @@ export const lessonTypeSchoolAvailability = pgTable("lesson_type_school_availabi
  * Removing an association never deletes assigned student courses or lesson history.
  */
 export const courseTemplateSchoolAvailability = pgTable("course_template_school_availability", {
+  id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
   courseTemplateId: uuid("course_template_id").notNull(),
   schoolId: uuid("school_id").notNull(),
