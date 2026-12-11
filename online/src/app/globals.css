@@ -981,3 +981,17 @@ html[data-theme="dark"] .lessons-create-form .lesson-form-section>div:first-chil
   color:#d1fae5!important;
   border-color:#26765a!important;
 }
+
+/* Lesson progress summary panel: explicit colors for light and dark themes. */
+.lesson-progress-summary{
+  display:grid;
+  gap:7px;
+  padding:8px 10px;
+  border-radius:9px;
+  background:#f8fafc;
+  color:#1d2939;
+}
+html[data-theme="dark"] .lesson-progress-summary{
+  background:#202630;
+  color:#eef1f6;
+}

@@ -433,7 +433,7 @@ export function LessonsCalendarPanel() {
             </div>;
           });
           const oneOff = progressLessons.filter(item => item.studentId === lesson.studentId && !item.studentCourseId && !["cancelled", "no_show"].includes(item.status));
-          return activeCourses.length || oneOff.length ? <div style={{ display: "grid", gap: 7, padding: "8px 10px", borderRadius: 9, background: "var(--surface-muted, #F8FAFC)" }}>
+          return activeCourses.length || oneOff.length ? <div className="lesson-progress-summary">
             {courseDots}
             {oneOff.length > 0 && <div style={{ display: "grid", gap: 4 }}>
               <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>Разові заняття · {oneOff.length}</span>
