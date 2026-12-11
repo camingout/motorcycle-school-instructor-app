@@ -536,6 +536,8 @@ export const mobileSyncMappings = pgTable("mobile_sync_mappings", {
 export const organizationWeeklySchedules = pgTable("organization_weekly_schedules", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
+  /** NULL denotes the organization showcase; a UUID binds this operational schedule to one school. */
+  schoolId: uuid("school_id"),
   name: text("name").notNull().default("Графік мотошколи"),
   timezone: text("timezone").notNull().default("Europe/Kyiv"),
   slotStepMinutes: smallint("slot_step_minutes").notNull().default(15),
@@ -545,6 +547,8 @@ export const organizationWeeklySchedules = pgTable("organization_weekly_schedule
   updatedAt: updatedAt(),
 }, (t) => [
   foreignKey({ name: "organization_weekly_schedules_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  foreignKey({ name: "organization_weekly_schedules_org_school_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }).onDelete("cascade"),
+  index("idx_organization_weekly_schedules_school_active").on(t.organizationId, t.schoolId, t.isActive, t.effectiveFrom),
   unique("organization_weekly_schedules_organization_id_id_key").on(t.organizationId, t.id),
   check("organization_weekly_schedules_slot_step_check", sql`${t.slotStepMinutes} in (0, 15, 30, 60)`),
 ]);
@@ -571,6 +575,8 @@ export const organizationScheduleIntervals = pgTable("organization_schedule_inte
 export const organizationScheduleOverrides = pgTable("organization_schedule_overrides", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
+  /** NULL denotes an organization showcase exception; a UUID scopes it to one school. */
+  schoolId: uuid("school_id"),
   overrideDate: date("override_date").notNull(),
   isWorkingDay: boolean("is_working_day").notNull(),
   note: text("note"),
@@ -578,9 +584,12 @@ export const organizationScheduleOverrides = pgTable("organization_schedule_over
   updatedAt: updatedAt(),
 }, (t) => [
   foreignKey({ name: "organization_schedule_overrides_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  foreignKey({ name: "organization_schedule_overrides_org_school_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }).onDelete("cascade"),
   unique("organization_schedule_overrides_organization_id_id_key").on(t.organizationId, t.id),
-  unique("organization_schedule_overrides_org_date_key").on(t.organizationId, t.overrideDate),
+  uniqueIndex("organization_schedule_overrides_org_date_showcase_key").on(t.organizationId, t.overrideDate).where(sql`${t.schoolId} is null`),
+  uniqueIndex("organization_schedule_overrides_org_school_date_key").on(t.organizationId, t.schoolId, t.overrideDate).where(sql`${t.schoolId} is not null`),
   index("idx_organization_schedule_overrides_date").on(t.organizationId, t.overrideDate),
+  index("idx_organization_schedule_overrides_school_date").on(t.organizationId, t.schoolId, t.overrideDate),
 ]);
 
 export const organizationScheduleOverrideIntervals = pgTable("organization_schedule_override_intervals", {
