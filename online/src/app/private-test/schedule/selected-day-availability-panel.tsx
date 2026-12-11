@@ -32,6 +32,7 @@ function localDateKey(date: Date) {
 export function SelectedDayAvailabilityPanel({
   date,
   instructorId,
+  schoolId,
   lessons,
   durationMinutes,
   stepMinutes,
@@ -41,6 +42,7 @@ export function SelectedDayAvailabilityPanel({
 }: {
   date: string;
   instructorId: string;
+  schoolId?: string;
   lessons: DayLesson[];
   durationMinutes: number;
   stepMinutes: number;
@@ -66,7 +68,9 @@ export function SelectedDayAvailabilityPanel({
     let active = true;
     setLoading(true);
     setFailed(false);
-    fetch(`/api/private/lessons/availability?date=${encodeURIComponent(date)}&instructorId=${encodeURIComponent(instructorId)}`, { cache: "no-store" })
+    const params = new URLSearchParams({ date, instructorId });
+    if (schoolId) params.set("schoolId", schoolId);
+    fetch(`/api/private/lessons/availability?${params.toString()}`, { cache: "no-store" })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("availability unavailable")))
       .then(data => {
         if (!active) return;
