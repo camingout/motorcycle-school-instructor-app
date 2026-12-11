@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Exception = {
   id: string; overrideDate: string; isWorkingDay: boolean; note: string | null;
@@ -22,7 +22,7 @@ export function OrganizationScheduleExceptionsEditor({ schoolId, schoolName }: {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const endpoint = schoolId ? `/api/organizations/schedule/overrides?schoolId=${encodeURIComponent(schoolId)}` : "/api/organizations/schedule/overrides";
@@ -35,8 +35,8 @@ export function OrganizationScheduleExceptionsEditor({ schoolId, schoolName }: {
     } finally {
       setLoading(false);
     }
-  }
-  useEffect(() => { void load(); }, [schoolId]);
+  }, [schoolId]);
+  useEffect(() => { void load(); }, [load]);
 
   async function save() {
     if (!date || saving) { setError("Оберіть дату."); return; }
