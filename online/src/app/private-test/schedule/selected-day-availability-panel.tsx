@@ -87,11 +87,14 @@ export function SelectedDayAvailabilityPanel({
     const ranges = [...scheduleRanges, ...lessonRanges];
     if (!ranges.length) return [];
 
-    // Keep the configured schedule visible, but extend the timeline when a
-    // historical lesson starts before or ends after the configured hours.
-    // If no schedule exists for that weekday, show the lesson's own hour cells.
-    const start = Math.floor(Math.min(...ranges.map(item => item.start)) / 60) * 60;
-    const end = Math.max(start + 60, Math.ceil(Math.max(...ranges.map(item => item.end)) / 60) * 60);
+    // Keep the configured schedule visible, extending it for lessons outside
+    // working hours. Without configured hours, show the whole calendar day.
+    const start = scheduleRanges.length
+      ? Math.floor(Math.min(...ranges.map(item => item.start)) / 60) * 60
+      : 0;
+    const end = scheduleRanges.length
+      ? Math.max(start + 60, Math.ceil(Math.max(...ranges.map(item => item.end)) / 60) * 60)
+      : 1440;
     const result: { start: number; end: number; kind: "free" | "break" | "busy" | "outside"; title: string; schoolStudentCount: number }[] = [];
     for (let at = start; at < end; at += 60) {
       const finish = at + 60;
