@@ -130,6 +130,7 @@ export async function POST(request: Request) {
   if (typeof studentId !== "string" || !UUID.test(studentId) ||
       !validDate(startsAt) || !validDate(endsAt) || Date.parse(endsAt) <= Date.parse(startsAt) ||
       !Number.isInteger(durationMinutes) || Number(durationMinutes) < 1 || Number(durationMinutes) > 1440 ||
+      Date.parse(endsAt) - Date.parse(startsAt) !== Number(durationMinutes) * 60_000 ||
       typeof lessonTypeName !== "string" || !lessonTypeName.trim() || lessonTypeName.trim().length > 160) {
     return error("Invalid lesson data", 400);
   }
@@ -159,17 +160,26 @@ export async function POST(request: Request) {
   const lessonTypeId = typeof body.lessonTypeId === "string" && UUID.test(body.lessonTypeId) ? body.lessonTypeId : null;
   if (body.lessonTypeId !== undefined && body.lessonTypeId !== null && !lessonTypeId) return error("Invalid lesson type", 400);
   let typeName = lessonTypeName.trim();
+  let catalogUnitPrice: string | null = null;
   if (lessonTypeId) {
-    const [found] = await db.select({ name: lessonTypes.name }).from(lessonTypes).where(and(
+    const [found] = await db.select({ name: lessonTypes.name, priceAmount: lessonTypes.priceAmount }).from(lessonTypes).where(and(
       eq(lessonTypes.id, lessonTypeId), eq(lessonTypes.organizationId, context.organizationId),
       eq(lessonTypes.isActive, true),
     )).limit(1);
     if (!found) return error("Lesson type not found", 404);
     typeName = found.name;
+    catalogUnitPrice = found.priceAmount;
   }
   const status = typeof body.status === "string" && statuses.includes(body.status as typeof statuses[number]) ? body.status : "scheduled";
   const notes = typeof body.notes === "string" ? body.notes.slice(0, 4000) : null;
-  const priceAmount = typeof body.priceAmount === "number" && Number.isFinite(body.priceAmount) && body.priceAmount >= 0 ? String(body.priceAmount) : null;
+  // One-off catalog prices are per 60-minute learning unit. Course sessions
+  // are covered by the package and must not carry a per-session charge.
+  const suppliedPrice = typeof body.priceAmount === "number" && Number.isFinite(body.priceAmount) && body.priceAmount >= 0 ? body.priceAmount : null;
+  const catalogUnitPriceNumber = catalogUnitPrice === null ? null : Number(catalogUnitPrice);
+  const finalOneOffPrice = catalogUnitPriceNumber !== null && Number.isFinite(catalogUnitPriceNumber)
+    ? Math.round(catalogUnitPriceNumber * Number(durationMinutes) / 60 * 100) / 100
+    : suppliedPrice;
+  const priceAmount = studentCourseId || finalOneOffPrice === null ? null : finalOneOffPrice.toFixed(2);
   const starts = new Date(startsAt);
   const ends = new Date(endsAt);
   const created = await db.transaction(async (tx) => {

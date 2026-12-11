@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { students, studentCourses, lessons, payments } from "@/lib/db/schema";
+import { students, studentCourses, courseTemplates, lessons, payments } from "@/lib/db/schema";
 import { calculateCourseHourProgress } from "@/lib/course-hour-progress";
 
 export const runtime = "nodejs";
@@ -25,10 +25,14 @@ export async function GET(request: Request) {
 
   const [courses, lessonRows, paymentRows] = await Promise.all([
     db.select({
-      id: studentCourses.id, studentId: studentCourses.studentId, name: studentCourses.nameSnapshot,
+      id: studentCourses.id, studentId: studentCourses.studentId, instructorId: studentCourses.instructorId, name: studentCourses.nameSnapshot,
+      courseTemplateId: studentCourses.courseTemplateId, lessonTypeId: courseTemplates.lessonTypeId,
       totalLessons: studentCourses.totalLessons, completedLessons: studentCourses.completedLessons,
       paidLessons: studentCourses.paidLessons, status: studentCourses.status, isClosed: studentCourses.isClosed,
-    }).from(studentCourses).where(and(
+    }).from(studentCourses).leftJoin(courseTemplates, and(
+      eq(courseTemplates.id, studentCourses.courseTemplateId),
+      eq(courseTemplates.organizationId, context.organizationId),
+    )).where(and(
       eq(studentCourses.organizationId, context.organizationId),
       inArray(studentCourses.studentId, studentIds),
       inArray(studentCourses.status, ["active", "completed"]),

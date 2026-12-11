@@ -13,7 +13,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { createInstructorCalendarProposal, fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -272,17 +272,17 @@ function localDateTimeIso(date: string, time: string) {
 }
 
 type LessonCardProps = {
-  lesson: Lesson; lessonTypes: LessonType[]; numberLabel?: string; top: number; height: number; textColor: string; mutedColor: string;
+  lesson: Lesson; lessonTypes: LessonType[]; numberLabel?: string; top: number; height: number; laneIndex?: number; laneCount?: number; textColor: string; mutedColor: string;
   onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (student: string) => void; onDragStateChange: (active: boolean) => void;
 };
 
-function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
+function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, laneIndex = 0, laneCount = 1, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const pan = useMemo(() => Gesture.Pan()
-    .enabled(!lesson.isServer)
+    .enabled(true)
     .maxPointers(1)
-    .activateAfterLongPress(500)
+    .activateAfterLongPress(650)
     .runOnJS(true)
     .onStart(() => {
       setDragActive(true);
@@ -315,7 +315,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
     <GestureDetector gesture={pan}>
       <View
         collapsable={false}
-        style={[styles.lessonCard,{top:top+dragY,left:82,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
+        style={[styles.lessonCard,{top:top+dragY,left:laneCount > 1 ? `${20 + laneIndex * (76 / laneCount)}%` : 82,right:laneCount > 1 ? `${4 + (laneCount-laneIndex-1) * (76 / laneCount)}%` : 12,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
       >
         <View style={{flex:1,flexDirection:'row',alignItems:'stretch',minWidth:0}}>
           <Pressable style={{flex:1,minWidth:0}} onPress={onOpen}>
@@ -325,7 +325,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
             {height>60 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
             {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
           </Pressable>
-          <View style={{width:104,alignItems:'flex-end',justifyContent:'flex-start',gap:2}}>
+          <View style={{width:laneCount > 1 ? 56 : 104,alignItems:'flex-end',justifyContent:'flex-start',gap:2}}>
             <Text style={[styles.lessonSchool,{color:mutedColor,textAlign:'right'}]} numberOfLines={1}>{lesson.school || 'Без мотошколи'}</Text>
             <View accessibilityLabel={statusLabel} style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
             <Pressable
@@ -335,7 +335,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
               hitSlop={4}
               style={{borderWidth:1,borderColor:'#176B55',borderRadius:5,paddingHorizontal:8,paddingVertical:2,marginTop:1}}
             >
-              <Text numberOfLines={1} style={{fontSize:12,lineHeight:15,fontWeight:'800',color:'#176B55'}}>Картка учня</Text>
+              <Text numberOfLines={1} style={{fontSize:12,lineHeight:15,fontWeight:'800',color:'#176B55'}}>{laneCount > 1 ? 'Учень' : 'Картка учня'}</Text>
             </Pressable>
           </View>
         </View>
@@ -546,6 +546,11 @@ export default function App() {
   const [studentTelegramDraft, setStudentTelegramDraft] = useState('');
   const [selectedStudentName, setSelectedStudentName] = useState('');
   const [editing, setEditing] = useState<Lesson | null>(null);
+  const [remoteEditing, setRemoteEditing] = useState<Lesson | null>(null);
+  const [remoteEditDate, setRemoteEditDate] = useState('');
+  const [remoteEditTime, setRemoteEditTime] = useState('');
+  const [remoteEditDuration, setRemoteEditDuration] = useState('60');
+  const [remoteEditBusy, setRemoteEditBusy] = useState(false);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
   const [minutePickerOpen, setMinutePickerOpen] = useState(false);
@@ -1388,6 +1393,34 @@ export default function App() {
     [lessons, serverCalendarAsLessons, syncedLocalLessonIds]
   );
   const dayLessons = useMemo(() => calendarLessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [calendarLessons, selectedDate]);
+  const dayLessonLanes = useMemo(() => {
+    const ordered = dayLessons.slice().sort((a,b) => minutesOf(a.time)-minutesOf(b.time) || a.id.localeCompare(b.id));
+    const result: Record<string,{ lane:number; count:number }> = {};
+    let group: Lesson[] = [];
+    let groupEnd = -1;
+    const flush = () => {
+      if (!group.length) return;
+      const laneEnds: number[] = [];
+      const assigned = group.map(item => {
+        const start = minutesOf(item.time);
+        const end = start + item.duration;
+        let lane = laneEnds.findIndex(value => value <= start);
+        if (lane < 0) lane = laneEnds.length;
+        laneEnds[lane] = end;
+        return { id:item.id, lane };
+      });
+      assigned.forEach(item => { result[item.id] = { lane:item.lane, count:laneEnds.length }; });
+      group = []; groupEnd = -1;
+    };
+    ordered.forEach(item => {
+      const start = minutesOf(item.time);
+      const end = start + item.duration;
+      if (group.length && start >= groupEnd) flush();
+      group.push(item); groupEnd = Math.max(groupEnd,end);
+    });
+    flush();
+    return result;
+  }, [dayLessons]);
   const numberedLessons = useMemo(() => {
     const labels: Record<string,string> = {};
     const eligible = calendarLessons.filter(x => !['cancelled','no_show'].includes(x.status || 'scheduled'));
@@ -1638,6 +1671,39 @@ export default function App() {
     if (linked) return linked.id;
     const matches = schools.filter(item => item.name === lesson.school);
     return matches.length === 1 ? matches[0].id : '';
+  };
+  const openRemoteEdit = (lesson: Lesson) => {
+    setRemoteEditing(lesson);
+    setRemoteEditDate(lesson.date);
+    setRemoteEditTime(lesson.time);
+    setRemoteEditDuration(String(lesson.duration));
+  };
+  const saveRemoteEdit = async () => {
+    if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy) return;
+    const duration = Number(remoteEditDuration);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(remoteEditDate) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(remoteEditTime) || !Number.isInteger(duration) || duration < 15 || duration > 1440 || duration % 15 !== 0) {
+      localizedAlert('Перевірте дату, час і тривалість', 'Тривалість має бути від 15 хвилин і кратною 15.'); return;
+    }
+    const [year,month,day] = remoteEditDate.split('-').map(Number);
+    const parsedDate = new Date(year,month-1,day);
+    if (parsedDate.getFullYear() !== year || parsedDate.getMonth() !== month-1 || parsedDate.getDate() !== day) { localizedAlert('Некоректна дата','Вкажіть реальну календарну дату.'); return; }
+    const [hour,minute] = remoteEditTime.split(':').map(Number);
+    const start = new Date(year,month-1,day,hour,minute,0,0);
+    const end = new Date(start.getTime()+duration*60_000);
+    if (hour*60+minute < HOUR_START*60 || hour*60+minute+duration > HOUR_END*60) { localizedAlert('Поза робочим графіком','Заняття має повністю розміщуватися в межах 07:00–22:00.'); return; }
+    const overlaps = findOverlappingLessons(calendarLessons.filter(item => item.id !== remoteEditing.id && item.date === remoteEditDate), remoteEditTime, duration);
+    if (overlaps.remote.length) { localizedAlert('Час уже зайнятий','У календарі мотошколи вже є інше заняття в цей проміжок.'); return; }
+    if (!remoteEditing.organizationId) { localizedAlert('Не вдалося зберегти','Не знайдено мотошколу для цього заняття.'); return; }
+    setRemoteEditBusy(true);
+    try {
+      const updated = await updateRemoteLesson(mobileSession, remoteEditing.organizationId || '', remoteEditing.serverLessonId, { startsAt:start.toISOString(), endsAt:end.toISOString(), durationMinutes:duration });
+      setServerCalendarLessons(previous => previous.map(item => item.id === updated.id ? { ...item, startsAt:updated.startsAt, endsAt:updated.endsAt, durationMinutes:updated.durationMinutes, status:updated.status, notes:updated.notes } : item));
+      setRemoteEditing(null);
+      localizedAlert('Заняття оновлено','Новий час і тривалість збережено на сервері мотошколи.');
+      setSyncTrigger(value => value + 1);
+    } catch (error) {
+      localizedAlert('Не вдалося зберегти заняття', error instanceof Error ? error.message : 'Перевірте з’єднання та права доступу.');
+    } finally { setRemoteEditBusy(false); }
   };
   const openEdit = (lesson: Lesson) => {
     setTimeSuggestions([]);
@@ -2184,7 +2250,7 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => lesson.isServer ? localizedAlert(lesson.school || 'Заняття зі школи', `${lesson.student} · ${lesson.time} · ${lesson.duration} хв\\n${lesson.type}\\nЦей запис отримано із серверного календаря. Редагування буде доступне після реалізації безпечної синхронізації змін.`) : openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} laneIndex={dayLessonLanes[lesson.id]?.lane || 0} laneCount={dayLessonLanes[lesson.id]?.count || 1} onOpen={() => lesson.isServer ? openRemoteEdit(lesson) : openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
@@ -2192,36 +2258,20 @@ export default function App() {
                   return;
                 }
                 if (lesson.isServer) {
-                  const proposalConflicts = findOverlappingLessons(
-                    calendarLessons.filter(item => item.date === lesson.date),
-                    newTime,
-                    lesson.duration,
-                    lesson.id,
-                  );
-                  if (proposalConflicts.local.length > 0 || proposalConflicts.remote.length > 0) {
-                    const conflict = proposalConflicts.local[0] ?? proposalConflicts.remote[0];
-                    localizedAlert('Новий час зайнятий', `Перетин із ${conflict.school || 'іншим заняттям'} о ${conflict.time}. Оберіть вільний слот для пропозиції.`);
-                    return;
-                  }
                   if (!mobileSession || !lesson.organizationId || !lesson.serverLessonId) {
-                    localizedAlert('Не вдалося надіслати пропозицію', 'Не знайдено зв’язок заняття з мотошколою.');
+                    localizedAlert('Не вдалося зберегти заняття', 'Не знайдено зв’язок заняття з мотошколою.');
                     return;
                   }
                   const [year, month, day] = lesson.date.split('-').map(Number);
                   const [hour, minute] = newTime.split(':').map(Number);
-                  const proposedStart = new Date(year, month - 1, day, hour, minute, 0, 0);
-                  const proposedEnd = new Date(proposedStart.getTime() + lesson.duration * 60_000);
-                  void createInstructorCalendarProposal(
-                    mobileSession,
-                    lesson.organizationId,
-                    lesson.serverLessonId,
-                    proposedStart.toISOString(),
-                    proposedEnd.toISOString(),
-                  ).then(() => {
-                    localizedAlert('Пропозицію надіслано', 'Початковий запис залишається чинним. Новий час заблоковано для мотошколи на 48 годин, доки адміністратор не прийме або не відхилить пропозицію.');
+                  const movedStart = new Date(year, month - 1, day, hour, minute, 0, 0);
+                  const movedEnd = new Date(movedStart.getTime() + lesson.duration * 60_000);
+                  void updateRemoteLesson(mobileSession, lesson.organizationId, lesson.serverLessonId, { startsAt:movedStart.toISOString(), endsAt:movedEnd.toISOString(), durationMinutes:lesson.duration }).then(updated => {
+                    setServerCalendarLessons(previous => previous.map(item => item.id === updated.id ? { ...item, startsAt:updated.startsAt, endsAt:updated.endsAt, durationMinutes:updated.durationMinutes } : item));
+                    localizedAlert('Заняття переміщено', 'Новий час збережено на сервері мотошколи.');
                     setSyncTrigger(value => value + 1);
                   }).catch(error => {
-                    localizedAlert('Не вдалося надіслати пропозицію', error instanceof Error ? error.message : 'Спробуйте ще раз.');
+                    localizedAlert('Не вдалося перемістити заняття', error instanceof Error ? error.message : 'Перевірте з’єднання та права доступу.');
                   });
                   return;
                 }
@@ -2597,6 +2647,31 @@ export default function App() {
               <Text style={{color:palette.text}}>{country.flag}  {country.name}</Text><Text style={{color:palette.muted}}>+{country.code}</Text>
             </Pressable>)}
           </ScrollView>
+        </View></View>
+      </Modal>
+
+      <Modal visible={Boolean(remoteEditing)} transparent animationType="fade" onRequestClose={() => setRemoteEditing(null)}>
+        <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
+          <View style={styles.modalHeader}>
+            <View style={{flex:1}}><Text style={styles.modalEyebrow}>СЕРВЕРНЕ ЗАНЯТТЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Редагування часу</Text></View>
+            <Pressable onPress={() => setRemoteEditing(null)} disabled={remoteEditBusy}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+          </View>
+          {remoteEditing ? <ScrollView keyboardShouldPersistTaps="handled">
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень і мотошкола</Text>
+            <Text style={{color:palette.text,fontWeight:'800',marginBottom:4}}>{remoteEditing.student}</Text>
+            <Text style={{color:palette.muted,marginBottom:12}}>{remoteEditing.school} · {remoteEditing.type}</Text>
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Дата (РРРР-ММ-ДД)</Text>
+            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={remoteEditDate} onChangeText={setRemoteEditDate} placeholder="2026-12-11" />
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Початок (ГГ:ХХ)</Text>
+            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={remoteEditTime} onChangeText={setRemoteEditTime} placeholder="09:00" keyboardType="numbers-and-punctuation" />
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Тривалість, хвилин</Text>
+            <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={remoteEditDuration} onChangeText={setRemoteEditDuration} keyboardType="number-pad" />
+            <Text style={{color:palette.muted,fontSize:12,marginTop:4}}>Навчальні одиниці: {Number.isFinite(Number(remoteEditDuration)) ? (Math.round(Number(remoteEditDuration)/60*10)/10).toLocaleString(getLocale()) : '—'}</Text>
+            <Pressable disabled={remoteEditBusy} onPress={() => void saveRemoteEdit()} style={{backgroundColor:'#176B55',borderRadius:10,padding:14,alignItems:'center',marginTop:18,opacity:remoteEditBusy?0.6:1}}>
+              <Text style={{color:'#FFFFFF',fontWeight:'900'}}>{remoteEditBusy ? 'Збереження…' : 'Зберегти на сервері'}</Text>
+            </Pressable>
+            <Pressable disabled={remoteEditBusy} onPress={() => setRemoteEditing(null)} style={{padding:12,alignItems:'center'}}><Text style={{color:palette.muted}}>Скасувати</Text></Pressable>
+          </ScrollView> : null}
         </View></View>
       </Modal>
 
