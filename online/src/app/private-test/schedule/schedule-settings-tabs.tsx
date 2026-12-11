@@ -25,10 +25,6 @@ export function ScheduleSettingsTabs({
   return (
     <div className="schedule-settings">
       <div className="schedule-settings-toolbar">
-        <div className="schedule-current-organization" aria-label={`Поточна організація: ${organizationName}`}>
-          <span className="schedule-current-organization-label">ПОТОЧНА ОРГАНІЗАЦІЯ</span>
-          <strong title={organizationName}>{organizationName}</strong>
-        </div>
         <div
           role="tablist"
           aria-label="Розділи розкладу"
@@ -48,6 +44,10 @@ export function ScheduleSettingsTabs({
               {tab.label}
             </button>
           ))}
+        </div>
+        <div className="schedule-current-organization" aria-label={`Поточна організація: ${organizationName}`}>
+          <span className="schedule-current-organization-label">ПОТОЧНА ОРГАНІЗАЦІЯ</span>
+          <strong title={organizationName}>{organizationName}</strong>
         </div>
       </div>
 

@@ -519,36 +519,31 @@ html[data-theme="dark"] .instructor-app-tool:hover{background:#19364c;border-col
 /* Desktop schedule toolbar: clear separation from the sticky app header */
 .schedule-settings{padding-top:24px}
 .schedule-settings-toolbar{
-  display:flex;align-items:center;gap:22px;flex-wrap:wrap;
+  display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
   margin-bottom:20px;padding-bottom:12px;
   border-bottom:1px solid var(--border,#ddd);
 }
 .schedule-current-organization{
-  display:flex;flex:0 1 250px;min-width:190px;max-width:320px;
-  flex-direction:column;justify-content:center;gap:5px;
-  min-height:48px;padding:7px 14px;
-  border:1px solid #5969c7;border-left-width:4px;border-radius:9px;
-  background:rgba(89,105,199,.09);
+  display:flex;flex:0 1 280px;min-width:190px;max-width:320px;
+  flex-direction:column;justify-content:center;align-items:flex-end;gap:4px;
+  margin-left:auto;padding:2px 0;
+  text-align:right;
 }
 .schedule-current-organization-label{
-  color:#7d8bd7;font-size:9px;font-weight:850;letter-spacing:.09em;
+  color:var(--muted,#667085);font-size:9px;font-weight:750;letter-spacing:.09em;
 }
 .schedule-current-organization strong{
-  overflow:hidden;color:var(--foreground,inherit);font-size:14px;
-  font-weight:850;text-overflow:ellipsis;white-space:nowrap;
+  overflow:hidden;color:var(--muted,#667085);font-size:13px;
+  font-weight:650;text-overflow:ellipsis;white-space:nowrap;
 }
 .schedule-tabs{
   display:flex;flex:1 1 600px;align-items:center;gap:8px;flex-wrap:wrap;
 }
 .schedule-tabs .button{margin:0}
-html[data-theme="dark"] .schedule-current-organization{
-  border-color:#6878d6;background:rgba(104,120,214,.14);
-}
-html[data-theme="dark"] .schedule-current-organization-label{color:#aab5f5}
 @media(max-width:900px){
   .schedule-settings{padding-top:18px}
   .schedule-settings-toolbar{align-items:stretch;gap:12px}
-  .schedule-current-organization{flex:1 1 100%;max-width:none}
+  .schedule-current-organization{flex:1 1 100%;max-width:none;align-items:flex-end}
   .schedule-tabs{flex:1 1 100%}
 }
 @media(max-width:560px){
@@ -563,4 +558,50 @@ html[data-theme="dark"] .schedule-current-organization-label{color:#aab5f5}
   .schedule-settings-shell{
     width:min(1240px,calc(100% - 64px));
   }
+}
+
+
+/* Schedule settings: lessons and exception tabs share the same calm card language. */
+.lessons-calendar-panel{display:grid;gap:18px}
+.lessons-calendar-panel>.schedule-card-title{margin-bottom:0}
+.lessons-workspace-grid{align-items:stretch!important;gap:16px!important;margin-bottom:2px!important}
+.lessons-create-form{flex:1 1 560px!important;align-content:start}
+.lessons-create-form>section{border-radius:12px!important}
+.lessons-calendar-panel .month-toolbar{margin:0 0 2px}
+.lessons-view-tabs{flex-wrap:wrap}
+.lesson-entry-card{background:var(--surface,transparent);box-shadow:0 3px 12px rgba(20,30,50,.035)}
+html[data-theme="dark"] .lesson-entry-card{background:#1e2128}
+.exceptions-page{display:grid;gap:16px}
+.exceptions-editor-card,.exceptions-list-card{margin:0!important}
+.exceptions-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}
+.exception-field{display:grid;gap:6px;min-width:0;color:var(--foreground,inherit);font-size:13px;font-weight:700}
+.exception-field input{width:100%;min-width:0}
+.exception-working-toggle{display:flex;align-items:center;gap:9px;min-height:42px;padding:9px 12px;border:1px solid var(--border,#ddd);border-radius:10px;background:var(--surface,transparent);font-size:13px;font-weight:700}
+.exception-working-toggle input{width:17px;height:17px;accent-color:var(--ip-action)}
+.exception-period{display:grid;gap:7px;min-width:0}
+.exception-field-label{font-size:12px;font-weight:750;color:var(--muted,#667085)}
+.exception-period .time-range{display:flex;align-items:center;gap:8px}
+.exception-period .time-range input{width:100%;min-width:0}
+.exception-note-field{grid-column:1/-1}
+.exceptions-save-row{margin-top:16px;padding-top:14px;border-top:1px solid var(--border,#ddd)}
+.exceptions-count{display:grid;place-items:center;min-width:34px;height:34px;padding:0 9px;border:1px solid var(--border,#ddd);border-radius:10px;background:var(--surface-muted,rgba(127,127,127,.07));font-size:13px;font-weight:800}
+.exceptions-list{display:grid;gap:9px}
+.exception-entry{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 14px;border:1px solid var(--border,#ddd);border-radius:11px;background:var(--surface,transparent)}
+.exception-entry-main{display:flex;align-items:center;gap:9px 12px;flex-wrap:wrap;min-width:0}
+.exception-entry-main>strong{text-transform:capitalize}
+.exception-status{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:750}
+.exception-status.is-working{background:rgba(89,105,199,.11);color:#5969c7}
+.exception-status.is-off{background:var(--surface-muted,#f2f4f7);color:var(--muted,#667085)}
+.exception-hours,.exception-note{font-size:12px;color:var(--muted,#667085)}
+.exception-remove-button{flex:0 0 auto}
+.exceptions-empty{padding:10px 0}
+html[data-theme="dark"] .exception-entry{background:#1e2128}
+html[data-theme="dark"] .exception-status.is-working{background:rgba(137,151,235,.16);color:#b9c2f5}
+@media(max-width:640px){
+  .lessons-calendar-panel{gap:14px}
+  .lessons-create-form{padding:14px!important}
+  .exceptions-form-grid{grid-template-columns:1fr}
+  .exception-note-field{grid-column:auto}
+  .exception-entry{align-items:flex-start;flex-direction:column}
+  .exception-remove-button{align-self:flex-start}
 }
