@@ -2088,6 +2088,59 @@ export default function App() {
     setTypeDraft('');
   };
 
+  const clearLocalTestData = () => {
+    if (cloudSyncBusy || studentSyncBusy) {
+      localizedAlert('Синхронізація триває', 'Дочекайтеся завершення синхронізації, перш ніж очищати локальні дані.');
+      return;
+    }
+    localizedAlert(
+      'Очистити локальні тестові дані?',
+      'Буде видалено локальні заняття, учнів, платежі, кеш загального календаря та чергу Google Calendar на цьому телефоні. Серверні записи не видаляються. Вхід в Instructor Pro, підключення Google Calendar, тему, мову та довідники шкіл і типів занять буде збережено. Уже створені події в Google Calendar залишаться.',
+      [
+        { text: 'Скасувати', style: 'cancel' },
+        { text: 'Очистити телефон', style: 'destructive', onPress: () => {
+          void (async () => {
+            try {
+              const keys = await AsyncStorage.getAllKeys();
+              const removeKeys = keys.filter(key =>
+                key === STORAGE_KEY ||
+                key === COURSE_PAYMENTS_KEY ||
+                key === STUDENTS_KEY ||
+                key === REMOTE_STUDENTS_KEY ||
+                key.startsWith(REMOTE_STUDENTS_KEY + ':') ||
+                key === SYNC_QUEUE_KEY ||
+                key === EVENT_IDS_KEY ||
+                key === LOCAL_NOTIFICATIONS_KEY ||
+                key.startsWith(SERVER_CALENDAR_CACHE_KEY + ':') ||
+                key.startsWith(SERVER_CALENDAR_CURSOR_KEY + ':')
+              );
+              if (removeKeys.length) await AsyncStorage.multiRemove(removeKeys);
+              await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+              setLessons([]);
+              setStudents([]);
+              setCoursePayments({});
+              setSyncQueue([]);
+              setGoogleEventIds({});
+              setServerCalendarLessons([]);
+              serverCalendarLessonsRef.current = [];
+              setServerCalendarCursor(null);
+              serverCalendarCursorRef.current = null;
+              setStudentSyncStatus('Локальні дані очищено. Оновлюємо довідник із сервера…');
+              setCloudSyncMessage('Локальні дані очищено. Серверні заняття та учні будуть завантажені повторно.');
+              setSettingsVisible(false);
+              setSyncTrigger(value => value + 1);
+              setStudentSyncTrigger(value => value + 1);
+              localizedAlert('Готово', 'Локальні тестові дані очищено. Серверні дані не змінювалися.');
+            } catch (error) {
+              localizedAlert('Помилка очищення', error instanceof Error ? error.message : 'Не вдалося очистити локальні дані.');
+            }
+          })();
+        } },
+      ],
+    );
+  };
+
+
   return (
     <GestureHandlerRootView style={{flex:1}}>
     <SafeAreaView style={[styles.safe, {backgroundColor:palette.page}]}>
@@ -2488,6 +2541,13 @@ export default function App() {
               </View>
             </View>)}
             <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
+            {Platform.OS !== 'web' ? <View style={{marginTop:22,padding:12,borderWidth:1,borderColor:'#C2413B',borderRadius:12,backgroundColor:isDark?'#3A2424':'#FDECEC'}}>
+              <Text style={{fontSize:13,fontWeight:'900',color:'#C2413B'}}>Очищення тестових даних</Text>
+              <Text style={{fontSize:11,lineHeight:16,color:palette.text,marginTop:5}}>Видаляє локальні заняття, учнів, оплати та кеш синхронізації лише з цього телефона. Серверні дані, обліковий запис і підключення Google Calendar не видаляються.</Text>
+              <Pressable accessibilityRole="button" style={{marginTop:10,padding:11,borderRadius:9,backgroundColor:'#B42318',alignItems:'center'}} onPress={clearLocalTestData} disabled={cloudSyncBusy||studentSyncBusy}>
+                <Text style={{color:'#FFFFFF',fontWeight:'900',fontSize:12}}>Очистити локальні дані телефону</Text>
+              </Pressable>
+            </View> : null}
           </ScrollView>
         </View></View>
       </Modal>
