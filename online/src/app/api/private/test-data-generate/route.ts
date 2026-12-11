@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, isNull, like } from "drizzle-orm";
 import { getCurrentOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructors, lessonTypes, lessons, payments, schools, students } from "@/lib/db/schema";
+import { instructors, lessonTypes, lessons, schools, students } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -96,7 +96,6 @@ export async function POST(request: Request) {
     const createdStudents = await tx.insert(students).values(generatedStudents).returning({ id: students.id });
     const studentPool = [...activeStudents.map(item => item.id), ...createdStudents.map(item => item.id)];
     const lessonRows: Array<typeof lessons.$inferInsert> = [];
-    const paymentRows: Array<typeof payments.$inferInsert> = [];
     const start = new Date("2026-04-01T00:00:00.000Z");
     const end = new Date("2026-11-01T00:00:00.000Z");
     let dailyCountsTotal = 0;
@@ -139,19 +138,7 @@ export async function POST(request: Request) {
           schoolColorSnapshot: school?.color ?? null,
           rentAmount: rng() < 0.2 ? "100.00" : null,
         });
-        if (status === "completed" && rng() < 0.68) {
-          paymentRows.push({
-            organizationId: context.organizationId,
-            studentId,
-            lessonId: null,
-            amount: String(price),
-            currency: "UAH",
-            paymentMethod: rng() < 0.6 ? "cash" : "card",
-            status: "paid",
-            paidAt: endsAt,
-            notes: `${MARKER} payment for ${date}`,
-          });
-        }
+
       }
     }
 
@@ -161,15 +148,6 @@ export async function POST(request: Request) {
       const rows = await tx.insert(lessons).values(lessonRows.slice(offset, offset + 300)).returning({ id: lessons.id });
       createdLessonIds.push(...rows.map(row => row.id));
     }
-    // Payment rows are linked to their lesson IDs in the same order they were built.
-    let paymentIndex = 0;
-    const linkedPayments: Array<typeof payments.$inferInsert> = [];
-    for (const row of lessonRows) {
-      if (row.status !== "completed") continue;
-      // Payment creation was randomized separately; use a deterministic second pass below instead.
-    }
-    void paymentIndex;
-    void linkedPayments;
     return { studentsCreated: createdStudents.length, lessonsCreated: createdLessonIds.length, days: dailyCountsTotal };
   });
 
