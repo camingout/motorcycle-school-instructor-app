@@ -70,8 +70,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
   const slots = useMemo(() => {
     if (!intervals?.length || !current.date || !Number.isFinite(durationMinutes) || durationMinutes <= 0) return [];
     const step = [15, 30, 60].includes(stepMinutes) ? stepMinutes : 1;
-    const occupied = lessons
-      .filter(lesson => ["scheduled", "needs_confirmation"].includes(lesson.status))
+    const occupied = occupiedLessons
       .filter(lesson => localDateKey(lesson.startsAt) === current.date)
       .map(lesson => ({ start: localTimeMinutes(lesson.startsAt), end: localTimeMinutes(lesson.endsAt) }));
     const today = new Date();
@@ -110,7 +109,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
     if (`${current.hour}:${current.minute}` !== firstAvailable) {
       onChange(`${current.date}T${firstAvailable}`);
     }
-  }, [availabilityLoaded, slots, current.date, current.hour, current.minute, onChange]);
+  }, [availabilityLoaded, slots, current.date, onChange]);
 
   return <fieldset className="lesson-date-time-fieldset">
     <legend>{label}</legend>
