@@ -59,7 +59,16 @@ export async function POST(request: Request) {
         organizationType: organizations.organizationType,
       });
 
-      // Every organization starts with exactly one main school. Additional locations\n      // are created later as branches through /api/organizations/schools.\n      await tx.insert(schools).values({\n        organizationId: organization.organizationId,\n        name: organization.organizationName,\n        color: "#64748B",\n        isActive: true,\n      });\n\n      await tx.insert(organizationMembers).values({
+      // Every organization starts with exactly one main school. Additional locations
+      // are created later as branches through /api/organizations/schools.
+      await tx.insert(schools).values({
+        organizationId: organization.organizationId,
+        name: organization.organizationName,
+        color: "#64748B",
+        isActive: true,
+      });
+
+      await tx.insert(organizationMembers).values({
         organizationId: organization.organizationId,
         userId,
         role: "owner",
