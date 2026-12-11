@@ -444,6 +444,7 @@ export default function App() {
     setMobileSession(null);
     setStudents(previous => previous.filter(item => !item.serverId));
     setStudentSyncStatus('');
+    setStudentSyncBusy(false);
     setSchools(previous => previous.filter(item => item.source === 'manual'));
     setMobileAuthError('');
   };
