@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { getAvailableOrganizationsForCurrentUser, getCurrentOrganizationContext } from "@/lib/organization-context";
 import { PrivateTestHeader } from "./private-test-header";
+import { SchoolContextProvider } from "./school-context-provider";
 
 export default async function PrivateTestLayout({ children }: { children: ReactNode }) {
   const organizations = await getAvailableOrganizationsForCurrentUser();
