@@ -80,9 +80,13 @@ export async function GET(request: Request) {
     lessonNumber: lessons.lessonNumber, courseTotal: lessons.courseTotalSnapshot,
     durationMinutes: lessons.durationMinutes, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
     status: lessons.status, priceAmount: lessons.priceAmount, currency: lessons.currency, notes: lessons.notes,
-    schoolName: lessons.schoolNameSnapshot, rentAmount: lessons.rentAmount,
+    schoolId: lessons.schoolId,
+    schoolName: sql<string | null>`coalesce(${schools.name}, ${lessons.schoolNameSnapshot})`,
+    schoolColor: sql<string | null>`coalesce(${lessons.schoolColorSnapshot}, ${schools.color})`,
+    rentAmount: lessons.rentAmount,
   }).from(lessons)
     .innerJoin(students, and(eq(students.id, lessons.studentId), eq(students.organizationId, context.organizationId)))
+    .leftJoin(schools, and(eq(schools.id, lessons.schoolId), eq(schools.organizationId, lessons.organizationId)))
     .where(and(...conditions)).orderBy(asc(lessons.startsAt));
   return NextResponse.json({ lessons: rows }, { headers });
 }
