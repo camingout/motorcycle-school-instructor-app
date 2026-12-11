@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorSchoolPreferences, lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
+import { instructorSchoolPreferences, lessons, mobileSyncMappings, payments, schools, students } from "@/lib/db/schema";
 import { getMobileOrganizationContext, getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
@@ -79,6 +79,7 @@ export async function GET(request: Request) {
       // Calendar colors are instructor-specific snapshots/preferences, never schools.color.
       schoolColor: sql<string | null>`coalesce(${lessons.schoolColorSnapshot}, ${instructorSchoolPreferences.color})`,
       rentAmount: lessons.rentAmount,
+      paymentReceived: sql<boolean>`exists (select 1 from ${payments} where ${payments.organizationId} = ${lessons.organizationId} and ${payments.lessonId} = ${lessons.id} and ${payments.status} = ${sql.raw(String.fromCharCode(39) + "paid" + String.fromCharCode(39))})`,
     }).from(lessons)
       .innerJoin(students, and(
         eq(students.id, lessons.studentId),
