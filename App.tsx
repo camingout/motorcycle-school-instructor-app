@@ -1847,8 +1847,8 @@ export default function App() {
     const nextCourseNumber = courseLength
       ? (existingCourseNumber || (lockedCycle ? Math.max(0, ...lockedCycle.validLessons.map(item => item.courseLessonNumber || Number((numberedLessons[item.id] || '').split('/')[0]) || 0)) + 1 : 1))
       : undefined;
-        const lessonOrganizationId = editing?.organizationId || mobileSession?.activeOrganizationId;
-    const lessonOrganizationName = editing?.organizationName || mobileSession?.organizations.find(item => item.organizationId === lessonOrganizationId)?.organizationName;
+        const lessonOrganizationId = editing ? editing.organizationId : mobileSession?.activeOrganizationId;
+    const lessonOrganizationName = editing ? editing.organizationName : mobileSession?.organizations.find(item => item.organizationId === lessonOrganizationId)?.organizationName;
     const selectedBranch = lessonOrganizationId ? schools.find(item => item.organizationId === lessonOrganizationId && item.name === effectiveSchool) : undefined;
     const lessonSchoolId = selectedBranch?.schoolId || (editing?.school === effectiveSchool ? editing?.schoolId : undefined);
 const lesson: Lesson = {
