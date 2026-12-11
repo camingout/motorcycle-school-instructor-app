@@ -82,7 +82,7 @@ export async function GET(request: Request) {
     status: lessons.status, priceAmount: lessons.priceAmount, currency: lessons.currency, notes: lessons.notes,
     schoolId: lessons.schoolId,
     schoolName: sql<string | null>`coalesce(${schools.name}, ${lessons.schoolNameSnapshot})`,
-    schoolColor: sql<string | null>`coalesce(${lessons.schoolColorSnapshot}, ${schools.color})`,
+    schoolColor: sql<string | null>`coalesce(${schools.color}, ${lessons.schoolColorSnapshot})`,
     rentAmount: lessons.rentAmount,
   }).from(lessons)
     .innerJoin(students, and(eq(students.id, lessons.studentId), eq(students.organizationId, context.organizationId)))
