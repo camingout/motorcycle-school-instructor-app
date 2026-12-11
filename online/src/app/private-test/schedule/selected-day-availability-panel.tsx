@@ -187,7 +187,8 @@ export function SelectedDayAvailabilityPanel({
                 : { background: "var(--surface-muted, rgba(128, 128, 128, .06))", border: "var(--border, rgba(128, 128, 128, .2))", dot: "var(--muted, #89909b)" };
           const isSelected = selectedMinutes !== null && selectedMinutes >= slot.start && selectedMinutes < slot.end;
           const isRecommended = recommendedStart !== null && recommendedStart >= slot.start && recommendedStart < slot.end;
-          const canSelect = slot.kind === "free" && availableStarts.includes(slot.start);
+          const selectableStart = availableStarts.find(start => start >= slot.start && start < slot.end);
+          const canSelect = slot.kind === "free" && selectableStart !== undefined;
           const style = isSelected
             ? { background: "rgba(37, 99, 235, .13)", border: "2px solid rgba(37, 99, 235, .65)" }
             : isRecommended
@@ -202,7 +203,7 @@ export function SelectedDayAvailabilityPanel({
             </span>
           </>;
           return canSelect
-            ? <button key={slot.start} type="button" onClick={() => onSelectTime(`${date}T${clock(slot.start)}`)} aria-pressed={isSelected} aria-label={`Обрати ${clock(slot.start)}` } style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "10px 9px", borderRadius: 8, fontSize: 12, textAlign: "left", width: "100%", color: "inherit", cursor: "pointer", ...style }}>
+            ? <button key={slot.start} type="button" onClick={() => onSelectTime(`${date}T${clock(selectableStart!)}`)} aria-pressed={isSelected} aria-label={`Обрати ${clock(selectableStart!)}` } style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "10px 9px", borderRadius: 8, fontSize: 12, textAlign: "left", width: "100%", color: "inherit", cursor: "pointer", ...style }}>
               {content}
             </button>
             : <div key={slot.start} style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 8, fontSize: 12, ...style }}>
