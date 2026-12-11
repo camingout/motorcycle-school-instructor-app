@@ -318,6 +318,7 @@
 
 ### Реалізація та міграція (feature branch)
 - Міграція `0021_learning_catalog_school_availability.sql` і Drizzle snapshot додають дві join-таблиці з composite tenant foreign keys, unique constraints та індексами за школою. SQL comments описують tenant scope, canonical catalog ownership і правила збереження історії.
+- Integration test `online/scripts/learning-catalog-school-availability.integration.test.ts` застосовує міграцію до ізольованої disposable PostgreSQL schema та перевіряє backfill, відсутність cross-tenant зв'язків, унікальність асоціацій і збереження канонічних записів після видалення association.
 - Мобільний GET каталогу повертає `schoolIds` лише для шкіл, до яких поточний instructor має активне призначення. Web owner/admin GET повертає активні школи й доступність усіх каталожних записів.
 - Web learning catalog дозволяє перемикати доступність окремо для кожної активної школи. Створення нового запису за замовчуванням призначає його всім активним школам; конвертація «разове заняття ↔ курс» переносить асоціації.
 - Android використовує `schoolIds` для фільтрації та групує типи (разові заняття/курси) під назвою кожної активної школи. Усі ці зміни наразі лише у feature branch; міграцію не застосовували до Production або іншої постійної БД.
