@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Interval = { intervalType: "work" | "break"; startsAt: string; endsAt: string };
 
 function error(message: string, status: number) {
@@ -41,15 +42,30 @@ function parseIntervals(value: unknown): Interval[] | null {
   return rows;
 }
 
+async function validateSchool(schoolId: string | null, organizationId: string) {
+  if (!schoolId) return true;
+  if (!UUID.test(schoolId)) return false;
+  const [school] = await getDb().select({ id: schools.id }).from(schools).where(and(
+    eq(schools.id, schoolId), eq(schools.organizationId, organizationId), eq(schools.isActive, true),
+  )).limit(1);
+  return Boolean(school);
+}
+
 export async function GET(request: Request) {
   const context = await requireOrganizationContext(["owner", "admin"]);
   if (!context) return error("Organization administrator access required", 403);
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
+  const schoolId = url.searchParams.get("schoolId");
   if ((from && !DATE.test(from)) || (to && !DATE.test(to))) return error("Invalid date range", 400);
+  if (schoolId && !UUID.test(schoolId)) return error("Invalid schoolId", 400);
+  if (!(await validateSchool(schoolId, context.organizationId))) return error("School not found", 404);
   const db = getDb();
-  const filters = [eq(organizationScheduleOverrides.organizationId, context.organizationId)];
+  const filters = [
+    eq(organizationScheduleOverrides.organizationId, context.organizationId),
+    schoolId ? eq(organizationScheduleOverrides.schoolId, schoolId) : isNull(organizationScheduleOverrides.schoolId),
+  ];
   if (from) filters.push(gte(organizationScheduleOverrides.overrideDate, from));
   if (to) filters.push(lte(organizationScheduleOverrides.overrideDate, to));
   const overrides = await db.select({
@@ -82,15 +98,20 @@ export async function PUT(request: Request) {
   if (typeof row.overrideDate !== "string" || !DATE.test(row.overrideDate) ||
       new Date(row.overrideDate + "T00:00:00Z").toISOString().slice(0,10) !== row.overrideDate ||
       typeof row.isWorkingDay !== "boolean") return error("Invalid schedule exception", 400);
+  const schoolId = row.schoolId === undefined || row.schoolId === null ? null : row.schoolId;
+  if (schoolId !== null && typeof schoolId !== "string") return error("Invalid schoolId", 400);
+  if (!(await validateSchool(schoolId as string | null, context.organizationId))) return error("School not found", 404);
   const intervals = parseIntervals(row.intervals);
   if (!intervals || (!row.isWorkingDay && intervals.length) || (row.isWorkingDay && !intervals.some(item => item.intervalType === "work"))) {
     return error("Invalid exception intervals", 400);
   }
   const note = typeof row.note === "string" ? row.note.trim().slice(0,240) || null : null;
   const db = getDb();
+  const schoolScope = schoolId ? eq(organizationScheduleOverrides.schoolId, schoolId as string) : isNull(organizationScheduleOverrides.schoolId);
   const saved = await db.transaction(async tx => {
     const [existing] = await tx.select({ id: organizationScheduleOverrides.id }).from(organizationScheduleOverrides).where(and(
       eq(organizationScheduleOverrides.organizationId, context.organizationId),
+      schoolScope,
       eq(organizationScheduleOverrides.overrideDate, row.overrideDate as string),
     )).limit(1);
     let id: string;
@@ -105,8 +126,8 @@ export async function PUT(request: Request) {
       ));
     } else {
       const [created] = await tx.insert(organizationScheduleOverrides).values({
-        organizationId: context.organizationId, schoolId: schoolId as string | null, overrideDate: row.overrideDate as string,
-        isWorkingDay: row.isWorkingDay as boolean, note,
+        organizationId: context.organizationId, schoolId: schoolId as string | null,
+        overrideDate: row.overrideDate as string, isWorkingDay: row.isWorkingDay as boolean, note,
       }).returning({ id: organizationScheduleOverrides.id });
       id = created.id;
     }
@@ -114,7 +135,7 @@ export async function PUT(request: Request) {
       organizationId: context.organizationId, scheduleOverrideId: id,
       intervalType: item.intervalType, startsAt: item.startsAt, endsAt: item.endsAt,
     })));
-    return { id, overrideDate: row.overrideDate, isWorkingDay: row.isWorkingDay, note, intervals };
+    return { id, schoolId, overrideDate: row.overrideDate, isWorkingDay: row.isWorkingDay, note, intervals };
   });
   return NextResponse.json({ override: saved }, { headers });
 }
@@ -123,12 +144,17 @@ export async function DELETE(request: Request) {
   if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const context = await requireOrganizationContext(["owner", "admin"]);
   if (!context) return error("Organization administrator access required", 403);
-  const date = new URL(request.url).searchParams.get("date");
+  const url = new URL(request.url);
+  const date = url.searchParams.get("date");
+  const schoolId = url.searchParams.get("schoolId");
   if (!date || !DATE.test(date)) return error("Invalid date", 400);
+  if (schoolId && !UUID.test(schoolId)) return error("Invalid schoolId", 400);
+  if (!(await validateSchool(schoolId, context.organizationId))) return error("School not found", 404);
   const db = getDb();
+  const schoolScope = schoolId ? eq(organizationScheduleOverrides.schoolId, schoolId) : isNull(organizationScheduleOverrides.schoolId);
   const removed = await db.transaction(async tx => {
     const [existing] = await tx.select({ id: organizationScheduleOverrides.id }).from(organizationScheduleOverrides).where(and(
-      eq(organizationScheduleOverrides.organizationId,context.organizationId),
+      eq(organizationScheduleOverrides.organizationId,context.organizationId), schoolScope,
       eq(organizationScheduleOverrides.overrideDate,date),
     )).limit(1);
     if (!existing) return false;
