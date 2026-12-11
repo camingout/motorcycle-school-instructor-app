@@ -110,7 +110,7 @@ export function LessonsCalendarPanel() {
         const schoolData = await schoolsResponse.json();
         const activeSchools: School[] = (schoolData.schools ?? []).filter((item: School) => item.isActive);
         setSchools(activeSchools);
-        setSelectedSchoolId(current => activeSchools.some(item => item.id === current) ? current : activeSchools.find(item => item.kind === "main")?.id ?? activeSchools[0]?.id ?? "");
+        setSelectedSchoolId(current => activeSchools.some(item => item.id === current) ? current : "");
       }
       if (catalogResponse.ok) {
         const catalogData = await catalogResponse.json();
@@ -209,7 +209,7 @@ export function LessonsCalendarPanel() {
     setEditingId(lesson.id);
     setEditStart(localInputValue(new Date(lesson.startsAt)));
     setEditDuration(String(lesson.durationMinutes));
-    setEditSchoolId(lesson.schoolId || selectedSchoolId);
+    setEditSchoolId(lesson.schoolId || "");
   }
   async function saveEdit(lesson: Lesson) {
     const start = new Date(editStart);
