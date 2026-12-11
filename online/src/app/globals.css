@@ -1167,3 +1167,20 @@ html[data-theme="dark"] .lessons-create-form .lesson-time-section .lesson-units-
   background:transparent;
   color:#70dcb3;
 }
+
+
+/* Calendar school selector: responsive header control. */
+.lessons-calendar-panel .calendar-school-filter{display:flex;align-items:center;gap:10px;margin:0;width:min(100%,420px);max-width:100%;min-width:0;flex:0 1 420px;color:var(--foreground,inherit);font-size:13px;font-weight:700}
+.lessons-calendar-panel .calendar-school-filter>span{flex:0 0 auto;white-space:nowrap}
+.lessons-calendar-panel .calendar-school-filter select{display:block;flex:1 1 220px;width:100%;min-width:0;max-width:100%;height:42px;margin:0;padding:0 12px;border:1px solid var(--border,#d0d5dd);border-radius:9px;background:var(--surface,transparent);color:var(--foreground,inherit);font:inherit;font-size:14px}
+.lessons-calendar-panel .calendar-school-filter select:focus{outline:2px solid var(--ip-action,#4bd0a0);outline-offset:2px}
+@media(max-width:650px){.lessons-calendar-panel>.schedule-card-title{align-items:stretch!important}.lessons-calendar-panel .calendar-school-filter{width:100%;max-width:none;flex:1 1 100%;align-items:stretch;flex-direction:column;gap:6px}.lessons-calendar-panel .calendar-school-filter>span{white-space:normal}.lessons-calendar-panel .calendar-school-filter select{flex:0 0 auto;width:100%}}
+
+
+/* Student picker: prevent native select intrinsic sizing from overflowing its flex row. */
+.lessons-create-form .lesson-participants-grid>div{min-width:0}
+.lessons-create-form .lesson-participants-grid>div>div{min-width:0;width:100%;align-items:stretch}
+.lessons-create-form .lesson-student-select{display:block;box-sizing:border-box;width:0;min-width:0;max-width:100%;height:42px;min-height:42px;flex:1 1 0%;margin:0;padding:0 34px 0 12px;border:1px solid var(--border,#cbd5df);border-radius:10px;background-color:var(--surface,transparent);color:var(--foreground,inherit);font:inherit;font-size:14px;line-height:1.25;}
+.lessons-create-form .lesson-student-select:focus{outline:2px solid var(--ip-action,#4bd0a0);outline-offset:2px}
+html[data-theme="dark"] .lessons-create-form .lesson-student-select{border-color:#3a414d;background-color:#171a20;color:#eef1f6;color-scheme:dark}
+@media(max-width:640px){.lessons-create-form .lesson-student-select{height:44px;min-height:44px;font-size:14px;padding-inline:10px 30px}}
