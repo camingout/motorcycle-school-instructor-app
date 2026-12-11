@@ -280,6 +280,7 @@ export async function createRemoteLesson(
 
 export async function updateRemoteLesson(
   session: MobileSignInResult,
+  organizationId: string,
   lessonId: string,
   patch: {
     startsAt?: string;
@@ -292,7 +293,7 @@ export async function updateRemoteLesson(
   const result = await request<{ lesson: RemoteLesson }>(
     session,
     `/api/private/lessons/${encodeURIComponent(lessonId)}`,
-    { method: "PATCH", body: JSON.stringify(patch) },
+    { method: "PATCH", headers: { "X-Organization-ID": organizationId }, body: JSON.stringify(patch) },
   );
   return result.lesson;
 }
