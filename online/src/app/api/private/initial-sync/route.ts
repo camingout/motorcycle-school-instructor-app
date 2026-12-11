@@ -6,7 +6,7 @@ import {
   students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
   schools, mobileSyncMappings, instructorSchoolAssignments,
 } from "@/lib/db/schema";
-import { assignCourseLessonNumbers } from "@/lib/mobile-initial-sync";
+import { assignCourseLessonNumbers, getMobileSyncMappingAction } from "@/lib/mobile-initial-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -151,9 +151,44 @@ export async function POST(request: Request) {
         return found?.remoteId ?? null;
       };
       const saveMapping = async (entityType: string, localId: string, remoteId: string) => {
+        const [byLocal] = await tx.select({ remoteId: mobileSyncMappings.remoteId })
+          .from(mobileSyncMappings).where(and(
+            eq(mobileSyncMappings.organizationId, orgId),
+            eq(mobileSyncMappings.instructorId, instructorId),
+            eq(mobileSyncMappings.entityType, entityType),
+            eq(mobileSyncMappings.localId, localId),
+          )).limit(1);
+        const [byRemote] = await tx.select({ localId: mobileSyncMappings.localId })
+          .from(mobileSyncMappings).where(and(
+            eq(mobileSyncMappings.organizationId, orgId),
+            eq(mobileSyncMappings.instructorId, instructorId),
+            eq(mobileSyncMappings.entityType, entityType),
+            eq(mobileSyncMappings.remoteId, remoteId),
+          )).limit(1);
+        const action = getMobileSyncMappingAction({
+          localRemoteId: byLocal?.remoteId,
+          remoteLocalId: byRemote?.localId,
+        }, remoteId);
+        if (action === "conflict") {
+          invalid(`Локальний запис ${localId} вже пов’язаний з іншим серверним записом.`);
+        }
+        // The canonical remote record may already belong to another local copy.
+        // Keep the existing one-to-one mapping instead of violating the remote unique key.
+        if (action === "already-mapped") return;
+        // Ignore a concurrent insert; the unique constraints remain the final guard.
         await tx.insert(mobileSyncMappings).values({
           organizationId: orgId, instructorId, entityType, localId, remoteId,
-        });
+        }).onConflictDoNothing();
+        const [savedByLocal] = await tx.select({ remoteId: mobileSyncMappings.remoteId })
+          .from(mobileSyncMappings).where(and(
+            eq(mobileSyncMappings.organizationId, orgId),
+            eq(mobileSyncMappings.instructorId, instructorId),
+            eq(mobileSyncMappings.entityType, entityType),
+            eq(mobileSyncMappings.localId, localId),
+          )).limit(1);
+        if (savedByLocal && savedByLocal.remoteId !== remoteId) {
+          invalid(`Локальний запис ${localId} вже пов’язаний з іншим серверним записом.`);
+        }
       };
       // Personal Android school-directory entries are intentionally not imported into
       // the organization's shared school catalog. Organization-linked schools are
