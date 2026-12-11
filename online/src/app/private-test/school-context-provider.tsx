@@ -26,7 +26,7 @@ export function SchoolContextProvider({ organizationId, children }: { organizati
   const [selectedSchoolId, setSelectedSchoolIdState] = useState("");
   const [loading, setLoading] = useState(Boolean(organizationId));
   const [error, setError] = useState("");
-  const storageKey = organizationId ? `instructor_pro_active_school:${organizationId}` : "";
+  const storageKey = organizationId ? `instructor_pro_active_school:v1:${organizationId}` : "";
 
   useEffect(() => {
     if (!organizationId) {
@@ -46,12 +46,12 @@ export function SchoolContextProvider({ organizationId, children }: { organizati
         if (cancelled) return;
         const active = (data.schools ?? []).filter(school => school.isActive);
         setSchools(active);
-        const stored = window.localStorage.getItem(storageKey);
+        let stored = "";\n        try { stored = window.localStorage.getItem(storageKey) ?? ""; } catch { /* Storage may be unavailable in private browsing. */ }
         const next = stored && active.some(school => school.id === stored)
           ? stored
           : active.find(school => school.kind === "main")?.id ?? active[0]?.id ?? "";
         setSelectedSchoolIdState(next);
-        if (next) window.localStorage.setItem(storageKey, next);
+        if (next) { try { window.localStorage.setItem(storageKey, next); } catch { /* Keep the in-memory selection. */ } }
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : "Не вдалося завантажити список філій.");
       } finally {
@@ -65,7 +65,7 @@ export function SchoolContextProvider({ organizationId, children }: { organizati
   const setSelectedSchoolId = useCallback((schoolId: string) => {
     if (!schools.some(school => school.id === schoolId)) return;
     setSelectedSchoolIdState(schoolId);
-    if (storageKey) window.localStorage.setItem(storageKey, schoolId);
+    if (storageKey) { try { window.localStorage.setItem(storageKey, schoolId); } catch { /* Keep the in-memory selection. */ } }
   }, [schools, storageKey]);
 
   const selectedSchool = useMemo(
