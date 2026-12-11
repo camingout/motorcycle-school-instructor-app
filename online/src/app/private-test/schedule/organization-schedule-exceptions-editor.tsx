@@ -78,8 +78,8 @@ export function OrganizationScheduleExceptionsEditor({ schoolId, schoolName }: {
     <section className="schedule-card exceptions-editor-card">
       <div className="schedule-card-title">
         <div>
-          <h2>Особливі дні мотошколи</h2>
-          <p>Свята, вихідні та разові зміни годин. Виняток діє лише на обрану дату й замінює щотижневий графік.</p>
+          <h2>{schoolId ? `Особливі дні: ${schoolName ?? "філія"}` : "Особливі дні вітрини мотошколи"}</h2>
+          <p>{schoolId ? "Винятки застосовуються лише до вибраної філії та не змінюють графіки інших філій." : "Інформаційні винятки організаційної вітрини; вони не змінюють операційні графіки філій."}</p>
         </div>
       </div>
       <div className="exceptions-form-grid">
