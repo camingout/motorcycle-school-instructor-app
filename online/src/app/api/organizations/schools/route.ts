@@ -33,7 +33,12 @@ export async function GET() {
   }).from(schools).where(eq(schools.organizationId, context.organizationId))
     .orderBy(asc(schools.createdAt), asc(schools.name));
 
-  const [organization] = await getDb().select({ name: organizations.name }).from(organizations)\n    .where(eq(organizations.id, context.organizationId)).limit(1);\n  return NextResponse.json({\n    organizationName: organization?.name ?? "",\n    schools: rows.map((school, index) => ({ ...school, kind: index === 0 ? "main" : "branch" })),\n  }, { headers });
+  const [organization] = await getDb().select({ name: organizations.name }).from(organizations)
+    .where(eq(organizations.id, context.organizationId)).limit(1);
+  return NextResponse.json({
+    organizationName: organization?.name ?? "",
+    schools: rows.map((school, index) => ({ ...school, kind: index === 0 ? "main" : "branch" })),
+  }, { headers });
 }
 
 /** Updates the main school's optional display subname without renaming the organization. */
