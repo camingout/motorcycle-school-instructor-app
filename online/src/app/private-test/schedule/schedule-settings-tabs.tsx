@@ -20,7 +20,7 @@ export function ScheduleSettingsTabs({
   organizationId: string;
 }) {
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("lessons");
-  const { schools, selectedSchoolId, selectedSchool, loading: schoolsLoading, error: schoolError } = useSchoolContext();
+  const { schools, selectedSchoolId, setSelectedSchoolId, selectedSchool, loading: schoolsLoading, error: schoolError } = useSchoolContext();
 
   return (
     <div className="schedule-settings">
