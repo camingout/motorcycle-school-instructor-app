@@ -81,7 +81,7 @@ export async function GET(request: Request) {
       schoolColor: sql<string | null>`coalesce(${lessons.schoolColorSnapshot}, ${instructorSchoolPreferences.color})`,
       rentAmount: lessons.rentAmount,
       paymentReceived: sql<boolean>`exists (select 1 from ${payments} p where p.organization_id = ${lessons.organizationId} and p.lesson_id = ${lessons.id} and p.status = 'paid')`,
-      receivedAmount: sql<string | null>`(select coalesce(sum(p.amount), 0)::text from ${payments} p where p.organization_id = ${lessons.organizationId} and p.lesson_id = ${lessons.id} and p.status = 'paid')`,
+      receivedAmount: sql<string | null>`(select sum(p.amount)::text from ${payments} p where p.organization_id = ${lessons.organizationId} and p.lesson_id = ${lessons.id} and p.status = 'paid')`,
     }).from(lessons)
       .innerJoin(students, and(
         eq(students.id, lessons.studentId),
