@@ -127,7 +127,7 @@ export function LearningCatalog() {
           <label>{t("Вартість, грн")}<input type="number" min="0" step="0.01" value={typePrice} onChange={event => setTypePrice(event.target.value)} placeholder="—" /></label>
           
         </div>
-        <div><button className="button" type="submit" disabled={busy}>{t("Додати тип заняття")}</button></div>
+        <div><button className="button" type="submit" disabled={busy}>{t("Додати разове заняття")}</button></div>
       </form>
       <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
         {lessonTypes.map(item => <div key={item.id} style={{ padding: 10, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10, display: "grid", gap: 8, opacity: item.isActive ? 1 : 0.65 }}>
@@ -144,7 +144,7 @@ export function LearningCatalog() {
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("lesson_type", item)}>{t("Редагувати")}</button><button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("lesson_type", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
           </>}
         </div>)}
-        {!loading && lessonTypes.length === 0 && <p className="google-calendar-muted">{t("Типів занять поки немає.")}</p>}
+        {!loading && lessonTypes.length === 0 && <p className="google-calendar-muted">{t("Разових занять поки немає.")}</p>}
       </div>
     </section>}
     {mode === "course" && <section className="schedule-card">
