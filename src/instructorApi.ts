@@ -79,7 +79,7 @@ export async function fetchRemoteLearningCatalog(session: MobileSignInResult) {
 
 export type LocalLessonForSync = {
   id: string; date: string; time: string; duration: number; student: string;
-  school?: string; color?: string; type: string; typeId?: string; price?: string;
+  school?: string; schoolId?: string; color?: string; type: string; typeId?: string; price?: string;
   rent?: string; comment?: string; studentPhone?: string; status?: string; courseCycleId?: string;
   courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
