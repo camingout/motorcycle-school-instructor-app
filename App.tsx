@@ -13,7 +13,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { createInstructorCalendarProposal, fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -1685,6 +1685,8 @@ export default function App() {
       localizedAlert('Перевірте дату, час і тривалість', 'Тривалість має бути від 15 хвилин і кратною 15.'); return;
     }
     const [year,month,day] = remoteEditDate.split('-').map(Number);
+    const parsedDate = new Date(year,month-1,day);
+    if (parsedDate.getFullYear() !== year || parsedDate.getMonth() !== month-1 || parsedDate.getDate() !== day) { localizedAlert('Некоректна дата','Вкажіть реальну календарну дату.'); return; }
     const [hour,minute] = remoteEditTime.split(':').map(Number);
     const start = new Date(year,month-1,day,hour,minute,0,0);
     const end = new Date(start.getTime()+duration*60_000);
