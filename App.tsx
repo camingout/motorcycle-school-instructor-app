@@ -383,7 +383,6 @@ export default function App() {
   const [studentSyncTrigger, setStudentSyncTrigger] = useState(0);
   const [studentSyncBusy, setStudentSyncBusy] = useState(false);
   const [studentSyncStatus, setStudentSyncStatus] = useState('');
-  const studentSyncRunning = useRef(false);
   const [serverCalendarLessons, setServerCalendarLessons] = useState<InstructorCalendarLesson[]>([]);
   const [serverCalendarError, setServerCalendarError] = useState('');
   const [serverCalendarCacheReady, setServerCalendarCacheReady] = useState(false);
@@ -937,9 +936,8 @@ export default function App() {
   // The server cache is organization-scoped; the device-only directory remains separate.
   useEffect(() => {
     const organizationId = mobileSession?.organizations[0]?.organizationId;
-    if (!mobileSession || !organizationId || !studentsReady || Platform.OS === 'web' || studentSyncRunning.current) return;
+    if (!mobileSession || !organizationId || !studentsReady || Platform.OS === 'web' ) return;
     let active = true;
-    studentSyncRunning.current = true;
     setStudentSyncBusy(true);
     const cacheKey = `${REMOTE_STUDENTS_KEY}:${organizationId}`;
     const refresh = async () => {
@@ -964,7 +962,6 @@ export default function App() {
           console.warn('[Instructor Pro students] pull failed', message);
         }
       } finally {
-        studentSyncRunning.current = false;
         if (active) setStudentSyncBusy(false);
       }
     };
