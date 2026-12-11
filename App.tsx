@@ -26,7 +26,7 @@ type Lesson = {
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
-  isServer?: boolean; serverLessonId?: string; organizationId?: string; schoolId?: string;
+  isServer?: boolean; serverLessonId?: string; organizationId?: string; organizationName?: string; schoolId?: string;
 };
 
 type Student = { id: string; name: string; phone: string; telegram?: string; email?: string; serverId?: string; organizationId?: string; latestSchoolName?: string | null; latestSchoolColor?: string | null };
@@ -352,7 +352,8 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
             {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
           </Pressable>
           <View style={{width:104,alignItems:'flex-end',justifyContent:'flex-start',gap:2}}>
-            <Text style={[styles.lessonSchool,{color:mutedColor,textAlign:'right'}]} numberOfLines={1}>{lesson.school || 'Без мотошколи'}</Text>
+            {lesson.organizationName ? <Text style={[styles.lessonSchool,{color:mutedColor,textAlign:"right"}]} numberOfLines={1}>{lesson.organizationName}</Text> : null}
+            <Text style={[styles.lessonSchool,{color:mutedColor,textAlign:"right"}]} numberOfLines={1}>{lesson.school || 'Без мотошколи'}</Text>
             <View accessibilityLabel={statusLabel} style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
             <Pressable
               accessibilityRole="button"
@@ -1375,7 +1376,7 @@ export default function App() {
     const time = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
     const status: LessonStatus = ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status as LessonStatus : 'scheduled';
     return {
-      id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, isServer: true,
+      id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, organizationName: remote.organizationName, isServer: true,
       date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
       school: remote.schoolName || remote.organizationName, schoolId: remote.schoolId || undefined, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
@@ -1819,6 +1820,7 @@ export default function App() {
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
       status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '',
       organizationId: editing?.organizationId || mobileSession?.activeOrganizationId || undefined,
+      organizationName: editing?.organizationName || mobileSession?.organizations.find(item => item.organizationId === (editing?.organizationId || mobileSession?.activeOrganizationId))?.organizationName,
       schoolId: schools.find(item => item.name === effectiveSchool && (!item.organizationId || item.organizationId === (editing?.organizationId || mobileSession?.activeOrganizationId)))?.schoolId || (effectiveSchool === editing?.school ? editing?.schoolId : undefined),
       ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
