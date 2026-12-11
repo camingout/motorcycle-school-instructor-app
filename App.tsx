@@ -1378,7 +1378,7 @@ export default function App() {
     return {
       id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, organizationName: remote.organizationName, isServer: true,
       date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
-      school: remote.schoolName || remote.organizationName, schoolId: remote.schoolId || undefined, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
+      school: remote.schoolName || remote.organizationName, schoolId: remote.schoolId || undefined, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId && item.schoolId === remote.schoolId)?.color || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
       status, paymentReceived: remote.paymentReceived === true, receivedAmount: remote.receivedAmount || '', courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
     };
@@ -1435,7 +1435,7 @@ export default function App() {
       });
     });
     return labels;
-  },[lessons,lessonTypes]);
+  },[calendarLessons,lessonTypes]);
   const selectedStudentLessons = useMemo(() => lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName)).sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)), [lessons, selectedStudentName]);
   const selectedStudentOneOffLessons = useMemo(() => selectedStudentLessons
     .filter(item => !getLessonTypeForLesson(item, lessonTypes)?.courseLength
