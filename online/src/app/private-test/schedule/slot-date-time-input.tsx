@@ -65,21 +65,21 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
     }
   }, [availabilityLoaded, slots, current.date, current.hour, current.minute, onChange]);
 
-  return <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+  return <fieldset className="lesson-date-time-fieldset">
     <legend>{label}</legend>
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.4fr) minmax(76px,.8fr) minmax(76px,.8fr)", gap: 8, marginTop: 6 }}>
+    <div className="lesson-date-time-controls">
       <input aria-label="Дата" required type="date" value={current.date} onChange={event => {
         const nextDate = event.target.value;
         onChange(`${nextDate}T${current.hour}:${current.minute}`);
-      }} style={{ width: "100%", minWidth: 0 }} />
-      <select aria-label="Година" value={selectedHour} disabled={!availabilityLoaded || hours.length === 0} onChange={event => update(current.date, event.target.value, minutes[0] ?? "")} style={{ width: "100%", minWidth: 0 }}>
+      }} />
+      <select aria-label="Година" value={selectedHour} disabled={!availabilityLoaded || hours.length === 0} onChange={event => update(current.date, event.target.value, minutes[0] ?? "")}>
         {hours.map(hour => <option key={hour} value={hour}>{hour}</option>)}
       </select>
-      <select aria-label="Хвилини" value={selectedMinute} disabled={!availabilityLoaded || minutes.length === 0} onChange={event => update(current.date, selectedHour, event.target.value)} style={{ width: "100%", minWidth: 0 }}>
+      <select aria-label="Хвилини" value={selectedMinute} disabled={!availabilityLoaded || minutes.length === 0} onChange={event => update(current.date, selectedHour, event.target.value)}>
         {minutes.map(minute => <option key={minute} value={minute}>{minute}</option>)}
       </select>
     </div>
-    <small style={{ display: "block", opacity: .7, marginTop: 4 }}>
+    <small className="lesson-date-time-help">
       {!availabilityLoaded ? "Завантаження графіка…" : intervals?.length === 0 ? "На цю дату робочого часу немає — час можна вибрати вручну" : stepMinutes > 0 ? `Крок ${stepMinutes} хв · робочий час` : "Робочий час"}
     </small>
   </fieldset>;
