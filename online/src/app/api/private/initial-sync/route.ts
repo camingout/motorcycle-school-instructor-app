@@ -379,44 +379,33 @@ export async function POST(request: Request) {
         const status = (local.status || "scheduled") as typeof statuses[number];
         const price = amount(local.price);
         const rent = amount(local.rent);
-        const schoolName = text(local.school, 160) || null;
-        let schoolIdSnapshot: string | null = null;
-        let schoolColorSnapshot = typeof local.color === "string" && /^#[0-9a-f]{6}$/i.test(local.color)
-          ? local.color.toUpperCase()
+        const localSchoolId = typeof local.schoolId === "string" && UUID.test(local.schoolId)
+          ? local.schoolId
           : null;
-        if (schoolName) {
-          // Prefer the stable server school ID supplied by Android. Older local
-          // lessons fall back to the exact school name within this organization.
-          const localSchoolId = typeof local.schoolId === "string" && UUID.test(local.schoolId)
-            ? local.schoolId
-            : null;
-          const [linkedById] = localSchoolId
-            ? await tx.select({ id: schools.id }).from(schools).where(and(
-                eq(schools.organizationId, orgId),
-                eq(schools.id, localSchoolId),
-                eq(schools.isActive, true),
-              )).limit(1)
-            : [];
-          const [linkedByName] = !linkedById
-            ? await tx.select({ id: schools.id }).from(schools).where(and(
-                eq(schools.organizationId, orgId),
-                eq(schools.name, schoolName),
-                eq(schools.isActive, true),
-              )).limit(1)
-            : [];
-          const linkedSchool = linkedById ?? linkedByName;
-          if (linkedSchool) {
-            schoolIdSnapshot = linkedSchool.id;
-            const [preference] = await tx.select({
-              color: instructorSchoolPreferences.color,
-            }).from(instructorSchoolPreferences).where(and(
-              eq(instructorSchoolPreferences.organizationId, orgId),
-              eq(instructorSchoolPreferences.instructorId, instructorId),
-              eq(instructorSchoolPreferences.schoolId, linkedSchool.id),
-            )).limit(1);
-            schoolColorSnapshot = preference?.color ?? schoolColorSnapshot;
-          }
+        if (!localSchoolId) {
+          invalid("Заняття " + local.id + " не містить schoolId. Оновіть Android-застосунок і повторіть синхронізацію після вибору школи/філії.");
         }
+        const [linkedSchool] = await tx.select({
+          id: schools.id, name: schools.name, color: schools.color,
+        }).from(schools).where(and(
+          eq(schools.organizationId, orgId),
+          eq(schools.id, localSchoolId),
+          eq(schools.isActive, true),
+        )).limit(1);
+        if (!linkedSchool) {
+          invalid("Школу/філію для заняття " + local.id + " не знайдено в поточній організації. Оновіть довідник шкіл і повторіть синхронізацію.");
+        }
+        const schoolName = linkedSchool.name;
+        const schoolId = linkedSchool.id;
+        let schoolColorSnapshot = linkedSchool.color;
+        const [preference] = await tx.select({
+          color: instructorSchoolPreferences.color,
+        }).from(instructorSchoolPreferences).where(and(
+          eq(instructorSchoolPreferences.organizationId, orgId),
+          eq(instructorSchoolPreferences.instructorId, instructorId),
+          eq(instructorSchoolPreferences.schoolId, linkedSchool.id),
+        )).limit(1);
+        schoolColorSnapshot = preference?.color ?? schoolColorSnapshot;
         const [created] = await tx.insert(lessons).values({
           organizationId: orgId, instructorId, studentId: remoteStudentId,
           studentCourseId: courseId ?? null, lessonTypeId: remoteTypeId ?? null,
@@ -425,8 +414,8 @@ export async function POST(request: Request) {
           lessonNumber: hasCourseNumber ? Number(derivedNumber) : null,
           courseTotalSnapshot: hasCourseNumber ? Number(courseTotal) : null,
           durationMinutes: local.duration, startsAt: start, endsAt: end, status,
-          priceAmount: price, rentAmount: rent, schoolNameSnapshot: schoolName,
-          schoolIdSnapshot, schoolColorSnapshot,
+          priceAmount: price, rentAmount: rent, schoolId,
+          schoolNameSnapshot: schoolName, schoolIdSnapshot: schoolId, schoolColorSnapshot,
           notes: text(local.comment, 4000) || null,
         }).returning({ id: lessons.id });
         remoteId = created.id; summary.lessonsCreated++;
