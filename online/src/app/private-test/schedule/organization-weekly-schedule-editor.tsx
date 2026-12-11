@@ -31,9 +31,9 @@ export function OrganizationWeeklyScheduleEditor({ schoolId, schoolName }: { sch
         if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити графік мотошколи.");
         if (cancelled) return;
         if (data.schedule?.slotStepMinutes !== undefined) setSlotStepMinutes(String(data.schedule.slotStepMinutes));
-        if (!data.intervals?.length) return;
+        if (!data.schedule) return;
         const next = days.map(() => ({ enabled: false, start: "09:00", end: "18:00", breakEnabled: false, breakStart: "13:00", breakEnd: "14:00" }));
-        for (const item of data.intervals) {
+        for (const item of data.intervals ?? []) {
           const index = days.findIndex(([, day]) => day === item.dayOfWeek);
           if (index < 0) continue;
           if (item.intervalType === "work") {
