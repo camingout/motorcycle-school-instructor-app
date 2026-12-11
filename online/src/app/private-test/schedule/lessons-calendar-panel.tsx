@@ -96,7 +96,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&instructorId=${encodeURIComponent(instructorId)}${calendarSchoolId !== "all" ? `&schoolId=${encodeURIComponent(calendarSchoolId)}` : ""}`, { cache: "no-store" }),
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
-        fetch("/api/private/lessons/slot-settings", { cache: "no-store" }),
+        fetch(`/api/private/lessons/slot-settings${calendarSchoolId !== "all" ? `?schoolId=${encodeURIComponent(calendarSchoolId)}` : ""}`, { cache: "no-store" }),
         fetch("/api/organizations/members", { cache: "no-store" }),
         fetch("/api/private/learning-catalog", { cache: "no-store" }),
         fetch("/api/organizations/schools", { cache: "no-store" }),
@@ -357,7 +357,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
       <section className="lesson-form-section lesson-time-section">
         <div className="lesson-section-heading"><span className="lesson-section-number">2</span><strong>{t("Час і тривалість")}</strong></div>
         <div className="lesson-time-fields">
-          <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} instructorId={instructorId} />
+          <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} instructorId={instructorId} schoolId={activeSchoolId} />
           <fieldset className="lesson-value-fieldset">
             <legend>{t("Тривалість, хв")}</legend>
             <input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required />
@@ -387,6 +387,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
     <SelectedDayAvailabilityPanel
       date={startsAt.slice(0, 10)}
       instructorId={instructorId}
+      schoolId={activeSchoolId}
       lessons={lessons}
       durationMinutes={Number(duration)}
       stepMinutes={slotStepMinutes}
