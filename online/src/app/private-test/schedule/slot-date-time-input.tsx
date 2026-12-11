@@ -32,6 +32,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
   label: string;
   durationMinutes?: number;
   instructorId: string;
+  schoolId?: string;
 }) {
   const current = parts(value);
   const [intervals, setIntervals] = useState<Interval[] | null>(null);
