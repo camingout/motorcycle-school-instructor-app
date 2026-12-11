@@ -250,6 +250,14 @@ export async function POST(request: Request) {
             totalLessons: totalLessons!, description: source.description, priceAmount: source.priceAmount,
             currency: source.currency, isActive: source.isActive,
           }).returning({ id: courseTemplates.id, name: courseTemplates.name });
+          const sourceSchools = await tx.select({ schoolId: lessonTypeSchoolAvailability.schoolId })
+            .from(lessonTypeSchoolAvailability).where(and(
+              eq(lessonTypeSchoolAvailability.organizationId, auth.context.organizationId),
+              eq(lessonTypeSchoolAvailability.lessonTypeId, source.id),
+            ));
+          if (sourceSchools.length) await tx.insert(courseTemplateSchoolAvailability).values(sourceSchools.map(row => ({
+            organizationId: auth.context.organizationId, courseTemplateId: created.id, schoolId: row.schoolId,
+          }))).onConflictDoNothing();
           await tx.update(lessonTypes).set({ isActive: false, updatedAt: new Date() }).where(and(
             eq(lessonTypes.id, source.id), eq(lessonTypes.organizationId, auth.context.organizationId),
           ));
@@ -273,6 +281,14 @@ export async function POST(request: Request) {
               defaultDurationMinutes: duration!, priceAmount: source.priceAmount, currency: source.currency,
               isActive: source.isActive,
             }).returning({ id: lessonTypes.id, name: lessonTypes.name });
+        const sourceSchools = await tx.select({ schoolId: courseTemplateSchoolAvailability.schoolId })
+          .from(courseTemplateSchoolAvailability).where(and(
+            eq(courseTemplateSchoolAvailability.organizationId, auth.context.organizationId),
+            eq(courseTemplateSchoolAvailability.courseTemplateId, source.id),
+          ));
+        if (sourceSchools.length) await tx.insert(lessonTypeSchoolAvailability).values(sourceSchools.map(row => ({
+          organizationId: auth.context.organizationId, lessonTypeId: created.id, schoolId: row.schoolId,
+        }))).onConflictDoNothing();
         await tx.update(courseTemplates).set({ isActive: false, updatedAt: new Date() }).where(and(
           eq(courseTemplates.id, source.id), eq(courseTemplates.organizationId, auth.context.organizationId),
         ));
