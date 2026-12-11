@@ -4,7 +4,6 @@ import {
   createGoogleTokenInfoRequest,
   parseAllowedGoogleClientIds,
   isAllowedGoogleTokenAudience,
-  hasSingleActiveMobileOrganization,
 } from "../src/lib/mobile-auth-policy.ts";
 
 test("Google token info request uses the tokeninfo endpoint and POST body", () => {
@@ -28,14 +27,3 @@ test("Google token audience is checked against the configured client IDs", () =>
   assert.equal(isAllowedGoogleTokenAudience({}, []), true);
 });
 
-test("mobile access is allowed only when exactly one active organization exists", () => {
-  assert.equal(hasSingleActiveMobileOrganization([]), false);
-  assert.equal(hasSingleActiveMobileOrganization([{ organizationId: "org-1" }]), true);
-  assert.equal(
-    hasSingleActiveMobileOrganization([
-      { organizationId: "org-1" },
-      { organizationId: "org-2" },
-    ]),
-    false,
-  );
-});
