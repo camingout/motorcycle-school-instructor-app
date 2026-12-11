@@ -26,7 +26,7 @@ type Lesson = {
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
-  isServer?: boolean; serverLessonId?: string; organizationId?: string; schoolId?: string;
+  isServer?: boolean; serverLessonId?: string; organizationId?: string; organizationName?: string; schoolId?: string;
 };
 
 type Student = { id: string; name: string; phone: string; telegram?: string; email?: string; serverId?: string; organizationId?: string; latestSchoolName?: string | null; latestSchoolColor?: string | null };
@@ -352,9 +352,9 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
             {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
           </Pressable>
           <View style={{width:104,alignItems:'flex-end',justifyContent:'flex-start',gap:2}}>
-            <Text style={[styles.lessonSchool,{color:mutedColor,textAlign:'right'}]} numberOfLines={1}>{lesson.school || 'Без мотошколи'}</Text>
+            <Text style={[styles.lessonSchool,{color:mutedColor,textAlign:'right'}]} numberOfLines={1}>{lesson.isServer ? lesson.school : lesson.organizationId ? (lesson.organizationName ? `${lesson.organizationName} · ${lesson.school || 'Без філії'}` : lesson.school || 'Заняття організації') : (lesson.school ? `Особисте · ${lesson.school}` : 'Особисте заняття')}</Text>
             <View accessibilityLabel={statusLabel} style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
-            <Pressable
+            {!lesson.isServer ? <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Картка учня: ${lesson.student}`}
               onPress={() => onStudentPress(lesson.student)}
@@ -362,7 +362,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
               style={{borderWidth:1,borderColor:'#176B55',borderRadius:5,paddingHorizontal:8,paddingVertical:2,marginTop:1}}
             >
               <Text numberOfLines={1} style={{fontSize:12,lineHeight:15,fontWeight:'800',color:'#176B55'}}>Картка учня</Text>
-            </Pressable>
+            </Pressable> : null}
           </View>
         </View>
       </View>
@@ -1839,7 +1839,7 @@ export default function App() {
       student: studentName, studentPhone, school: effectiveSchool,
       color: getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(editing?.organizationId ? { organizationId: editing.organizationId } : mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}), ...(editing?.schoolId ? { schoolId: editing.schoolId } : mobileSession?.activeOrganizationId ? (() => { const branch = schools.find(item => item.organizationId === mobileSession.activeOrganizationId && item.name === effectiveSchool); return branch?.schoolId ? { schoolId: branch.schoolId } : {}; })() : {}), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
+      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(editing?.organizationId ? { organizationId: editing.organizationId, organizationName: editing.organizationName } : mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId, organizationName: mobileSession.organizations.find(item => item.organizationId === mobileSession.activeOrganizationId)?.organizationName } : {}), ...(editing?.schoolId ? { schoolId: editing.schoolId } : mobileSession?.activeOrganizationId ? (() => { const branch = schools.find(item => item.organizationId === mobileSession.activeOrganizationId && item.name === effectiveSchool); return branch?.schoolId ? { schoolId: branch.schoolId } : {}; })() : {}), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
