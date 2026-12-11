@@ -94,9 +94,7 @@ export function SelectedDayAvailabilityPanel({
       : 0;
     const end = scheduleRanges.length
       ? Math.max(start + 60, Math.ceil(Math.max(...ranges.map(item => item.end)) / 60) * 60)
-      : ranges.length
-        ? 1440
-        : 1440;
+      : 1440;
     const result: { start: number; end: number; kind: "free" | "break" | "busy" | "outside"; title: string; schoolStudentCount: number }[] = [];
     for (let at = start; at < end; at += 60) {
       const finish = at + 60;
