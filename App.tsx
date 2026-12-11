@@ -1693,6 +1693,38 @@ export default function App() {
     setModalVisible(true);
   };
   const saveLesson = () => {
+    if (editing?.isServer) {
+      if (!mobileSession || !editing.serverLessonId || !editing.organizationId) {
+        localizedAlert('Немає зв’язку з організацією', 'Не вдалося визначити організацію цього заняття.');
+        return;
+      }
+      const timePattern = /^(0[7-9]|1\d|2[01]):(00|15|30|45)$/;
+      if (!timePattern.test(form.time)) {
+        localizedAlert('Некоректний час', 'Початок заняття має бути в межах 07:00–21:45 з кроком 15 хвилин.');
+        return;
+      }
+      const [year, month, day] = editing.date.split('-').map(Number);
+      const [hour, minute] = form.time.split(':').map(Number);
+      const startsAt = new Date(year, month - 1, day, hour, minute, 0, 0);
+      const endsAt = new Date(startsAt.getTime() + editing.duration * 60000);
+      const patch: { startsAt?: string; endsAt?: string; paymentReceived?: boolean } = {};
+      if (form.time !== editing.time) { patch.startsAt = startsAt.toISOString(); patch.endsAt = endsAt.toISOString(); }
+      if (form.paymentReceived !== (editing.paymentReceived === true)) patch.paymentReceived = form.paymentReceived;
+      if (!Object.keys(patch).length) { setModalVisible(false); return; }
+      const orgSession = { ...mobileSession, activeOrganizationId: editing.organizationId };
+      updateRemoteLesson(orgSession, editing.serverLessonId, patch).then(() => {
+        const updatedAt = new Date().toISOString();
+        const merged = serverCalendarLessonsRef.current.map(item => item.id === editing.serverLessonId && item.organizationId === editing.organizationId
+          ? { ...item, ...(patch.startsAt ? { startsAt: patch.startsAt, endsAt: patch.endsAt } : {}), ...(patch.paymentReceived !== undefined ? { paymentReceived: patch.paymentReceived } : {}) }
+          : item);
+        serverCalendarLessonsRef.current = merged;
+        setServerCalendarLessons(merged);
+        void AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}:all-organizations`, JSON.stringify(merged));
+        setEditing({ ...editing, time: form.time, paymentReceived: form.paymentReceived });
+        setModalVisible(false);
+      }).catch(error => localizedAlert('Не вдалося зберегти', error instanceof Error ? error.message : 'Помилка оновлення серверного заняття.'));
+      return;
+    }
     const timePattern = /^(0[7-9]|1\d|2[01]):(00|15|30|45)$/;
     const duration = Number(form.duration);
     if (!form.student.trim()) {
@@ -1824,6 +1856,18 @@ export default function App() {
     setModalVisible(false);
   };
   const updateLessonStatus = (lesson: Lesson, status: LessonStatus) => {
+    if (lesson.isServer && lesson.serverLessonId && lesson.organizationId && mobileSession) {
+      const orgSession = { ...mobileSession, activeOrganizationId: lesson.organizationId };
+      updateRemoteLesson(orgSession, lesson.serverLessonId, { status }).then(() => {
+        const merged = serverCalendarLessonsRef.current.map(item => item.id === lesson.serverLessonId && item.organizationId === lesson.organizationId ? { ...item, status } : item);
+        serverCalendarLessonsRef.current = merged;
+        setServerCalendarLessons(merged);
+        void AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}:all-organizations`, JSON.stringify(merged));
+        setEditing({ ...lesson, status });
+      }).catch(error => localizedAlert('Не вдалося змінити статус', error instanceof Error ? error.message : 'Помилка оновлення серверного заняття.'));
+      return;
+    }
+
     const names: Record<LessonStatus,string> = {scheduled:t('Заплановано'),completed:t('Проведено'),no_show:t('Не відбулося'),cancelled:t('Скасовано'),needs_confirmation:t('Потребує підтвердження')};
     const apply=()=>{const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);};
     if(status==='completed'||lesson.status==='completed') localizedAlert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
