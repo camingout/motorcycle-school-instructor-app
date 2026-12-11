@@ -13,27 +13,42 @@ const tabs = [
   { id: "exceptions", label: "Особливі дні" },
 ] as const;
 
-export function ScheduleSettingsTabs({ organizationId }: { organizationId: string }) {
+export function ScheduleSettingsTabs({
+  organizationId,
+  organizationName,
+}: {
+  organizationId: string;
+  organizationName: string;
+}) {
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("lessons");
 
   return (
     <div className="schedule-settings">
-      <div role="tablist" aria-label="Розділи розкладу" className="schedule-tabs"
-        style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 20, borderBottom: "1px solid var(--border, #ddd)", paddingBottom: 12 }}>
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            id={`schedule-tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            aria-controls={`schedule-panel-${tab.id}`}
-            onClick={() => setActiveTab(tab.id)}
-            className={activeTab === tab.id ? "button" : "button secondary"}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="schedule-settings-toolbar">
+        <div className="schedule-current-organization" aria-label={`Поточна організація: ${organizationName}`}>
+          <span className="schedule-current-organization-label">ПОТОЧНА ОРГАНІЗАЦІЯ</span>
+          <strong title={organizationName}>{organizationName}</strong>
+        </div>
+        <div
+          role="tablist"
+          aria-label="Розділи розкладу"
+          className="schedule-tabs"
+        >
+          {tabs.map(tab => (
+            <button
+              key={tab.id}
+              id={`schedule-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              aria-controls={`schedule-panel-${tab.id}`}
+              onClick={() => setActiveTab(tab.id)}
+              className={activeTab === tab.id ? "button" : "button secondary"}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <section id="schedule-panel-lessons" role="tabpanel" aria-labelledby="schedule-tab-lessons" hidden={activeTab !== "lessons"}>

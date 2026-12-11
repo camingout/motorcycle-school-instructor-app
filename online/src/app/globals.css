@@ -694,3 +694,52 @@ html[data-theme="dark"] .instructor-app-mobile-menu-toggle{
 html[data-theme="dark"] .instructor-app-nav.mobile-open{
   background:#191c22;border-color:#303540;box-shadow:0 12px 28px #0005;
 }
+
+/* Desktop schedule toolbar: clear separation from the sticky app header */
+.schedule-settings{padding-top:24px}
+.schedule-settings-toolbar{
+  display:flex;align-items:center;gap:22px;flex-wrap:wrap;
+  margin-bottom:20px;padding-bottom:12px;
+  border-bottom:1px solid var(--border,#ddd);
+}
+.schedule-current-organization{
+  display:flex;flex:0 1 250px;min-width:190px;max-width:320px;
+  flex-direction:column;justify-content:center;gap:5px;
+  min-height:48px;padding:7px 14px;
+  border:1px solid #5969c7;border-left-width:4px;border-radius:9px;
+  background:rgba(89,105,199,.09);
+}
+.schedule-current-organization-label{
+  color:#7d8bd7;font-size:9px;font-weight:850;letter-spacing:.09em;
+}
+.schedule-current-organization strong{
+  overflow:hidden;color:var(--foreground,inherit);font-size:14px;
+  font-weight:850;text-overflow:ellipsis;white-space:nowrap;
+}
+.schedule-tabs{
+  display:flex;flex:1 1 600px;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.schedule-tabs .button{margin:0}
+html[data-theme="dark"] .schedule-current-organization{
+  border-color:#6878d6;background:rgba(104,120,214,.14);
+}
+html[data-theme="dark"] .schedule-current-organization-label{color:#aab5f5}
+@media(max-width:900px){
+  .schedule-settings{padding-top:18px}
+  .schedule-settings-toolbar{align-items:stretch;gap:12px}
+  .schedule-current-organization{flex:1 1 100%;max-width:none}
+  .schedule-tabs{flex:1 1 100%}
+}
+@media(max-width:560px){
+  .schedule-settings{padding-top:14px}
+  .schedule-tabs{gap:7px}
+  .schedule-tabs .button{flex:1 1 calc(50% - 7px);min-height:44px;padding:9px 7px;font-size:12px}
+}
+
+
+/* Keep schedule workspace aligned with the full shared header container */
+@media(min-width:851px){
+  .schedule-settings-shell{
+    width:min(1240px,calc(100% - 64px));
+  }
+}
