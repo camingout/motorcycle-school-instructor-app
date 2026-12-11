@@ -2,7 +2,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { organizationWeeklySchedules, weeklySchedules, schools } from "@/lib/db/schema";
+import { organizationWeeklySchedules, weeklySchedules, schools, instructorSchoolAssignments } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +17,21 @@ export async function GET(request: Request) {
       eq(schools.id, schoolId), eq(schools.organizationId, context.organizationId), eq(schools.isActive, true),
     )).limit(1);
     if (!visibleSchool) return NextResponse.json({ error: "School not found" }, { status: 404 });
+    if (context.role === "instructor" && context.instructorId) {
+      const assignments = await db.select({ schoolId: instructorSchoolAssignments.schoolId }).from(instructorSchoolAssignments).where(and(
+        eq(instructorSchoolAssignments.organizationId, context.organizationId),
+        eq(instructorSchoolAssignments.instructorId, context.instructorId),
+      ));
+      if (assignments.length && !assignments.some(item => item.schoolId === schoolId)) {
+        return NextResponse.json({ error: "Instructor is not assigned to this school" }, { status: 403 });
+      }
+      if (!assignments.length) {
+        const [mainSchool] = await db.select({ id: schools.id }).from(schools).where(and(
+          eq(schools.organizationId, context.organizationId), eq(schools.isMain, true), eq(schools.isActive, true),
+        )).limit(1);
+        if (!mainSchool || mainSchool.id !== schoolId) return NextResponse.json({ error: "Instructor is not assigned to this school" }, { status: 403 });
+      }
+    }
   }
   const [school] = await db.select({ slotStepMinutes: organizationWeeklySchedules.slotStepMinutes })
     .from(organizationWeeklySchedules)
