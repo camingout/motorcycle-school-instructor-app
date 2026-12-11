@@ -218,6 +218,34 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
         }
     }
 
+    if (current.studentCourseId && (changesTime || patch.status !== undefined)) {
+      const [course] = await tx.select({
+        id: studentCourses.id, totalLessons: studentCourses.totalLessons,
+        isClosed: studentCourses.isClosed, status: studentCourses.status,
+      }).from(studentCourses).where(and(
+        eq(studentCourses.id, current.studentCourseId),
+        eq(studentCourses.organizationId, auth.context.organizationId),
+      )).limit(1);
+      if (course && ["active", "completed"].includes(course.status)) {
+        const courseLessons = await tx.select({
+          id: lessons.id, durationMinutes: lessons.durationMinutes, status: lessons.status,
+        }).from(lessons).where(and(
+          eq(lessons.organizationId, auth.context.organizationId),
+          eq(lessons.studentCourseId, current.studentCourseId),
+          isNull(lessons.deletedAt),
+        ));
+        const nextStatus = typeof patch.status === "string" ? patch.status : current.status;
+        const plannedUnits = Math.round(courseLessons.reduce((sum, item) => {
+          const status = item.id === lessonId ? nextStatus : item.status;
+          const minutes = item.id === lessonId ? intervalMinutes : item.durationMinutes;
+          return sum + (["cancelled", "no_show"].includes(status) ? 0 : Math.round(minutes / 60 * 10) / 10);
+        }, 0) * 10) / 10;
+        if (plannedUnits > course.totalLessons + 0.000001) {
+          return { conflict: "Запланована тривалість занять перевищує залишок навчальних одиниць курсу." };
+        }
+      }
+    }
+
     const [lesson] = await tx.update(lessons).set(patch).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
@@ -274,8 +302,33 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
     }).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
-    )).returning({ id: lessons.id });
+    )).returning({ id: lessons.id, studentCourseId: lessons.studentCourseId });
     if (!lesson) return null;
+    if (lesson.studentCourseId) {
+      const [course] = await tx.select({
+        id: studentCourses.id, totalLessons: studentCourses.totalLessons,
+        isClosed: studentCourses.isClosed, status: studentCourses.status,
+      }).from(studentCourses).where(and(
+        eq(studentCourses.id, lesson.studentCourseId),
+        eq(studentCourses.organizationId, auth.context.organizationId),
+      )).limit(1);
+      if (course && ["active", "completed"].includes(course.status)) {
+        const courseLessons = await tx.select({
+          durationMinutes: lessons.durationMinutes, status: lessons.status,
+        }).from(lessons).where(and(
+          eq(lessons.organizationId, auth.context.organizationId),
+          eq(lessons.studentCourseId, lesson.studentCourseId),
+          isNull(lessons.deletedAt),
+        ));
+        const completedUnits = Math.round(courseLessons
+          .filter(item => item.status === "completed")
+          .reduce((sum, item) => sum + Math.round(item.durationMinutes / 60 * 10) / 10, 0) * 10) / 10;
+        await tx.update(studentCourses).set({
+          status: course.isClosed || completedUnits >= course.totalLessons ? "completed" : "active",
+          updatedAt: now,
+        }).where(and(eq(studentCourses.id, course.id), eq(studentCourses.organizationId, auth.context.organizationId)));
+      }
+    }
     return lesson;
   });
   if (!deleted) return error("Lesson not found", 404);
