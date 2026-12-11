@@ -296,9 +296,8 @@ export function LessonsCalendarPanel() {
       </div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
         <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
-        <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <label>{t("Тривалість")}<select value={duration} onChange={e => setDuration(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
       </div>
-      <p className="schedule-help" aria-live="polite">{t("Навчальні одиниці")}: <strong>{(Math.round((Number(duration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong> ({t("1 одиниця = 60 хв")}).</p>
       <label>{t("Тип заняття")}{lessonTypes.length ? <select value={lessonTypeId} onChange={e => { const id = e.target.value; const selected = lessonTypes.find(item => item.id === id); setLessonTypeId(id); if (selected) { setLessonTypeName(selected.name); if (selected.defaultDurationMinutes) setDuration(String(selected.defaultDurationMinutes)); setPriceAmount(selected.priceAmount ?? ""); } }} required style={{ display: "block", width: "100%", marginTop: 6 }}><option value="">{t("Оберіть тип заняття")}</option>{lessonTypes.map(item => <option key={item.id} value={item.id}>{item.name}{item.courseLength ? ` · ${item.courseLength} ${t("занять у курсі")}` : ""}</option>)}</select> : <input value={lessonTypeName} maxLength={160} onChange={e => { setLessonTypeName(e.target.value); setLessonTypeId(""); }} required style={{ display: "block", width: "100%", marginTop: 6 }} />}</label>
       <label>{t("Вартість, грн")}<input type="number" min="0" step="0.01" value={priceAmount} onChange={e => setPriceAmount(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <label>{t("Примітка")}<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
@@ -406,7 +405,8 @@ export function LessonsCalendarPanel() {
         })()}
         {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
           <SlotDateTimeInput label={t("Початок")} value={editStart} onChange={setEditStart} stepMinutes={slotStepMinutes} durationMinutes={Number(editDuration)} />
-          <label>{t("Тривалість")}<select value={editDuration} onChange={e => setEditDuration(e.target.value)}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
+          <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={editDuration} onChange={e => setEditDuration(e.target.value)} required /></label>
+          <p className="schedule-help" aria-live="polite">{t("Навчальні одиниці")}: <strong>{(Math.round((Number(editDuration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong> ({t("1 одиниця = 60 хв")}).</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="button" type="button" disabled={busy} onClick={() => void saveEdit(lesson)}>{t("Зберегти")}</button>
             <button className="button secondary" type="button" onClick={() => setEditingId("")}>{t("Скасувати")}</button>
