@@ -1143,3 +1143,27 @@ html[data-theme="dark"] .lesson-progress-summary{
     height: 100px;
   }
 }
+
+
+/* Calculated learning units are a read-only result, not an editable form control. */
+.lessons-create-form .lesson-time-section .lesson-units-field > output {
+  display:flex;
+  align-items:center;
+  width:100%;
+  min-height:43px;
+  padding:6px 0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:var(--accent,var(--primary,#16834f));
+  font-size:19px;
+  font-weight:800;
+  line-height:1.3;
+  pointer-events:none;
+  user-select:text;
+}
+html[data-theme="dark"] .lessons-create-form .lesson-time-section .lesson-units-field > output {
+  border:0;
+  background:transparent;
+  color:#70dcb3;
+}
