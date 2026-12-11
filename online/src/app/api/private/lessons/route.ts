@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, max, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, instructors, lessons, students, studentCourses, courseTemplates, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructors, lessons, students, studentCourses, courseTemplates, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -205,6 +205,28 @@ export async function POST(request: Request) {
   const ends = new Date(endsAt);
   const created = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":" + instructorId}))`);
+    // Enforce the selected instructor school assignment. Legacy profiles with no
+    // assignments may bootstrap only to the organization active main school.
+    const assignments = await tx.select({ schoolId: instructorSchoolAssignments.schoolId })
+      .from(instructorSchoolAssignments).where(and(
+        eq(instructorSchoolAssignments.organizationId, context.organizationId),
+        eq(instructorSchoolAssignments.instructorId, instructorId),
+      ));
+    if (assignments.length > 0) {
+      if (!assignments.some((item) => item.schoolId === selectedSchool.id)) {
+        return { error: "Інструктор не має призначення до вибраної школи/філії.", status: 403 } as const;
+      }
+    } else {
+      const [mainSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
+        eq(schools.organizationId, context.organizationId), eq(schools.isMain, true), eq(schools.isActive, true),
+      )).limit(1);
+      if (!mainSchool || mainSchool.id !== selectedSchool.id) {
+        return { error: "Для цього інструктора ще не налаштовано доступ до філії. Спочатку призначте його до школи.", status: 403 } as const;
+      }
+      await tx.insert(instructorSchoolAssignments).values({
+        organizationId: context.organizationId, instructorId, schoolId: mainSchool.id,
+      }).onConflictDoNothing();
+    }
     const now = new Date();
     const [blockedSlot] = await tx.select({ id: instructorCalendarProposals.id })
       .from(instructorCalendarProposals).where(and(
