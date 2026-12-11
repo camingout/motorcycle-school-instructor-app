@@ -19,7 +19,7 @@ type StudentInput = { id: string; name: string; phone?: string; telegram?: strin
 type LessonTypeInput = { id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean };
 type LessonInput = {
   id: string; date: string; time: string; startsAt?: string; endsAt?: string; duration: number; student: string;
-  school?: string; color?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string; studentPhone?: string;
+  school?: string; schoolId?: string; color?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string; studentPhone?: string;
   status?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
 };
@@ -385,11 +385,26 @@ export async function POST(request: Request) {
           ? local.color.toUpperCase()
           : null;
         if (schoolName) {
-          const [linkedSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
-            eq(schools.organizationId, orgId),
-            eq(schools.name, schoolName),
-            eq(schools.isActive, true),
-          )).limit(1);
+          // Prefer the stable server school ID supplied by Android. Older local
+          // lessons fall back to the exact school name within this organization.
+          const localSchoolId = typeof local.schoolId === "string" && UUID.test(local.schoolId)
+            ? local.schoolId
+            : null;
+          const [linkedById] = localSchoolId
+            ? await tx.select({ id: schools.id }).from(schools).where(and(
+                eq(schools.organizationId, orgId),
+                eq(schools.id, localSchoolId),
+                eq(schools.isActive, true),
+              )).limit(1)
+            : [];
+          const [linkedByName] = !linkedById
+            ? await tx.select({ id: schools.id }).from(schools).where(and(
+                eq(schools.organizationId, orgId),
+                eq(schools.name, schoolName),
+                eq(schools.isActive, true),
+              )).limit(1)
+            : [];
+          const linkedSchool = linkedById ?? linkedByName;
           if (linkedSchool) {
             schoolIdSnapshot = linkedSchool.id;
             const [preference] = await tx.select({
