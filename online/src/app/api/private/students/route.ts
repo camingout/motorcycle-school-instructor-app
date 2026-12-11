@@ -25,6 +25,8 @@ async function authorizedContext(request: Request) {
 export async function GET(request: Request) {
   const auth = await authorizedContext(request);
   if ("response" in auth) return auth.response;
+  const instructorId = auth.context.instructorId;
+  if (!instructorId) return error("Active instructor profile required", 403);
   const db = getDb();
   const [rows, latestLessons, studentMappings] = await Promise.all([
     db.select({
@@ -53,7 +55,7 @@ export async function GET(request: Request) {
       remoteId: mobileSyncMappings.remoteId,
     }).from(mobileSyncMappings).where(and(
       eq(mobileSyncMappings.organizationId, auth.context.organizationId),
-      eq(mobileSyncMappings.instructorId, auth.context.instructorId),
+      eq(mobileSyncMappings.instructorId, instructorId),
       eq(mobileSyncMappings.entityType, "student"),
     )),
   ]);
