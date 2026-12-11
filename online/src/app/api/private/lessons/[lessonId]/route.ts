@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, lessons, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
+import { instructorCalendarProposals, lessons, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,6 +49,22 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
 
   const patch: Record<string, unknown> = { updatedAt: new Date() };
+  if (body.schoolId !== undefined) {
+    if (typeof body.schoolId !== "string" || !UUID.test(body.schoolId)) {
+      return error("Для зміни школи/філії передайте коректний schoolId.", 400);
+    }
+    const [selectedSchool] = await getDb().select({
+      id: schools.id, name: schools.name, color: schools.color,
+    }).from(schools).where(and(
+      eq(schools.id, body.schoolId),
+      eq(schools.organizationId, auth.context.organizationId),
+      eq(schools.isActive, true),
+    )).limit(1);
+    if (!selectedSchool) return error("Вибрана школа або філія не знайдена чи неактивна в цій організації.", 400);
+    patch.schoolId = selectedSchool.id;
+    patch.schoolNameSnapshot = selectedSchool.name;
+    patch.schoolColorSnapshot = selectedSchool.color;
+  }
   if (body.startsAt !== undefined || body.endsAt !== undefined) {
     if (typeof body.startsAt !== "string" || typeof body.endsAt !== "string" ||
         !Number.isFinite(Date.parse(body.startsAt)) || !Number.isFinite(Date.parse(body.endsAt)) ||
@@ -76,11 +92,15 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     const [current] = await tx.select({
       id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
       status: lessons.status, durationMinutes: lessons.durationMinutes, studentCourseId: lessons.studentCourseId,
+      schoolId: lessons.schoolId,
     }).from(lessons).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).limit(1);
     if (!current) return { missing: true as const };
+    if (!current.schoolId && patch.schoolId === undefined) {
+      return { conflict: "Для цього legacy-заняття потрібно вибрати школу/філію перед збереженням." };
+    }
 
     const changesTime = patch.startsAt !== undefined || patch.endsAt !== undefined || patch.durationMinutes !== undefined;
     const nextStartsAt = patch.startsAt instanceof Date ? patch.startsAt : current.startsAt;
