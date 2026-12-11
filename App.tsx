@@ -839,8 +839,9 @@ export default function App() {
     setServerGoogleStorageReady(false);
     const userId = mobileSession.user.id;
     const scopeKey = `${userId}:${mobileSession.activeOrganizationId}`;
-    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${scopeKey}`;
-    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${scopeKey}`;
+    const calendarScopeKey = `${userId}:all-organizations`;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${calendarScopeKey}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${calendarScopeKey}`;
     const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${scopeKey}`;
     const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${scopeKey}`;
     Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey), AsyncStorage.getItem(mapKey), AsyncStorage.getItem(queueKey)])
@@ -915,40 +916,24 @@ export default function App() {
     if (!mobileSession || !mobileSession.activeOrganizationId || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
     let active = true;
     serverCalendarSyncRunning.current = true;
-    const scopeKey = `${mobileSession.user.id}:${mobileSession.activeOrganizationId}`;
-    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${scopeKey}`;
-    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${scopeKey}`;
+    const calendarScopeKey = `${mobileSession.user.id}:all-organizations`;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${calendarScopeKey}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${calendarScopeKey}`;
     const sync = async () => {
       try {
-        const changes = await fetchInstructorCalendarChanges(mobileSession, serverCalendarCursorRef.current || undefined);
+        const changes = await fetchAllInstructorCalendarChanges(mobileSession, serverCalendarCursorRef.current || undefined);
         if (!active) return;
         const next = new Map(serverCalendarLessonsRef.current.map(item => [`${item.organizationId}:${item.id}`, item]));
         changes.deletedLessonIds.forEach(item => next.delete(`${item.organizationId}:${item.id}`));
         changes.lessons.forEach(item => next.set(`${item.organizationId}:${item.id}`, item));
         const merged = Array.from(next.values());
-        const pending = new Map(serverGoogleQueueRef.current.map(item => [`${item.key}:${item.operation}`, item]));
-        changes.lessons.forEach(item => {
-          const key = `${item.organizationId}:${item.id}`;
-          const operation = item.status === 'cancelled' ? 'delete' : 'upsert';
-          pending.set(`${key}:${operation}`, { key, organizationId: item.organizationId, lessonId: item.id, localLessonId: item.localLessonId || undefined, operation });
-          pending.delete(`${key}:${operation === 'delete' ? 'upsert' : 'delete'}`);
-        });
-        changes.deletedLessonIds.forEach(item => {
-          const key = `${item.organizationId}:${item.id}`;
-          pending.delete(`${key}:upsert`);
-          pending.set(`${key}:delete`, { key, organizationId: item.organizationId, lessonId: item.id, localLessonId: item.localLessonId || undefined, operation: 'delete' });
-        });
-        const nextQueue = Array.from(pending.values());
-        // Persist the cache and pending Google work before advancing the server cursor.
+        // Persist the aggregate cache before advancing its independent cursor.
         await AsyncStorage.setItem(cacheKey, JSON.stringify(merged));
-        await AsyncStorage.setItem(`${SERVER_GOOGLE_QUEUE_KEY}:${mobileSession.user.id}:${mobileSession.activeOrganizationId}`, JSON.stringify(nextQueue));
         await AsyncStorage.setItem(cursorKey, changes.serverTime);
         if (active) {
           serverCalendarLessonsRef.current = merged;
           serverCalendarCursorRef.current = changes.serverTime;
-          serverGoogleQueueRef.current = nextQueue;
           setServerCalendarLessons(merged);
-          setServerGoogleQueue(nextQueue);
           setServerCalendarCursor(changes.serverTime);
           setServerCalendarError('');
         }
