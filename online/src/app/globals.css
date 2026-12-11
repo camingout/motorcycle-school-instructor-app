@@ -995,3 +995,109 @@ html[data-theme="dark"] .lesson-progress-summary{
   background:#202630;
   color:#eef1f6;
 }
+
+
+/* Compact desktop lesson creation: keep the primary action visible without
+   changing the stacked mobile/tablet layout. */
+@media (min-width: 901px) {
+  .lessons-create-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start;
+    gap: 9px !important;
+    padding: 13px !important;
+    max-height: calc(100vh - 190px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .lessons-create-form > .lessons-create-heading,
+  .lessons-create-form > .lesson-participants-section,
+  .lessons-create-form > .lesson-submit-row {
+    grid-column: 1 / -1;
+  }
+
+  .lessons-create-form > .lesson-form-section {
+    gap: 8px !important;
+    padding: 10px !important;
+    border-radius: 11px !important;
+  }
+
+  .lessons-create-form > .lesson-time-section {
+    grid-column: 1;
+  }
+
+  .lessons-create-form > .lesson-cost-section {
+    grid-column: 2;
+  }
+
+  .lessons-create-form .lesson-section-heading {
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .lessons-create-form .lesson-section-number {
+    flex-basis: 24px !important;
+    width: 24px !important;
+    height: 24px !important;
+  }
+
+  .lessons-create-form .lesson-participants-grid {
+    gap: 10px;
+  }
+
+  .lessons-create-form .lesson-participants-grid select,
+  .lessons-create-form > .lesson-participants-section > label select {
+    min-height: 38px;
+    height: 38px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+
+  .lessons-create-form .lesson-time-section .lesson-time-fields {
+    grid-template-columns: minmax(0, 1.4fr) minmax(88px, .7fr) minmax(82px, .62fr);
+    gap: 8px;
+  }
+
+  .lessons-create-form .lesson-date-time-controls {
+    grid-template-columns: minmax(0, 1.2fr) minmax(54px, .7fr) minmax(54px, .7fr);
+    gap: 5px;
+  }
+
+  .lessons-create-form .lesson-date-time-controls input,
+  .lessons-create-form .lesson-date-time-controls select,
+  .lessons-create-form .lesson-time-section .lesson-value-fieldset > input,
+  .lessons-create-form .lesson-time-section .lesson-value-fieldset > output {
+    height: 38px;
+    min-height: 38px;
+    padding: 7px 8px;
+    font-size: 13px;
+  }
+
+  .lessons-create-form .lesson-date-time-help {
+    font-size: 10px;
+  }
+
+  .lessons-create-form .lesson-cost-section textarea {
+    min-height: 58px;
+    height: 58px;
+  }
+
+  .lessons-create-form .lesson-price-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .lessons-create-form .lesson-submit-row {
+    position: sticky;
+    bottom: -13px;
+    z-index: 3;
+    padding: 9px 0 1px;
+    background: var(--surface, #fff);
+    border-top: 1px solid var(--border, #ddd);
+  }
+
+  html[data-theme="dark"] .lessons-create-form .lesson-submit-row {
+    background: #171a20;
+  }
+}
