@@ -262,6 +262,41 @@ export const courseTemplates = pgTable("course_templates", {
   check("course_templates_price_amount_check", sql`${t.priceAmount} >= 0`),
 ]);
 
+/**
+ * Explicit availability of an organization-owned one-off lesson type at a school/branch.
+ * The lesson type remains canonical and shared by the organization; this join row only
+ * controls whether the item is offered for new lessons at the selected physical school.
+ * Historical lessons and student-course snapshots are not affected by deleting this row.
+ */
+export const lessonTypeSchoolAvailability = pgTable("lesson_type_school_availability", {
+  organizationId: uuid("organization_id").notNull(),
+  lessonTypeId: uuid("lesson_type_id").notNull(),
+  schoolId: uuid("school_id").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "lesson_type_school_availability_org_type_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }).onDelete("cascade"),
+  foreignKey({ name: "lesson_type_school_availability_org_school_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }).onDelete("cascade"),
+  unique("lesson_type_school_availability_org_type_school_key").on(t.organizationId, t.lessonTypeId, t.schoolId),
+  index("idx_lesson_type_school_availability_school").on(t.organizationId, t.schoolId),
+]);
+
+/**
+ * Explicit availability of an organization-owned course template at a school/branch.
+ * Course templates are not duplicated per branch; this table stores only availability.
+ * Removing an association never deletes assigned student courses or lesson history.
+ */
+export const courseTemplateSchoolAvailability = pgTable("course_template_school_availability", {
+  organizationId: uuid("organization_id").notNull(),
+  courseTemplateId: uuid("course_template_id").notNull(),
+  schoolId: uuid("school_id").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "course_template_school_availability_org_template_fkey", columns: [t.organizationId, t.courseTemplateId], foreignColumns: [courseTemplates.organizationId, courseTemplates.id] }).onDelete("cascade"),
+  foreignKey({ name: "course_template_school_availability_org_school_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }).onDelete("cascade"),
+  unique("course_template_school_availability_org_template_school_key").on(t.organizationId, t.courseTemplateId, t.schoolId),
+  index("idx_course_template_school_availability_school").on(t.organizationId, t.schoolId),
+]);
+
 export const studentCourses = pgTable("student_courses", {
   id: uuid("id").defaultRandom().primaryKey(),
   organizationId: uuid("organization_id").notNull(),
