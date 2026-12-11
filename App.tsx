@@ -12,7 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchAllInstructorCalendarChanges, fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, type RemoteStudent, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchAllInstructorCalendarChanges, fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, type RemoteStudent, updateRemoteLesson, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -1197,7 +1197,7 @@ export default function App() {
               const lesson: Lesson = {
                 id: localId, date: localDate, time: localTime, duration: remote.durationMinutes,
                 student: remote.studentName, studentPhone: remote.studentPhone || undefined,
-                school: remote.schoolName || remote.organizationName, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
+                school: remote.schoolName ? `${remote.organizationName} · ${remote.schoolName}` : remote.organizationName, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
                 type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined,
                 price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
                 status: (['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status : 'scheduled') as LessonStatus,
@@ -1401,7 +1401,7 @@ export default function App() {
       date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
       school: remote.schoolName || remote.organizationName, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
-      status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
+      status, paymentReceived: remote.paymentReceived === true, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
     };
   }), [serverCalendarLessons, schools]);
   // A server lesson can represent a local Android lesson imported earlier.
