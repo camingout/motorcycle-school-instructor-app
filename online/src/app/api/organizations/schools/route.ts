@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorSchoolAssignments, organizations, schools } from "@/lib/db/schema";
+import { instructorSchoolAssignments, organizations, schools, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
 import { requireOrganizationContext } from "@/lib/organization-context";
 
 export const runtime = "nodejs";
@@ -161,6 +161,84 @@ export async function POST(request: Request) {
         isActive: schools.isActive,
         createdAt: schools.createdAt,
       });
+
+      // New locations start with a copy of the organization showcase, then
+      // operate independently. Never overwrite an existing school schedule.
+      const activeSchools = await tx.select({ id: schools.id }).from(schools).where(and(
+        eq(schools.organizationId, context.organizationId), eq(schools.isActive, true),
+      ));
+      const [showcaseSchedule] = await tx.select({
+        id: organizationWeeklySchedules.id, name: organizationWeeklySchedules.name,
+        timezone: organizationWeeklySchedules.timezone, slotStepMinutes: organizationWeeklySchedules.slotStepMinutes,
+        effectiveFrom: organizationWeeklySchedules.effectiveFrom,
+      }).from(organizationWeeklySchedules).where(and(
+        eq(organizationWeeklySchedules.organizationId, context.organizationId),
+        isNull(organizationWeeklySchedules.schoolId), eq(organizationWeeklySchedules.isActive, true),
+      )).orderBy(desc(organizationWeeklySchedules.effectiveFrom)).limit(1);
+      const showcaseOverrides = await tx.select({
+        id: organizationScheduleOverrides.id, overrideDate: organizationScheduleOverrides.overrideDate,
+        isWorkingDay: organizationScheduleOverrides.isWorkingDay, note: organizationScheduleOverrides.note,
+      }).from(organizationScheduleOverrides).where(and(
+        eq(organizationScheduleOverrides.organizationId, context.organizationId),
+        isNull(organizationScheduleOverrides.schoolId),
+      )).orderBy(asc(organizationScheduleOverrides.overrideDate));
+
+      for (const activeSchool of activeSchools) {
+        if (showcaseSchedule) {
+          const [existingSchoolSchedule] = await tx.select({ id: organizationWeeklySchedules.id })
+            .from(organizationWeeklySchedules).where(and(
+              eq(organizationWeeklySchedules.organizationId, context.organizationId),
+              eq(organizationWeeklySchedules.schoolId, activeSchool.id),
+              eq(organizationWeeklySchedules.isActive, true),
+            )).limit(1);
+          if (!existingSchoolSchedule) {
+            const [branchSchedule] = await tx.insert(organizationWeeklySchedules).values({
+              organizationId: context.organizationId, schoolId: activeSchool.id,
+              name: `Графік — ${activeSchool.id === created.id ? created.name : "головна школа"}`,
+              timezone: showcaseSchedule.timezone, slotStepMinutes: showcaseSchedule.slotStepMinutes,
+              isActive: true, effectiveFrom: showcaseSchedule.effectiveFrom,
+            }).returning({ id: organizationWeeklySchedules.id });
+            const sourceIntervals = await tx.select({
+              dayOfWeek: organizationScheduleIntervals.dayOfWeek,
+              intervalType: organizationScheduleIntervals.intervalType,
+              startsAt: organizationScheduleIntervals.startsAt,
+              endsAt: organizationScheduleIntervals.endsAt,
+            }).from(organizationScheduleIntervals).where(and(
+              eq(organizationScheduleIntervals.organizationId, context.organizationId),
+              eq(organizationScheduleIntervals.weeklyScheduleId, showcaseSchedule.id),
+            ));
+            if (sourceIntervals.length) await tx.insert(organizationScheduleIntervals).values(sourceIntervals.map(item => ({
+              organizationId: context.organizationId, weeklyScheduleId: branchSchedule.id, ...item,
+            })));
+          }
+        }
+
+        for (const sourceOverride of showcaseOverrides) {
+          const [existingOverride] = await tx.select({ id: organizationScheduleOverrides.id })
+            .from(organizationScheduleOverrides).where(and(
+              eq(organizationScheduleOverrides.organizationId, context.organizationId),
+              eq(organizationScheduleOverrides.schoolId, activeSchool.id),
+              eq(organizationScheduleOverrides.overrideDate, sourceOverride.overrideDate),
+            )).limit(1);
+          if (existingOverride) continue;
+          const [branchOverride] = await tx.insert(organizationScheduleOverrides).values({
+            organizationId: context.organizationId, schoolId: activeSchool.id,
+            overrideDate: sourceOverride.overrideDate, isWorkingDay: sourceOverride.isWorkingDay,
+            note: sourceOverride.note,
+          }).returning({ id: organizationScheduleOverrides.id });
+          const sourceIntervals = await tx.select({
+            intervalType: organizationScheduleOverrideIntervals.intervalType,
+            startsAt: organizationScheduleOverrideIntervals.startsAt,
+            endsAt: organizationScheduleOverrideIntervals.endsAt,
+          }).from(organizationScheduleOverrideIntervals).where(and(
+            eq(organizationScheduleOverrideIntervals.organizationId, context.organizationId),
+            eq(organizationScheduleOverrideIntervals.scheduleOverrideId, sourceOverride.id),
+          ));
+          if (sourceIntervals.length) await tx.insert(organizationScheduleOverrideIntervals).values(sourceIntervals.map(item => ({
+            organizationId: context.organizationId, scheduleOverrideId: branchOverride.id, ...item,
+          })));
+        }
+      }
       return created;
     });
     return NextResponse.json({ school: { ...school, kind: "branch" } }, { status: 201, headers });
