@@ -494,6 +494,7 @@ export default function App() {
   const [directoriesReady, setDirectoriesReady] = useState(false);
   const [clearedSchoolCatalogs, setClearedSchoolCatalogs] = useState<string[]>([]);
   const [clearedCatalogsReady, setClearedCatalogsReady] = useState(false);
+  const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
   const [uiLanguage, setUiLanguage] = useState<UiLanguage>(getDeviceUiLanguage());
   const [uiLanguageReady, setUiLanguageReady] = useState(false);
   setLocale(uiLanguage);
@@ -865,7 +866,7 @@ export default function App() {
       console.warn('[Instructor Pro sync] learning catalog refresh failed', error instanceof Error ? error.message : 'unknown');
     });
     return () => { active = false; };
-  }, [mobileSession?.user.id, directoriesReady, clearedCatalogsReady, clearedSchoolCatalogs, Platform.OS]);
+  }, [mobileSession?.user.id, directoriesReady, clearedCatalogsReady, clearedSchoolCatalogs, catalogRefreshKey, Platform.OS]);
 
   useEffect(() => {
     if (!mobileSession || Platform.OS === 'web') {
@@ -2065,11 +2066,17 @@ export default function App() {
     (item.organizationId === selectedSchool?.organizationId &&
       Boolean(selectedOrganizationSchoolId && item.schoolIds?.includes(selectedOrganizationSchoolId)))
   ));
+  const refreshSchoolCatalogCache = (school: School) => {
+    if (!isOrganizationSchool(school)) return;
+    const key = school.organizationId + ':' + school.schoolId;
+    setClearedSchoolCatalogs(previous => previous.filter(value => value !== key));
+    setCatalogRefreshKey(value => value + 1);
+  };
   const clearSchoolCatalogCache = (school: School) => {
     if (!isOrganizationSchool(school)) return;
     Alert.alert(
       'Очистити локальний довідник школи?',
-      `З телефона буде прибрано доступність курсів і разових занять для «${school.name}». Дані інших шкіл, учні, заняття, оплати та історія не зміняться. За потреби довідник можна завантажити знову під час наступної синхронізації.`,
+      `З телефона буде прибрано доступність курсів і разових занять для «${school.name}». Дані інших шкіл, учні, заняття, оплати та історія не зміняться. Щоб завантажити довідник знову, натисніть «Оновити довідник» для цієї школи.`,
       [
         { text: 'Скасувати', style: 'cancel' },
         { text: 'Очистити', style: 'destructive', onPress: () => {
@@ -2611,7 +2618,7 @@ export default function App() {
               <View style={styles.settingsItemDivider} />
               <View style={styles.settingsItemActions}>
                 {editingSchoolId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingSchoolId(item.id); setSchoolDraft(item.name); setSchoolColorDraft(item.color); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {item.source === 'manual' ? t('Змінити') : 'Змінити колір'}</Text></Pressable>}
-                {item.source === 'organization' ? <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => clearSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  Очистити дані</Text></Pressable> : null}
+                {item.source === 'organization' ? <><Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => refreshSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>↻  Оновити довідник</Text></Pressable><Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => clearSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  Очистити дані</Text></Pressable></> : null}
                 {item.source === 'manual' ? <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteSchool(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  {t('Видалити')}</Text></Pressable> : null}
                 <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? { ...school, active: !school.active } : school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? `⏻  ${t('Вимкнути')}` : `✓  ${t('Увімкнути')}`}</Text></Pressable>
               </View>
