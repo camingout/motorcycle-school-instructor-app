@@ -1553,7 +1553,7 @@ export default function App() {
       localizedAlert('Не вказано ім’я', 'Вкажіть ім’я та прізвище учня.');
       return;
     }
-    if (students.some(item => item.id !== editingStudentId && (item.organizationId || '') === (mobileSession?.activeOrganizationId || '') && normalizeStudentName(item.name) === normalizeStudentName(name))) {
+    if (students.some(item => item.id !== editingStudentId && (item.organizationId || '') === (lessonOrganizationId || '') && normalizeStudentName(item.name) === normalizeStudentName(name))) {
       localizedAlert('Такий учень уже є', 'У довіднику вже існує учень із таким ім’ям.');
       return;
     }
@@ -1861,7 +1861,7 @@ const lesson: Lesson = {
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName && (item.organizationId || '') === (mobileSession?.activeOrganizationId || ''));
-      const record = { ...(index >= 0 ? prev[index] : {}), id: index >= 0 ? prev[index].id : normalizedName, name: studentName, phone: studentPhone, telegram: index >= 0 ? (prev[index].telegram || '') : '', ...(prev[index]?.organizationId ? { organizationId: prev[index].organizationId } : mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}) };
+      const record = { ...(index >= 0 ? prev[index] : {}), id: index >= 0 ? prev[index].id : normalizedName, name: studentName, phone: studentPhone, telegram: index >= 0 ? (prev[index].telegram || '') : '', ...(lessonOrganizationId ? { organizationId: lessonOrganizationId } : {}) };
       return index >= 0 ? prev.map((item, i) => i === index ? record : item) : [...prev, record];
     });
     setLessons(prev => editing ? prev.map(x => x.id === editing.id ? lesson : x) : [...prev, lesson]);
