@@ -25,6 +25,7 @@ export function StudentsDirectory() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [addingStudent, setAddingStudent] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -132,6 +133,28 @@ export function StudentsDirectory() {
     finally { setBusy(false); }
   }
 
+  function resetStudentForm() { setName(""); setPhone(""); setEmail(""); setTelegram(""); }
+
+  function cancelAddStudent() { setAddingStudent(false); resetStudentForm(); }
+
+  async function createStudent() {
+    if (!name.trim()) { setError(t("Вкажіть ім’я учня.")); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/students", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fullName: name, phone, email, telegram }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося додати учня."));
+      setAddingStudent(false); resetStudentForm();
+      setMessage(t("Учня додано."));
+      await loadStudents();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Помилка додавання учня."));
+    } finally { setBusy(false); }
+  }
+
   function startEdit(student: Student) {
     setEditingId(student.id);
     setName(student.fullName);
@@ -171,14 +194,29 @@ export function StudentsDirectory() {
     <section className="schedule-card students-directory-card">
       <div className="schedule-card-title">
         <div><h2>{t("Учні")}</h2><p>{students.length ? `${t("Усього")}: ${students.length}` : t("Список учнів")}</p></div>
-        <button className="button secondary" type="button" onClick={() => void loadStudents()} disabled={loading}>{t("Оновити")}</button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="button" type="button" onClick={() => { setAddingStudent(current => !current); setEditingId(null); resetStudentForm(); setError(""); setMessage(""); }}>
+            {addingStudent ? t("Скасувати додавання") : `＋ ${t("Додати учня")}`}
+          </button>
+          <button className="button secondary" type="button" onClick={() => void loadStudents()} disabled={loading}>{t("Оновити")}</button>
+        </div>
       </div>
       <input aria-label={t("Пошук учнів")} type="search" value={query} onChange={event => setQuery(event.target.value)}
         placeholder={t("Пошук за ім’ям, телефоном, email або Telegram")} style={{ width: "100%", margin: "8px 0 16px" }} />
       {message && <p className="google-calendar-message" role="status">{message}</p>}
       {error && <p className="google-calendar-error" role="alert">{t(error)}</p>}
+      {addingStudent && <div className="student-edit-form" style={{ display: "grid", gap: 12, padding: 14, marginBottom: 16, border: "1px solid var(--border, #dfe3eb)", borderRadius: 12 }}>
+        <h3 style={{ margin: 0 }}>{t("Новий учень")}</h3>
+        <label>{t("Ім’я та прізвище")}<input autoFocus value={name} maxLength={160} onChange={event => setName(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <StudentContactFields phone={phone} onPhoneChange={setPhone} telegram={telegram} onTelegramChange={setTelegram} />
+        <label>Email<input type="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <div className="student-edit-actions">
+          <button className="button" type="button" disabled={busy || !name.trim()} onClick={() => void createStudent()}>{busy ? t("Зберігаємо…") : t("Додати учня")}</button>
+          <button className="button secondary" type="button" disabled={busy} onClick={cancelAddStudent}>{t("Скасувати")}</button>
+        </div>
+      </div>}
       {loading ? <p className="google-calendar-muted">{t("Завантажуємо список учнів…")}</p> :
-        filtered.length === 0 ? <p className="google-calendar-muted">{students.length ? t("За вашим запитом нікого не знайдено.") : t("Учнів поки немає. Додайте першого під час створення заняття.")}</p> :
+        filtered.length === 0 ? <p className="google-calendar-muted">{students.length ? t("За вашим запитом нікого не знайдено.") : t("Учнів поки немає. Скористайтеся кнопкою «Додати учня».")}</p> :
         <div className="students-directory-list">
           {filtered.map(student => <article key={student.id} className="student-directory-entry">
             {editingId === student.id ? <>
