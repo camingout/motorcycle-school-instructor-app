@@ -200,6 +200,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
           id: organizationWeeklySchedules.id, timezone: organizationWeeklySchedules.timezone, slotStepMinutes: organizationWeeklySchedules.slotStepMinutes,
         }).from(organizationWeeklySchedules).where(and(
           eq(organizationWeeklySchedules.organizationId, auth.context.organizationId),
+          eq(organizationWeeklySchedules.schoolId, targetSchoolId as string),
           eq(organizationWeeklySchedules.isActive, true),
         )).orderBy(desc(organizationWeeklySchedules.effectiveFrom)).limit(1);
         const timezone = schoolSchedule?.timezone || "Europe/Kyiv";
@@ -215,6 +216,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
           isWorkingDay: organizationScheduleOverrides.isWorkingDay,
         }).from(organizationScheduleOverrides).where(and(
           eq(organizationScheduleOverrides.organizationId, auth.context.organizationId),
+          eq(organizationScheduleOverrides.schoolId, targetSchoolId as string),
           eq(organizationScheduleOverrides.overrideDate, schoolStart.date),
         )).limit(1);
         let schoolWork: { intervalType: string; startsAt: string; endsAt: string }[] = [];
@@ -232,7 +234,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
             schoolWork = overrideIntervals.filter(row => row.intervalType === "work");
             schoolBreaks = overrideIntervals.filter(row => row.intervalType === "break");
           } else {
-            warnings.push("Мотошкола зачинена цього дня згідно з календарним винятком.");
+            warnings.push("Філія зачинена цього дня згідно з календарним винятком.");
           }
         } else if (schoolSchedule) {
           const schoolIntervals = await tx.select({
@@ -247,7 +249,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
           schoolWork = schoolIntervals.filter(row => row.dayOfWeek === schoolStart.dayOfWeek && row.intervalType === "work");
           schoolBreaks = schoolIntervals.filter(row => row.dayOfWeek === schoolStart.dayOfWeek && row.intervalType === "break");
         } else {
-          warnings.push("Для мотошколи не налаштовано графік роботи.");
+          warnings.push("Для цієї філії не налаштовано графік роботи.");
         }
         if (!dateOverride || dateOverride.isWorkingDay) {
           const withinSchoolWork = schoolStart.date === schoolEnd.date && schoolWork.some(row =>
@@ -256,8 +258,8 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
           const overlapsSchoolBreak = schoolBreaks.some(row =>
             schoolStart.time < row.endsAt.slice(0, 5) && schoolEnd.time > row.startsAt.slice(0, 5)
           );
-          if (!withinSchoolWork) warnings.push("Заняття виходить за межі робочого часу мотошколи.");
-          if (overlapsSchoolBreak) warnings.push("Заняття перетинається з перервою мотошколи.");
+          if (!withinSchoolWork) warnings.push("Заняття виходить за межі робочого часу філії.");
+          if (overlapsSchoolBreak) warnings.push("Заняття перетинається з перервою філії.");
         }
     }
 

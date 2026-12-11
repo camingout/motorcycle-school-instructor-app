@@ -36,13 +36,13 @@ const statusLabels: Record<string, string> = {
   scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано", no_show: "Не прийшов",
 };
 
-export function LessonsCalendarPanel() {
+export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: string }) {
   const { t, language } = usePreferences();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
-  const [calendarSchoolId, setCalendarSchoolId] = useState("all");
+  const [calendarSchoolId, setCalendarSchoolId] = useState(activeSchoolId || "all");
   const [canManageSchools, setCanManageSchools] = useState(false);
   const [calendarView, setCalendarView] = useState<"list" | "load">("list");
   const [students, setStudents] = useState<Student[]>([]);
@@ -96,7 +96,7 @@ export function LessonsCalendarPanel() {
         fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&instructorId=${encodeURIComponent(instructorId)}${calendarSchoolId !== "all" ? `&schoolId=${encodeURIComponent(calendarSchoolId)}` : ""}`, { cache: "no-store" }),
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
-        fetch("/api/private/lessons/slot-settings", { cache: "no-store" }),
+        fetch(`/api/private/lessons/slot-settings${calendarSchoolId !== "all" ? `?schoolId=${encodeURIComponent(calendarSchoolId)}` : ""}`, { cache: "no-store" }),
         fetch("/api/organizations/members", { cache: "no-store" }),
         fetch("/api/private/learning-catalog", { cache: "no-store" }),
         fetch("/api/organizations/schools", { cache: "no-store" }),
@@ -191,7 +191,7 @@ export function LessonsCalendarPanel() {
   async function createLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!studentId || !startsAt) { setError(t("Оберіть учня та час заняття.")); return; }
-    const lessonSchoolId = calendarSchoolId !== "all" ? calendarSchoolId : selectedSchoolId;
+    const lessonSchoolId = activeSchoolId || (calendarSchoolId !== "all" ? calendarSchoolId : selectedSchoolId);
     if (!lessonSchoolId) { setError(t("Оберіть конкретну школу або філію у фільтрі календаря.")); return; }
     setBusy(true); setError(""); setMessage(""); setScheduleWarnings([]);
     const start = new Date(startsAt);
@@ -292,13 +292,7 @@ export function LessonsCalendarPanel() {
   return <section className="schedule-card lessons-calendar-panel" aria-labelledby="lessons-calendar-title">
     <div className="schedule-card-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
-      {schools.length > 1 && <label className="calendar-school-filter">
-        <span>{t("Школа / філія")}</span>
-        <select aria-label={t("Школа або філія для перегляду календаря")} value={calendarSchoolId} onChange={event => { const value = event.target.value; setCalendarSchoolId(value); if (value !== "all") setSelectedSchoolId(value); }}>
-          {!canManageSchools && <option value="all">{t("Усі призначені філії")}</option>}
-          {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
-        </select>
-      </label>}
+      {activeSchoolId ? <span className="calendar-school-filter"><span>{t("АКТИВНА ФІЛІЯ")}</span><strong>{schools.find(school => school.id === activeSchoolId)?.name ?? ""}</strong></span> : null}
     </div>
     <div className="lessons-workspace-grid">
     <form className="lessons-create-form" onSubmit={createLesson}>
@@ -363,7 +357,7 @@ export function LessonsCalendarPanel() {
       <section className="lesson-form-section lesson-time-section">
         <div className="lesson-section-heading"><span className="lesson-section-number">2</span><strong>{t("Час і тривалість")}</strong></div>
         <div className="lesson-time-fields">
-          <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} instructorId={instructorId} />
+          <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} instructorId={instructorId} schoolId={activeSchoolId} />
           <fieldset className="lesson-value-fieldset">
             <legend>{t("Тривалість, хв")}</legend>
             <input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required />
@@ -393,6 +387,7 @@ export function LessonsCalendarPanel() {
     <SelectedDayAvailabilityPanel
       date={startsAt.slice(0, 10)}
       instructorId={instructorId}
+      schoolId={activeSchoolId}
       lessons={lessons}
       durationMinutes={Number(duration)}
       stepMinutes={slotStepMinutes}

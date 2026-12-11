@@ -13,7 +13,7 @@ const defaults: Day[] = days.map((_, index) => ({
   breakEnabled: index < 5, breakStart: "13:00", breakEnd: "14:00",
 }));
 
-export function OrganizationWeeklyScheduleEditor() {
+export function OrganizationWeeklyScheduleEditor({ schoolId, schoolName }: { schoolId?: string; schoolName?: string }) {
   const [values, setValues] = useState<Day[]>(defaults);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -25,14 +25,15 @@ export function OrganizationWeeklyScheduleEditor() {
     let cancelled = false;
     async function load() {
       try {
-        const response = await fetch("/api/organizations/schedule", { cache: "no-store" });
+        const endpoint = schoolId ? `/api/organizations/schedule?schoolId=${encodeURIComponent(schoolId)}` : "/api/organizations/schedule";
+        const response = await fetch(endpoint, { cache: "no-store" });
         const data = await response.json() as { intervals?: StoredInterval[]; schedule?: { slotStepMinutes?: number } | null; error?: string };
         if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити графік мотошколи.");
         if (cancelled) return;
         if (data.schedule?.slotStepMinutes !== undefined) setSlotStepMinutes(String(data.schedule.slotStepMinutes));
-        if (!data.intervals?.length) return;
+        if (!data.schedule) return;
         const next = days.map(() => ({ enabled: false, start: "09:00", end: "18:00", breakEnabled: false, breakStart: "13:00", breakEnd: "14:00" }));
-        for (const item of data.intervals) {
+        for (const item of data.intervals ?? []) {
           const index = days.findIndex(([, day]) => day === item.dayOfWeek);
           if (index < 0) continue;
           if (item.intervalType === "work") {
@@ -54,7 +55,7 @@ export function OrganizationWeeklyScheduleEditor() {
     }
     void load();
     return () => { cancelled = true; };
-  }, []);
+  }, [schoolId]);
 
   function update(index: number, patch: Partial<Day>) {
     setValues(current => current.map((day, i) => i === index ? { ...day, ...patch } : day));
@@ -73,11 +74,11 @@ export function OrganizationWeeklyScheduleEditor() {
     try {
       const response = await fetch("/api/organizations/schedule", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Графік мотошколи", timezone: "Europe/Kyiv", slotStepMinutes: Number(slotStepMinutes), intervals }),
+        body: JSON.stringify({ schoolId: schoolId ?? null, name: schoolId ? `Графік — ${schoolName ?? "філія"}` : "Графік мотошколи", timezone: "Europe/Kyiv", slotStepMinutes: Number(slotStepMinutes), intervals }),
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Не вдалося зберегти графік мотошколи.");
-      setMessage("Графік мотошколи збережено.");
+      setMessage(schoolId ? `Графік філії «${schoolName ?? ""}» збережено.` : "Графік-вітрину мотошколи збережено.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Не вдалося зберегти графік мотошколи.");
     } finally { setSaving(false); }
@@ -87,8 +88,8 @@ export function OrganizationWeeklyScheduleEditor() {
     <section className="schedule-card">
       <div className="schedule-card-title">
         <div>
-          <h2>Графік роботи мотошколи</h2>
-          <p>Загальні години роботи школи. Вони застосовуються до всіх інструкторів.</p>
+          <h2>{schoolId ? `Графік роботи: ${schoolName ?? "філія"}` : "Графік мотошколи — вітрина"}</h2>
+          <p>{schoolId ? "Незалежні робочі години цієї філії. Налаштування інших філій не змінюються." : "Загальний інформаційний графік організації. Він не визначає операційну доступність філій."}</p>
         </div>
       </div>
       {loading ? <p className="schedule-help">Завантажуємо графік…</p> : (
@@ -138,7 +139,7 @@ export function OrganizationWeeklyScheduleEditor() {
       <div className="schedule-card-title">
         <div>
           <h2>Крок початку заняття</h2>
-          <p>Визначає допустимі хвилини початку занять у мотошколі.</p>
+          <p>{schoolId ? "Визначає крок початку занять у вибраній філії." : "Інформаційний крок початку занять для вітрини організації."}</p>
         </div>
       </div>
       <div className="rules-grid">
@@ -156,7 +157,7 @@ export function OrganizationWeeklyScheduleEditor() {
 
     <div className="schedule-save-row">
       <button className="button" type="button" onClick={save} disabled={loading || saving}>
-        {saving ? "Зберігаємо…" : "Зберегти графік школи"}
+        {saving ? "Зберігаємо…" : schoolId ? "Зберегти графік філії" : "Зберегти графік-вітрину"}
       </button>
       {message ? <span className="saved-note" role="status">{message}</span> : null}
     </div>

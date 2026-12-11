@@ -1,13 +1,14 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { requireOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { organizationScheduleIntervals, organizationWeeklySchedules } from "@/lib/db/schema";
+import { organizationScheduleIntervals, organizationWeeklySchedules, schools } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 type Interval = { dayOfWeek: number; intervalType: "work" | "break"; startsAt: string; endsAt: string };
 
@@ -43,10 +44,19 @@ function parseIntervals(value: unknown): Interval[] | null {
   return rows;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const context = await requireOrganizationContext(["owner", "admin"]);
   if (!context) return error("Organization administrator access required", 403);
+  const schoolId = new URL(request.url).searchParams.get("schoolId");
+  if (schoolId && !UUID.test(schoolId)) return error("Invalid schoolId", 400);
   const db = getDb();
+  if (schoolId) {
+    const [school] = await db.select({ id: schools.id }).from(schools).where(and(
+      eq(schools.id, schoolId), eq(schools.organizationId, context.organizationId), eq(schools.isActive, true),
+    )).limit(1);
+    if (!school) return error("School not found", 404);
+  }
+  const schoolScope = schoolId ? eq(organizationWeeklySchedules.schoolId, schoolId) : isNull(organizationWeeklySchedules.schoolId);
   const [schedule] = await db.select({
     id: organizationWeeklySchedules.id,
     name: organizationWeeklySchedules.name,
@@ -56,7 +66,7 @@ export async function GET() {
     updatedAt: organizationWeeklySchedules.updatedAt,
   }).from(organizationWeeklySchedules).where(and(
     eq(organizationWeeklySchedules.organizationId, context.organizationId),
-    eq(organizationWeeklySchedules.isActive, true),
+    eq(organizationWeeklySchedules.isActive, true), schoolScope,
   )).orderBy(desc(organizationWeeklySchedules.effectiveFrom)).limit(1);
   if (!schedule) return NextResponse.json({ schedule: null, intervals: [] }, { headers });
   const intervals = await db.select({
@@ -81,6 +91,8 @@ export async function PUT(request: Request) {
   let body: unknown;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
   const record = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
+  const schoolId = record.schoolId === undefined || record.schoolId === null ? null : record.schoolId;
+  if (schoolId !== null && (typeof schoolId !== "string" || !UUID.test(schoolId))) return error("Invalid schoolId", 400);
   const intervals = parseIntervals(record.intervals);
   if (!intervals) return error("Invalid schedule intervals", 400);
   const name = typeof record.name === "string" && record.name.trim() ? record.name.trim().slice(0, 120) : "Графік мотошколи";
@@ -91,9 +103,18 @@ export async function PUT(request: Request) {
   catch { return error("Invalid timezone", 400); }
 
   const db = getDb();
+  let schoolName: string | null = null;
+  if (schoolId) {
+    const [school] = await db.select({ id: schools.id, name: schools.name }).from(schools).where(and(
+      eq(schools.id, schoolId as string), eq(schools.organizationId, context.organizationId), eq(schools.isActive, true),
+    )).limit(1);
+    if (!school) return error("School not found", 404);
+    schoolName = school.name;
+  }
   const schedule = await db.transaction(async (tx) => {
+    const schoolScope = schoolId ? eq(organizationWeeklySchedules.schoolId, schoolId as string) : isNull(organizationWeeklySchedules.schoolId);
     const [existing] = await tx.select({ id: organizationWeeklySchedules.id }).from(organizationWeeklySchedules).where(and(
-      eq(organizationWeeklySchedules.organizationId, context.organizationId),
+      eq(organizationWeeklySchedules.organizationId, context.organizationId), schoolScope,
       eq(organizationWeeklySchedules.isActive, true),
     )).orderBy(desc(organizationWeeklySchedules.effectiveFrom)).limit(1);
     let scheduleId: string;
@@ -101,7 +122,7 @@ export async function PUT(request: Request) {
       scheduleId = existing.id;
       await tx.update(organizationWeeklySchedules).set({ name, timezone, slotStepMinutes: slotStepMinutes as number, updatedAt: new Date() }).where(and(
         eq(organizationWeeklySchedules.id, scheduleId),
-        eq(organizationWeeklySchedules.organizationId, context.organizationId),
+        eq(organizationWeeklySchedules.organizationId, context.organizationId), schoolScope,
       ));
       await tx.delete(organizationScheduleIntervals).where(and(
         eq(organizationScheduleIntervals.organizationId, context.organizationId),
@@ -109,7 +130,7 @@ export async function PUT(request: Request) {
       ));
     } else {
       const [created] = await tx.insert(organizationWeeklySchedules).values({
-        organizationId: context.organizationId, name, timezone, slotStepMinutes: slotStepMinutes as number, isActive: true,
+        organizationId: context.organizationId, schoolId: schoolId as string | null, name: schoolName ? `Графік — ${schoolName}` : name, timezone, slotStepMinutes: slotStepMinutes as number, isActive: true,
       }).returning({ id: organizationWeeklySchedules.id });
       scheduleId = created.id;
     }
@@ -118,7 +139,7 @@ export async function PUT(request: Request) {
       dayOfWeek: item.dayOfWeek, intervalType: item.intervalType,
       startsAt: item.startsAt, endsAt: item.endsAt,
     })));
-    return { id: scheduleId, name, timezone, slotStepMinutes, intervalCount: intervals.length };
+    return { id: scheduleId, name: schoolName ? `Графік — ${schoolName}` : name, schoolId, timezone, slotStepMinutes, intervalCount: intervals.length };
   });
   return NextResponse.json({ schedule }, { headers });
 }
