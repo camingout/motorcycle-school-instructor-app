@@ -275,15 +275,16 @@ export async function updateRemoteLesson(
   patch: {
     startsAt?: string;
     endsAt?: string;
-    durationMinutes?: number;
     status?: RemoteLesson["status"];
-    notes?: string | null;
+    paymentReceived?: boolean;
   },
+  organizationId = session.activeOrganizationId,
 ) {
+  if (!organizationId) throw new Error("Оберіть організацію для зміни заняття.");
   const result = await request<{ lesson: RemoteLesson }>(
     session,
     `/api/private/lessons/${encodeURIComponent(lessonId)}`,
-    { method: "PATCH", body: JSON.stringify(patch) },
+    { method: "PATCH", headers: { "X-Organization-Id": organizationId }, body: JSON.stringify(patch) },
   );
   return result.lesson;
 }
