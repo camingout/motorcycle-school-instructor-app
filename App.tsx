@@ -948,6 +948,48 @@ export default function App() {
     return () => { active = false; };
   }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
 
+  // Keep Google Calendar change tracking isolated by organization.
+  useEffect(() => {
+    if (!mobileSession || !mobileSession.activeOrganizationId || Platform.OS === 'web' || !serverGoogleStorageReady || serverGoogleStorageUserId !== mobileSession.user.id || serverGoogleSyncRunning.current) return;
+    let active = true;
+    serverGoogleSyncRunning.current = true;
+    const userId = mobileSession.user.id;
+    const organizationId = mobileSession.activeOrganizationId;
+    const scope = `${userId}:${organizationId}`;
+    const cursorKey = `${SERVER_GOOGLE_CURSOR_KEY}:${scope}`;
+    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${scope}`;
+    const sync = async () => {
+      try {
+        const cursor = await AsyncStorage.getItem(cursorKey);
+        const changes = await fetchInstructorCalendarChanges(mobileSession, cursor || undefined);
+        if (!active) return;
+        const pending = new Map(serverGoogleQueueRef.current.map(item => [`${item.key}:${item.operation}`, item]));
+        changes.lessons.forEach(item => {
+          const key = `${item.organizationId}:${item.id}`;
+          const operation = item.status === 'cancelled' ? 'delete' : 'upsert';
+          pending.set(`${key}:${operation}`, { key, organizationId: item.organizationId, lessonId: item.id, localLessonId: item.localLessonId || undefined, operation });
+          pending.delete(`${key}:${operation === 'delete' ? 'upsert' : 'delete'}`);
+        });
+        changes.deletedLessonIds.forEach(item => {
+          const key = `${item.organizationId}:${item.id}`;
+          pending.delete(`${key}:upsert`);
+          pending.set(`${key}:delete`, { key, organizationId: item.organizationId, lessonId: item.id, localLessonId: item.localLessonId || undefined, operation: 'delete' });
+        });
+        const nextQueue = Array.from(pending.values());
+        await AsyncStorage.setItem(queueKey, JSON.stringify(nextQueue));
+        await AsyncStorage.setItem(cursorKey, changes.serverTime);
+        if (active) { serverGoogleQueueRef.current = nextQueue; setServerGoogleQueue(nextQueue); }
+      } catch (error) {
+        if (active) setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити чергу Google Calendar.');
+      } finally {
+        serverGoogleSyncRunning.current = false;
+        if (!active) setSyncTrigger(value => value + 1);
+      }
+    };
+    void sync();
+    return () => { active = false; };
+  }, [mobileSession, syncTrigger, serverGoogleStorageReady, serverGoogleStorageUserId]);
+
   // Pull the organization's canonical student directory on sign-in and each foreground return.
   // The server cache is organization-scoped; the device-only directory remains separate.
   useEffect(() => {
