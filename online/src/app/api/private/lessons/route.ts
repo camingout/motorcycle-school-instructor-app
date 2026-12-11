@@ -44,7 +44,10 @@ export async function GET(request: Request) {
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
   const requestedInstructorId = url.searchParams.get("instructorId");
-  if ((from && !validDate(from)) || (to && !validDate(to)) || (requestedInstructorId && !UUID.test(requestedInstructorId))) {
+  const requestedSchoolId = url.searchParams.get("schoolId");
+  if ((from && !validDate(from)) || (to && !validDate(to)) ||
+      (requestedInstructorId && !UUID.test(requestedInstructorId)) ||
+      (requestedSchoolId && !UUID.test(requestedSchoolId))) {
     return error("Invalid query", 400);
   }
   if (from && to && Date.parse(from) > Date.parse(to)) return error("Invalid date range", 400);
@@ -65,11 +68,37 @@ export async function GET(request: Request) {
     instructorFilter = requestedInstructorId;
   }
 
+  if (requestedSchoolId) {
+    const [visibleSchool] = await getDb().select({ id: schools.id }).from(schools).where(and(
+      eq(schools.id, requestedSchoolId), eq(schools.organizationId, context.organizationId),
+      eq(schools.isActive, true),
+    )).limit(1);
+    if (!visibleSchool) return error("School not found", 404);
+    if (isMobileBearer || context.role === "instructor") {
+      if (!context.instructorId) return error("Active instructor profile required", 403);
+      const assignments = await getDb().select({ schoolId: instructorSchoolAssignments.schoolId })
+        .from(instructorSchoolAssignments).where(and(
+          eq(instructorSchoolAssignments.organizationId, context.organizationId),
+          eq(instructorSchoolAssignments.instructorId, context.instructorId),
+        ));
+      if (assignments.length > 0 && !assignments.some(item => item.schoolId === requestedSchoolId)) {
+        return error("Instructor is not assigned to this school", 403);
+      }
+      if (assignments.length === 0) {
+        const [mainSchool] = await getDb().select({ id: schools.id }).from(schools).where(and(
+          eq(schools.organizationId, context.organizationId), eq(schools.isMain, true), eq(schools.isActive, true),
+        )).limit(1);
+        if (!mainSchool || mainSchool.id !== requestedSchoolId) return error("Instructor is not assigned to this school", 403);
+      }
+    }
+  }
+
   const conditions = [
     eq(lessons.organizationId, context.organizationId),
     isNull(lessons.deletedAt),
   ];
   if (instructorFilter) conditions.push(eq(lessons.instructorId, instructorFilter) as never);
+  if (requestedSchoolId) conditions.push(eq(lessons.schoolId, requestedSchoolId) as never);
   if (from) conditions.push(gte(lessons.startsAt, new Date(from)) as never);
   if (to) conditions.push(lte(lessons.startsAt, new Date(to)) as never);
 
