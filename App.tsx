@@ -1943,7 +1943,6 @@ export default function App() {
   const handleLessonTypeSelect = (type: LessonType) => {
     setForm(prev => ({ ...prev, type: type.name, ...(type.courseLength ? { price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}) }));
   };
-  const selectedSchool = schools.find(item => item.id === form.schoolId);
   const availableLessonTypes = lessonTypes.filter(item => item.active && (!item.organizationId || item.organizationId === selectedSchool?.organizationId));
   const selectedLessonType = lessonTypes.find(item => item.name === form.type && (!item.organizationId || item.organizationId === selectedSchool?.organizationId));
   const getSchoolColor = (schoolName: string, fallback: string) => schoolName ? (schools.find(item => item.name === schoolName)?.color || fallback) : DEFAULT_LESSON_COLOR;
