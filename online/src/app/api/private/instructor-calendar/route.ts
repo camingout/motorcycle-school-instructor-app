@@ -76,7 +76,7 @@ export async function GET(request: Request) {
       // Prefer the current school name when the lesson has a stable school ID.
       // Older lessons without an ID retain the historical name-based fallback.
       schoolName: sql<string | null>`coalesce(${schools.name}, ${lessons.schoolNameSnapshot})`,
-      schoolId: lessons.schoolIdSnapshot,
+      schoolId: sql<string | null>`coalesce(${lessons.schoolIdSnapshot}, ${schools.id})`,
       // Calendar colors are instructor-specific snapshots/preferences, never schools.color.
       schoolColor: sql<string | null>`coalesce(${lessons.schoolColorSnapshot}, ${instructorSchoolPreferences.color})`,
       rentAmount: lessons.rentAmount,
