@@ -83,6 +83,6 @@ export async function PUT(request: Request) {
     })));
     return { saved: true as const };
   });
-  if ("error" in result) return error(result.error, result.status);
+  if ("error" in result && typeof result.error === "string") return error(result.error, typeof result.status === "number" ? result.status : 400);
   return NextResponse.json({ saved: true }, { headers });
 }
