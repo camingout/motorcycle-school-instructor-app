@@ -52,10 +52,16 @@ export async function getMobileOrganizationContexts(
 }
 
 /**
- * Legacy single-organization resolver. Existing endpoints remain deliberately
- * single-tenant until they are migrated to an explicitly multi-organization API.
+ * Resolves the explicitly selected organization. Without a selector, it only
+ * falls back when exactly one active instructor organization is available.
  */
-export async function getMobileOrganizationContext(authorization: string | null) {
+export async function getMobileOrganizationContext(
+  authorization: string | null,
+  requestedOrganizationId?: string | null,
+) {
   const contexts = await getMobileOrganizationContexts(authorization);
+  if (requestedOrganizationId) {
+    return contexts.find((context) => context.organizationId === requestedOrganizationId) ?? null;
+  }
   return contexts.length === 1 ? contexts[0] : null;
 }

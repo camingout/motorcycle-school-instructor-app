@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instructorSchoolPreferences, lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
-import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
+import { getMobileOrganizationContext } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,8 +23,8 @@ function error(message: string, status: number) {
  * the instructor's calendar client is responsible for displaying conflicts.
  */
 export async function GET(request: Request) {
-  const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
-  if (contexts.length === 0) return error("Unauthorized or no active instructor memberships", 401);
+  const context = await getMobileOrganizationContext(request.headers.get("authorization"), request.headers.get("x-organization-id"));
+  if (!context) return error("Unauthorized or active organization selection required", 401);
 
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
   const serverTime = new Date();
   const sinceDate = since ? new Date(since) : null;
   const db = getDb();
-  const groups = await Promise.all(contexts.map(async (context) => {
+  const groups = await Promise.all([context].map(async (context) => {
     const conditions = [
       eq(lessons.organizationId, context.organizationId),
       eq(lessons.instructorId, context.instructorId),

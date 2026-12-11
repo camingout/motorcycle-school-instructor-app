@@ -28,8 +28,3 @@ export function isAllowedGoogleTokenAudience(
   return Boolean(candidate && allowedClientIds.includes(candidate));
 }
 
-export function hasSingleActiveMobileOrganization(
-  organizations: readonly unknown[],
-): boolean {
-  return organizations.length === 1;
-}

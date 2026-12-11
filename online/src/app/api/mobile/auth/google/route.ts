@@ -5,7 +5,6 @@ import { listAvailableOrganizationsForUser } from "@/lib/organization-repository
 import { issueMobileAccessToken } from "@/lib/mobile-auth";
 import {
   createGoogleTokenInfoRequest,
-  hasSingleActiveMobileOrganization,
   isAllowedGoogleTokenAudience,
   parseAllowedGoogleClientIds,
 } from "@/lib/mobile-auth-policy";
@@ -108,18 +107,16 @@ export async function POST(request: Request) {
 
   let organizations;
   try {
-    organizations = await listAvailableOrganizationsForUser(getDb(), identity.userId);
+    organizations = (await listAvailableOrganizationsForUser(getDb(), identity.userId)).filter(
+      (organization) => organization.instructorId !== null,
+    );
   } catch (cause) {
     console.error("Failed to load mobile user organizations", cause);
     return error("Instructor Pro account service is temporarily unavailable", 503);
   }
   if (organizations.length === 0) {
-    return error("Active organization membership is required", 403);
+    return error("An active instructor organization membership is required", 403);
   }
-  if (!hasSingleActiveMobileOrganization(organizations)) {
-    return error("Mobile access currently requires exactly one active organization", 403);
-  }
-
   let access;
   try {
     access = issueMobileAccessToken({ userId: identity.userId, email });

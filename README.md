@@ -50,7 +50,7 @@ npm run build
 
 ## Деплой
 
-Проєкт налаштований для Vercel: команда збірки `npm run build`, каталог результату — `web-build`. Для цього проєкту Vercel налаштовано збирати лише production-деплої з основної гілки `main`; preview-деплої для інших гілок пропускаються через Ignored Build Step.
+Проєкт розгортається через Vercel. Станом на 11.12.2026 Production branch у Vercel — `feat/instructor-pro-online-foundation`; злиття PR у цю гілку запускає Production deployment. Інші feature-гілки створюють Preview deployments. Не виконувати Production DB migrations або записи без окремого погодження.
 
 ## Важливо про дані
 
@@ -73,3 +73,10 @@ Trigger preview deployment check
 - Картку owner/admin може редагувати owner/admin; картку інструктора — її автор або owner/admin. Інші інструктори мають read-only доступ. Права перевіряються сервером, а не лише UI.
 - Поточна реалізація ще не відповідає всьому контракту: Android UI не підключив pull/push учнів; POST/PUT authorization та creator metadata потребують аудиту/реалізації. Не запускати масовий імпорт/автооб'єднання до завершення mapping і політики прав.
 - Це архітектурне уточнення документації не змінює схему Production БД і не запускає міграції.
+
+## Архітектурне рішення: Android multi-organization access (11.12.2026)
+- Mobile Google sign-in повертає всі активні членства користувача, для яких є активний instructor profile; кілька організацій більше не є причиною відмови у вході.
+- Android автоматично обирає єдину доступну організацію або вимагає явного вибору, якщо їх декілька. Вибір зберігається в SecureStore.
+- Кожен authenticated mobile API request передає `X-Organization-Id`. Це лише селектор: сервер перевіряє підписаний Bearer token, активне членство користувача та активний instructor profile у вибраній організації на кожному запиті.
+- API календаря, довідника філій і учнів працює лише в межах вибраної організації. Кеші календаря, черга Google Calendar і кеш учнів розділені за `userId + organizationId`.
+- Це виправлення не змінює схему PostgreSQL, не запускає міграції та не виконує записів у Production БД.
