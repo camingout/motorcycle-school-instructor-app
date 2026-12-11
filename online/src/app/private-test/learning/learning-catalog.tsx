@@ -58,7 +58,7 @@ export function LearningCatalog() {
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося зберегти."));
       if (kind === "lesson_type") setTypeName("");
       else setCourseName("");
-      setMessage(kind === "lesson_type" ? t("Тип заняття створено.") : t("Шаблон курсу створено."));
+      setMessage(kind === "lesson_type" ? t("Разове заняття створено.") : t("Курс створено."));
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка збереження.")); }
     finally { setBusy(false); }
@@ -150,7 +150,7 @@ export function LearningCatalog() {
       </div>
     </section>}
     {mode === "course" && <section className="schedule-card">
-      <div className="schedule-card-title"><div><h2>{t("Курси")}</h2><p>{t("Наприклад, курс на 10 або 15 занять.")}</p></div></div>
+      <div className="schedule-card-title"><div><h2>{t("Курси")}</h2><p>{t("Кількість задається навчальними одиницями по 60 хвилин.")}</p></div></div>
       <form onSubmit={event => { event.preventDefault(); void createItem("course_template"); }} style={{ display: "grid", gap: 10 }}>
         <label>{t("Назва курсу")}<input required maxLength={160} value={courseName} onChange={event => setCourseName(event.target.value)} placeholder={t("Наприклад, Базовий курс категорії A")} /></label>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
@@ -165,7 +165,7 @@ export function LearningCatalog() {
           {editingItem?.kind === "course_template" && editingItem.id === item.id ? <>
             <label>{t("Назва курсу")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
-              <label>{t("Кількість занять")}<input type="number" min="1" max="100" value={editingItem.totalLessons} onChange={event => setEditingItem(current => current ? { ...current, totalLessons: event.target.value } : current)} /></label>
+              <label>{t("Навчальних одиниць")}<input type="number" min="1" max="100" value={editingItem.totalLessons} onChange={event => setEditingItem(current => current ? { ...current, totalLessons: event.target.value } : current)} /></label>
               <label>{t("Тип заняття")}<select value={editingItem.lessonTypeId} onChange={event => setEditingItem(current => current ? { ...current, lessonTypeId: event.target.value } : current)}><option value="">{t("Не прив’язувати")}</option>{lessonTypes.filter(type => type.isActive).map(type => <option key={type.id} value={type.id}>{type.name}</option>)}</select></label>
               <label>{t("Вартість")}<input type="number" min="0" step="0.01" value={editingItem.price} onChange={event => setEditingItem(current => current ? { ...current, price: event.target.value } : current)} /></label>
             </div>
@@ -177,8 +177,6 @@ export function LearningCatalog() {
         </div>)}
         {!loading && templates.length === 0 && <p className="google-calendar-muted">{t("Шаблонів курсів поки немає.")}</p>}
       </div>
-    </section>
-
-    </div>}
+    </section>}
   </div>;
 }
