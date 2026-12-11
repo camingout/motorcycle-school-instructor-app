@@ -6,7 +6,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { ACTIVE_ORGANIZATION_COOKIE, getActiveOrganizationCookieOptions } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructors, organizationInvites, organizationMembers, organizations, users } from "@/lib/db/schema";
+import { instructors, instructorSchoolAssignments, schools, organizationInvites, organizationMembers, organizations, users } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -115,6 +115,21 @@ export async function POST(request: Request) {
             updatedAt: now,
           },
         });
+        const [mainSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
+          eq(schools.organizationId, invite.organizationId),
+          eq(schools.isMain, true),
+          eq(schools.isActive, true),
+        )).limit(1);
+        if (!mainSchool) throw new Error("INVITE_MAIN_SCHOOL_UNAVAILABLE");
+        const [instructor] = await tx.select({ id: instructors.id }).from(instructors).where(and(
+          eq(instructors.organizationId, invite.organizationId),
+          eq(instructors.userId, userId),
+          eq(instructors.isActive, true),
+        )).limit(1);
+        if (!instructor) throw new Error("INVITE_INSTRUCTOR_UNAVAILABLE");
+        await tx.insert(instructorSchoolAssignments).values({
+          organizationId: invite.organizationId, instructorId: instructor.id, schoolId: mainSchool.id,
+        }).onConflictDoNothing();
       }
       return { organizationId: invite.organizationId, organizationName: organization.name, alreadyMember: false };
     });
@@ -132,6 +147,7 @@ export async function POST(request: Request) {
     if (code === "MEMBERSHIP_SUSPENDED") return error("Ваш доступ до цієї організації призупинено. Зверніться до власника.", 403);
     if (code === "INVITE_ORGANIZATION_UNAVAILABLE") return error("Організація більше недоступна.", 410);
     if (code === "INVITE_USER_UNAVAILABLE") return error("Обліковий запис не знайдено.", 404);
+    if (code === "INVITE_MAIN_SCHOOL_UNAVAILABLE" || code === "INVITE_INSTRUCTOR_UNAVAILABLE") return error("Не вдалося підготувати профіль інструктора та його доступ до головної школи.", 409);
     if (code === "INVITE_ALREADY_USED") return error("Запрошення вже використано.", 409);
     if (code === "INVITE_INVALID") return error("Запрошення недійсне або прострочене.", 410);
     console.error("Invitation acceptance failed", cause);
