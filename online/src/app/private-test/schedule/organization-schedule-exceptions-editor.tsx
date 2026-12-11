@@ -7,7 +7,7 @@ type Exception = {
   intervals: { intervalType: "work" | "break"; startsAt: string; endsAt: string }[];
 };
 
-export function OrganizationScheduleExceptionsEditor() {
+export function OrganizationScheduleExceptionsEditor({ schoolId, schoolName }: { schoolId?: string; schoolName?: string }) {
   const [items, setItems] = useState<Exception[]>([]);
   const [date, setDate] = useState("");
   const [working, setWorking] = useState(false);
@@ -25,7 +25,8 @@ export function OrganizationScheduleExceptionsEditor() {
   async function load() {
     setLoading(true);
     try {
-      const response = await fetch("/api/organizations/schedule/overrides", { cache: "no-store" });
+      const endpoint = schoolId ? `/api/organizations/schedule/overrides?schoolId=${encodeURIComponent(schoolId)}` : "/api/organizations/schedule/overrides";
+      const response = await fetch(endpoint, { cache: "no-store" });
       const data = await response.json() as { overrides?: Exception[]; error?: string };
       if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити винятки.");
       setItems(data.overrides ?? []);
@@ -35,7 +36,7 @@ export function OrganizationScheduleExceptionsEditor() {
       setLoading(false);
     }
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [schoolId]);
 
   async function save() {
     if (!date || saving) { setError("Оберіть дату."); return; }
@@ -47,11 +48,11 @@ export function OrganizationScheduleExceptionsEditor() {
     try {
       const response = await fetch("/api/organizations/schedule/overrides", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ overrideDate: date, isWorkingDay: working, note, intervals }),
+        body: JSON.stringify({ schoolId: schoolId ?? null, overrideDate: date, isWorkingDay: working, note, intervals }),
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Не вдалося зберегти виняток.");
-      setMessage("Виняток збережено.");
+      setMessage(schoolId ? "Особливий день філії збережено." : "Виняток вітрини збережено.");
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Помилка збереження.");
@@ -61,7 +62,7 @@ export function OrganizationScheduleExceptionsEditor() {
   async function remove(value: string) {
     setError(""); setMessage("");
     try {
-      const response = await fetch("/api/organizations/schedule/overrides?date=" + encodeURIComponent(value), { method: "DELETE" });
+      const params = new URLSearchParams({ date: value });\n      if (schoolId) params.set("schoolId", schoolId);\n      const response = await fetch("/api/organizations/schedule/overrides?" + params.toString(), { method: "DELETE" });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Не вдалося видалити виняток.");
       setMessage("Виняток видалено. Для цієї дати знову діє щотижневий графік.");
