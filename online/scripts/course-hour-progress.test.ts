@@ -12,6 +12,7 @@ test("converts 60, 90 and 120 minutes to Android course hour units", () => {
   assert.equal(lessonCourseUnits(60), 1);
   assert.equal(lessonCourseUnits(90), 1.5);
   assert.equal(lessonCourseUnits(120), 2);
+  assert.equal(lessonCourseUnits(150), 2.5);
 });
 
 test("calculates cumulative course position in chronological order", () => {
