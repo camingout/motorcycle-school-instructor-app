@@ -1119,3 +1119,27 @@ html[data-theme="dark"] .lesson-progress-summary{
     min-width:0;
   }
 }
+
+
+/* Desktop lesson form: keep date and time together, move duration and units below. */
+@media (min-width: 901px) {
+  .lessons-create-form .lesson-time-section .lesson-time-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    row-gap: 10px;
+  }
+
+  .lessons-create-form .lesson-date-time-fieldset {
+    grid-column: 1 / -1;
+  }
+
+  .lessons-create-form .lesson-date-time-controls {
+    grid-template-columns: minmax(0, 1.4fr) minmax(76px, .8fr) minmax(76px, .8fr);
+    gap: 8px;
+  }
+
+  .lessons-create-form .lesson-cost-section textarea {
+    min-height: 100px;
+    height: 100px;
+  }
+}
