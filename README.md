@@ -50,7 +50,7 @@ npm run build
 
 ## Деплой
 
-Проєкт налаштований для Vercel: команда збірки `npm run build`, каталог результату — `web-build`. Для цього проєкту Vercel налаштовано збирати лише production-деплої з основної гілки `main`; preview-деплої для інших гілок пропускаються через Ignored Build Step.
+Проєкт розгортається через Vercel. Станом на 11.12.2026 Production branch у Vercel — `feat/instructor-pro-online-foundation`; злиття PR у цю гілку запускає Production deployment. Інші feature-гілки створюють Preview deployments. Не виконувати Production DB migrations або записи без окремого погодження.
 
 ## Важливо про дані
 
