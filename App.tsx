@@ -455,8 +455,18 @@ export default function App() {
       setStudents(previous => previous.filter(item => !item.serverId || item.organizationId === organizationId));
       setStudentSyncStatus('');
       setServerCalendarLessons([]);
+      serverCalendarLessonsRef.current = [];
       setServerCalendarCursor(null);
+      serverCalendarCursorRef.current = null;
+      setServerCalendarCacheReady(false);
+      setServerCalendarCacheUserId(null);
       setServerCalendarError('');
+      setServerGoogleQueue([]);
+      serverGoogleQueueRef.current = [];
+      setServerGoogleEventMap({});
+      serverGoogleEventMapRef.current = {};
+      setServerGoogleStorageReady(false);
+      setServerGoogleStorageUserId(null);
       setCloudSyncMessage('');
     } catch {
       setMobileAuthError('Не вдалося зберегти вибрану організацію.');
