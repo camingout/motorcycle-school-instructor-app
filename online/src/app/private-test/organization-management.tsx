@@ -10,6 +10,7 @@ import { SelfInstructorProfile } from "./self-instructor-profile";
 import { OrganizationProposals } from "./organization-proposals";
 import { OrganizationBusySlots } from "./organization-busy-slots";
 import { OrganizationSchools } from "./organization-schools";
+import { OrganizationSchoolAssignments } from "./organization-school-assignments";
 
 type ManagementTab = "general" | "profile" | "team" | "rescheduling";
 
@@ -112,7 +113,7 @@ export function OrganizationManagement({
 
       {activeTab === "general" ? (
         <>
-          {canManage && (actorRole === "owner" || actorRole === "admin") ? <OrganizationSchools /> : null}
+          {canManage && (actorRole === "owner" || actorRole === "admin") ? <><OrganizationSchools /><OrganizationSchoolAssignments /></> : null}
           {organizations.length > 1 ? (
             <section className="panel">
               <span className="eyebrow">{t("РОБОЧІ ПРОСТОРИ")}</span>
