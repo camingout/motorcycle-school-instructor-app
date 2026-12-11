@@ -10,7 +10,7 @@ const links = [
   { href: "/private-test/learning", path: "/private-test/learning", labelUk: "Навчальні програми", labelEn: "Learning programs" },
 ];
 
-export function PrivateTestHeader({ showOrganizations = false, canManageLearning = false }: { showOrganizations?: boolean; canManageLearning?: boolean }) {
+export function PrivateTestHeader({ showOrganizations = false, canManageLearning = false, hasMultipleOrganizations = false }: { showOrganizations?: boolean; canManageLearning?: boolean; hasMultipleOrganizations?: boolean }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => setMobileMenuOpen(false), [pathname]);
@@ -32,6 +32,15 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
               {language === "uk" ? link.labelUk : link.labelEn}
             </a>;
           })}
+          {hasMultipleOrganizations ? (
+            <a
+              href="/private-test/switch-organization"
+              className={pathname === "/private-test/switch-organization" ? "instructor-app-nav-link active" : "instructor-app-nav-link"}
+              aria-current={pathname === "/private-test/switch-organization" ? "page" : undefined}
+            >
+              {language === "uk" ? "Змінити організацію" : "Switch organization"}
+            </a>
+          ) : null}
         </nav>
         <div className="instructor-app-header-actions">
           <button type="button" className="instructor-app-tool" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? (language === "uk" ? "Увімкнути світлу тему" : "Switch to light theme") : (language === "uk" ? "Увімкнути темну тему" : "Switch to dark theme")}>
