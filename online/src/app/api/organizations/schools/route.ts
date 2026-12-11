@@ -31,7 +31,7 @@ export async function GET() {
     isActive: schools.isActive,
     createdAt: schools.createdAt,
   }).from(schools).where(eq(schools.organizationId, context.organizationId))
-    .orderBy(asc(schools.createdAt), asc(schools.id));
+    .orderBy(desc(schools.isMain), asc(schools.createdAt), asc(schools.id));
 
   const [organization] = await getDb().select({ name: organizations.name }).from(organizations)
     .where(eq(organizations.id, context.organizationId)).limit(1);
@@ -62,8 +62,7 @@ export async function PATCH(request: Request) {
     .where(eq(organizations.id, context.organizationId)).limit(1);
   if (!organization) return error("Organization not found", 404);
   const [mainSchool] = await db.select({ id: schools.id }).from(schools)
-    .where(eq(schools.organizationId, context.organizationId))
-    .orderBy(asc(schools.createdAt), asc(schools.id)).limit(1);
+    .where(and(eq(schools.organizationId, context.organizationId), eq(schools.isMain, true))).limit(1);
   if (!mainSchool) return error("Main school not found", 404);
 
   const name = subname.trim() ? `${organization.name} — ${subname.trim()}` : organization.name;
@@ -101,24 +100,33 @@ export async function POST(request: Request) {
       // Serialize branch creation per organization so concurrent requests cannot
       // bootstrap more than one main school for a legacy organization.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":schools"}))`);
-      const existing = await tx.select({ id: schools.id }).from(schools)
-        .where(eq(schools.organizationId, context.organizationId))
-        .orderBy(asc(schools.createdAt), asc(schools.id)).limit(1);
-      if (existing.length === 0) {
-        await tx.insert(schools).values({
-          organizationId: context.organizationId,
-          name: organization.name,
-          color: "#64748B",
-          isActive: true,
-          // Make the bootstrap school deterministically older than its first branch.
-          createdAt: new Date(0),
-        });
+      const existingMain = await tx.select({ id: schools.id }).from(schools).where(and(
+        eq(schools.organizationId, context.organizationId), eq(schools.isMain, true),
+      )).limit(1);
+      if (existingMain.length === 0) {
+        const [oldestSchool] = await tx.select({ id: schools.id }).from(schools)
+          .where(eq(schools.organizationId, context.organizationId))
+          .orderBy(asc(schools.createdAt), asc(schools.id)).limit(1);
+        if (oldestSchool) {
+          await tx.update(schools).set({ isMain: true, updatedAt: new Date() }).where(and(
+            eq(schools.id, oldestSchool.id), eq(schools.organizationId, context.organizationId),
+          ));
+        } else {
+          await tx.insert(schools).values({
+            organizationId: context.organizationId,
+            name: organization.name,
+            color: "#64748B",
+            isActive: true,
+            isMain: true,
+          });
+        }
       }
       const [created] = await tx.insert(schools).values({
         organizationId: context.organizationId,
         name: fullName,
         color: "#64748B",
         isActive: true,
+        isMain: false,
       }).returning({
         id: schools.id,
         name: schools.name,
