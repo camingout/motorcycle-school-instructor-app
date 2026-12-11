@@ -1119,3 +1119,20 @@ html[data-theme="dark"] .lesson-progress-summary{
     min-width:0;
   }
 }
+
+
+/* Keep the selected date readable on desktop: give it a full row above time selectors. */
+@media(min-width:641px){
+  .lessons-create-form .lesson-date-time-controls{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .lessons-create-form .lesson-date-time-controls input[type="date"]{
+    grid-column:1/-1;
+    width:100%;
+    min-width:0;
+  }
+  .lessons-create-form .lesson-date-time-controls select{
+    width:100%;
+    min-width:0;
+  }
+}
