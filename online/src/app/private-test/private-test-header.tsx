@@ -8,7 +8,6 @@ const links = [
   { href: "/private-test/schedule#lessons-calendar-title", path: "/private-test/schedule", labelUk: "Календар занять", labelEn: "Lesson calendar" },
   { href: "/private-test/students", path: "/private-test/students", labelUk: "Учні", labelEn: "Students" },
   { href: "/private-test/learning", path: "/private-test/learning", labelUk: "Навчальні програми", labelEn: "Learning programs" },
-  { href: "/private-test/schedule#working-days-hours", path: "/private-test/schedule", labelUk: "Робочі дні та години", labelEn: "Working hours" },
 ];
 
 export function PrivateTestHeader({ showOrganizations = false, canManageLearning = false }: { showOrganizations?: boolean; canManageLearning?: boolean }) {
