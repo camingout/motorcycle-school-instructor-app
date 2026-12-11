@@ -346,3 +346,14 @@
 - Історичні snapshot-поля не переписувалися. Учні, оплати, календарні події та інші історичні дані не змінювалися.
 
 **Правило на майбутнє:** організація та головна школа — різні сутності. Кожна організація має одну головну школу, створену під час provisioning; це стосується і самозайнятого інструктора. Головна школа має власний стабільний ID і спочатку отримує назву організації. При появі першої філії головна школа зберігається та за потреби перейменовується; нова школа створюється як філія. Не створювати окрему альтернативну модель «школа = організація» для самозайнятого інструктора.
+
+
+## Calendar school context — implementation in progress (11.12.2026)
+
+- The organization remains the tenant and owns the shared students/catalog. A selected school is a calendar filter and lesson-location context only; it does not create separate student directories or duplicate catalog records.
+- Owner/admin school directory API returns all organization schools. Instructor requests return only active schools explicitly assigned to the instructor; legacy instructors with no assignments are limited to the active main school, matching the lesson-write authorization policy.
+- The lessons API accepts an optional `schoolId` filter. It validates the school against the active organization and, for instructors/mobile bearer sessions, verifies the instructor's assignment (or the legacy main-school-only rule). The existing instructor filter and tenant scope remain in force.
+- The web calendar defaults owner/admin to the main school and allows switching the calendar filter between active schools. Instructors see all assigned-school lessons by default and can narrow the view to one assigned school. Each lesson card displays its school's color marker and name.
+- The school chosen in the create/edit lesson form remains an explicit `schoolId` on the lesson. Changing the calendar filter does not silently rewrite existing lessons or substitute the school on new lessons.
+- No database schema or Production data change is required for this calendar filter. Existing `lessons.school_id`, `instructor_school_assignments`, and school color/name fields are the source of truth.
+- Important limitation retained: the current weekly school schedule and calendar exceptions are still organization-scoped in the database. This UI/filter change does not claim to implement independent opening hours per branch. A future school-specific schedule migration requires a separate architecture decision, documented field/table comments, backfill plan, and explicit Production DB approval.
