@@ -808,7 +808,11 @@ export default function App() {
   }, [schools, lessonTypes, directoriesReady]);
 
   useEffect(() => {
-    if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
+    if (!directoriesReady || Platform.OS === 'web') return;
+    if (!mobileSession) {
+      setLessonTypes(previous => previous.filter(item => !item.organizationId));
+      return;
+    }
     let active = true;
     fetchRemoteLearningCatalog(mobileSession).then(remoteTypes => {
       if (!active) return;
