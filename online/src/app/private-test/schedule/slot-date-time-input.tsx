@@ -48,7 +48,8 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
     setIntervals(null);
     setOccupiedLessons([]);
     const query = new URLSearchParams({ date: current.date });
-    if (instructorId) query.set("instructorId", instructorId);\n    if (schoolId) query.set("schoolId", schoolId);
+    if (instructorId) query.set("instructorId", instructorId);
+    if (schoolId) query.set("schoolId", schoolId);
     fetch(`/api/private/lessons/availability?${query.toString()}`, { cache: "no-store" })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("availability unavailable")))
       .then(data => {
