@@ -838,6 +838,8 @@ export default function App() {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setClearedSchoolCatalogs(parsed.filter(value => typeof value === 'string'));
       } catch { /* Ignore malformed local cache marker; server assignment remains authoritative. */ }
+    }).catch(() => {
+      // A storage read failure must not be interpreted as an access revocation.
     }).finally(() => { if (active) setClearedCatalogsReady(true); });
     return () => { active = false; };
   }, []);
