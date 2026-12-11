@@ -496,13 +496,14 @@ export default function App() {
     const organizationSchools = schools.filter(item => item.organizationId === mobileSession.activeOrganizationId);
     const organizationStudents = students.filter(item => item.organizationId === mobileSession.activeOrganizationId);
     const organizationLessonTypes = lessonTypes.filter(item => item.organizationId === mobileSession.activeOrganizationId);
-    const unassignedLocalLessons = lessons.length - organizationLessons.length;
+    const unassignedLocalLessons = lessons.filter(item => !item.organizationId).length;
+    const otherOrganizationLessons = lessons.filter(item => item.organizationId && item.organizationId !== mobileSession.activeOrganizationId).length;
     setCloudSyncBusy(true);
     setCloudSyncMessage('');
     try {
       const preview = await uploadLocalDataToCloud(mobileSession, organizationSchools, organizationStudents, organizationLessonTypes, organizationLessons, coursePayments, true);
       const summary = preview.summary;
-      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}. Заняття інших організацій не передаються.${unassignedLocalLessons ? ` Локальних занять без прив’язки до організації не передано: ${unassignedLocalLessons}.` : ''}`;
+      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}. Заняття інших організацій не передаються.${otherOrganizationLessons ? ` Занять інших організацій пропущено: ${otherOrganizationLessons}.` : ''}${unassignedLocalLessons ? ` Локальних занять без прив’язки до організації не передано: ${unassignedLocalLessons}.` : ''}`;
       setCloudSyncMessage(previewMessage);
       Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nЦе лише попередній перегляд. Дані ще не записані.', [
         { text: 'Скасувати', style: 'cancel' },
@@ -1204,7 +1205,7 @@ export default function App() {
               const lesson: Lesson = {
                 id: localId, date: localDate, time: localTime, duration: remote.durationMinutes,
                 student: remote.studentName, studentPhone: remote.studentPhone || undefined,
-                school: remote.schoolName ? `${remote.organizationName} · ${remote.schoolName}` : remote.organizationName, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
+                school: remote.schoolName ? `${remote.organizationName} · ${remote.schoolName}` : remote.organizationName, schoolId: remote.schoolId || undefined, organizationName: remote.organizationName, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
                 type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined,
                 price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
                 status: (['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status : 'scheduled') as LessonStatus,
@@ -1396,7 +1397,7 @@ export default function App() {
     const studentSuggestions = useMemo(() => {
     const query = normalizeStudentName(form.student);
     if (!query || studentSuggestionDismissed) return [];
-    return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
+    return students.filter(student => (!mobileSession?.activeOrganizationId ? !student.organizationId : !student.organizationId || student.organizationId === mobileSession.activeOrganizationId) && normalizeStudentName(student.name).includes(query)).slice(0, 5);
   }, [form.student, students, studentSuggestionDismissed]);
   const serverCalendarAsLessons = useMemo<Lesson[]>(() => serverCalendarLessons.map(remote => {
     const start = new Date(remote.startsAt);
@@ -1552,7 +1553,7 @@ export default function App() {
       localizedAlert('Не вказано ім’я', 'Вкажіть ім’я та прізвище учня.');
       return;
     }
-    if (students.some(item => item.id !== editingStudentId && normalizeStudentName(item.name) === normalizeStudentName(name))) {
+    if (students.some(item => item.id !== editingStudentId && (item.organizationId || '') === (mobileSession?.activeOrganizationId || '') && normalizeStudentName(item.name) === normalizeStudentName(name))) {
       localizedAlert('Такий учень уже є', 'У довіднику вже існує учень із таким ім’ям.');
       return;
     }
@@ -1851,7 +1852,7 @@ export default function App() {
       status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(editing?.organizationId ? { organizationId: editing.organizationId, organizationName: editing.organizationName } : mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId, organizationName: mobileSession.organizations.find(item => item.organizationId === mobileSession.activeOrganizationId)?.organizationName } : {}), ...(editing?.schoolId ? { schoolId: editing.schoolId } : mobileSession?.activeOrganizationId ? (() => { const branch = schools.find(item => item.organizationId === mobileSession.activeOrganizationId && item.name === effectiveSchool); return branch?.schoolId ? { schoolId: branch.schoolId } : {}; })() : {}), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
-      const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
+      const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName && (item.organizationId || '') === (mobileSession?.activeOrganizationId || ''));
       const record = { ...(index >= 0 ? prev[index] : {}), id: index >= 0 ? prev[index].id : normalizedName, name: studentName, phone: studentPhone, telegram: index >= 0 ? (prev[index].telegram || '') : '', ...(prev[index]?.organizationId ? { organizationId: prev[index].organizationId } : mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}) };
       return index >= 0 ? prev.map((item, i) => i === index ? record : item) : [...prev, record];
     });
