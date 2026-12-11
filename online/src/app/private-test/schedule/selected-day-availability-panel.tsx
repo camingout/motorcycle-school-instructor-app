@@ -118,7 +118,14 @@ export function SelectedDayAvailabilityPanel({
           <strong>{new Date(lesson.startsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}–{new Date(lesson.endsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}</strong> · {lesson.studentName}
         </div>) : <p className="schedule-help">Занять поки немає.</p>}
       </div>
-      : slots.length === 0 ? <p className="schedule-help">На цю дату робочих годин немає.</p>
+      : slots.length === 0 ? <div>
+        <p className="schedule-help">{dayLessons.length
+          ? "Робочих годин за графіком немає. Фактично проведені та заплановані заняття за цей день:" 
+          : "На цю дату робочих годин немає."}</p>
+        {dayLessons.map(lesson => <div key={lesson.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border, #eee)", fontSize: 12 }}>
+          <strong>{new Date(lesson.startsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}–{new Date(lesson.endsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}</strong> · {lesson.studentName}
+        </div>)}
+      </div>
       : <div style={{ display: "grid", gap: 5, maxHeight: 560, overflowY: "auto", paddingRight: 2 }}>
         {slots.map(slot => {
           const colors = slot.kind === "busy"

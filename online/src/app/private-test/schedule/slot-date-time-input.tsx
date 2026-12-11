@@ -68,18 +68,24 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
   }, [current.date, instructorId]);
 
   const slots = useMemo(() => {
-    if (!intervals?.length || !current.date || !Number.isFinite(durationMinutes) || durationMinutes <= 0) return [];
+    if (!current.date || !Number.isFinite(durationMinutes) || durationMinutes <= 0) return [];
     const step = [15, 30, 60].includes(stepMinutes) ? stepMinutes : 1;
     const occupied = occupiedLessons
       .filter(lesson => localDateKey(lesson.startsAt) === current.date)
       .map(lesson => ({ start: localTimeMinutes(lesson.startsAt), end: localTimeMinutes(lesson.endsAt) }));
     const today = new Date();
     const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const isPastDate = current.date < todayKey;
     const earliest = current.date === todayKey ? today.getHours() * 60 + today.getMinutes() : 0;
-    if (current.date < todayKey) return [];
 
     const result: string[] = [];
-    for (const interval of intervals) {
+    // Historical dates remain selectable for reviewing or correcting records,
+    // even if no working-hours schedule exists for that date. Do not apply
+    // today's availability rules or auto-pick a slot for a past date.
+    const windows = isPastDate
+      ? [{ startsAt: "00:00", endsAt: "24:00" }]
+      : intervals ?? [];
+    for (const interval of windows) {
       const start = toMinutes(interval.startsAt);
       const end = interval.endsAt === "24:00" ? 1440 : toMinutes(interval.endsAt);
       for (let minute = Math.max(Math.ceil(start / step) * step, Math.ceil(earliest / step) * step);
@@ -104,7 +110,9 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
   // On opening, or when date, instructor, or duration changes, choose the
   // earliest genuinely available slot. Never change the date or instructor.
   useEffect(() => {
-    if (!availabilityLoaded || !slots.length) return;
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    if (!availabilityLoaded || current.date < todayKey || !slots.length) return;
     const firstAvailable = slots[0];
     if (currentValueRef.current.slice(11, 16) !== firstAvailable) {
       onChange(`${current.date}T${firstAvailable}`);
@@ -128,6 +136,8 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
     <small className="lesson-date-time-help" role="status" aria-live="polite">
       {!availabilityLoaded ? "Завантаження доступного часу…" :
         availabilityFailed ? "Не вдалося перевірити вільний час. Спробуйте змінити дату або повторити пізніше." :
+        current.date < (() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; })()
+          ? "Минулу дату можна переглядати й вибирати вручну; автоматичний підбір часу для неї вимкнено." :
         intervals === null ? "Для цієї дати не налаштовано графік мотошколи або інструктора." :
         slots.length === 0 ? "На цю дату в обраного інструктора немає вільного часу. Змініть дату або оберіть іншого інструктора." :
         `Перший вільний час підібрано автоматично · крок ${stepMinutes > 0 ? stepMinutes : 1} хв`}
