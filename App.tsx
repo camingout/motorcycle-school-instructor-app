@@ -493,7 +493,7 @@ export default function App() {
   const [students, setStudents] = useState<Student[]>([]);
 
   const runInitialCloudSync = async () => {
-    if (!mobileSession || cloudSyncBusy) return;
+    if (!mobileSession || !mobileSession.activeOrganizationId || cloudSyncBusy) return;
     if (!storageReady || !studentsReady || !directoriesReady || !coursePaymentsReady) {
       localizedAlert('Дані ще завантажуються', 'Зачекайте, поки локальні дані будуть готові до синхронізації.');
       return;
@@ -1007,7 +1007,7 @@ export default function App() {
   }, [mobileSession, studentsReady, studentSyncTrigger]);
 
   useEffect(() => {
-    if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
+    if (!mobileSession || !mobileSession.activeOrganizationId || !directoriesReady || Platform.OS === 'web') return;
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
       if (!active) return;
@@ -1963,7 +1963,7 @@ export default function App() {
       return;
     }
     if (current.source === 'organization') {
-      if (!mobileSession || !current.organizationId || !current.schoolId) {
+      if (!mobileSession || !mobileSession.activeOrganizationId || !current.organizationId || !current.schoolId) {
         localizedAlert('Немає підключення', 'Щоб змінити колір підключеної мотошколи, увійдіть в Instructor Pro.');
         return;
       }
