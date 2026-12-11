@@ -261,12 +261,12 @@ export function LessonsCalendarPanel() {
   const weekdayLabels = language === "en" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
   const statusBarColors: Record<string, string> = { scheduled: "#E6A23C", completed: "#16A36A", cancelled: "#98A2B3", no_show: "#D92D20" };
 
-  return <section className="schedule-card" aria-labelledby="lessons-calendar-title">
+  return <section className="schedule-card lessons-calendar-panel" aria-labelledby="lessons-calendar-title">
     <div className="schedule-card-title">
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
     </div>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "start", marginBottom: 20 }}>
-    <form onSubmit={createLesson} style={{ display: "grid", gap: 14, padding: 18, border: "1px solid var(--border, #ddd)", borderRadius: 14, marginBottom: 0, minWidth: 0, flex: "1 1 520px", background: "var(--surface, transparent)", boxShadow: "0 4px 16px rgba(0,0,0,.08)" }}>
+    <div className="lessons-workspace-grid" style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "start", marginBottom: 20 }}>
+    <form className="lessons-create-form" onSubmit={createLesson} style={{ display: "grid", gap: 14, padding: 18, border: "1px solid var(--border, #ddd)", borderRadius: 14, marginBottom: 0, minWidth: 0, flex: "1 1 520px", background: "var(--surface, transparent)", boxShadow: "0 4px 16px rgba(0,0,0,.08)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div><h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3><p className="schedule-help" style={{ margin: "4px 0 0" }}>{t("Заповніть основні параметри та збережіть у календарі.")}</p></div>
         <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 11, background: "var(--surface-muted, #F2F4F7)", fontSize: 19 }}>＋</span>
@@ -352,7 +352,7 @@ export function LessonsCalendarPanel() {
       <strong>{t("Заняття збережено, але зверніть увагу:")}</strong>
       <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{scheduleWarnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
     </div>}
-    <div className="month-toolbar">
+    <div className="month-toolbar lessons-month-toolbar">
       <button type="button" className="month-nav" aria-label={t("Попередній місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
       <strong>{monthLabel}</strong>
       <button type="button" className="month-nav" aria-label={t("Наступний місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
@@ -360,7 +360,7 @@ export function LessonsCalendarPanel() {
     {error && <p role="alert" className="google-calendar-error">{t(error)}</p>}
     {message && <p role="status" className="google-calendar-message">{message}</p>}
 
-    <div role="tablist" aria-label={t("Вигляд календаря")} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+    <div className="lessons-view-tabs" role="tablist" aria-label={t("Вигляд календаря")} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
       <button type="button" role="tab" aria-selected={calendarView === "list"} className={calendarView === "list" ? "button" : "button secondary"} onClick={() => setCalendarView("list")}>{t("Список занять")}</button>
       <button type="button" role="tab" aria-selected={calendarView === "load"} className={calendarView === "load" ? "button" : "button secondary"} onClick={() => setCalendarView("load")}>{t("Завантаження місяця")}</button>
     </div>
@@ -392,7 +392,7 @@ export function LessonsCalendarPanel() {
       </div>
       <p className="schedule-help" style={{ margin: 0 }}>{t("Сіра шкала показує зайнятість відносно 8 годин на день. Кольорова смужка поділена між заняттями пропорційно їх тривалості; скасовані заняття не враховуються в годинах.")}</p>
     </div> : lessons.length === 0 ? <p className="schedule-help">{t("На цей місяць занять немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
-      {lessons.map(lesson => <article key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
+      {lessons.map(lesson => <article className="lesson-entry-card" key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <strong>{lesson.studentName}</strong>
           <span style={(() => {
