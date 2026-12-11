@@ -340,7 +340,29 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
   if (!UUID.test(lessonId)) return error("Lesson not found", 404);
   const now = new Date();
   const db = getDb();
-  const deleted = await db.transaction(async (tx) => {
+    const [current] = await tx.select({ schoolId: lessons.schoolId }).from(lessons).where(and(
+      eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
+      eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
+    )).limit(1);
+    if (!current) return null;
+    if (current.schoolId) {
+      const assignments = await tx.select({ schoolId: instructorSchoolAssignments.schoolId })
+        .from(instructorSchoolAssignments).where(and(
+          eq(instructorSchoolAssignments.organizationId, auth.context.organizationId),
+          eq(instructorSchoolAssignments.instructorId, instructorId),
+        ));
+      if (assignments.length > 0) {
+        if (!assignments.some((item) => item.schoolId === current.schoolId)) return { forbidden: true as const };
+      } else {
+        const [mainSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
+          eq(schools.organizationId, auth.context.organizationId), eq(schools.isMain, true), eq(schools.isActive, true),
+        )).limit(1);
+        if (!mainSchool || mainSchool.id !== current.schoolId) return { forbidden: true as const };
+        await tx.insert(instructorSchoolAssignments).values({
+          organizationId: auth.context.organizationId, instructorId, schoolId: mainSchool.id,
+        }).onConflictDoNothing();
+      }
+    }
     const [lesson] = await tx.update(lessons).set({
       deletedAt: now, status: "cancelled", updatedAt: now,
     }).where(and(
@@ -375,6 +397,7 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
     }
     return lesson;
   });
+  if (deleted && "forbidden" in deleted) return error("Інструктор не має призначення до школи/філії цього заняття.", 403);
   if (!deleted) return error("Lesson not found", 404);
   return NextResponse.json({ deleted: true, lessonId: deleted.id }, { headers });
 }
