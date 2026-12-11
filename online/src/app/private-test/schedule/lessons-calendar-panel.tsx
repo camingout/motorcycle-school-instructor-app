@@ -448,7 +448,7 @@ export function LessonsCalendarPanel() {
           </div> : null;
         })()}
         {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
-          <SlotDateTimeInput label={t("Початок")} value={editStart} onChange={setEditStart} stepMinutes={slotStepMinutes} durationMinutes={Number(editDuration)} />
+          <label>{t("Початок")}<input type="datetime-local" value={editStart} onChange={event => setEditStart(event.target.value)} required /></label>
           <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={editDuration} onChange={e => setEditDuration(e.target.value)} required /></label>
           <p className="schedule-help" aria-live="polite">{t("Навчальні одиниці")}: <strong>{(Math.round((Number(editDuration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong> ({t("1 одиниця = 60 хв")}).</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
