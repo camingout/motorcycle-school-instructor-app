@@ -22,14 +22,18 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
-  if (context.role !== "owner" && context.role !== "admin") {
-    return error("Only school administrators can enroll students in courses", 403);
+  if (context.role !== "owner" && context.role !== "admin" && context.role !== "instructor") {
+    return error("You do not have permission to enroll students in courses", 403);
+  }
+  if (context.role === "instructor" && !context.instructorId) {
+    return error("Active instructor profile required", 403);
   }
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
   const studentId = typeof body.studentId === "string" ? body.studentId : "";
-  const instructorId = typeof body.instructorId === "string" ? body.instructorId : "";
+  const requestedInstructorId = typeof body.instructorId === "string" ? body.instructorId : "";
+  const instructorId = context.role === "instructor" ? context.instructorId! : requestedInstructorId;
   const courseTemplateId = typeof body.courseTemplateId === "string" ? body.courseTemplateId : "";
   const startedOn = typeof body.startedOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.startedOn)
     ? body.startedOn : null;
@@ -59,14 +63,15 @@ export async function POST(request: Request) {
   if (!instructor[0]) return error("Активного інструктора не знайдено.", 404);
   if (!template[0]) return error("Активний шаблон курсу не знайдено.", 404);
 
-  const [existingActiveCourse] = await db.select({ id: studentCourses.id }).from(studentCourses).where(and(
+  const [existingActiveCourse] = await db.select({
+    id: studentCourses.id, name: studentCourses.nameSnapshot,
+  }).from(studentCourses).where(and(
     eq(studentCourses.organizationId, context.organizationId),
     eq(studentCourses.studentId, studentId),
-    eq(studentCourses.courseTemplateId, courseTemplateId),
     eq(studentCourses.status, "active"),
   )).limit(1);
   if (existingActiveCourse) {
-    return error("Учень уже має активний курс за цим шаблоном. Спочатку завершіть або скасуйте попередній курс.", 409);
+    return error(`Учень уже має активний курс «${existingActiveCourse.name}». Спочатку завершіть або закрийте його.`, 409);
   }
 
   const [created] = await db.insert(studentCourses).values({
