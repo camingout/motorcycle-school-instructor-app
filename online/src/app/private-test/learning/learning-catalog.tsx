@@ -151,34 +151,34 @@ export function LearningCatalog() {
     </header>
     {message && <p className="google-calendar-message" role="status">{message}</p>}
     {error && <p className="google-calendar-error" role="alert">{t(error)}</p>}
-    <div className="schedule-card" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+    <div className="schedule-card learning-mode-switch">
       <button type="button" className={`button ${mode === "one_off" ? "" : "secondary"}`} aria-pressed={mode === "one_off"} onClick={() => setMode("one_off")}>{t("Разове")}</button>
       <button type="button" className={`button ${mode === "course" ? "" : "secondary"}`} aria-pressed={mode === "course"} onClick={() => setMode("course")}>{t("Курс")}</button>
     </div>
     {mode === "one_off" && <section className="schedule-card">
       <div className="schedule-card-title"><div><h2>{t("Разові заняття")}</h2><p>{t("Разові заняття та базові формати практики.")}</p></div></div>
-      <form onSubmit={event => { event.preventDefault(); void createItem("lesson_type"); }} style={{ display: "grid", gap: 10 }}>
+      <form className="learning-form" onSubmit={event => { event.preventDefault(); void createItem("lesson_type"); }}>
         <label>{t("Назва")}<input required maxLength={160} value={typeName} onChange={event => setTypeName(event.target.value)} placeholder={t("Наприклад, Практичне заняття")} /></label>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+        <div className="learning-form-grid">
           <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" value={typeDuration} onChange={event => setTypeDuration(event.target.value)} /></label>
           <label>{t("Вартість, грн")}<input type="number" min="0" step="0.01" value={typePrice} onChange={event => setTypePrice(event.target.value)} placeholder="—" /></label>
           
         </div>
         <div><button className="button" type="submit" disabled={busy}>{t("Додати разове заняття")}</button></div>
       </form>
-      <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
-        {lessonTypes.map(item => <div key={item.id} style={{ padding: 10, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10, display: "grid", gap: 8, opacity: item.isActive ? 1 : 0.65 }}>
+      <div className="learning-catalog-list">
+        {lessonTypes.map(item => <div key={item.id} className={`learning-catalog-entry${item.isActive ? "" : " is-archived"}`}>
           {editingItem?.kind === "lesson_type" && editingItem.id === item.id ? <>
             <label>{t("Назва")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
+            <div className="learning-form-grid compact">
               <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" value={editingItem.duration} onChange={event => setEditingItem(current => current ? { ...current, duration: event.target.value } : current)} /></label>
               <label>{t("Вартість")}<input type="number" min="0" step="0.01" value={editingItem.price} onChange={event => setEditingItem(current => current ? { ...current, price: event.target.value } : current)} /></label>
 
             </div>
-            <div style={{ display: "flex", gap: 8 }}><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
+            <div className="learning-edit-actions"><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
           </> : <>
             <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.defaultDurationMinutes ? `${item.defaultDurationMinutes} ${t("хв")}` : ""}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("lesson_type", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("lesson_type", item.id)}>{t("Змінити на курс")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("lesson_type", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+            <div className="learning-entry-actions"><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("lesson_type", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("lesson_type", item.id)}>{t("Змінити на курс")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("lesson_type", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
           </>}
         </div>)}
         {!loading && lessonTypes.length === 0 && <p className="google-calendar-muted">{t("Разових занять поки немає.")}</p>}
@@ -186,26 +186,26 @@ export function LearningCatalog() {
     </section>}
     {mode === "course" && <section className="schedule-card">
       <div className="schedule-card-title"><div><h2>{t("Курси")}</h2><p>{t("Кількість задається навчальними одиницями по 60 хвилин.")}</p></div></div>
-      <form onSubmit={event => { event.preventDefault(); void createItem("course_template"); }} style={{ display: "grid", gap: 10 }}>
+      <form className="learning-form" onSubmit={event => { event.preventDefault(); void createItem("course_template"); }}>
         <label>{t("Назва курсу")}<input required maxLength={160} value={courseName} onChange={event => setCourseName(event.target.value)} placeholder={t("Наприклад, Базовий курс категорії A")} /></label>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+        <div className="learning-form-grid">
           <label>{t("Навчальних одиниць у курсі")}<select value={courseLength} onChange={event => setCourseLength(event.target.value)}><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></label>
           <label>{t("Вартість усього курсу, грн")}<input type="number" min="0" step="0.01" value={coursePrice} onChange={event => setCoursePrice(event.target.value)} placeholder="—" /></label>
         </div>
         <div><button className="button" type="submit" disabled={busy}>{t("Створити курс")}</button></div>
       </form>
-      <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
-        {templates.map(item => <div key={item.id} style={{ padding: 10, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10, display: "grid", gap: 8, opacity: item.isActive ? 1 : 0.65 }}>
+      <div className="learning-catalog-list">
+        {templates.map(item => <div key={item.id} className={`learning-catalog-entry${item.isActive ? "" : " is-archived"}`}>
           {editingItem?.kind === "course_template" && editingItem.id === item.id ? <>
             <label>{t("Назва курсу")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
+            <div className="learning-form-grid compact">
               <label>{t("Навчальних одиниць")}<input type="number" min="1" max="100" value={editingItem.totalLessons} onChange={event => setEditingItem(current => current ? { ...current, totalLessons: event.target.value } : current)} /></label>
               <label>{t("Вартість")}<input type="number" min="0" step="0.01" value={editingItem.price} onChange={event => setEditingItem(current => current ? { ...current, price: event.target.value } : current)} /></label>
             </div>
-            <div style={{ display: "flex", gap: 8 }}><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
+            <div className="learning-edit-actions"><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
           </> : <>
             <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("навчальних одиниць")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("course_template", item.id)}>{t("Змінити на разове")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+            <div className="learning-entry-actions"><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("course_template", item.id)}>{t("Змінити на разове")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
           </>}
         </div>)}
         {!loading && templates.length === 0 && <p className="google-calendar-muted">{t("Шаблонів курсів поки немає.")}</p>}

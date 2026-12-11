@@ -271,9 +271,9 @@ export function LessonsCalendarPanel() {
         <div><h3>{t("Додати заняття")}</h3><p className="schedule-help">{t("Заповніть основні параметри та збережіть у календарі.")}</p></div>
       </div>
 
-      <section style={{ display: "grid", gap: 10, padding: 13, borderRadius: 11, background: "var(--surface-muted, rgba(127,127,127,.07))", border: "1px solid var(--border, #ddd)" }}>
+      <section className="lesson-form-section lesson-participants-section">
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}><span style={{ display: "grid", placeItems: "center", width: 25, height: 25, borderRadius: 8, background: "var(--surface, #fff)", fontSize: 12, fontWeight: 800 }}>1</span><strong>{t("Учасники та програма")}</strong></div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10 }}>
+        <div className="lesson-participants-grid">
           <label>{t("Інструктор")}
             {instructorOptions.length > 0 ? <select required value={instructorId} onChange={e => { setInstructorId(e.target.value); setStudentCourseId(""); setCourseTemplateId(""); }} style={{ display: "block", width: "100%", marginTop: 5 }}>
               {instructorOptions.map(instructor => <option key={instructor.id} value={instructor.id}>{instructor.displayName}</option>)}
@@ -309,7 +309,7 @@ export function LessonsCalendarPanel() {
           </select>
         </label>
         {courseTemplateId && <p className="schedule-help" style={{ margin: 0 }}>{t("Курс буде автоматично призначено учню та додано до його картки разом із заняттям.")}</p>}
-        {addingStudent && <div style={{ display: "grid", gap: 9, padding: 12, border: "1px solid var(--border, #ddd)", borderRadius: 9, background: "var(--surface, transparent)" }}>
+        {addingStudent && <div className="lesson-new-student-form">
           <strong>{t("Новий учень")}</strong>
           <label>{t("Ім’я та прізвище")}<input required value={newStudentName} maxLength={160} onChange={e => setNewStudentName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 5 }} /></label>
           <StudentContactFields phone={newStudentPhone} onPhoneChange={setNewStudentPhone} telegram={newStudentTelegram} onTelegramChange={setNewStudentTelegram} />
@@ -318,7 +318,7 @@ export function LessonsCalendarPanel() {
         </div>}
       </section>
 
-      <section className="lesson-time-section" style={{ display: "grid", gap: 10, padding: 13, borderRadius: 11, background: "var(--surface-muted, rgba(127,127,127,.07))", border: "1px solid var(--border, #ddd)" }}>
+      <section className="lesson-form-section lesson-time-section">
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}><span style={{ display: "grid", placeItems: "center", width: 25, height: 25, borderRadius: 8, background: "var(--surface, #fff)", fontSize: 12, fontWeight: 800 }}>2</span><strong>{t("Час і тривалість")}</strong></div>
         <div className="lesson-time-fields">
           <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
@@ -331,16 +331,16 @@ export function LessonsCalendarPanel() {
         <p className="schedule-help" style={{ margin: 0 }}>{t("1 одиниця = 60 хв")} · {t("Заняття буде закріплене за вибраним інструктором.")}</p>
       </section>
 
-      <section style={{ display: "grid", gap: 10, padding: 13, borderRadius: 11, background: "var(--surface-muted, rgba(127,127,127,.07))", border: "1px solid var(--border, #ddd)" }}>
+      <section className="lesson-form-section lesson-cost-section">
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}><span style={{ display: "grid", placeItems: "center", width: 25, height: 25, borderRadius: 8, background: "var(--surface, #fff)", fontSize: 12, fontWeight: 800 }}>3</span><strong>{t("Вартість і примітка")}</strong></div>
-        {studentCourseId || courseTemplateId ? <p className="schedule-help" style={{ margin: 0 }}>{t("Оплата цього заняття входить у вартість призначеного курсу.")}</p> : <div style={{ display: "grid", gridTemplateColumns: "minmax(150px,240px) 1fr", gap: 12, alignItems: "end" }}>
+        {studentCourseId || courseTemplateId ? <p className="schedule-help" style={{ margin: 0 }}>{t("Оплата цього заняття входить у вартість призначеного курсу.")}</p> : <div className="lesson-price-grid">
           <label>{t("Вартість за 60 хв, грн")}<input type="number" min="0" step="0.01" value={priceAmount} onChange={e => setPriceAmount(e.target.value)} style={{ display: "block", width: "100%", marginTop: 5 }} /></label>
           {priceAmount !== "" && Number.isFinite(Number(priceAmount)) && Number(priceAmount) >= 0 && <p className="schedule-help" style={{ margin: "0 0 8px" }}>{t("Вартість заняття")}: <strong>{(Math.round(Number(priceAmount) * Number(duration || 0) / 60 * 100) / 100).toLocaleString(language === "en" ? "en-US" : "uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} грн</strong></p>}
         </div>}
         <label>{t("Примітка")}<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} placeholder={t("Необов’язкова інформація про заняття")} style={{ display: "block", width: "100%", marginTop: 5, resize: "vertical" }} /></label>
       </section>
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+      <div className="lesson-submit-row">
         {students.length === 0 && !loading && <p className="schedule-help" style={{ margin: 0 }}>{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
         <button className="button" type="submit" disabled={busy || students.length === 0 || !instructorId} style={{ minWidth: 170, marginLeft: "auto" }}>{busy ? t("Збереження…") : t("Додати заняття")}</button>
       </div>

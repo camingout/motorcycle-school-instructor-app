@@ -675,3 +675,125 @@ html[data-theme="dark"] .exception-status.is-working{background:rgba(137,151,235
   .lesson-time-fields>div:last-child{grid-column:auto}
   .lessons-view-tabs .button{flex:1 1 100%}
 }
+
+
+/* Unified form layout across lessons, students and learning catalog. */
+.lessons-create-form .lesson-form-section{
+  display:grid!important;gap:12px!important;min-width:0;
+  padding:15px!important;border:1px solid var(--border,#dfe3eb)!important;
+  border-radius:13px!important;background:var(--surface-muted,rgba(127,127,127,.055))!important;
+}
+.lessons-create-form .lesson-form-section>div:first-child{
+  display:flex;align-items:center;gap:10px;min-width:0;
+}
+.lessons-create-form .lesson-form-section>div:first-child>span{
+  flex:0 0 27px;width:27px!important;height:27px!important;
+  border-radius:9px!important;background:var(--surface,#fff)!important;
+}
+.lessons-create-form label,.student-edit-form label,.learning-form label{
+  display:grid;gap:7px;min-width:0;color:var(--foreground,inherit);
+  font-size:13px;font-weight:700;line-height:1.4;
+}
+.lessons-create-form label input,.lessons-create-form label select,
+.lessons-create-form label textarea,.student-edit-form input,
+.student-edit-form select,.learning-form input,.learning-form select,
+.learning-catalog-entry input,.learning-catalog-entry select{
+  display:block;width:100%;max-width:100%;min-width:0;margin:0!important;
+  min-height:43px;padding:10px 12px;border:1px solid var(--border,#d0d5dd);
+  border-radius:10px;background:var(--surface,#fff);color:var(--foreground,inherit);
+  font:inherit;font-size:14px;box-sizing:border-box;
+}
+.lessons-create-form textarea{min-height:82px;resize:vertical}
+.lessons-create-form select,.student-edit-form select,.learning-form select{padding-right:30px}
+.lessons-create-form .lesson-participants-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0;
+}
+.lessons-create-form .lesson-participants-grid>div{min-width:0}
+.lessons-create-form .lesson-participants-grid>div>div{
+  display:flex!important;gap:8px!important;min-width:0;margin-top:0!important;
+}
+.lessons-create-form .lesson-participants-grid select{flex:1 1 auto;min-width:0}
+.lessons-create-form .lesson-participants-grid button{flex:0 0 auto;white-space:nowrap}
+.lessons-create-form .lesson-new-student-form{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  padding:14px;border:1px solid var(--border,#dfe3eb);border-radius:12px;
+  background:var(--surface,transparent);min-width:0;
+}
+.lessons-create-form .lesson-new-student-form>strong,
+.lessons-create-form .lesson-new-student-form>div:last-child{grid-column:1/-1}
+.lessons-create-form .lesson-time-fields{
+  grid-template-columns:minmax(0,1.5fr) minmax(105px,.7fr) minmax(100px,.65fr);
+}
+.lessons-create-form .lesson-price-grid{
+  display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);
+  gap:14px;align-items:end;min-width:0;
+}
+.lessons-create-form .lesson-submit-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.lessons-create-form .lesson-submit-row .button{min-width:180px;margin-left:auto}
+.students-directory-card{display:grid;gap:14px}
+.students-directory-card>input[type=search]{width:100%;min-height:44px;margin:0 0 4px!important}
+.students-directory-list{display:grid;gap:12px;min-width:0}
+.student-directory-entry{
+  min-width:0;padding:16px;border:1px solid var(--border,#dfe3eb);
+  border-radius:13px;background:var(--surface,transparent);
+}
+.student-edit-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.student-edit-form>label:first-child{grid-column:1/-1}
+.student-edit-form>label:nth-of-type(2){grid-column:1/-1}
+.student-edit-form .student-contact-fields{min-width:0}
+.student-edit-actions{display:flex;gap:9px;flex-wrap:wrap;grid-column:1/-1;padding-top:4px}
+.student-edit-form label input{margin-top:0!important}
+.learning-mode-switch{display:flex;gap:9px;flex-wrap:wrap}
+.learning-mode-switch .button{min-width:110px}
+.learning-form{display:grid;gap:14px;min-width:0}
+.learning-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.learning-form>div:last-child{display:flex;justify-content:flex-start}
+.learning-catalog-list{display:grid;gap:10px;margin-top:18px}
+.learning-catalog-entry{
+  display:grid;gap:12px;min-width:0;padding:14px;
+  border:1px solid var(--border,#dfe3eb);border-radius:12px;
+  background:var(--surface,transparent);
+}
+.learning-catalog-entry.is-archived{opacity:.68}
+.learning-catalog-entry label{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:700}
+.learning-edit-actions,.learning-entry-actions{display:flex;gap:8px;flex-wrap:wrap}
+.learning-catalog-entry>div:first-child strong{display:block;margin-bottom:4px}
+.learning-catalog-entry>div:first-child>div{color:var(--muted,#667085);font-size:13px}
+html[data-theme="dark"] .student-directory-entry,
+html[data-theme="dark"] .learning-catalog-entry{background:#1e2128}
+html[data-theme="dark"] .lessons-create-form .lesson-form-section{background:#20242c!important}
+html[data-theme="dark"] .lessons-create-form input,
+html[data-theme="dark"] .lessons-create-form select,
+html[data-theme="dark"] .lessons-create-form textarea,
+html[data-theme="dark"] .student-edit-form input,
+html[data-theme="dark"] .student-edit-form select,
+html[data-theme="dark"] .learning-form input,
+html[data-theme="dark"] .learning-form select,
+html[data-theme="dark"] .learning-catalog-entry input,
+html[data-theme="dark"] .learning-catalog-entry select{background:#171a20;color:#eef1f6;border-color:#3a414d}
+@media(max-width:640px){
+  .lessons-create-form .lesson-form-section{padding:12px!important;gap:11px!important}
+  .lessons-create-form .lesson-participants-grid,
+  .lessons-create-form .lesson-new-student-form,
+  .lessons-create-form .lesson-price-grid,
+  .student-edit-form,.learning-form-grid{grid-template-columns:minmax(0,1fr)}
+  .lessons-create-form .lesson-new-student-form>strong,
+  .lessons-create-form .lesson-new-student-form>div:last-child,
+  .student-edit-form>label:first-child,.student-edit-form>label:nth-of-type(2),
+  .student-edit-actions{grid-column:auto}
+  .lessons-create-form .lesson-time-fields{grid-template-columns:minmax(0,1fr) minmax(100px,.8fr)}
+  .lessons-create-form .lesson-time-fields>div:last-child{grid-column:1/-1}
+  .lessons-create-form .lesson-submit-row{align-items:stretch}
+  .lessons-create-form .lesson-submit-row .button{width:100%;margin-left:0}
+  .learning-mode-switch .button{flex:1 1 calc(50% - 8px)}
+  .student-directory-entry{padding:13px}
+}
+@media(max-width:390px){
+  .lessons-create-form .lesson-time-fields{grid-template-columns:minmax(0,1fr)}
+  .lessons-create-form .lesson-time-fields>div:last-child{grid-column:auto}
+  .lessons-create-form .lesson-participants-grid>div>div{flex-wrap:wrap!important}
+  .lessons-create-form .lesson-participants-grid button{width:100%}
+  .student-edit-actions .button,.learning-edit-actions .button,.learning-entry-actions .button{flex:1 1 100%}
+}

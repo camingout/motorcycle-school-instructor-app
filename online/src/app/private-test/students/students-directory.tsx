@@ -168,7 +168,7 @@ export function StudentsDirectory() {
       <p>{t("Контактні дані учнів вашої організації. Оберіть учня, щоб переглянути або відредагувати інформацію.")}</p>
     </header>
 
-    <section className="schedule-card">
+    <section className="schedule-card students-directory-card">
       <div className="schedule-card-title">
         <div><h2>{t("Учні")}</h2><p>{students.length ? `${t("Усього")}: ${students.length}` : t("Список учнів")}</p></div>
         <button className="button secondary" type="button" onClick={() => void loadStudents()} disabled={loading}>{t("Оновити")}</button>
@@ -179,14 +179,14 @@ export function StudentsDirectory() {
       {error && <p className="google-calendar-error" role="alert">{t(error)}</p>}
       {loading ? <p className="google-calendar-muted">{t("Завантажуємо список учнів…")}</p> :
         filtered.length === 0 ? <p className="google-calendar-muted">{students.length ? t("За вашим запитом нікого не знайдено.") : t("Учнів поки немає. Додайте першого під час створення заняття.")}</p> :
-        <div style={{ display: "grid", gap: 10 }}>
-          {filtered.map(student => <article key={student.id} style={{ border: "1px solid var(--border, #dfe3eb)", borderRadius: 12, padding: 14 }}>
+        <div className="students-directory-list">
+          {filtered.map(student => <article key={student.id} className="student-directory-entry">
             {editingId === student.id ? <>
-              <div style={{ display: "grid", gap: 12 }}>
+              <div className="student-edit-form">
                 <label>{t("Ім’я та прізвище")}<input value={name} maxLength={160} onChange={event => setName(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
                 <StudentContactFields phone={phone} onPhoneChange={setPhone} telegram={telegram} onTelegramChange={setTelegram} />
                 <label>Email<input type="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <div className="student-edit-actions">
                   <button className="button" type="button" disabled={busy || !name.trim()} onClick={() => void saveStudent()}>{busy ? t("Зберігаємо…") : t("Зберегти")}</button>
                   <button className="button secondary" type="button" disabled={busy} onClick={cancelEdit}>{t("Скасувати")}</button>
                 </div>
