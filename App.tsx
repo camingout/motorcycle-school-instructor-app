@@ -12,7 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, type RemoteStudent, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -29,7 +29,35 @@ type Lesson = {
   isServer?: boolean; serverLessonId?: string; organizationId?: string;
 };
 
-type Student = { id: string; name: string; phone: string; telegram?: string; email?: string; serverId?: string; latestSchoolName?: string | null; latestSchoolColor?: string | null };
+type Student = { id: string; name: string; phone: string; telegram?: string; email?: string; serverId?: string; organizationId?: string; latestSchoolName?: string | null; latestSchoolColor?: string | null };
+const REMOTE_STUDENTS_KEY = 'moto-instructor-remote-students-v1';
+
+function mergeRemoteStudents(localStudents: Student[], remoteStudents: RemoteStudent[], organizationId: string): Student[] {
+  const next = localStudents.filter(item => !item.serverId || item.organizationId === organizationId);
+  const byLocalId = new Map(next.map(item => [item.id, item]));
+  const byServerId = new Map(next.filter(item => item.serverId).map(item => [item.serverId as string, item]));
+  for (const remote of remoteStudents) {
+    const mappedLocal = remote.localId ? byLocalId.get(remote.localId) : undefined;
+    const existing = mappedLocal || byServerId.get(remote.id) || byLocalId.get(remote.id);
+    const localId = existing?.id || remote.localId || remote.id;
+    const merged: Student = {
+      ...existing,
+      id: localId,
+      serverId: remote.id,
+      organizationId,
+      name: remote.fullName,
+      phone: remote.phone || existing?.phone || '',
+      telegram: remote.telegram || existing?.telegram || '',
+      email: remote.email || existing?.email,
+      latestSchoolName: remote.latestSchoolName,
+      latestSchoolColor: remote.latestSchoolColor,
+    };
+    const index = next.findIndex(item => item.id === localId);
+    if (index >= 0) next[index] = merged;
+    else next.push(merged);
+  }
+  return next;
+}
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
@@ -403,6 +431,8 @@ export default function App() {
       const session = await signInWithGoogleAccessToken(googleAccessToken);
       await SecureStore.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(session));
       setMobileSession(session);
+      const organizationId = session.organizations[0]?.organizationId;
+      setStudents(previous => previous.filter(item => !item.serverId || item.organizationId === organizationId));
     } catch (error) {
       setMobileAuthError(error instanceof Error ? error.message : 'Не вдалося увійти.');
     } finally {
@@ -413,6 +443,8 @@ export default function App() {
   const signOutMobile = async () => {
     await SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
     setMobileSession(null);
+    setStudents(previous => previous.filter(item => !item.serverId));
+    setStudentSyncStatus('');
     setSchools(previous => previous.filter(item => item.source === 'manual'));
     setMobileAuthError('');
   };
@@ -713,7 +745,7 @@ export default function App() {
   }, [lessons, storageReady]);
 
   useEffect(() => {
-    if (studentsReady) AsyncStorage.setItem(STUDENTS_KEY, JSON.stringify(students)).catch(() => {});
+    if (studentsReady) AsyncStorage.setItem(STUDENTS_KEY, JSON.stringify(students.filter(item => !item.serverId))).catch(() => {});
   }, [students, studentsReady]);
 
   useEffect(() => {
@@ -902,53 +934,41 @@ export default function App() {
   }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
 
   // Pull the organization's canonical student directory on sign-in and each foreground return.
-  // Existing local-only students are preserved; only explicit server/local mappings are merged.
+  // The server cache is organization-scoped; the device-only directory remains separate.
   useEffect(() => {
-    if (!mobileSession || !studentsReady || Platform.OS === 'web' || studentSyncRunning.current) return;
+    const organizationId = mobileSession?.organizations[0]?.organizationId;
+    if (!mobileSession || !organizationId || !studentsReady || Platform.OS === 'web' || studentSyncRunning.current) return;
     let active = true;
     studentSyncRunning.current = true;
     setStudentSyncBusy(true);
-    fetchRemoteStudents(mobileSession).then(remoteStudents => {
-      if (!active) return;
-      setStudentSyncStatus('Отримано з сервера учнів: ' + remoteStudents.length + '. Локальні записи без підтвердженого зіставлення збережені.');
-      setStudents(previous => {
-        const next = [...previous];
-        const byLocalId = new Map(previous.map(item => [item.id, item]));
-        const byServerId = new Map(previous.filter(item => item.serverId).map(item => [item.serverId as string, item]));
-        for (const remote of remoteStudents) {
-          const mappedLocal = remote.localId ? byLocalId.get(remote.localId) : undefined;
-          const existing = mappedLocal || byServerId.get(remote.id) || byLocalId.get(remote.id);
-          const localId = existing?.id || remote.localId || remote.id;
-          const merged: Student = {
-            ...existing,
-            id: localId,
-            serverId: remote.id,
-            name: remote.fullName,
-            phone: remote.phone || existing?.phone || '',
-            telegram: remote.telegram || existing?.telegram || '',
-            email: remote.email || existing?.email,
-            latestSchoolName: remote.latestSchoolName,
-            latestSchoolColor: remote.latestSchoolColor,
-          };
-          const index = next.findIndex(item => item.id === localId);
-          if (index >= 0) {
-            next[index] = merged;
-          } else {
-            next.push(merged);
+    const cacheKey = `${REMOTE_STUDENTS_KEY}:${organizationId}`;
+    const refresh = async () => {
+      try {
+        const cached = await AsyncStorage.getItem(cacheKey);
+        if (active && cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed)) {
+            setStudents(previous => mergeRemoteStudents(previous, parsed as RemoteStudent[], organizationId));
           }
         }
-        return next;
-      });
-    }).catch(error => {
-      if (active) {
-        const message = error instanceof Error ? error.message : 'Не вдалося завантажити довідник учнів.';
-        setStudentSyncStatus(`Помилка оновлення довідника: ${message}`);
-        console.warn('[Instructor Pro students] pull failed', message);
+        const remoteStudents = await fetchRemoteStudents(mobileSession);
+        if (!active) return;
+        await AsyncStorage.setItem(cacheKey, JSON.stringify(remoteStudents));
+        if (!active) return;
+        setStudents(previous => mergeRemoteStudents(previous, remoteStudents, organizationId));
+        setStudentSyncStatus('Довідник організації оновлено. Локальні записи без підтвердженого зіставлення збережені окремо.');
+      } catch (error) {
+        if (active) {
+          const message = error instanceof Error ? error.message : 'Не вдалося завантажити довідник учнів.';
+          setStudentSyncStatus(`Помилка оновлення довідника: ${message}`);
+          console.warn('[Instructor Pro students] pull failed', message);
+        }
+      } finally {
+        studentSyncRunning.current = false;
+        if (active) setStudentSyncBusy(false);
       }
-    }).finally(() => {
-      studentSyncRunning.current = false;
-      if (active) setStudentSyncBusy(false);
-    });
+    };
+    void refresh();
     return () => { active = false; };
   }, [mobileSession, studentsReady, studentSyncTrigger]);
 
