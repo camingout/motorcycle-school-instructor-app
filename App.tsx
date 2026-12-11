@@ -2631,7 +2631,7 @@ export default function App() {
               <Text style={styles.fieldLabel}>Тривалість</Text>
               <Text style={{color:palette.text,fontSize:13}}>{editing.duration} хвилин (не змінюється)</Text>
               <View style={{marginTop:14,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10}}>
-                <Pressable onPress={()=>setForm(prev=>({...prev,paymentReceived:!prev.paymentReceived}))} style={{flexDirection:'row',alignItems:'center',gap:9}}>
+                <Pressable disabled={!editing.paymentReceived && (!editing.price || Number(editing.price) <= 0)} onPress={()=>setForm(prev=>({...prev,paymentReceived:!prev.paymentReceived}))} style={{flexDirection:'row',alignItems:'center',gap:9,opacity:!editing.paymentReceived && (!editing.price || Number(editing.price) <= 0) ? 0.45 : 1}}>
                   <View style={{width:20,height:20,borderRadius:5,borderWidth:1.5,borderColor:form.paymentReceived?'#176B55':palette.muted,backgroundColor:form.paymentReceived?'#176B55':'transparent',alignItems:'center',justifyContent:'center'}}>{form.paymentReceived?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</View>
                   <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Оплату отримано')}</Text>
                 </Pressable>
