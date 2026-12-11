@@ -275,7 +275,7 @@ export function LessonsCalendarPanel() {
       </label>
       {progressCourses.some(course => course.studentId === studentId && course.status === "active" && !course.isClosed) && <label>{t("Курс учня (необов’язково)")}
         <select value={studentCourseId} onChange={e => setStudentCourseId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
-          <option value="">{t("Разове заняття / без курсу")}</option>
+          <option value="">{progressCourses.filter(course => course.studentId === studentId && course.status === "active" && !course.isClosed).length > 1 ? t("Оберіть курс або залиште без курсу") : t("Разове заняття / без курсу")}</option>
           {progressCourses.filter(course => course.studentId === studentId && course.status === "active" && !course.isClosed).map(course =>
             <option key={course.id} value={course.id}>{course.name} · {course.completedLessons}/{course.totalLessons}</option>
           )}
