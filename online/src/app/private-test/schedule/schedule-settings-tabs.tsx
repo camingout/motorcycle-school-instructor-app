@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { LessonsCalendarPanel } from "./lessons-calendar-panel";
 import { WeeklyScheduleEditor } from "./weekly-schedule-editor";
 import { OrganizationWeeklyScheduleEditor } from "./organization-weekly-schedule-editor";
 import { OrganizationScheduleExceptionsEditor } from "./organization-schedule-exceptions-editor";
-
-type School = { id: string; name: string; color: string; isActive: boolean; kind: "main" | "branch" };
+import { useSchoolContext } from "../school-context-provider";
 
 const tabs = [
   { id: "lessons", label: "Заняття" },
@@ -25,46 +24,12 @@ export function ScheduleSettingsTabs({
   organizationName: string;
 }) {
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("lessons");
-  const [schools, setSchools] = useState<School[]>([]);
-  const [selectedSchoolId, setSelectedSchoolId] = useState("");
-  const [schoolsLoading, setSchoolsLoading] = useState(true);
-  const [schoolError, setSchoolError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    async function loadSchools() {
-      try {
-        const response = await fetch("/api/organizations/schools", { cache: "no-store" });
-        const data = await response.json() as { schools?: School[]; error?: string };
-        if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити список філій.");
-        if (cancelled) return;
-        const active = (data.schools ?? []).filter(school => school.isActive);
-        setSchools(active);
-        setSelectedSchoolId(current => active.some(school => school.id === current)
-          ? current : active.find(school => school.kind === "main")?.id ?? active[0]?.id ?? "");
-      } catch (cause) {
-        if (!cancelled) setSchoolError(cause instanceof Error ? cause.message : "Не вдалося завантажити список філій.");
-      } finally {
-        if (!cancelled) setSchoolsLoading(false);
-      }
-    }
-    void loadSchools();
-    return () => { cancelled = true; };
-  }, [organizationId]);
-
-  const selectedSchool = useMemo(
-    () => schools.find(school => school.id === selectedSchoolId) ?? null,
-    [schools, selectedSchoolId],
-  );
+  const { schools, selectedSchoolId, selectedSchool, loading: schoolsLoading, error: schoolError } = useSchoolContext();
 
   return (
     <div className="schedule-settings">
       <div className="schedule-settings-toolbar">
-        <div
-          role="tablist"
-          aria-label="Розділи розкладу"
-          className="schedule-tabs"
-        >
+        <div role="tablist" aria-label="Розділи розкладу" className="schedule-tabs">
           {tabs.map(tab => (
             <button
               key={tab.id}
@@ -84,18 +49,10 @@ export function ScheduleSettingsTabs({
           <span className="schedule-current-organization-label">ПОТОЧНА ОРГАНІЗАЦІЯ</span>
           <strong title={organizationName}>{organizationName}</strong>
         </div>
-        <label className="calendar-school-filter schedule-branch-switcher">
-          <span>АКТИВНА ФІЛІЯ</span>
-          <select
-            aria-label="Вибрати школу або філію для календаря та налаштувань"
-            value={selectedSchoolId}
-            disabled={schoolsLoading || schools.length === 0}
-            onChange={event => setSelectedSchoolId(event.target.value)}
-          >
-            {schools.length === 0 ? <option value="">Немає активних філій</option> : null}
-            {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
-          </select>
-        </label>
+        <div className="schedule-current-organization" aria-label={`Активна філія: ${selectedSchool?.name ?? "не вибрана"}`}>
+          <span className="schedule-current-organization-label">АКТИВНА ФІЛІЯ</span>
+          <strong title={selectedSchool?.name ?? ""}>{selectedSchool?.name ?? (schoolsLoading ? "Завантаження…" : "Не вибрана")}</strong>
+        </div>
       </div>
 
       {schoolError ? <p role="alert" className="google-calendar-error">{schoolError}</p> : null}
