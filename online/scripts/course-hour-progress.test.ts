@@ -8,6 +8,7 @@ const lesson = (id: string, startsAt: string, durationMinutes: number, status = 
 });
 
 test("converts 60, 90 and 120 minutes to Android course hour units", () => {
+  assert.equal(lessonCourseUnits(30), 0.5);
   assert.equal(lessonCourseUnits(60), 1);
   assert.equal(lessonCourseUnits(90), 1.5);
   assert.equal(lessonCourseUnits(120), 2);
