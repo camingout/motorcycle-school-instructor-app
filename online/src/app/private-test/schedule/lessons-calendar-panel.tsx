@@ -322,11 +322,14 @@ export function LessonsCalendarPanel() {
         <div className="lesson-section-heading"><span className="lesson-section-number">2</span><strong>{t("Час і тривалість")}</strong></div>
         <div className="lesson-time-fields">
           <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
-          <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 5 }} /></label>
-          <div className="lesson-units-field" aria-live="polite">
-            <span>{t("Навч. одиниці")}</span>
-            <strong>{(Math.round((Number(duration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong>
-          </div>
+          <fieldset className="lesson-value-fieldset">
+            <legend>{t("Тривалість, хв")}</legend>
+            <input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required />
+          </fieldset>
+          <fieldset className="lesson-value-fieldset lesson-units-field" aria-live="polite">
+            <legend>{t("Навч. одиниці")}</legend>
+            <output>{(Math.round((Number(duration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</output>
+          </fieldset>
         </div>
         <p className="schedule-help" style={{ margin: 0 }}>{t("1 одиниця = 60 хв")} · {t("Заняття буде закріплене за вибраним інструктором.")}</p>
       </section>
