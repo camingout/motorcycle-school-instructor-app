@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { lessons } from "@/lib/db/schema";
+import { lessons, payments } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +35,9 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
 
+  const allowedFields = new Set(["startsAt", "endsAt", "status", "paymentReceived"]);
+  if (Object.keys(body).some((key) => !allowedFields.has(key))) return error("Only lesson time, status, and payment can be changed", 400);
+  if (body.paymentReceived !== undefined && typeof body.paymentReceived !== "boolean") return error("Invalid payment status", 400);
   const patch: Record<string, unknown> = { updatedAt: new Date() };
   if (body.startsAt !== undefined || body.endsAt !== undefined) {
     if (typeof body.startsAt !== "string" || typeof body.endsAt !== "string" ||
@@ -43,22 +46,34 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     patch.startsAt = new Date(body.startsAt);
     patch.endsAt = new Date(body.endsAt);
   }
-  if (body.durationMinutes !== undefined) {
-    if (!Number.isInteger(body.durationMinutes) || Number(body.durationMinutes) < 1 || Number(body.durationMinutes) > 1440) return error("Invalid duration", 400);
-    patch.durationMinutes = body.durationMinutes;
-  }
   if (body.status !== undefined) {
     if (typeof body.status !== "string" || !statuses.includes(body.status as typeof statuses[number])) return error("Invalid status", 400);
     patch.status = body.status;
-  }
-  if (body.notes !== undefined) {
-    if (body.notes !== null && typeof body.notes !== "string") return error("Invalid notes", 400);
-    patch.notes = typeof body.notes === "string" ? body.notes.slice(0, 4000) : null;
   }
   if (Object.keys(patch).length === 1) return error("No supported changes provided", 400);
 
   const db = getDb();
   const updated = await db.transaction(async (tx) => {
+    const [current] = await tx.select({ id: lessons.id, studentId: lessons.studentId, studentCourseId: lessons.studentCourseId, priceAmount: lessons.priceAmount, currency: lessons.currency }).from(lessons).where(and(
+      eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
+      eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
+    )).limit(1);
+    if (!current) return null;
+    if (body.paymentReceived === true) {
+      if (!current.priceAmount || Number(current.priceAmount) <= 0) throw new Error("Set a lesson price before marking it as paid");
+      const [existingPaid] = await tx.select({ id: payments.id }).from(payments).where(and(
+        eq(payments.organizationId, auth.context.organizationId), eq(payments.lessonId, lessonId), eq(payments.status, "paid"),
+      )).limit(1);
+      if (!existingPaid) await tx.insert(payments).values({
+        organizationId: auth.context.organizationId, studentId: current.studentId, studentCourseId: current.studentCourseId,
+        lessonId, amount: current.priceAmount, currency: current.currency, paymentMethod: "cash", status: "paid", paidAt: new Date(),
+        notes: "Позначено оплаченим з Android",
+      });
+    } else if (body.paymentReceived === false) {
+      await tx.update(payments).set({ status: "cancelled" }).where(and(
+        eq(payments.organizationId, auth.context.organizationId), eq(payments.lessonId, lessonId), eq(payments.status, "paid"),
+      ));
+    }
     const [lesson] = await tx.update(lessons).set(patch).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
