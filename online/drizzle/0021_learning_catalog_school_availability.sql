@@ -26,6 +26,10 @@ CREATE INDEX idx_lesson_type_school_availability_school
 
 COMMENT ON TABLE lesson_type_school_availability IS
   'Explicit school availability for organization-shared one-off lesson types; deleting an association does not delete lesson history.';
+COMMENT ON COLUMN lesson_type_school_availability.id IS
+  'Stable primary key for this availability association; it is not the catalog item ID.';
+COMMENT ON COLUMN lesson_type_school_availability.created_at IS
+  'Timestamp when this school availability association was created.';
 COMMENT ON COLUMN lesson_type_school_availability.organization_id IS
   'Tenant boundary shared by the lesson type and school.';
 COMMENT ON COLUMN lesson_type_school_availability.lesson_type_id IS
@@ -54,6 +58,10 @@ CREATE INDEX idx_course_template_school_availability_school
 
 COMMENT ON TABLE course_template_school_availability IS
   'Explicit school availability for organization-shared course templates; deleting an association does not delete assigned student courses.';
+COMMENT ON COLUMN course_template_school_availability.id IS
+  'Stable primary key for this availability association; it is not the course template ID.';
+COMMENT ON COLUMN course_template_school_availability.created_at IS
+  'Timestamp when this school availability association was created.';
 COMMENT ON COLUMN course_template_school_availability.organization_id IS
   'Tenant boundary shared by the course template and school.';
 COMMENT ON COLUMN course_template_school_availability.course_template_id IS
