@@ -1685,6 +1685,10 @@ export default function App() {
     setModalVisible(true);
   };
   const openEdit = (lesson: Lesson) => {
+    if (!lesson.isServer && lesson.organizationId && mobileSession?.activeOrganizationId && lesson.organizationId !== mobileSession.activeOrganizationId) {
+      localizedAlert('Інша організація', 'Щоб змінити це локальне заняття, спочатку виберіть його організацію в налаштуваннях Google.');
+      return;
+    }
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setSelectedDate(new Date(`${lesson.date}T12:00:00`));
