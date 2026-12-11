@@ -130,6 +130,7 @@ export async function POST(request: Request) {
   if (typeof studentId !== "string" || !UUID.test(studentId) ||
       !validDate(startsAt) || !validDate(endsAt) || Date.parse(endsAt) <= Date.parse(startsAt) ||
       !Number.isInteger(durationMinutes) || Number(durationMinutes) < 1 || Number(durationMinutes) > 1440 ||
+      Date.parse(endsAt) - Date.parse(startsAt) !== Number(durationMinutes) * 60_000 ||
       typeof lessonTypeName !== "string" || !lessonTypeName.trim() || lessonTypeName.trim().length > 160) {
     return error("Invalid lesson data", 400);
   }
