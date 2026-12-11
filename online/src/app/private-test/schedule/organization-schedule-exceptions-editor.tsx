@@ -8,82 +8,147 @@ type Exception = {
 };
 
 export function OrganizationScheduleExceptionsEditor() {
-  const [items,setItems] = useState<Exception[]>([]);
-  const [date,setDate] = useState("");
-  const [working,setWorking] = useState(false);
-  const [start,setStart] = useState("09:00");
-  const [end,setEnd] = useState("18:00");
-  const [breakEnabled,setBreakEnabled] = useState(false);
-  const [breakStart,setBreakStart] = useState("13:00");
-  const [breakEnd,setBreakEnd] = useState("14:00");
-  const [note,setNote] = useState("");
-  const [loading,setLoading] = useState(true);
-  const [saving,setSaving] = useState(false);
-  const [error,setError] = useState("");
-  const [message,setMessage] = useState("");
+  const [items, setItems] = useState<Exception[]>([]);
+  const [date, setDate] = useState("");
+  const [working, setWorking] = useState(false);
+  const [start, setStart] = useState("09:00");
+  const [end, setEnd] = useState("18:00");
+  const [breakEnabled, setBreakEnabled] = useState(false);
+  const [breakStart, setBreakStart] = useState("13:00");
+  const [breakEnd, setBreakEnd] = useState("14:00");
+  const [note, setNote] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   async function load() {
     setLoading(true);
     try {
-      const response = await fetch("/api/organizations/schedule/overrides",{cache:"no-store"});
-      const data = await response.json() as {overrides?:Exception[];error?:string};
+      const response = await fetch("/api/organizations/schedule/overrides", { cache: "no-store" });
+      const data = await response.json() as { overrides?: Exception[]; error?: string };
       if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити винятки.");
       setItems(data.overrides ?? []);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Помилка завантаження."); }
-    finally { setLoading(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Помилка завантаження.");
+    } finally {
+      setLoading(false);
+    }
   }
-  useEffect(()=>{void load();},[]);
+  useEffect(() => { void load(); }, []);
 
   async function save() {
     if (!date || saving) { setError("Оберіть дату."); return; }
     setSaving(true); setError(""); setMessage("");
     const intervals = working ? [
-      {intervalType:"work",startsAt:start,endsAt:end},
-      ...(breakEnabled ? [{intervalType:"break",startsAt:breakStart,endsAt:breakEnd}] : []),
+      { intervalType: "work", startsAt: start, endsAt: end },
+      ...(breakEnabled ? [{ intervalType: "break", startsAt: breakStart, endsAt: breakEnd }] : []),
     ] : [];
     try {
-      const response = await fetch("/api/organizations/schedule/overrides",{
-        method:"PUT",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({overrideDate:date,isWorkingDay:working,note,intervals}),
+      const response = await fetch("/api/organizations/schedule/overrides", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ overrideDate: date, isWorkingDay: working, note, intervals }),
       });
-      const data = await response.json() as {error?:string};
+      const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Не вдалося зберегти виняток.");
-      setMessage("Виняток збережено."); await load();
-    } catch(cause) { setError(cause instanceof Error ? cause.message : "Помилка збереження."); }
-    finally { setSaving(false); }
-  }
-  async function remove(value:string) {
-    setError(""); setMessage("");
-    try {
-      const response=await fetch("/api/organizations/schedule/overrides?date="+encodeURIComponent(value),{method:"DELETE"});
-      const data=await response.json() as {error?:string};
-      if(!response.ok) throw new Error(data.error ?? "Не вдалося видалити виняток.");
-      setMessage("Виняток видалено. Для цієї дати знову діє щотижневий графік."); await load();
-    } catch(cause) { setError(cause instanceof Error ? cause.message : "Помилка видалення."); }
+      setMessage("Виняток збережено.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Помилка збереження.");
+    } finally { setSaving(false); }
   }
 
-  return <section className="schedule-card" style={{marginBottom:20}}>
-    <h2 style={{marginTop:0}}>Особливі дні мотошколи</h2>
-    <p className="schedule-help">Свята, вихідні та разові зміни годин. Виняток діє лише на обрану дату й замінює щотижневий графік.</p>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:12,alignItems:"end"}}>
-      <label style={{display:"grid",gap:4}}>Дата<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
-      <label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={working} onChange={e=>setWorking(e.target.checked)}/>Працюємо цього дня</label>
-      {working ? <>
-        <label style={{display:"grid",gap:4}}>Початок<input type="time" value={start} onChange={e=>setStart(e.target.value)}/></label>
-        <label style={{display:"grid",gap:4}}>Завершення<input type="time" value={end} onChange={e=>setEnd(e.target.value)}/></label>
-        <label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={breakEnabled} onChange={e=>setBreakEnabled(e.target.checked)}/>Перерва</label>
-        {breakEnabled ? <div style={{display:"flex",gap:6}}><input aria-label="Початок перерви" type="time" value={breakStart} onChange={e=>setBreakStart(e.target.value)}/><input aria-label="Кінець перерви" type="time" value={breakEnd} onChange={e=>setBreakEnd(e.target.value)}/></div> : null}
-      </> : null}
-      <label style={{display:"grid",gap:4}}>Примітка<input value={note} maxLength={240} onChange={e=>setNote(e.target.value)} placeholder="Наприклад, державне свято"/></label>
-    </div>
-    <div style={{marginTop:12}}><button className="button" type="button" disabled={saving || !date} onClick={save}>{saving?"Зберігаємо…":"Додати / оновити виняток"}</button></div>
-    {loading ? <p>Завантажуємо…</p> : items.length ? <div style={{display:"grid",gap:8,marginTop:16}}>
-      {items.map(item=><div key={item.id} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",borderTop:"1px solid var(--border, #ddd)",paddingTop:8}}>
-        <div><strong>{item.overrideDate}</strong> — {item.isWorkingDay ? item.intervals.filter(x=>x.intervalType==="work").map(x=>x.startsAt+"–"+x.endsAt).join(", ") : "Вихідний"}{item.note ? <span> · {item.note}</span> : null}</div>
-        <button className="button button-secondary" type="button" onClick={()=>void remove(item.overrideDate)}>Видалити</button>
-      </div>)}
-    </div> : <p>Особливих днів поки немає.</p>}
-    {error ? <p role="alert" style={{color:"var(--danger, #b42318)"}}>{error}</p> : null}
-    {message ? <p role="status">{message}</p> : null}
-  </section>;
+  async function remove(value: string) {
+    setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/organizations/schedule/overrides?date=" + encodeURIComponent(value), { method: "DELETE" });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Не вдалося видалити виняток.");
+      setMessage("Виняток видалено. Для цієї дати знову діє щотижневий графік.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Помилка видалення.");
+    }
+  }
+
+  return <div className="schedule-page exceptions-page">
+    <section className="schedule-card exceptions-editor-card">
+      <div className="schedule-card-title">
+        <div>
+          <h2>Особливі дні мотошколи</h2>
+          <p>Свята, вихідні та разові зміни годин. Виняток діє лише на обрану дату й замінює щотижневий графік.</p>
+        </div>
+      </div>
+      <div className="exceptions-form-grid">
+        <label className="exception-field">
+          <span>Дата</span>
+          <input type="date" value={date} onChange={e => setDate(e.target.value)} />
+        </label>
+        <label className="exception-working-toggle">
+          <input type="checkbox" checked={working} onChange={e => setWorking(e.target.checked)} />
+          <span>Працюємо цього дня</span>
+        </label>
+        {working ? <>
+          <div className="exception-period">
+            <span className="exception-field-label">Робочий час</span>
+            <div className="time-range">
+              <input aria-label="Початок робочого дня" type="time" value={start} onChange={e => setStart(e.target.value)} />
+              <span>—</span>
+              <input aria-label="Завершення робочого дня" type="time" value={end} onChange={e => setEnd(e.target.value)} />
+            </div>
+          </div>
+          <div className="exception-period">
+            <label className="exception-working-toggle">
+              <input type="checkbox" checked={breakEnabled} onChange={e => setBreakEnabled(e.target.checked)} />
+              <span>Перерва</span>
+            </label>
+            {breakEnabled ? <div className="time-range">
+              <input aria-label="Початок перерви" type="time" value={breakStart} onChange={e => setBreakStart(e.target.value)} />
+              <span>—</span>
+              <input aria-label="Кінець перерви" type="time" value={breakEnd} onChange={e => setBreakEnd(e.target.value)} />
+            </div> : null}
+          </div>
+        </> : null}
+        <label className="exception-field exception-note-field">
+          <span>Примітка</span>
+          <input value={note} maxLength={240} onChange={e => setNote(e.target.value)} placeholder="Наприклад, державне свято" />
+        </label>
+      </div>
+      <div className="schedule-save-row exceptions-save-row">
+        <button className="button" type="button" disabled={saving || !date} onClick={save}>
+          {saving ? "Зберігаємо…" : "Додати / оновити виняток"}
+        </button>
+      </div>
+      {error ? <p role="alert" className="google-calendar-error">{error}</p> : null}
+      {message ? <p role="status" className="saved-note">{message}</p> : null}
+    </section>
+
+    <section className="schedule-card exceptions-list-card">
+      <div className="schedule-card-title">
+        <div>
+          <h2>Додані винятки</h2>
+          <p>Для видаленої дати автоматично знову застосовується звичайний тижневий графік.</p>
+        </div>
+        <span className="exceptions-count">{items.length}</span>
+      </div>
+      {loading ? <p className="schedule-help">Завантажуємо особливі дні…</p> : items.length ? (
+        <div className="exceptions-list">
+          {items.map(item => <article className="exception-entry" key={item.id}>
+            <div className="exception-entry-main">
+              <strong>{new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(item.overrideDate + "T12:00:00"))}</strong>
+              <span className={item.isWorkingDay ? "exception-status is-working" : "exception-status is-off"}>
+                {item.isWorkingDay ? "Робочий день" : "Вихідний"}
+              </span>
+              {item.isWorkingDay ? <span className="exception-hours">
+                {item.intervals.filter(x => x.intervalType === "work").map(x => x.startsAt + "–" + x.endsAt).join(", ")}
+                {item.intervals.some(x => x.intervalType === "break") ? " · Перерва: " + item.intervals.filter(x => x.intervalType === "break").map(x => x.startsAt + "–" + x.endsAt).join(", ") : ""}
+              </span> : null}
+              {item.note ? <span className="exception-note">{item.note}</span> : null}
+            </div>
+            <button className="button secondary exception-remove-button" type="button" onClick={() => void remove(item.overrideDate)}>Видалити</button>
+          </article>)}
+        </div>
+      ) : <p className="schedule-help exceptions-empty">Особливих днів поки немає.</p>}
+    </section>
+  </div>;
 }
