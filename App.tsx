@@ -2259,6 +2259,7 @@ const lesson: Lesson = {
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
               return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
+                if (!lesson.isServer && lesson.organizationId && lesson.organizationId !== mobileSession?.activeOrganizationId) { localizedAlert('Інша організація', 'Щоб змінити це локальне заняття, спочатку виберіть його організацію в налаштуваннях Google.'); return; }
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
