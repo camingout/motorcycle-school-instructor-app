@@ -513,7 +513,7 @@ export default function App() {
             setCloudSyncBusy(true);
             try {
               const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, organizationLessons, coursePayments);
-              setLessons(previous => previous.map(item => !item.organizationId ? { ...item, organizationId: mobileSession.activeOrganizationId! } : item));
+              setLessons(previous => previous.map(item => !item.organizationId ? { ...item, organizationId: mobileSession.activeOrganizationId!, organizationName: mobileSession.organizations.find(org => org.organizationId === mobileSession.activeOrganizationId)?.organizationName } : item));
               const done = result.summary;
               const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}.`;
               setCloudSyncMessage(message);
@@ -1392,8 +1392,16 @@ export default function App() {
       .filter((id): id is string => typeof id === 'string' && id.length > 0)
   ), [serverCalendarLessons]);
   const calendarLessons = useMemo(
-    () => [...lessons.filter(item => !syncedLocalLessonIds.has(item.id)), ...serverCalendarAsLessons],
-    [lessons, serverCalendarAsLessons, syncedLocalLessonIds]
+    () => [
+      ...lessons.filter(item => !syncedLocalLessonIds.has(item.id)).map(item => ({
+        ...item,
+        organizationName: item.organizationName || (item.organizationId
+          ? mobileSession?.organizations.find(org => org.organizationId === item.organizationId)?.organizationName || item.organizationId
+          : 'Особисте · локально'),
+      })),
+      ...serverCalendarAsLessons,
+    ],
+    [lessons, serverCalendarAsLessons, syncedLocalLessonIds, mobileSession?.organizations]
   );
   const dayLessons = useMemo(() => calendarLessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [calendarLessons, selectedDate]);
   const numberedLessons = useMemo(() => {
