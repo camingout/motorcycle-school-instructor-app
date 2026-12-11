@@ -61,7 +61,7 @@ function mergeRemoteStudents(localStudents: Student[], remoteStudents: RemoteStu
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
-type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean };
+type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean; organizationId?: string };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
@@ -493,11 +493,14 @@ export default function App() {
       return;
     }
     const organizationLessons = lessons.filter(item => item.organizationId === mobileSession.activeOrganizationId);
+    const organizationSchools = schools.filter(item => item.organizationId === mobileSession.activeOrganizationId);
+    const organizationStudents = students.filter(item => item.organizationId === mobileSession.activeOrganizationId);
+    const organizationLessonTypes = lessonTypes.filter(item => item.organizationId === mobileSession.activeOrganizationId);
     const unassignedLocalLessons = lessons.length - organizationLessons.length;
     setCloudSyncBusy(true);
     setCloudSyncMessage('');
     try {
-      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, organizationLessons, coursePayments, true);
+      const preview = await uploadLocalDataToCloud(mobileSession, organizationSchools, organizationStudents, organizationLessonTypes, organizationLessons, coursePayments, true);
       const summary = preview.summary;
       const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}. Заняття інших організацій не передаються.${unassignedLocalLessons ? ` Локальних занять без прив’язки до організації не передано: ${unassignedLocalLessons}.` : ''}`;
       setCloudSyncMessage(previewMessage);
@@ -507,7 +510,7 @@ export default function App() {
           void (async () => {
             setCloudSyncBusy(true);
             try {
-              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, organizationLessons, coursePayments);
+              const result = await uploadLocalDataToCloud(mobileSession, organizationSchools, organizationStudents, organizationLessonTypes, organizationLessons, coursePayments);
               const done = result.summary;
               const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}.`;
               setCloudSyncMessage(message);
@@ -1558,7 +1561,7 @@ export default function App() {
       return;
     }
     if (studentEditorMode === 'create') {
-      const newStudent: Student = { id: `student-${Date.now()}`, name, phone, telegram };
+      const newStudent: Student = { id: `student-${Date.now()}`, name, phone, telegram, ...(mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}) };
       setStudents(prev => [...prev, newStudent]);
     } else if (current) {
       setStudents(prev => prev.map(item => item.id === editingStudentId ? { ...item, name, phone, telegram } : item));
@@ -1849,7 +1852,7 @@ export default function App() {
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
-      const record = { ...(index >= 0 ? prev[index] : {}), id: index >= 0 ? prev[index].id : normalizedName, name: studentName, phone: studentPhone, telegram: index >= 0 ? (prev[index].telegram || '') : '' };
+      const record = { ...(index >= 0 ? prev[index] : {}), id: index >= 0 ? prev[index].id : normalizedName, name: studentName, phone: studentPhone, telegram: index >= 0 ? (prev[index].telegram || '') : '', ...(prev[index]?.organizationId ? { organizationId: prev[index].organizationId } : mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}) };
       return index >= 0 ? prev.map((item, i) => i === index ? record : item) : [...prev, record];
     });
     setLessons(prev => editing ? prev.map(x => x.id === editing.id ? lesson : x) : [...prev, lesson]);
@@ -2022,7 +2025,7 @@ export default function App() {
       localizedAlert('Така мотошкола вже є', 'Змініть назву або відредагуйте наявний запис.');
       return;
     }
-    setSchools(prev => [...prev, { id: `school-${Date.now()}`, name, color: SCHOOL_COLORS[prev.length % SCHOOL_COLORS.length], active: true, source: 'manual' }]);
+    setSchools(prev => [...prev, { id: `school-${Date.now()}`, name, color: SCHOOL_COLORS[prev.length % SCHOOL_COLORS.length], active: true, source: 'manual', ...(mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}) }]);
     setNewSchoolName('');
     setSchoolEditorVisible(false);
   };
@@ -2068,7 +2071,7 @@ export default function App() {
       localizedAlert('Некоректна кількість', 'Вкажіть кількість занять від 1 до 200.');
       return;
     }
-    setLessonTypes(prev => [...prev, { id: `type-${Date.now()}`, name, ...(courseLength ? { courseLength } : {}), active: true }]);
+    setLessonTypes(prev => [...prev, { id: `type-${Date.now()}`, name, ...(courseLength ? { courseLength } : {}), active: true, ...(mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}) }]);
     setNewTypeName('');
     setTypeEditorVisible(false);
     setTypeEditorKind('single');
