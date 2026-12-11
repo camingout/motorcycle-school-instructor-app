@@ -268,7 +268,7 @@ export function LessonsCalendarPanel() {
       </label>
       <p className="schedule-help">{t("Заняття буде закріплене за вибраним інструктором.")}</p>
       <label>Учень
-        <select required value={studentId} onChange={e => { setStudentId(e.target.value); setStudentCourseId(""); }} style={{ display: "block", width: "100%", marginTop: 6 }}>
+        <select required value={studentId} onChange={e => { const nextStudentId = e.target.value; setStudentId(nextStudentId); const activeCourses = progressCourses.filter(course => course.studentId === nextStudentId && course.status === "active" && !course.isClosed); setStudentCourseId(activeCourses.length === 1 ? activeCourses[0].id : ""); }} style={{ display: "block", width: "100%", marginTop: 6 }}>
           <option value="">{t("Оберіть учня")}</option>
           {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
         </select>
@@ -280,7 +280,7 @@ export function LessonsCalendarPanel() {
             <option key={course.id} value={course.id}>{course.name} · {course.completedLessons}/{course.totalLessons}</option>
           )}
         </select>
-        <span className="schedule-help">{t("Якщо вибрати курс, заняття отримає номер у послідовності курсу.")}</span>
+        <span className="schedule-help">{progressCourses.filter(course => course.studentId === studentId && course.status === "active" && !course.isClosed).length > 1 ? t("У цього учня кілька активних курсів — оберіть потрібний.") : t("Активний курс підставляється автоматично, якщо він лише один. За потреби можна змінити вибір.")}</span>
       </label>}
       <div>
         <button type="button" className="button secondary" onClick={() => setAddingStudent(value => !value)}>
