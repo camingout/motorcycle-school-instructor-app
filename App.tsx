@@ -1456,7 +1456,7 @@ export default function App() {
       });
     });
     return labels;
-  },[lessons,lessonTypes]);
+  },[calendarLessons,lessonTypes]);
   const selectedStudentLessons = useMemo(() => lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName)).sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)), [lessons, selectedStudentName]);
   const selectedStudentOneOffLessons = useMemo(() => selectedStudentLessons
     .filter(item => !getLessonTypeForLesson(item, lessonTypes)?.courseLength
