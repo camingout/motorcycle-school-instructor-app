@@ -100,8 +100,8 @@ export function LessonsCalendarPanel() {
         const catalogData = await catalogResponse.json();
         const activeTypes: LessonType[] = (catalogData.lessonTypes ?? []).filter((item: LessonType) => item.isActive);
         setLessonTypes(activeTypes);
-        setLessonTypeId(current => activeTypes.some(item => item.id === current) ? current : (activeTypes[0]?.id ?? ""));
-        if (activeTypes.length && !activeTypes.some(item => item.name === lessonTypeName)) setLessonTypeName(activeTypes[0].name);
+        setLessonTypeId(current => activeTypes.find(item => item.id === current)?.id ?? activeTypes.find(item => item.name === lessonTypeName)?.id ?? activeTypes[0]?.id ?? "");
+        if (activeTypes.length) setLessonTypeName(current => activeTypes.some(item => item.name === current) ? current : activeTypes[0].name);
       }
       let hasInstructorOptions = false;
       if (membersResponse.ok) {
