@@ -11,6 +11,8 @@ import { OrganizationProposals } from "./organization-proposals";
 import { OrganizationBusySlots } from "./organization-busy-slots";
 import { OrganizationSchools } from "./organization-schools";
 import { OrganizationSchoolAssignments } from "./organization-school-assignments";
+import { OrganizationWeeklyScheduleEditor } from "./schedule/organization-weekly-schedule-editor";
+import { OrganizationScheduleExceptionsEditor } from "./schedule/organization-schedule-exceptions-editor";
 
 type ManagementTab = "general" | "profile" | "team" | "rescheduling";
 
@@ -83,7 +85,19 @@ export function OrganizationManagement({
 
       {activeTab === "general" ? (
         <>
-          {canManage && (actorRole === "owner" || actorRole === "admin") ? <><OrganizationSchools /><OrganizationSchoolAssignments /></> : null}
+          {canManage && (actorRole === "owner" || actorRole === "admin") ? (
+            <>
+              <OrganizationSchools />
+              <OrganizationSchoolAssignments />
+              <section className="panel">
+                <span className="eyebrow">{t("ОРГАНІЗАЦІЯ")}</span>
+                <h2>{t("Вітрина мотошколи")}</h2>
+                <p>{t("Загальний інформаційний графік організації та особливі дні. Це вітрина мотошколи, вона не визначає операційну доступність окремих філій.")}</p>
+                <OrganizationWeeklyScheduleEditor />
+                <OrganizationScheduleExceptionsEditor />
+              </section>
+            </>
+          ) : null}
           {organizations.length > 1 ? (
             <section className="panel">
               <span className="eyebrow">{t("РОБОЧІ ПРОСТОРИ")}</span>
