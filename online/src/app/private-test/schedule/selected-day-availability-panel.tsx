@@ -85,10 +85,10 @@ export function SelectedDayAvailabilityPanel({
       end: localMinutes(lesson.endsAt),
     }));
     const ranges = [...scheduleRanges, ...lessonRanges];
-    if (!ranges.length) return [];
 
     // Keep the configured schedule visible, extending it for lessons outside
-    // working hours. Without configured hours, show the whole calendar day.
+    // working hours. If there are no intervals and no lessons, still render
+    // the full calendar day as outside working hours.
     const start = scheduleRanges.length
       ? Math.floor(Math.min(...ranges.map(item => item.start)) / 60) * 60
       : 0;
