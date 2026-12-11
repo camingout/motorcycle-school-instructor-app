@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { organizations, schools } from "@/lib/db/schema";
 import { requireOrganizationContext } from "@/lib/organization-context";
