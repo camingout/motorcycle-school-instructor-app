@@ -8,6 +8,7 @@ import { usePreferences } from "../../preferences-provider";
 
 type Student = { id: string; fullName: string; phone: string | null };
 type LessonType = { id: string; name: string; defaultDurationMinutes: number | null; priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean };
+type CourseTemplate = { id: string; name: string; totalLessons: number; priceAmount: string | null; currency: string; isActive: boolean };
 type Instructor = { id: string; displayName: string };
 type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
 type ProgressCourse = { id: string; studentId: string; instructorId: string; name: string; lessonTypeId: string | null; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
@@ -64,6 +65,8 @@ export function LessonsCalendarPanel() {
   const [lessonTypeId, setLessonTypeId] = useState("");
   const [priceAmount, setPriceAmount] = useState("");
   const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
+  const [courseTemplates, setCourseTemplates] = useState<CourseTemplate[]>([]);
+  const [courseTemplateId, setCourseTemplateId] = useState("");
   const [notes, setNotes] = useState("");
   const [editingId, setEditingId] = useState("");
   const [editStart, setEditStart] = useState("");
@@ -101,6 +104,7 @@ export function LessonsCalendarPanel() {
         const catalogData = await catalogResponse.json();
         const activeTypes: LessonType[] = (catalogData.lessonTypes ?? []).filter((item: LessonType) => item.isActive);
         setLessonTypes(activeTypes);
+        setCourseTemplates((catalogData.courseTemplates ?? []).filter((item: CourseTemplate) => item.isActive));
         setLessonTypeId(current => activeTypes.find(item => item.id === current)?.id ?? activeTypes.find(item => item.name === lessonTypeName)?.id ?? activeTypes[0]?.id ?? "");
         if (activeTypes.length) setLessonTypeName(current => activeTypes.some(item => item.name === current) ? current : activeTypes[0].name);
       }
@@ -183,16 +187,16 @@ export function LessonsCalendarPanel() {
       const response = await fetch("/api/private/lessons", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          studentId, studentCourseId: studentCourseId || null, instructorId: instructorId || undefined, startsAt: start.toISOString(), endsAt: end.toISOString(),
-          durationMinutes: Number(duration), lessonTypeId: lessonTypeId || null, lessonTypeName,
-          priceAmount: studentCourseId || !priceAmount || !Number.isFinite(Number(priceAmount)) ? null : Math.round(Number(priceAmount) * Number(duration) / 60 * 100) / 100,
+          studentId, studentCourseId: studentCourseId || null, courseTemplateId: courseTemplateId || null, instructorId: instructorId || undefined, startsAt: start.toISOString(), endsAt: end.toISOString(),
+          durationMinutes: Number(duration), lessonTypeId: courseTemplateId ? null : (lessonTypeId || null), lessonTypeName: courseTemplateId ? (courseTemplates.find(item => item.id === courseTemplateId)?.name ?? lessonTypeName) : lessonTypeName,
+          priceAmount: studentCourseId || courseTemplateId || !priceAmount || !Number.isFinite(Number(priceAmount)) ? null : Math.round(Number(priceAmount) * Number(duration) / 60 * 100) / 100,
           notes: notes || null,
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося створити заняття."));
       setScheduleWarnings(Array.isArray(data.warnings) ? data.warnings.filter((item: unknown): item is string => typeof item === "string") : []);
-      setNotes("");
+      setNotes(""); setCourseTemplateId(""); setStudentCourseId("");
       setMessage(t("Заняття додано."));
       await triggerCalendarSync();
       await load();
@@ -288,15 +292,25 @@ export function LessonsCalendarPanel() {
           {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
         </select>
       </label>
-      {progressCourses.some(course => course.studentId === studentId && course.instructorId === instructorId && course.status === "active" && !course.isClosed) && <label>{t("Курс учня (необов’язково)")}
-        <select value={studentCourseId} onChange={e => selectStudentCourse(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
-          <option value="">{progressCourses.filter(course => course.studentId === studentId && course.instructorId === instructorId && course.status === "active" && !course.isClosed).length > 1 ? t("Оберіть курс або залиште без курсу") : t("Разове заняття / без курсу")}</option>
-          {progressCourses.filter(course => course.studentId === studentId && course.instructorId === instructorId && course.status === "active" && !course.isClosed).map(course =>
-            <option key={course.id} value={course.id}>{course.name} · {course.completedLessons}/{course.totalLessons}</option>
-          )}
+      <label>{t("Тип заняття")}
+        <select value={courseTemplateId ? `course:${courseTemplateId}` : lessonTypeId ? `oneoff:${lessonTypeId}` : ""} onChange={e => {
+          const value = e.target.value;
+          if (value.startsWith("course:")) {
+            setCourseTemplateId(value.slice(7)); setStudentCourseId(""); setLessonTypeId(""); setPriceAmount("");
+            const template = courseTemplates.find(item => item.id === value.slice(7));
+            if (template) setLessonTypeName(template.name);
+          } else if (value.startsWith("oneoff:")) {
+            const id = value.slice(7); const selected = lessonTypes.find(item => item.id === id);
+            setCourseTemplateId(""); setStudentCourseId(""); setLessonTypeId(id);
+            if (selected) { setLessonTypeName(selected.name); if (selected.defaultDurationMinutes) setDuration(String(selected.defaultDurationMinutes)); setPriceAmount(selected.priceAmount ?? ""); }
+          } else { setCourseTemplateId(""); setStudentCourseId(""); setLessonTypeId(""); }
+        }} required style={{ display: "block", width: "100%", marginTop: 6 }}>
+          <option value="">{t("Оберіть тип заняття")}</option>
+          {lessonTypes.map(item => <option key={`oneoff:${item.id}`} value={`oneoff:${item.id}`}>{item.name} · {t("Разове")}</option>)}
+          {courseTemplates.map(item => <option key={`course:${item.id}`} value={`course:${item.id}`}>{item.name} · {item.totalLessons} {t("занять у курсі")}</option>)}
         </select>
-        <span className="schedule-help">{progressCourses.filter(course => course.studentId === studentId && course.instructorId === instructorId && course.status === "active" && !course.isClosed).length > 1 ? t("У цього учня кілька активних курсів — оберіть потрібний.") : t("Активний курс підставляється автоматично, якщо він лише один. За потреби можна змінити вибір.")}</span>
-      </label>}
+      </label>
+      {courseTemplateId && <p className="schedule-help">{t("Курс буде автоматично призначено учню та додано до його картки разом із заняттям.")}</p>}
       <div>
         <button type="button" className="button secondary" onClick={() => setAddingStudent(value => !value)}>
           {addingStudent ? t("Скасувати додавання учня") : "+ Новий учень"}
