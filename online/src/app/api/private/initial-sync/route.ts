@@ -4,7 +4,7 @@ import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
   students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
-  schools, mobileSyncMappings,
+  schools, mobileSyncMappings, instructorSchoolAssignments,
 } from "@/lib/db/schema";
 import { assignCourseLessonNumbers } from "@/lib/mobile-initial-sync";
 
@@ -386,7 +386,7 @@ export async function POST(request: Request) {
           invalid("Заняття " + local.id + " не містить schoolId. Оновіть Android-застосунок і повторіть синхронізацію після вибору школи/філії.");
         }
         const [linkedSchool] = await tx.select({
-          id: schools.id, name: schools.name, color: schools.color,
+          id: schools.id, name: schools.name, color: schools.color, isMain: schools.isMain,
         }).from(schools).where(and(
           eq(schools.organizationId, orgId),
           eq(schools.id, localSchoolId),
@@ -394,6 +394,23 @@ export async function POST(request: Request) {
         )).limit(1);
         if (!linkedSchool) {
           invalid("Школу/філію для заняття " + local.id + " не знайдено в поточній організації. Оновіть довідник шкіл і повторіть синхронізацію.");
+        }
+        const assignments = await tx.select({ schoolId: instructorSchoolAssignments.schoolId })
+          .from(instructorSchoolAssignments).where(and(
+            eq(instructorSchoolAssignments.organizationId, orgId),
+            eq(instructorSchoolAssignments.instructorId, instructorId),
+          ));
+        if (assignments.length > 0) {
+          if (!assignments.some((item) => item.schoolId === linkedSchool.id)) {
+            invalid("Інструктор не має призначення до школи/філії для заняття " + local.id + ". Зверніться до адміністратора організації.");
+          }
+        } else {
+          if (!linkedSchool.isMain) {
+            invalid("Для цього інструктора ще не налаштовано доступ до філії. Спочатку призначте його до школи в організаційному кабінеті.");
+          }
+          await tx.insert(instructorSchoolAssignments).values({
+            organizationId: orgId, instructorId, schoolId: linkedSchool.id,
+          }).onConflictDoNothing();
         }
         const schoolName = linkedSchool.name;
         const schoolId = linkedSchool.id;
