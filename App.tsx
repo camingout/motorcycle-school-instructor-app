@@ -36,7 +36,7 @@ const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
 const isOrganizationSchool = (school: Partial<School>) => school.source === 'organization' && typeof school.organizationId === 'string' && school.organizationId.length > 0 && typeof school.schoolId === 'string' && school.schoolId.length > 0 && school.id === school.organizationId + ':' + school.schoolId;
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean; organizationId?: string; organizationName?: string; defaultDurationMinutes?: number | null; priceAmount?: string | null; currency?: string; schoolIds?: string[]; isServer?: boolean };
-type CourseTemplateCache = { id: string; name: string; totalLessons: number; active: boolean; organizationId: string; organizationName: string; schoolIds: string[] };
+type CourseTemplateCache = { id: string; name: string; totalLessons: number; lessonTypeId: string | null; active: boolean; organizationId: string; organizationName: string; schoolIds: string[] };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const COURSE_TEMPLATES_KEY = 'moto-instructor-course-templates-v1';
@@ -811,6 +811,7 @@ export default function App() {
         const parsed = JSON.parse(savedCourses);
         if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
           id: String(item.id), name: item.name, totalLessons: Number.isInteger(item.totalLessons) ? item.totalLessons : 0,
+          lessonTypeId: typeof item.lessonTypeId === 'string' ? item.lessonTypeId : null,
           active: item.active !== false, organizationId: String(item.organizationId || ''),
           organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола',
           schoolIds: Array.isArray(item.schoolIds) ? item.schoolIds.filter((id: unknown) => typeof id === 'string') : [],
@@ -851,6 +852,7 @@ export default function App() {
     if (!directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
     if (!mobileSession) {
       setLessonTypes(previous => previous.filter(item => !item.organizationId));
+      setCourseTemplates([]);
       return;
     }
     let active = true;
@@ -875,6 +877,7 @@ export default function App() {
         id: item.id,
         name: item.name,
         totalLessons: item.totalLessons,
+        lessonTypeId: item.lessonTypeId,
         active: item.isActive,
         organizationId: item.organizationId,
         organizationName: item.organizationName,
@@ -2121,6 +2124,19 @@ export default function App() {
       ],
     );
   };
+  const renderCourseTemplateItem = (item: CourseTemplateCache, keyPrefix: string) => (
+    <View key={keyPrefix + ':course:' + item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
+      <View style={styles.settingsItemHeader}>
+        <View style={{flex:1,minWidth:0,gap:4}}>
+          <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>
+          <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>Курс · {item.totalLessons} занять{item.active ? '' : ' · Неактивний'}</Text></View>
+        </View>
+      </View>
+      <View style={styles.settingsItemDivider} />
+      <View style={styles.settingsItemActions}><Text style={{fontSize:11,color:palette.muted,fontWeight:'700'}}>Керується вебкабінетом</Text></View>
+    </View>
+  );
+
   const renderLessonTypeItem = (item: LessonType, keyPrefix: string) => (
     <View key={keyPrefix + ':' + item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
       <View style={styles.settingsItemHeader}>
@@ -2656,14 +2672,24 @@ export default function App() {
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:20}]}>Типи занять</Text>
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ {t('Створити тип заняття')}</Text></Pressable>
             {schools.filter(isOrganizationSchool).map(school => {
+              const schoolCourses = courseTemplates.filter(item => item.organizationId === school.organizationId &&
+                item.schoolIds.includes(school.schoolId));
               const schoolTypes = lessonTypes.filter(item => item.organizationId === school.organizationId &&
                 item.schoolIds?.includes(school.schoolId) && !item.archived);
+              const linkedCourseTypeIds = new Set(schoolCourses.map(item => item.lessonTypeId).filter((id): id is string => Boolean(id)));
+              const courseTypes = schoolTypes.filter(item => Boolean(item.courseLength) && !linkedCourseTypeIds.has(item.id));
+              const oneOffTypes = schoolTypes.filter(item => !item.courseLength);
               return <View key={'catalog-school:' + school.id} style={{marginBottom:14}}>
                 <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:7}}>
                   <View style={[styles.schoolColorDot,{backgroundColor:school.color}]} />
                   <Text style={{color:palette.text,fontSize:13,fontWeight:'900',flex:1}}>{school.name}</Text>
                 </View>
-                {schoolTypes.length ? schoolTypes.map(item => renderLessonTypeItem(item, school.id)) : <Text style={[styles.settingsHint,{color:palette.muted,marginBottom:6}]}>Для цієї школи курси й разові заняття не налаштовані.</Text>}
+                <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginBottom:5}}>КУРСИ</Text>
+                {schoolCourses.map(item => renderCourseTemplateItem(item, school.id))}
+                {courseTypes.map(item => renderLessonTypeItem(item, school.id))}
+                <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginTop:8,marginBottom:5}}>РАЗОВІ ЗАНЯТТЯ</Text>
+                {oneOffTypes.map(item => renderLessonTypeItem(item, school.id))}
+                {!schoolCourses.length && !courseTypes.length && !oneOffTypes.length ? <Text style={[styles.settingsHint,{color:palette.muted,marginBottom:6}]}>Для цієї школи курси й разові заняття не налаштовані.</Text> : null}
               </View>;
             })}
             {lessonTypes.filter(item => !item.organizationId && !item.archived).length > 0 ? <>
