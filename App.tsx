@@ -306,7 +306,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, te
   const [dragY, setDragY] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const pan = useMemo(() => Gesture.Pan()
-    .enabled(!lesson.isServer)
+    .enabled(true)
     .maxPointers(1)
     .activateAfterLongPress(500)
     .runOnJS(true)
