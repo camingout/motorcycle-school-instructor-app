@@ -439,7 +439,7 @@ export default function App() {
       await SecureStore.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(session));
       setMobileSession(session);
       const organizationId = session.activeOrganizationId;
-      setStudents(previous => previous.filter(item => !item.serverId || item.organizationId === organizationId));
+      setStudents(previous => previous.filter(item => !item.organizationId || item.organizationId === organizationId));
     } catch (error) {
       setMobileAuthError(error instanceof Error ? error.message : 'Не вдалося увійти.');
     } finally {
@@ -1398,7 +1398,7 @@ export default function App() {
     const query = normalizeStudentName(form.student);
     if (!query || studentSuggestionDismissed) return [];
     return students.filter(student => (!mobileSession?.activeOrganizationId ? !student.organizationId : !student.organizationId || student.organizationId === mobileSession.activeOrganizationId) && normalizeStudentName(student.name).includes(query)).slice(0, 5);
-  }, [form.student, students, studentSuggestionDismissed]);
+  }, [form.student, students, studentSuggestionDismissed, mobileSession?.activeOrganizationId]);
   const serverCalendarAsLessons = useMemo<Lesson[]>(() => serverCalendarLessons.map(remote => {
     const start = new Date(remote.startsAt);
     const date = `${start.getFullYear()}-${pad(start.getMonth()+1)}-${pad(start.getDate())}`;
