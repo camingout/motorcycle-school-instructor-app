@@ -291,7 +291,7 @@ export function LessonsCalendarPanel() {
             </div>
           </div>
         </div>
-        <label>{t("Тип заняття")}
+        <label>{t("Навчальна програма")}
           <select value={courseTemplateId ? `course:${courseTemplateId}` : lessonTypeId ? `oneoff:${lessonTypeId}` : ""} onChange={e => {
             const value = e.target.value;
             if (value.startsWith("course:")) {
