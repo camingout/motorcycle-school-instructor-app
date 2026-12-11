@@ -107,8 +107,6 @@ export function OrganizationManagement({
               </button>
             </section>
           ) : null}
-
-/section>
         </>
       ) : null}
 
