@@ -14,6 +14,8 @@ type SchoolRow = {
 export function OrganizationSchools() {
   const { t } = usePreferences();
   const [schools, setSchools] = useState<SchoolRow[]>([]);
+  const [organizationName, setOrganizationName] = useState("");
+  const [mainSubname, setMainSubname] = useState("");
   const [subname, setSubname] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -23,9 +25,13 @@ export function OrganizationSchools() {
     setLoading(true);
     try {
       const response = await fetch("/api/organizations/schools", { cache: "no-store" });
-      const result = await response.json() as { schools?: SchoolRow[]; error?: string };
+      const result = await response.json() as { schools?: SchoolRow[]; organizationName?: string; error?: string };
       if (!response.ok) throw new Error(result.error || "Не вдалося завантажити філії.");
       setSchools(result.schools || []);
+      const orgName = result.organizationName || "";
+      setOrganizationName(orgName);
+      const mainName = result.schools?.[0]?.name || orgName;
+      setMainSubname(mainName.startsWith(orgName + " — ") ? mainName.slice(orgName.length + 3) : "");
       setError("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Не вдалося завантажити філії.");
@@ -35,6 +41,26 @@ export function OrganizationSchools() {
   }
 
   useEffect(() => { void load(); }, []);
+
+  async function saveMainSubname(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/organizations/schools", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subname: mainSubname }),
+      });
+      const result = await response.json() as { school?: SchoolRow; error?: string };
+      if (!response.ok) throw new Error(result.error || "Не вдалося оновити назву головної школи.");
+      if (result.school) setSchools(current => current.map((school, index) => index === 0 ? result.school! : school));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не вдалося оновити назву головної школи.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function addBranch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,6 +103,15 @@ export function OrganizationSchools() {
           {schools.length === 0 ? <p className="status muted">{t("Школу ще не створено. Оновіть сторінку або зверніться до підтримки.")}</p> : null}
         </div>
       )}
+      {schools.length > 1 ? (
+        <form onSubmit={saveMainSubname} style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap", marginTop: 16 }}>
+          <label style={{ flex: "1 1 220px" }}>
+            <span className="field-label">{t("Підназва головної школи (необов'язково)")}</span>
+            <input className="field-control" value={mainSubname} onChange={event => setMainSubname(event.target.value)} maxLength={100} placeholder={t("Наприклад, Головна")} disabled={saving} />
+          </label>
+          <button className="button secondary" type="submit" disabled={saving}>{t("Зберегти назву")}</button>
+        </form>
+      ) : null}
       <form onSubmit={addBranch} style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap", marginTop: 16 }}>
         <label style={{ flex: "1 1 220px" }}>
           <span className="field-label">{t("Підназва нової філії")}</span>
