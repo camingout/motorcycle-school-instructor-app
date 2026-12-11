@@ -12,7 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, RemoteStudent, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -910,12 +910,11 @@ export default function App() {
     setStudentSyncBusy(true);
     fetchRemoteStudents(mobileSession).then(remoteStudents => {
       if (!active) return;
+      setStudentSyncStatus('Отримано з сервера учнів: ' + remoteStudents.length + '. Локальні записи без підтвердженого зіставлення збережені.');
       setStudents(previous => {
         const next = [...previous];
         const byLocalId = new Map(previous.map(item => [item.id, item]));
         const byServerId = new Map(previous.filter(item => item.serverId).map(item => [item.serverId as string, item]));
-        let added = 0;
-        let refreshed = 0;
         for (const remote of remoteStudents) {
           const mappedLocal = remote.localId ? byLocalId.get(remote.localId) : undefined;
           const existing = mappedLocal || byServerId.get(remote.id) || byLocalId.get(remote.id);
@@ -934,13 +933,10 @@ export default function App() {
           const index = next.findIndex(item => item.id === localId);
           if (index >= 0) {
             next[index] = merged;
-            refreshed += 1;
           } else {
             next.push(merged);
-            added += 1;
           }
         }
-        setStudentSyncStatus(`Довідник оновлено: нових ${added}, актуалізовано ${refreshed}. Локальні записи без підтвердженого зіставлення збережені.`);
         return next;
       });
     }).catch(error => {
@@ -1446,6 +1442,10 @@ export default function App() {
     setStudentEditorVisible(true);
   };
   const openStudentEditor = (student: Student) => {
+    if (student.serverId) {
+      localizedAlert('Картка з довідника організації', 'Серверний запис поки доступний на телефоні лише для перегляду. Редагування та видалення підключимо після реалізації серверних прав доступу.');
+      return;
+    }
     setStudentsListVisible(false);
     setStudentEditorMode('edit');
     setEditingStudentId(student.id);
@@ -1458,6 +1458,10 @@ export default function App() {
   };
   const saveStudentEdits = () => {
     const current = students.find(item => item.id === editingStudentId);
+    if (current?.serverId) {
+      localizedAlert('Картка лише для перегляду', 'Зміни серверних карток будуть доступні після реалізації перевірки прав редагування.');
+      return;
+    }
     const name = studentNameDraft.trim().replace(/\s+/g, ' ');
     const phone = formatPhone(studentPhoneDraft, phoneCountry);
     const telegram = studentTelegramDraft.trim().replace(/^@+/, '');
@@ -1485,6 +1489,10 @@ export default function App() {
     setStudentsListVisible(true);
   };
   const confirmDeleteStudent = (student: Student) => {
+    if (student.serverId) {
+      localizedAlert('Картка лише для перегляду', 'Серверні картки не можна видаляти з телефона.');
+      return;
+    }
     localizedAlert('Видалити учня з довідника?', `Учня «${student.name}» буде видалено лише з довідника. Усі заняття та історія залишаться без змін.`, [
       { text: 'Скасувати', style: 'cancel' },
       { text: 'Видалити', style: 'destructive', onPress: () => setStudents(prev => prev.filter(item => item.id !== student.id)) },
