@@ -71,10 +71,19 @@ export type RemoteLessonType = {
   id: string; organizationId: string; organizationName: string; name: string;
   description: string | null; defaultDurationMinutes: number | null;
   priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean;
+  /** Explicit branch IDs where this shared organization catalog item is available. */
+  schoolIds: string[];
+};
+export type RemoteCourseTemplate = {
+  id: string; organizationId: string; organizationName: string; lessonTypeId: string | null;
+  name: string; totalLessons: number; description: string | null;
+  priceAmount: string | null; currency: string; isActive: boolean; schoolIds: string[];
 };
 export async function fetchRemoteLearningCatalog(session: MobileSignInResult) {
-  const result = await request<{ lessonTypes: RemoteLessonType[] }>(session, "/api/private/learning-catalog");
-  return result.lessonTypes;
+  return request<{ lessonTypes: RemoteLessonType[]; courseTemplates: RemoteCourseTemplate[] }>(
+    session,
+    "/api/private/learning-catalog",
+  );
 }
 
 export type LocalLessonForSync = {

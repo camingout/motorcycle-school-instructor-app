@@ -35,9 +35,12 @@ type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
 const isOrganizationSchool = (school: Partial<School>) => school.source === 'organization' && typeof school.organizationId === 'string' && school.organizationId.length > 0 && typeof school.schoolId === 'string' && school.schoolId.length > 0 && school.id === school.organizationId + ':' + school.schoolId;
-type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean; organizationId?: string; organizationName?: string; defaultDurationMinutes?: number | null; priceAmount?: string | null; currency?: string; isServer?: boolean };
+type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean; organizationId?: string; organizationName?: string; defaultDurationMinutes?: number | null; priceAmount?: string | null; currency?: string; schoolIds?: string[]; isServer?: boolean };
+type CourseTemplateCache = { id: string; name: string; totalLessons: number; lessonTypeId: string | null; active: boolean; organizationId: string; organizationName: string; schoolIds: string[] };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
+const COURSE_TEMPLATES_KEY = 'moto-instructor-course-templates-v1';
+const CLEARED_SCHOOL_CATALOGS_KEY = 'moto-instructor-cleared-school-catalogs-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
 const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v1';
@@ -490,7 +493,11 @@ export default function App() {
   const [studentsReady, setStudentsReady] = useState(false);
   const [schools, setSchools] = useState<School[]>([]);
   const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
+  const [courseTemplates, setCourseTemplates] = useState<CourseTemplateCache[]>([]);
   const [directoriesReady, setDirectoriesReady] = useState(false);
+  const [clearedSchoolCatalogs, setClearedSchoolCatalogs] = useState<string[]>([]);
+  const [clearedCatalogsReady, setClearedCatalogsReady] = useState(false);
+  const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
   const [uiLanguage, setUiLanguage] = useState<UiLanguage>(getDeviceUiLanguage());
   const [uiLanguageReady, setUiLanguageReady] = useState(false);
   setLocale(uiLanguage);
@@ -778,7 +785,7 @@ export default function App() {
   useEffect(() => {
     if (!storageReady) return;
     let active = true;
-    Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY)]).then(async ([savedSchools, savedTypes]) => {
+    Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY), AsyncStorage.getItem(COURSE_TEMPLATES_KEY)]).then(async ([savedSchools, savedTypes, savedCourses]) => {
       if (!active) return;
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
@@ -797,7 +804,17 @@ export default function App() {
       if (savedTypes) {
         const parsed = JSON.parse(savedTypes);
         if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
-          id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true, ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId, organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола', isServer: true } : {}), ...(Number.isInteger(item.defaultDurationMinutes) ? { defaultDurationMinutes: item.defaultDurationMinutes } : {}), ...(typeof item.priceAmount === 'string' ? { priceAmount: item.priceAmount } : {}), ...(typeof item.currency === 'string' ? { currency: item.currency } : {}),
+          id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true, ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId, organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола', isServer: true } : {}), ...(Array.isArray(item.schoolIds) ? { schoolIds: item.schoolIds.filter((id: unknown) => typeof id === 'string') } : {}), ...(Number.isInteger(item.defaultDurationMinutes) ? { defaultDurationMinutes: item.defaultDurationMinutes } : {}), ...(typeof item.priceAmount === 'string' ? { priceAmount: item.priceAmount } : {}), ...(typeof item.currency === 'string' ? { currency: item.currency } : {}),
+        })));
+      }
+      if (savedCourses) {
+        const parsed = JSON.parse(savedCourses);
+        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
+          id: String(item.id), name: item.name, totalLessons: Number.isInteger(item.totalLessons) ? item.totalLessons : 0,
+          lessonTypeId: typeof item.lessonTypeId === 'string' ? item.lessonTypeId : null,
+          active: item.active !== false, organizationId: String(item.organizationId || ''),
+          organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола',
+          schoolIds: Array.isArray(item.schoolIds) ? item.schoolIds.filter((id: unknown) => typeof id === 'string') : [],
         })));
       }
       setDirectoriesReady(true);
@@ -809,19 +826,42 @@ export default function App() {
     if (directoriesReady) {
       AsyncStorage.setItem(SCHOOLS_KEY, JSON.stringify(schools)).catch(() => {});
       AsyncStorage.setItem(LESSON_TYPES_KEY, JSON.stringify(lessonTypes)).catch(() => {});
+      AsyncStorage.setItem(COURSE_TEMPLATES_KEY, JSON.stringify(courseTemplates)).catch(() => {});
     }
-  }, [schools, lessonTypes, directoriesReady]);
+  }, [schools, lessonTypes, courseTemplates, directoriesReady]);
 
   useEffect(() => {
-    if (!directoriesReady || Platform.OS === 'web') return;
+    let active = true;
+    AsyncStorage.getItem(CLEARED_SCHOOL_CATALOGS_KEY).then(raw => {
+      if (!active || !raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setClearedSchoolCatalogs(parsed.filter(value => typeof value === 'string'));
+      } catch { /* Ignore malformed local cache marker; server assignment remains authoritative. */ }
+    }).catch(() => {
+      // A storage read failure must not be interpreted as an access revocation.
+    }).finally(() => { if (active) setClearedCatalogsReady(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (clearedCatalogsReady) {
+      AsyncStorage.setItem(CLEARED_SCHOOL_CATALOGS_KEY, JSON.stringify(clearedSchoolCatalogs)).catch(() => {});
+    }
+  }, [clearedSchoolCatalogs, clearedCatalogsReady]);
+
+  useEffect(() => {
+    if (!directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
     if (!mobileSession) {
       setLessonTypes(previous => previous.filter(item => !item.organizationId));
+      setCourseTemplates([]);
       return;
     }
     let active = true;
-    fetchRemoteLearningCatalog(mobileSession).then(remoteTypes => {
+    fetchRemoteLearningCatalog(mobileSession).then(remoteCatalog => {
       if (!active) return;
-      const imported: LessonType[] = remoteTypes.map(item => ({
+      const clearedSet = new Set(clearedSchoolCatalogs);
+      const imported: LessonType[] = remoteCatalog.lessonTypes.map(item => ({
         id: item.id,
         name: item.name,
         ...(item.courseLength ? { courseLength: item.courseLength } : {}),
@@ -832,17 +872,29 @@ export default function App() {
         defaultDurationMinutes: item.defaultDurationMinutes,
         priceAmount: item.priceAmount,
         currency: item.currency,
+        schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
         isServer: true,
+      }));
+      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.map(item => ({
+        id: item.id,
+        name: item.name,
+        totalLessons: item.totalLessons,
+        lessonTypeId: item.lessonTypeId,
+        active: item.isActive,
+        organizationId: item.organizationId,
+        organizationName: item.organizationName,
+        schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
       }));
       setLessonTypes(previous => [
         ...previous.filter(item => !item.organizationId),
         ...imported,
       ]);
+      setCourseTemplates(importedCourses);
     }).catch(error => {
       console.warn('[Instructor Pro sync] learning catalog refresh failed', error instanceof Error ? error.message : 'unknown');
     });
     return () => { active = false; };
-  }, [mobileSession?.user.id, directoriesReady, Platform.OS]);
+  }, [mobileSession?.user.id, directoriesReady, clearedCatalogsReady, clearedSchoolCatalogs, catalogRefreshKey, Platform.OS]);
 
   useEffect(() => {
     if (!mobileSession || Platform.OS === 'web') {
@@ -1003,10 +1055,13 @@ export default function App() {
   }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
 
   useEffect(() => {
-    if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
+    if (!mobileSession || !directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
       if (!active) return;
+      const activeSchoolIds = new Set(remoteSchools
+        .filter(item => typeof item.organizationId === 'string' && typeof item.schoolId === 'string')
+        .map(item => item.organizationId + ':' + item.schoolId));
       setSchools(previous => {
         const previousById = new Map(previous.filter(isOrganizationSchool).map(item => [item.id, item]));
         const manualSchools = previous.filter(item => !isOrganizationSchool(item));
@@ -1029,6 +1084,25 @@ export default function App() {
           });
         return [...manualSchools, ...importedSchools];
       });
+      // A successful directory response is authoritative. Keep manual-clear markers
+      // only while the instructor still has the corresponding school assignment. When
+      // access is revoked, its marker is dropped so a later re-assignment can rehydrate.
+      setClearedSchoolCatalogs(previous => {
+        return previous.filter(key => activeSchoolIds.has(key));
+      });
+      // Remove revoked school availability from the local catalog cache, but retain the
+      // shared catalog record and every lesson/course-history snapshot.
+      setLessonTypes(previous => previous.map(type => {
+        if (!type.organizationId || !Array.isArray(type.schoolIds)) return type;
+        return {
+          ...type,
+          schoolIds: type.schoolIds.filter(schoolId => activeSchoolIds.has(type.organizationId + ':' + schoolId)),
+        };
+      }));
+      setCourseTemplates(previous => previous.map(item => ({
+        ...item,
+        schoolIds: item.schoolIds.filter(schoolId => activeSchoolIds.has(item.organizationId + ':' + schoolId)),
+      })));
     }).catch(error => {
       console.warn('[Instructor Pro directory] refresh failed', error instanceof Error ? error.message : 'Unknown error');
     });
@@ -2013,8 +2087,77 @@ export default function App() {
   const handleLessonTypeSelect = (type: LessonType) => {
     setForm(prev => ({ ...prev, type: type.name, ...(type.defaultDurationMinutes ? { duration: String(type.defaultDurationMinutes) } : {}), ...(type.courseLength ? { price: '', rent: '', paymentReceived: false, receivedAmount: '' } : type.priceAmount ? { price: type.priceAmount, receivedAmount: type.priceAmount } : {}) }));
   };
-  const availableLessonTypes = lessonTypes.filter(item => item.active && (!item.organizationId || item.organizationId === selectedSchool?.organizationId));
-  const selectedLessonType = lessonTypes.find(item => item.name === form.type && (!item.organizationId || item.organizationId === selectedSchool?.organizationId));
+  const selectedOrganizationSchoolId = selectedSchool && isOrganizationSchool(selectedSchool) ? selectedSchool.schoolId : undefined;
+  const availableLessonTypes = lessonTypes.filter(item => item.active && (
+    !item.organizationId ||
+    (item.organizationId === selectedSchool?.organizationId &&
+      Boolean(selectedOrganizationSchoolId && item.schoolIds?.includes(selectedOrganizationSchoolId)))
+  ));
+  const selectedLessonType = lessonTypes.find(item => item.name === form.type && (
+    !item.organizationId ||
+    (item.organizationId === selectedSchool?.organizationId &&
+      Boolean(selectedOrganizationSchoolId && item.schoolIds?.includes(selectedOrganizationSchoolId)))
+  ));
+  const refreshSchoolCatalogCache = (school: School) => {
+    if (!isOrganizationSchool(school)) return;
+    const key = school.organizationId + ':' + school.schoolId;
+    setClearedSchoolCatalogs(previous => previous.filter(value => value !== key));
+    setCatalogRefreshKey(value => value + 1);
+  };
+  const clearSchoolCatalogCache = (school: School) => {
+    if (!isOrganizationSchool(school)) return;
+    Alert.alert(
+      'Очистити локальний довідник школи?',
+      `З телефона буде прибрано доступність курсів і разових занять для «${school.name}». Дані інших шкіл, учні, заняття, оплати та історія не зміняться. Щоб завантажити довідник знову, натисніть «Оновити довідник» для цієї школи.`,
+      [
+        { text: 'Скасувати', style: 'cancel' },
+        { text: 'Очистити', style: 'destructive', onPress: () => {
+          const key = school.organizationId + ':' + school.schoolId;
+          setClearedSchoolCatalogs(previous => {
+            return Array.from(new Set([...previous, key]));
+          });
+          setLessonTypes(previous => previous.map(type => type.organizationId !== school.organizationId || !Array.isArray(type.schoolIds)
+            ? type
+            : { ...type, schoolIds: type.schoolIds.filter(id => id !== school.schoolId) }));
+          setCourseTemplates(previous => previous.map(item => item.organizationId !== school.organizationId
+            ? item
+            : { ...item, schoolIds: item.schoolIds.filter(id => id !== school.schoolId) }));
+        } },
+      ],
+    );
+  };
+  const renderCourseTemplateItem = (item: CourseTemplateCache, keyPrefix: string) => (
+    <View key={keyPrefix + ':course:' + item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
+      <View style={styles.settingsItemHeader}>
+        <View style={{flex:1,minWidth:0,gap:4}}>
+          <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>
+          <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>Курс · {item.totalLessons} занять{item.active ? '' : ' · Неактивний'}</Text></View>
+        </View>
+      </View>
+      <View style={styles.settingsItemDivider} />
+      <View style={styles.settingsItemActions}><Text style={{fontSize:11,color:palette.muted,fontWeight:'700'}}>Керується вебкабінетом</Text></View>
+    </View>
+  );
+
+  const renderLessonTypeItem = (item: LessonType, keyPrefix: string) => (
+    <View key={keyPrefix + ':' + item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
+      <View style={styles.settingsItemHeader}>
+        <View style={{flex:1,minWidth:0,gap:4}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+            {item.organizationId ? <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text> : editingTypeId === item.id ? <TextInput style={[styles.settingsEditInput,{flex:1,color:palette.text,borderColor:palette.border,backgroundColor:palette.panel,minHeight:42}]} value={typeDraft} onChangeText={setTypeDraft} /> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>}
+          </View>
+          <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>{item.courseLength ? `Курс · ${item.courseLength} занять` : 'Разове заняття'}{item.active ? '' : ' · Неактивний'}</Text></View>
+        </View>
+      </View>
+      <View style={styles.settingsItemDivider} />
+      <View style={styles.settingsItemActions}>
+        {item.organizationId ? <Text style={{fontSize:11,color:palette.muted,fontWeight:'700'}}>Керується вебкабінетом</Text> : editingTypeId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {t('Змінити')}</Text></Pressable>}
+        {!item.organizationId ? <><Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteLessonType(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  {t('Видалити')}</Text></Pressable>
+        <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setLessonTypes(prev => prev.map(type => type.id === item.id ? { ...type, active: !type.active } : type))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? `⏻  ${t('Вимкнути')}` : `✓  ${t('Увімкнути')}`}</Text></Pressable></> : null}
+      </View>
+    </View>
+  );
+
   const getSchoolColor = (schoolName: string, fallback: string) => schoolName ? (schools.find(item => item.name === schoolName)?.color || fallback) : DEFAULT_LESSON_COLOR;
   const cycleTheme = () => setThemeMode(mode => mode === 'system' ? 'dark' : mode === 'dark' ? 'light' : 'system');
   const themeLabel = themeMode === 'system' ? 'Авто' : themeMode === 'dark' ? 'Темна' : 'Світла';
@@ -2523,28 +2666,39 @@ export default function App() {
               <View style={styles.settingsItemDivider} />
               <View style={styles.settingsItemActions}>
                 {editingSchoolId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingSchoolId(item.id); setSchoolDraft(item.name); setSchoolColorDraft(item.color); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {item.source === 'manual' ? t('Змінити') : 'Змінити колір'}</Text></Pressable>}
+                {item.source === 'organization' ? <><Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => refreshSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>↻  Оновити довідник</Text></Pressable><Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => clearSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  Очистити дані</Text></Pressable></> : null}
                 {item.source === 'manual' ? <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteSchool(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  {t('Видалити')}</Text></Pressable> : null}
                 <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? { ...school, active: !school.active } : school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? `⏻  ${t('Вимкнути')}` : `✓  ${t('Увімкнути')}`}</Text></Pressable>
               </View>
             </View>)}
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:20}]}>Типи занять</Text>
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ {t('Створити тип заняття')}</Text></Pressable>
-            {lessonTypes.filter(item => !item.archived).length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : lessonTypes.filter(item => !item.archived).map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
-              <View style={styles.settingsItemHeader}>
-                <View style={{flex:1,minWidth:0,gap:4}}>
-                  <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-                    {item.organizationId ? <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text> : editingTypeId === item.id ? <TextInput style={[styles.settingsEditInput,{flex:1,color:palette.text,borderColor:palette.border,backgroundColor:palette.panel,minHeight:42}]} value={typeDraft} onChangeText={setTypeDraft} /> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>}
-                  </View>
-                  <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>{item.courseLength ? `Курс · ${item.courseLength} занять` : 'Разове заняття'}{item.active ? '' : ' · Неактивний'}{item.organizationId ? ` · ${item.organizationName || 'Мотошкола'}` : ''}</Text></View>
+            {schools.filter(isOrganizationSchool).map(school => {
+              const schoolCourses = courseTemplates.filter(item => item.organizationId === school.organizationId &&
+                item.schoolIds.includes(school.schoolId));
+              const schoolTypes = lessonTypes.filter(item => item.organizationId === school.organizationId &&
+                item.schoolIds?.includes(school.schoolId) && !item.archived);
+              const linkedCourseTypeIds = new Set(schoolCourses.map(item => item.lessonTypeId).filter((id): id is string => Boolean(id)));
+              const courseTypes = schoolTypes.filter(item => Boolean(item.courseLength) && !linkedCourseTypeIds.has(item.id));
+              const oneOffTypes = schoolTypes.filter(item => !item.courseLength);
+              return <View key={'catalog-school:' + school.id} style={{marginBottom:14}}>
+                <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:7}}>
+                  <View style={[styles.schoolColorDot,{backgroundColor:school.color}]} />
+                  <Text style={{color:palette.text,fontSize:13,fontWeight:'900',flex:1}}>{school.name}</Text>
                 </View>
-              </View>
-              <View style={styles.settingsItemDivider} />
-              <View style={styles.settingsItemActions}>
-                {item.organizationId ? <Text style={{fontSize:11,color:palette.muted,fontWeight:'700'}}>Керується вебкабінетом</Text> : editingTypeId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {t('Змінити')}</Text></Pressable>}
-                {!item.organizationId ? <><Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteLessonType(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  {t('Видалити')}</Text></Pressable>
-                <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setLessonTypes(prev => prev.map(type => type.id === item.id ? { ...type, active: !type.active } : type))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? `⏻  ${t('Вимкнути')}` : `✓  ${t('Увімкнути')}`}</Text></Pressable></> : null}
-              </View>
-            </View>)}
+                <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginBottom:5}}>КУРСИ</Text>
+                {schoolCourses.map(item => renderCourseTemplateItem(item, school.id))}
+                {courseTypes.map(item => renderLessonTypeItem(item, school.id))}
+                <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginTop:8,marginBottom:5}}>РАЗОВІ ЗАНЯТТЯ</Text>
+                {oneOffTypes.map(item => renderLessonTypeItem(item, school.id))}
+                {!schoolCourses.length && !courseTypes.length && !oneOffTypes.length ? <Text style={[styles.settingsHint,{color:palette.muted,marginBottom:6}]}>Для цієї школи курси й разові заняття не налаштовані.</Text> : null}
+              </View>;
+            })}
+            {lessonTypes.filter(item => !item.organizationId && !item.archived).length > 0 ? <>
+              <Text style={{color:palette.text,fontSize:13,fontWeight:'900',marginTop:8,marginBottom:7}}>Особисті типи занять</Text>
+              {lessonTypes.filter(item => !item.organizationId && !item.archived).map(item => renderLessonTypeItem(item, 'personal'))}
+            </> : null}
+            {lessonTypes.filter(item => !item.archived).length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : null}
             <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
           </ScrollView>
         </View></View>

@@ -5,17 +5,19 @@ import { usePreferences } from "../../preferences-provider";
 
 type LessonType = {
   id: string; name: string; description: string | null; defaultDurationMinutes: number | null;
-  priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean;
+  priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean; schoolIds: string[];
 };
+type School = { id: string; name: string; color: string };
 type CourseTemplate = {
-  id: string; name: string; totalLessons: number;
-  description: string | null; priceAmount: string | null; currency: string; isActive: boolean;
+  id: string; name: string; totalLessons: number; lessonTypeId: string | null;
+  description: string | null; priceAmount: string | null; currency: string; isActive: boolean; schoolIds: string[];
 };
 
 export function LearningCatalog() {
   const { t } = usePreferences();
   const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
   const [templates, setTemplates] = useState<CourseTemplate[]>([]);
+  const [schools, setSchools] = useState<School[]>([]);
   const [mode, setMode] = useState<"one_off" | "course">("one_off");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -37,6 +39,7 @@ export function LearningCatalog() {
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося завантажити навчальні програми."));
       setLessonTypes(data.lessonTypes ?? []);
       setTemplates(data.courseTemplates ?? []);
+      setSchools(data.schools ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка завантаження.")); }
     finally { setLoading(false); }
   }
@@ -128,6 +131,37 @@ export function LearningCatalog() {
     finally { setBusy(false); }
   }
 
+  async function toggleSchoolAvailability(kind: "lesson_type" | "course_template", item: LessonType | CourseTemplate, schoolId: string) {
+    const currentSchoolIds = item.schoolIds ?? [];
+    const schoolIds = currentSchoolIds.includes(schoolId)
+      ? currentSchoolIds.filter(id => id !== schoolId)
+      : [...currentSchoolIds, schoolId];
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const body = kind === "lesson_type"
+        ? {
+            kind, id: item.id, name: item.name, description: item.description ?? "",
+            defaultDurationMinutes: (item as LessonType).defaultDurationMinutes,
+            priceAmount: item.priceAmount, currency: item.currency,
+            courseLength: (item as LessonType).courseLength, schoolIds,
+          }
+        : {
+            kind, id: item.id, name: item.name, description: item.description ?? "",
+            totalLessons: (item as CourseTemplate).totalLessons,
+            lessonTypeId: (item as CourseTemplate).lessonTypeId,
+            priceAmount: item.priceAmount, currency: item.currency, schoolIds,
+          };
+      const response = await fetch("/api/private/learning-catalog", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося змінити доступність."));
+      setMessage(t("Доступність для шкіл оновлено."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка зміни доступності.")); }
+    finally { setBusy(false); }
+  }
+
   async function toggleActive(kind: "lesson_type" | "course_template", id: string, isActive: boolean) {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -179,6 +213,14 @@ export function LearningCatalog() {
           </> : <>
             <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.defaultDurationMinutes ? `${item.defaultDurationMinutes} ${t("хв")}` : ""}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
             <div className="learning-entry-actions"><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("lesson_type", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("lesson_type", item.id)}>{t("Змінити на курс")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("lesson_type", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:10,fontSize:12}}>
+              <strong>{t("Доступно у школах")}:</strong>
+              {schools.map(school => <label key={school.id} style={{display:"inline-flex",alignItems:"center",gap:5}}>
+                <input type="checkbox" checked={(item.schoolIds ?? []).includes(school.id)} disabled={busy} onChange={() => void toggleSchoolAvailability("lesson_type", item, school.id)} />
+                <span>{school.name}</span>
+              </label>)}
+              {schools.length === 0 && <span>{t("Спочатку створіть школу.")}</span>}
+            </div>
           </>}
         </div>)}
         {!loading && lessonTypes.length === 0 && <p className="google-calendar-muted">{t("Разових занять поки немає.")}</p>}
@@ -206,6 +248,14 @@ export function LearningCatalog() {
           </> : <>
             <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("навчальних одиниць")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
             <div className="learning-entry-actions"><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("course_template", item.id)}>{t("Змінити на разове")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:10,fontSize:12}}>
+              <strong>{t("Доступно у школах")}:</strong>
+              {schools.map(school => <label key={school.id} style={{display:"inline-flex",alignItems:"center",gap:5}}>
+                <input type="checkbox" checked={(item.schoolIds ?? []).includes(school.id)} disabled={busy} onChange={() => void toggleSchoolAvailability("course_template", item, school.id)} />
+                <span>{school.name}</span>
+              </label>)}
+              {schools.length === 0 && <span>{t("Спочатку створіть школу.")}</span>}
+            </div>
           </>}
         </div>)}
         {!loading && templates.length === 0 && <p className="google-calendar-muted">{t("Шаблонів курсів поки немає.")}</p>}
