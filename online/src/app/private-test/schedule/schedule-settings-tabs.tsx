@@ -12,8 +12,6 @@ const tabs = [
   { id: "instructor", label: "Графік інструктора" },
   { id: "school", label: "Графік філії" },
   { id: "exceptions", label: "Особливі дні філії" },
-  { id: "showcase", label: "Вітрина мотошколи" },
-  { id: "showcase-exceptions", label: "Винятки вітрини" },
 ] as const;
 
 export function ScheduleSettingsTabs({
@@ -69,12 +67,6 @@ export function ScheduleSettingsTabs({
       </section>
       <section id="schedule-panel-exceptions" role="tabpanel" aria-labelledby="schedule-tab-exceptions" hidden={activeTab !== "exceptions"}>
         {selectedSchool ? <OrganizationScheduleExceptionsEditor key={selectedSchool.id} schoolId={selectedSchool.id} schoolName={selectedSchool.name} /> : <p className="schedule-help">Спочатку створіть або активуйте філію.</p>}
-      </section>
-      <section id="schedule-panel-showcase" role="tabpanel" aria-labelledby="schedule-tab-showcase" hidden={activeTab !== "showcase"}>
-        <OrganizationWeeklyScheduleEditor />
-      </section>
-      <section id="schedule-panel-showcase-exceptions" role="tabpanel" aria-labelledby="schedule-tab-showcase-exceptions" hidden={activeTab !== "showcase-exceptions"}>
-        <OrganizationScheduleExceptionsEditor />
       </section>
     </div>
   );
