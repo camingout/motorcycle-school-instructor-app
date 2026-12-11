@@ -48,7 +48,7 @@ npm run dev
 
 ## Vercel
 
-Для окремого Vercel Project deployment у межах наявного проєкту налаштувати Root Directory = `online`, Framework = Next.js. Перед першим production deploy потрібно додати env vars із `.env.example`. Не вмикати автоматичний production deploy без окремого рішення.
+Vercel Project використовує Root Directory = `online`, Framework = Next.js. Станом на 11.12.2026 Production branch — `feat/instructor-pro-online-foundation`; merge у цю гілку запускає Production deployment. Інші feature-гілки створюють Preview deployments. Production deploy не означає дозволу на міграції чи записи до Production БД: для цього потрібне окреме погодження.
 
 ## Важливо
 
