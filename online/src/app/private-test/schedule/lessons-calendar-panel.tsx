@@ -10,12 +10,14 @@ type Student = { id: string; fullName: string; phone: string | null };
 type LessonType = { id: string; name: string; defaultDurationMinutes: number | null; priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean };
 type CourseTemplate = { id: string; name: string; totalLessons: number; priceAmount: string | null; currency: string; isActive: boolean };
 type Instructor = { id: string; displayName: string };
+type School = { id: string; name: string; color: string; isActive: boolean; kind: "main" | "branch" };
 type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
 type ProgressCourse = { id: string; studentId: string; instructorId: string; name: string; lessonTypeId: string | null; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
 type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string; courseProgressEnd: number | null; courseTotal: number | null };
 type Lesson = {
   id: string; studentId: string; studentName: string; lessonTypeName: string;
   durationMinutes: number; startsAt: string; endsAt: string; status: string; notes: string | null;
+  schoolId: string | null; schoolName: string | null;
 };
 
 function localInputValue(date: Date) {
@@ -38,6 +40,8 @@ export function LessonsCalendarPanel() {
   const { t, language } = usePreferences();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [schools, setSchools] = useState<School[]>([]);
+  const [selectedSchoolId, setSelectedSchoolId] = useState("");
   const [calendarView, setCalendarView] = useState<"list" | "load">("list");
   const [students, setStudents] = useState<Student[]>([]);
   const [instructorOptions, setInstructorOptions] = useState<Instructor[]>([]);
@@ -71,6 +75,7 @@ export function LessonsCalendarPanel() {
   const [editingId, setEditingId] = useState("");
   const [editStart, setEditStart] = useState("");
   const [editDuration, setEditDuration] = useState("60");
+  const [editSchoolId, setEditSchoolId] = useState("");
 
   async function triggerCalendarSync() {
     try {
@@ -85,13 +90,14 @@ export function LessonsCalendarPanel() {
     setLoading(true);
     setError("");
     try {
-      const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse, membersResponse, catalogResponse] = await Promise.all([
+      const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse, membersResponse, catalogResponse, schoolsResponse] = await Promise.all([
         fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&instructorId=${encodeURIComponent(instructorId)}`, { cache: "no-store" }),
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
         fetch("/api/private/lessons/slot-settings", { cache: "no-store" }),
         fetch("/api/organizations/members", { cache: "no-store" }),
         fetch("/api/private/learning-catalog", { cache: "no-store" }),
+        fetch("/api/organizations/schools", { cache: "no-store" }),
       ]);
       if (!lessonResponse.ok || !studentResponse.ok) throw new Error(t("Не вдалося завантажити заняття або список учнів."));
       const [lessonData, studentData, progressData] = await Promise.all([
@@ -100,6 +106,12 @@ export function LessonsCalendarPanel() {
       ]);
       setLessons(lessonData.lessons ?? []);
       setStudents(studentData.students ?? []);
+      if (schoolsResponse.ok) {
+        const schoolData = await schoolsResponse.json();
+        const activeSchools: School[] = (schoolData.schools ?? []).filter((item: School) => item.isActive);
+        setSchools(activeSchools);
+        setSelectedSchoolId(current => activeSchools.some(item => item.id === current) ? current : activeSchools.find(item => item.kind === "main")?.id ?? activeSchools[0]?.id ?? "");
+      }
       if (catalogResponse.ok) {
         const catalogData = await catalogResponse.json();
         const activeTypes: LessonType[] = (catalogData.lessonTypes ?? []).filter((item: LessonType) => item.isActive);
@@ -168,6 +180,7 @@ export function LessonsCalendarPanel() {
   async function createLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!studentId || !startsAt) { setError(t("Оберіть учня та час заняття.")); return; }
+    if (!selectedSchoolId) { setError(t("Оберіть школу або філію для заняття.")); return; }
     setBusy(true); setError(""); setMessage(""); setScheduleWarnings([]);
     const start = new Date(startsAt);
     const end = new Date(start.getTime() + Number(duration) * 60_000);
@@ -175,7 +188,7 @@ export function LessonsCalendarPanel() {
       const response = await fetch("/api/private/lessons", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          studentId, studentCourseId: studentCourseId || null, courseTemplateId: courseTemplateId || null, instructorId: instructorId || undefined, startsAt: start.toISOString(), endsAt: end.toISOString(),
+          studentId, schoolId: selectedSchoolId, studentCourseId: studentCourseId || null, courseTemplateId: courseTemplateId || null, instructorId: instructorId || undefined, startsAt: start.toISOString(), endsAt: end.toISOString(),
           durationMinutes: Number(duration), lessonTypeId: courseTemplateId ? null : (lessonTypeId || null), lessonTypeName: courseTemplateId ? (courseTemplates.find(item => item.id === courseTemplateId)?.name ?? lessonTypeName) : lessonTypeName,
           priceAmount: studentCourseId || courseTemplateId || !priceAmount || !Number.isFinite(Number(priceAmount)) ? null : Math.round(Number(priceAmount) * Number(duration) / 60 * 100) / 100,
           notes: notes || null,
@@ -196,10 +209,12 @@ export function LessonsCalendarPanel() {
     setEditingId(lesson.id);
     setEditStart(localInputValue(new Date(lesson.startsAt)));
     setEditDuration(String(lesson.durationMinutes));
+    setEditSchoolId(lesson.schoolId || selectedSchoolId);
   }
   async function saveEdit(lesson: Lesson) {
     const start = new Date(editStart);
     if (!Number.isFinite(start.getTime())) { setError(t("Перевірте дату й час.")); return; }
+    if (!editSchoolId) { setError(t("Оберіть школу або філію для заняття.")); return; }
     setBusy(true); setError("");
     try {
       const response = await fetch(`/api/private/lessons/${lesson.id}`, {
@@ -208,6 +223,7 @@ export function LessonsCalendarPanel() {
           startsAt: start.toISOString(),
           endsAt: new Date(start.getTime() + Number(editDuration) * 60_000).toISOString(),
           durationMinutes: Number(editDuration),
+          schoolId: editSchoolId,
         }),
       });
       const data = await response.json();
@@ -290,6 +306,12 @@ export function LessonsCalendarPanel() {
             </div>
           </div>
         </div>
+        <label>{t("Школа / філія")}
+          <select required value={selectedSchoolId} onChange={event => setSelectedSchoolId(event.target.value)} style={{ display: "block", width: "100%", marginTop: 5 }}>
+            <option value="">{t("Оберіть школу або філію")}</option>
+            {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
+          </select>
+        </label>
         <label>{t("Навчальна програма")}
           <select value={courseTemplateId ? `course:${courseTemplateId}` : lessonTypeId ? `oneoff:${lessonTypeId}` : ""} onChange={e => {
             const value = e.target.value;
@@ -463,6 +485,12 @@ export function LessonsCalendarPanel() {
         {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
           <label>{t("Початок")}<input type="datetime-local" value={editStart} onChange={event => setEditStart(event.target.value)} required /></label>
           <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={editDuration} onChange={e => setEditDuration(e.target.value)} required /></label>
+          <label>{t("Школа / філія")}
+            <select required value={editSchoolId} onChange={event => setEditSchoolId(event.target.value)}>
+              <option value="">{t("Оберіть школу або філію")}</option>
+              {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
+            </select>
+          </label>
           <p className="schedule-help" aria-live="polite">{t("Навчальні одиниці")}: <strong>{(Math.round((Number(editDuration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong> ({t("1 одиниця = 60 хв")}).</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="button" type="button" disabled={busy} onClick={() => void saveEdit(lesson)}>{t("Зберегти")}</button>
