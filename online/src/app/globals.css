@@ -885,3 +885,78 @@ html[data-theme="dark"] .lessons-create-form .lesson-time-section .lesson-units-
   .lessons-create-form .lesson-time-section .lesson-time-fields{grid-template-columns:minmax(0,1fr)}
   .lessons-create-form .lesson-time-section .lesson-units-field{grid-column:auto}
 }
+
+
+/* Lesson time controls: use the same fieldset/legend/control structure for all three columns. */
+.lessons-create-form .lesson-time-section .lesson-time-fields{
+  display:grid;
+  grid-template-columns:minmax(0,1.45fr) minmax(120px,.72fr) minmax(120px,.62fr);
+  align-items:start;
+  gap:12px;
+}
+.lessons-create-form .lesson-time-section .lesson-time-fields > fieldset{
+  display:grid;
+  align-content:start;
+  gap:7px;
+  min-width:0;
+  min-height:0;
+  width:100%;
+  margin:0;
+  padding:0;
+  border:0;
+}
+.lessons-create-form .lesson-time-section .lesson-time-fields > fieldset > legend{
+  display:block;
+  float:none;
+  width:auto;
+  margin:0;
+  padding:0;
+  color:var(--foreground,inherit);
+  font-size:13px;
+  font-weight:700;
+  line-height:1.4;
+}
+.lessons-create-form .lesson-time-section .lesson-value-fieldset > input,
+.lessons-create-form .lesson-time-section .lesson-value-fieldset > output{
+  display:flex;
+  align-items:center;
+  width:100%;
+  min-width:0;
+  height:43px;
+  min-height:43px;
+  margin:0!important;
+  padding:9px 12px;
+  box-sizing:border-box;
+  border:1px solid var(--border,#cbd5df);
+  border-radius:10px;
+  background:var(--surface,#fff);
+  color:var(--foreground,inherit);
+  font:inherit;
+  font-size:14px;
+}
+.lessons-create-form .lesson-time-section .lesson-value-fieldset > output{
+  font-weight:600;
+}
+html[data-theme="dark"] .lessons-create-form .lesson-time-section .lesson-value-fieldset > input,
+html[data-theme="dark"] .lessons-create-form .lesson-time-section .lesson-value-fieldset > output{
+  border-color:#3a414d;
+  background:#171a20;
+  color:#eef1f6;
+  color-scheme:dark;
+}
+@media(max-width:640px){
+  .lessons-create-form .lesson-time-section .lesson-time-fields{
+    grid-template-columns:minmax(0,1fr) minmax(100px,.8fr);
+  }
+  .lessons-create-form .lesson-time-section .lesson-units-field{
+    grid-column:1/-1;
+  }
+}
+@media(max-width:390px){
+  .lessons-create-form .lesson-time-section .lesson-time-fields{
+    grid-template-columns:minmax(0,1fr);
+  }
+  .lessons-create-form .lesson-time-section .lesson-units-field{
+    grid-column:auto;
+  }
+}
