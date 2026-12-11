@@ -1694,7 +1694,7 @@ export default function App() {
     if (!remoteEditing.organizationId) { localizedAlert('Не вдалося зберегти','Не знайдено мотошколу для цього заняття.'); return; }
     setRemoteEditBusy(true);
     try {
-      const updated = await updateRemoteLesson(mobileSession, remoteEditing.serverLessonId, { startsAt:start.toISOString(), endsAt:end.toISOString(), durationMinutes:duration });
+      const updated = await updateRemoteLesson(mobileSession, remoteEditing.organizationId || '', remoteEditing.serverLessonId, { startsAt:start.toISOString(), endsAt:end.toISOString(), durationMinutes:duration });
       setServerCalendarLessons(previous => previous.map(item => item.id === updated.id ? { ...item, startsAt:updated.startsAt, endsAt:updated.endsAt, durationMinutes:updated.durationMinutes, status:updated.status, notes:updated.notes } : item));
       setRemoteEditing(null);
       localizedAlert('Заняття оновлено','Новий час і тривалість збережено на сервері мотошколи.');
@@ -2264,7 +2264,7 @@ export default function App() {
                   const [hour, minute] = newTime.split(':').map(Number);
                   const movedStart = new Date(year, month - 1, day, hour, minute, 0, 0);
                   const movedEnd = new Date(movedStart.getTime() + lesson.duration * 60_000);
-                  void updateRemoteLesson(mobileSession, lesson.serverLessonId, { startsAt:movedStart.toISOString(), endsAt:movedEnd.toISOString(), durationMinutes:lesson.duration }).then(updated => {
+                  void updateRemoteLesson(mobileSession, lesson.organizationId, lesson.serverLessonId, { startsAt:movedStart.toISOString(), endsAt:movedEnd.toISOString(), durationMinutes:lesson.duration }).then(updated => {
                     setServerCalendarLessons(previous => previous.map(item => item.id === updated.id ? { ...item, startsAt:updated.startsAt, endsAt:updated.endsAt, durationMinutes:updated.durationMinutes } : item));
                     localizedAlert('Заняття переміщено', 'Новий час збережено на сервері мотошколи.');
                     setSyncTrigger(value => value + 1);
