@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, lt, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, lte, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
@@ -74,6 +74,19 @@ export async function GET(request: Request) {
     lt(lessons.startsAt, occupancyTo),
     gt(lessons.endsAt, occupancyFrom),
   ));
+
+  const instructorLessons = instructorId ? await db.select({
+    startsAt: lessons.startsAt,
+    endsAt: lessons.endsAt,
+    status: lessons.status,
+  }).from(lessons).where(and(
+    eq(lessons.organizationId, context.organizationId),
+    eq(lessons.instructorId, instructorId),
+    isNull(lessons.deletedAt),
+    inArray(lessons.status, ["scheduled", "needs_confirmation"]),
+    lt(lessons.startsAt, occupancyTo),
+    gt(lessons.endsAt, occupancyFrom),
+  )) : [];
 
   const weekday = new Date(date + "T00:00:00Z").getUTCDay();
   const constraints: Interval[][] = [];
@@ -152,7 +165,7 @@ export async function GET(request: Request) {
     }
   }
 
-  if (!constraints.length) return NextResponse.json({ intervals: null, breaks: breakIntervals, schoolLessons }, { headers });
+  if (!constraints.length) return NextResponse.json({ intervals: null, breaks: breakIntervals, schoolLessons, instructorLessons }, { headers });
   const intervals = constraints.slice(1).reduce((current, next) => intersect(current, next), constraints[0]);
-  return NextResponse.json({ intervals, breaks: breakIntervals, schoolLessons }, { headers });
+  return NextResponse.json({ intervals, breaks: breakIntervals, schoolLessons, instructorLessons }, { headers });
 }
