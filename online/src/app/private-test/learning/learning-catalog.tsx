@@ -91,7 +91,7 @@ export function LearningCatalog() {
     finally { setBusy(false); }
   }
 
-  async function convertItem(kind: "lesson_type" | "course_template", item: LessonType | CourseTemplate) {
+  async function convertItem(kind: "lesson_type" | "course_template", id: string) {
     const targetKind = kind === "lesson_type" ? "course_template" : "lesson_type";
     const answer = window.prompt(
       targetKind === "course_template"
@@ -178,7 +178,7 @@ export function LearningCatalog() {
             <div style={{ display: "flex", gap: 8 }}><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
           </> : <>
             <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.defaultDurationMinutes ? `${item.defaultDurationMinutes} ${t("хв")}` : ""}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("lesson_type", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("lesson_type", item)}>{t("Змінити на курс")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("lesson_type", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("lesson_type", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("lesson_type", item.id)}>{t("Змінити на курс")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("lesson_type", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
           </>}
         </div>)}
         {!loading && lessonTypes.length === 0 && <p className="google-calendar-muted">{t("Разових занять поки немає.")}</p>}
@@ -205,7 +205,7 @@ export function LearningCatalog() {
             <div style={{ display: "flex", gap: 8 }}><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
           </> : <>
             <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("навчальних одиниць")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("course_template", item)}>{t("Змінити на разове")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("course_template", item.id)}>{t("Змінити на разове")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
           </>}
         </div>)}
         {!loading && templates.length === 0 && <p className="google-calendar-muted">{t("Шаблонів курсів поки немає.")}</p>}
