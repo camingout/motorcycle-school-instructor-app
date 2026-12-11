@@ -359,3 +359,14 @@
 - No database schema or Production data change is required for this calendar filter. Existing `lessons.school_id`, `instructor_school_assignments`, and school color/name fields are the source of truth.
 - Important limitation retained: the current weekly school schedule and calendar exceptions are still organization-scoped in the database. This UI/filter change does not claim to implement independent opening hours per branch. A future school-specific schedule migration requires a separate architecture decision, documented field/table comments, backfill plan, and explicit Production DB approval.
 - **Organization management UI:** `/private-test/organizations` manages the automatically provisioned main school and its branches through the `OrganizationSchools` section. The obsolete bottom-of-page “Створити мотошколу” form is removed; creating a branch remains available in the main-school/branches section. This UI cleanup does not change organization provisioning, APIs, roles, or database data.
+
+
+## Production hotfix: Android initial-sync mapping
+
+- The Production-targeted hotfix branch `hotfix/android-sync-mapping-production` is based directly on `main`; it does not merge the broader Android feature branch.
+- Initial-sync mapping writes now check both the local and remote mapping keys within the current organization, instructor, and entity type before inserting.
+- If a canonical remote record is already mapped to a different local copy, the existing one-to-one mapping is retained instead of attempting a duplicate remote mapping insert.
+- A local ID already linked to a different remote ID is rejected as a validation conflict. Inserts use `onConflictDoNothing()` for concurrent attempts and verify the local mapping afterward.
+- Pure mapping decision tests cover existing mappings, remote-side duplicates, local-side conflicts, and new inserts.
+- This change requires no database migration. It is a server-only hotfix; Android APK changes are not required.
+- Validation and real-device retry remain pending until the PR checks pass and the change is explicitly approved for Production release.
