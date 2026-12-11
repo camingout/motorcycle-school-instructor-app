@@ -82,7 +82,7 @@ export async function GET(request: Request) {
             .innerJoin(instructorSchoolAssignments, and(
               eq(instructorSchoolAssignments.organizationId, lessonTypeSchoolAvailability.organizationId),
               eq(instructorSchoolAssignments.schoolId, lessonTypeSchoolAvailability.schoolId),
-              eq(instructorSchoolAssignments.instructorId, context.instructorId),
+              eq(instructorSchoolAssignments.instructorId, context.instructorId ?? ""),
             ))
             .where(eq(lessonTypeSchoolAvailability.organizationId, context.organizationId))
         : db.select({ itemId: lessonTypeSchoolAvailability.lessonTypeId, schoolId: lessonTypeSchoolAvailability.schoolId })
@@ -104,7 +104,7 @@ export async function GET(request: Request) {
             .innerJoin(instructorSchoolAssignments, and(
               eq(instructorSchoolAssignments.organizationId, courseTemplateSchoolAvailability.organizationId),
               eq(instructorSchoolAssignments.schoolId, courseTemplateSchoolAvailability.schoolId),
-              eq(instructorSchoolAssignments.instructorId, context.instructorId),
+              eq(instructorSchoolAssignments.instructorId, context.instructorId ?? ""),
             ))
             .where(eq(courseTemplateSchoolAvailability.organizationId, context.organizationId))
         : db.select({ itemId: courseTemplateSchoolAvailability.courseTemplateId, schoolId: courseTemplateSchoolAvailability.schoolId })
