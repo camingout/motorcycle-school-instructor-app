@@ -190,7 +190,7 @@ export function SelectedDayAvailabilityPanel({
           const selectableStart = availableStarts.find(start => start >= slot.start && start < slot.end);
           const canSelect = slot.kind === "free" && selectableStart !== undefined;
           const style = isSelected
-            ? { background: "rgba(37, 99, 235, .13)", border: "2px solid rgba(37, 99, 235, .65)" }
+            ? { background: "rgba(22, 163, 106, .11)", border: "1px solid rgba(22, 163, 106, .32)" }
             : isRecommended
               ? { background: "rgba(22, 163, 106, .11)", border: "1px solid rgba(22, 163, 106, .32)" }
               : { background: colors.background, border: `1px solid ${colors.border}` };
