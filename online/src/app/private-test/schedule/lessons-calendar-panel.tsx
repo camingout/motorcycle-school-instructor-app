@@ -293,7 +293,7 @@ export function LessonsCalendarPanel() {
             <option key={course.id} value={course.id}>{course.name} · {course.completedLessons}/{course.totalLessons}</option>
           )}
         </select>
-        <span className="schedule-help">{progressCourses.filter(course => course.studentId === studentId && course.status === "active" && !course.isClosed).length > 1 ? t("У цього учня кілька активних курсів — оберіть потрібний.") : t("Активний курс підставляється автоматично, якщо він лише один. За потреби можна змінити вибір.")}</span>
+        <span className="schedule-help">{progressCourses.filter(course => course.studentId === studentId && course.instructorId === instructorId && course.status === "active" && !course.isClosed).length > 1 ? t("У цього учня кілька активних курсів — оберіть потрібний.") : t("Активний курс підставляється автоматично, якщо він лише один. За потреби можна змінити вибір.")}</span>
       </label>}
       <div>
         <button type="button" className="button secondary" onClick={() => setAddingStudent(value => !value)}>
