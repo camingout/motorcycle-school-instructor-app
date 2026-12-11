@@ -4,7 +4,7 @@ import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
   students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
-  schools, instructorSchoolPreferences, mobileSyncMappings,
+  schools, mobileSyncMappings,
 } from "@/lib/db/schema";
 import { assignCourseLessonNumbers } from "@/lib/mobile-initial-sync";
 
@@ -397,15 +397,7 @@ export async function POST(request: Request) {
         }
         const schoolName = linkedSchool.name;
         const schoolId = linkedSchool.id;
-        let schoolColorSnapshot = linkedSchool.color;
-        const [preference] = await tx.select({
-          color: instructorSchoolPreferences.color,
-        }).from(instructorSchoolPreferences).where(and(
-          eq(instructorSchoolPreferences.organizationId, orgId),
-          eq(instructorSchoolPreferences.instructorId, instructorId),
-          eq(instructorSchoolPreferences.schoolId, linkedSchool.id),
-        )).limit(1);
-        schoolColorSnapshot = preference?.color ?? schoolColorSnapshot;
+        const schoolColorSnapshot = linkedSchool.color;
         const [created] = await tx.insert(lessons).values({
           organizationId: orgId, instructorId, studentId: remoteStudentId,
           studentCourseId: courseId ?? null, lessonTypeId: remoteTypeId ?? null,
