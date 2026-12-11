@@ -500,7 +500,8 @@ export default function App() {
     setCloudSyncBusy(true);
     setCloudSyncMessage('');
     try {
-      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true);
+      const organizationLessons = lessons.filter(item => !item.organizationId || item.organizationId === mobileSession.activeOrganizationId);
+      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, organizationLessons, coursePayments, true);
       const summary = preview.summary;
       const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}.`;
       setCloudSyncMessage(previewMessage);
@@ -510,7 +511,8 @@ export default function App() {
           void (async () => {
             setCloudSyncBusy(true);
             try {
-              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments);
+              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, organizationLessons, coursePayments);
+              setLessons(previous => previous.map(item => !item.organizationId ? { ...item, organizationId: mobileSession.activeOrganizationId! } : item));
               const done = result.summary;
               const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}.`;
               setCloudSyncMessage(message);
@@ -1613,7 +1615,7 @@ export default function App() {
       const candidateDate = new Date(today);
       candidateDate.setDate(today.getDate() + dayOffset);
       const key = dateKey(candidateDate);
-      const dayLessonsForSearch = lessons.filter(item =>
+      const dayLessonsForSearch = calendarLessons.filter(item =>
         item.date === key && !['cancelled', 'no_show'].includes(item.status || 'scheduled')
       );
       for (let hour = 9; hour <= 19; hour++) {
@@ -1815,7 +1817,10 @@ export default function App() {
       student: studentName, studentPhone, school: effectiveSchool,
       color: getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
+      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '',
+      organizationId: editing?.organizationId || mobileSession?.activeOrganizationId || undefined,
+      schoolId: editing?.schoolId || schools.find(item => item.name === effectiveSchool && (!item.organizationId || item.organizationId === (editing?.organizationId || mobileSession?.activeOrganizationId)))?.schoolId,
+      ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
