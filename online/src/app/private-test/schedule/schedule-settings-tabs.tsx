@@ -59,7 +59,7 @@ export function ScheduleSettingsTabs({
       {schoolsLoading ? <p className="schedule-help">Завантажуємо філії…</p> : null}
 
       <section id="schedule-panel-lessons" role="tabpanel" aria-labelledby="schedule-tab-lessons" hidden={activeTab !== "lessons"}>
-        <LessonsCalendarPanel activeSchoolId={selectedSchoolId} />
+        <LessonsCalendarPanel key={selectedSchoolId} activeSchoolId={selectedSchoolId} />
       </section>
       <section id="schedule-panel-instructor" role="tabpanel" aria-labelledby="schedule-tab-instructor" hidden={activeTab !== "instructor"}>
         <WeeklyScheduleEditor organizationId={organizationId} />
