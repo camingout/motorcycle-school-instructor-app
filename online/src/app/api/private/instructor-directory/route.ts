@@ -64,8 +64,8 @@ export async function PATCH(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
-  if (contexts.length === 0) {
+  const context = await getMobileOrganizationContext(request.headers.get("authorization"), request.headers.get("x-organization-id"));
+  if (!context) {
     return NextResponse.json({ error: "Unauthorized or no active instructor memberships" }, { status: 401, headers });
   }
 
@@ -111,7 +111,7 @@ export async function GET(request: Request) {
     }
   });
 
-  const schoolsForInstructor = await Promise.all(contexts.map(async (context) => {
+  const schoolsForInstructor = await Promise.all([context].map(async (context) => {
     const rows = await db.select({
       id: schools.id,
       name: schools.name,
