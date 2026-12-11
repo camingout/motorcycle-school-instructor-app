@@ -334,6 +334,7 @@ export async function POST(request: Request) {
         slotStepMinutes: organizationWeeklySchedules.slotStepMinutes,
       }).from(organizationWeeklySchedules).where(and(
         eq(organizationWeeklySchedules.organizationId, context.organizationId),
+        eq(organizationWeeklySchedules.schoolId, selectedSchool.id),
         eq(organizationWeeklySchedules.isActive, true),
       )).orderBy(desc(organizationWeeklySchedules.effectiveFrom)).limit(1);
       const timezone = schoolSchedule?.timezone || "Europe/Kyiv";
@@ -349,6 +350,7 @@ export async function POST(request: Request) {
         isWorkingDay: organizationScheduleOverrides.isWorkingDay,
       }).from(organizationScheduleOverrides).where(and(
         eq(organizationScheduleOverrides.organizationId, context.organizationId),
+        eq(organizationScheduleOverrides.schoolId, selectedSchool.id),
         eq(organizationScheduleOverrides.overrideDate, schoolStart.date),
       )).limit(1);
       let schoolWork: { intervalType: string; startsAt: string; endsAt: string }[] = [];
