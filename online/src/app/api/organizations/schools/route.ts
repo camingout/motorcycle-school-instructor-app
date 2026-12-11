@@ -106,7 +106,7 @@ export async function POST(request: Request) {
       if (existingMain.length === 0) {
         const [oldestSchool] = await tx.select({ id: schools.id }).from(schools)
           .where(eq(schools.organizationId, context.organizationId))
-          .orderBy(asc(schools.createdAt), asc(schools.id)).limit(1);
+          .orderBy(desc(schools.isActive), asc(schools.createdAt), asc(schools.id)).limit(1);
         if (oldestSchool) {
           await tx.update(schools).set({ isMain: true, updatedAt: new Date() }).where(and(
             eq(schools.id, oldestSchool.id), eq(schools.organizationId, context.organizationId),
