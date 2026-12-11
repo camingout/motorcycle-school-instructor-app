@@ -9,7 +9,7 @@ const links = [
   { href: "/private-test/schedule#working-days-hours", path: "/private-test/schedule", labelUk: "Робочі дні та години", labelEn: "Working hours" },
 ];
 
-export function PrivateTestHeader() {
+export function PrivateTestHeader({ hasMultipleOrganizations = false }: { hasMultipleOrganizations?: boolean }) {
   const pathname = usePathname();
   const { language, setLanguage, theme, setTheme } = usePreferences();
 
@@ -34,6 +34,15 @@ export function PrivateTestHeader() {
               </a>
             );
           })}
+          {hasMultipleOrganizations ? (
+            <a
+              href="/private-test/organizations"
+              className={pathname === "/private-test/organizations" ? "instructor-app-nav-link active" : "instructor-app-nav-link"}
+              aria-current={pathname === "/private-test/organizations" ? "page" : undefined}
+            >
+              {language === "uk" ? "Змінити організацію" : "Switch organization"}
+            </a>
+          ) : null}
         </nav>
         <div className="instructor-app-header-actions">
           <button
