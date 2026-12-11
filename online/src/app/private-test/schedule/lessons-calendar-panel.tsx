@@ -275,7 +275,7 @@ export function LessonsCalendarPanel() {
     <form onSubmit={createLesson} style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--border, #ddd)", borderRadius: 12, marginBottom: 0, minWidth: 0, flex: "1 1 520px" }}>
       <h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3>
       <label>{t("Інструктор")}
-        {instructorOptions.length > 0 ? <select required value={instructorId} onChange={e => setInstructorId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
+        {instructorOptions.length > 0 ? <select required value={instructorId} onChange={e => { const nextInstructorId = e.target.value; setInstructorId(nextInstructorId); const activeCourses = progressCourses.filter(course => course.studentId === studentId && course.instructorId === nextInstructorId && course.status === "active" && !course.isClosed); selectStudentCourse(activeCourses.length === 1 ? activeCourses[0].id : ""); }} style={{ display: "block", width: "100%", marginTop: 6 }}>
           {instructorOptions.map(instructor => <option key={instructor.id} value={instructor.id}>{instructor.displayName}</option>)}
         </select> : <div style={{ marginTop: 6, padding: "9px 12px", border: "1px solid var(--border, #ddd)", borderRadius: 8 }}>{currentInstructorName || t("Поточний інструктор")}</div>}
       </label>
