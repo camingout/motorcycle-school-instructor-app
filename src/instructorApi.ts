@@ -71,6 +71,8 @@ export type RemoteLessonType = {
   id: string; organizationId: string; organizationName: string; name: string;
   description: string | null; defaultDurationMinutes: number | null;
   priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean;
+  /** Explicit branch IDs where this shared organization catalog item is available. */
+  schoolIds: string[];
 };
 export async function fetchRemoteLearningCatalog(session: MobileSignInResult) {
   const result = await request<{ lessonTypes: RemoteLessonType[] }>(session, "/api/private/learning-catalog");
