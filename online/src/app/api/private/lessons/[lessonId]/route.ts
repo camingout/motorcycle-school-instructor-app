@@ -77,7 +77,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
       )).limit(1);
       if (!paidPayment) await tx.insert(payments).values({
         organizationId: auth.context.organizationId, studentId: existing.studentId, lessonId,
-        amount: existing.priceAmount, currency: existing.currency, status: "paid", paidAt: new Date(),
+        amount: existing.priceAmount && Number(existing.priceAmount) > 0 ? existing.priceAmount : null, currency: existing.currency, status: "paid", paidAt: new Date(),
       });
     } else if (body.paymentReceived === false) {
       await tx.update(payments).set({ status: "cancelled", paidAt: null }).where(and(
