@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - feat/instructor-pro-online-foundation
+      - feat/android-student-sync
     paths:
       - "online/**"
       - ".github/workflows/online-validation.yml"
