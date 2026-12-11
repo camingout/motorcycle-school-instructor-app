@@ -2605,6 +2605,28 @@ export default function App() {
         <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
           <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>{editing ? 'РЕДАГУВАННЯ' : 'НОВЕ ЗАНЯТТЯ'}</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{editing ? 'Деталі заняття' : 'Додати до розкладу'}</Text></View><Pressable onPress={() => setModalVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            {editing?.isServer ? <>
+              <Text style={styles.fieldLabel}>Організація та філія</Text>
+              <Text style={{color:palette.text,fontSize:13,fontWeight:'700'}}>{editing.school}</Text>
+              <Text style={styles.fieldLabel}>Дата заняття</Text>
+              <Text style={{color:palette.text,fontSize:13}}>{editing.date}</Text>
+              <Text style={styles.fieldLabel}>Учень</Text>
+              <Text style={{color:palette.text,fontSize:13}}>{editing.student}</Text>
+              <Text style={styles.fieldLabel}>Тип заняття</Text>
+              <Text style={{color:palette.text,fontSize:13}}>{editing.type}</Text>
+              <Text style={styles.fieldLabel}>Час початку</Text>
+              <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.time} onChangeText={value=>setField('time',value)} placeholder="09:30" />
+              <Text style={styles.fieldLabel}>Тривалість</Text>
+              <Text style={{color:palette.text,fontSize:13}}>{editing.duration} хвилин (не змінюється)</Text>
+              <View style={{marginTop:14,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10}}>
+                <Pressable onPress={()=>setForm(prev=>({...prev,paymentReceived:!prev.paymentReceived}))} style={{flexDirection:'row',alignItems:'center',gap:9}}>
+                  <View style={{width:20,height:20,borderRadius:5,borderWidth:1.5,borderColor:form.paymentReceived?'#176B55':palette.muted,backgroundColor:form.paymentReceived?'#176B55':'transparent',alignItems:'center',justifyContent:'center'}}>{form.paymentReceived?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</View>
+                  <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Оплату отримано')}</Text>
+                </Pressable>
+                {!editing.price ? <Text style={{fontSize:10,color:palette.muted,marginTop:8}}>Для позначення оплати потрібна задана вартість заняття.</Text> : null}
+              </View>
+            </> : <>
+
             <Text style={styles.fieldLabel}>Дата нового заняття</Text>
             <View style={styles.copyDateRow}>
               <Pressable style={[styles.copyDateButton,{backgroundColor:palette.button}]} onPress={() => changeDay(-1)}><Text style={[styles.copyDateButtonText,{color:palette.text}]}>‹</Text></Pressable>
@@ -2722,9 +2744,10 @@ export default function App() {
             </>
             {pendingCoursePaymentWarning ? <View style={{marginTop:12,padding:11,borderRadius:9,backgroundColor:isDark?'#49351D':'#FFF4DF',borderWidth:1,borderColor:'#D97706'}}><Text style={{fontSize:12,fontWeight:'800',color:isDark?'#FBBF24':'#92400E'}}>Є неоплачені заняття</Text><Text style={{fontSize:11,color:palette.text,marginTop:3}}>{pendingCoursePaymentWarning} Запис на заняття не блокується.</Text></View> : null}
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
-          </ScrollView>
+                      </>}
+</ScrollView>
           {editing ? <View style={{marginTop:12}}><Text style={styles.fieldLabel}>Статус заняття</Text><View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>{([['scheduled','Заплановано'],['completed','Проведено'],['no_show','Не відбулося'],['cancelled','Скасовано'],['needs_confirmation','Потребує підтвердження']] as [LessonStatus,string][]).map(([status,label])=><Pressable key={status} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:(editing.status||'scheduled')===status?palette.button:'transparent'}]} onPress={()=>updateLessonStatus(editing,status)}><Text style={{color:palette.text,fontSize:11}}>{t(label)}</Text></Pressable>)}</View></View>:null}
-          <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>{t('Видалити')}</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>{t('Копіювати')}</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>{t('Зберегти заняття')}</Text></Pressable></View>
+          <View style={styles.modalActions}>{editing && !editing.isServer ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>{t('Видалити')}</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>{t('Копіювати')}</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>{editing?.isServer ? 'Зберегти зміни' : t('Зберегти заняття')}</Text></Pressable></View>
         </View></View>
       </Modal>
     </SafeAreaView>
