@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, lessons, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
+import { instructorCalendarProposals, lessons, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,6 +49,22 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
 
   const patch: Record<string, unknown> = { updatedAt: new Date() };
+  if (body.schoolId !== undefined) {
+    if (typeof body.schoolId !== "string" || !UUID.test(body.schoolId)) {
+      return error("Для зміни школи/філії передайте коректний schoolId.", 400);
+    }
+    const [selectedSchool] = await getDb().select({
+      id: schools.id, name: schools.name, color: schools.color,
+    }).from(schools).where(and(
+      eq(schools.id, body.schoolId),
+      eq(schools.organizationId, auth.context.organizationId),
+      eq(schools.isActive, true),
+    )).limit(1);
+    if (!selectedSchool) return error("Вибрана школа або філія не знайдена чи неактивна в цій організації.", 400);
+    patch.schoolId = selectedSchool.id;
+    patch.schoolNameSnapshot = selectedSchool.name;
+    patch.schoolColorSnapshot = selectedSchool.color;
+  }
   if (body.startsAt !== undefined || body.endsAt !== undefined) {
     if (typeof body.startsAt !== "string" || typeof body.endsAt !== "string" ||
         !Number.isFinite(Date.parse(body.startsAt)) || !Number.isFinite(Date.parse(body.endsAt)) ||
@@ -76,11 +92,38 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     const [current] = await tx.select({
       id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
       status: lessons.status, durationMinutes: lessons.durationMinutes, studentCourseId: lessons.studentCourseId,
+      schoolId: lessons.schoolId,
     }).from(lessons).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).limit(1);
     if (!current) return { missing: true as const };
+    if (!current.schoolId && patch.schoolId === undefined) {
+      return { conflict: "Для цього legacy-заняття потрібно вибрати школу/філію перед збереженням." };
+    }
+    const targetSchoolId = typeof patch.schoolId === "string" ? patch.schoolId : current.schoolId;
+    if (targetSchoolId) {
+      const assignments = await tx.select({ schoolId: instructorSchoolAssignments.schoolId })
+        .from(instructorSchoolAssignments).where(and(
+          eq(instructorSchoolAssignments.organizationId, auth.context.organizationId),
+          eq(instructorSchoolAssignments.instructorId, instructorId),
+        ));
+      if (assignments.length > 0) {
+        if (!assignments.some((item) => item.schoolId === targetSchoolId)) {
+          return { forbidden: "Інструктор не має призначення до вибраної школи/філії." };
+        }
+      } else {
+        const [mainSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
+          eq(schools.organizationId, auth.context.organizationId), eq(schools.isMain, true), eq(schools.isActive, true),
+        )).limit(1);
+        if (!mainSchool || mainSchool.id !== targetSchoolId) {
+          return { forbidden: "Для цього інструктора ще не налаштовано доступ до філії. Спочатку призначте його до школи." };
+        }
+        await tx.insert(instructorSchoolAssignments).values({
+          organizationId: auth.context.organizationId, instructorId, schoolId: mainSchool.id,
+        }).onConflictDoNothing();
+      }
+    }
 
     const changesTime = patch.startsAt !== undefined || patch.endsAt !== undefined || patch.durationMinutes !== undefined;
     const nextStartsAt = patch.startsAt instanceof Date ? patch.startsAt : current.startsAt;
@@ -281,6 +324,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     return lesson ? { lesson, warnings } : { missing: true as const };
   });
   if ("missing" in result) return error("Lesson not found", 404);
+  if ("forbidden" in result && typeof result.forbidden === "string") return error(result.forbidden, 403);
   if ("conflict" in result && typeof result.conflict === "string") return error(result.conflict, 409);
   return NextResponse.json({ lesson: result.lesson, warnings: result.warnings }, { headers });
 }
@@ -297,6 +341,29 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
   const now = new Date();
   const db = getDb();
   const deleted = await db.transaction(async (tx) => {
+    const [current] = await tx.select({ schoolId: lessons.schoolId }).from(lessons).where(and(
+      eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
+      eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
+    )).limit(1);
+    if (!current) return null;
+    if (current.schoolId) {
+      const assignments = await tx.select({ schoolId: instructorSchoolAssignments.schoolId })
+        .from(instructorSchoolAssignments).where(and(
+          eq(instructorSchoolAssignments.organizationId, auth.context.organizationId),
+          eq(instructorSchoolAssignments.instructorId, instructorId),
+        ));
+      if (assignments.length > 0) {
+        if (!assignments.some((item) => item.schoolId === current.schoolId)) return { forbidden: true as const };
+      } else {
+        const [mainSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
+          eq(schools.organizationId, auth.context.organizationId), eq(schools.isMain, true), eq(schools.isActive, true),
+        )).limit(1);
+        if (!mainSchool || mainSchool.id !== current.schoolId) return { forbidden: true as const };
+        await tx.insert(instructorSchoolAssignments).values({
+          organizationId: auth.context.organizationId, instructorId, schoolId: mainSchool.id,
+        }).onConflictDoNothing();
+      }
+    }
     const [lesson] = await tx.update(lessons).set({
       deletedAt: now, status: "cancelled", updatedAt: now,
     }).where(and(
@@ -331,6 +398,7 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
     }
     return lesson;
   });
+  if (deleted && "forbidden" in deleted) return error("Інструктор не має призначення до школи/філії цього заняття.", 403);
   if (!deleted) return error("Lesson not found", 404);
   return NextResponse.json({ deleted: true, lessonId: deleted.id }, { headers });
 }

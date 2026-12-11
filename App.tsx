@@ -1375,7 +1375,11 @@ export default function App() {
     return {
       id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, isServer: true,
       date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
-      school: remote.schoolName || remote.organizationName, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
+      school: remote.schoolName || remote.organizationName,
+      schoolId: remote.schoolId || undefined,
+      schoolSource: remote.schoolId ? "organization" : undefined,
+      organizationId: remote.organizationId,
+      color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
       status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
     };

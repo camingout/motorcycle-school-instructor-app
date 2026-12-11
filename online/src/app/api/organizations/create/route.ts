@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { ACTIVE_ORGANIZATION_COOKIE, getActiveOrganizationCookieOptions } from "@/lib/organization-context";
-import { organizationMembers, organizations } from "@/lib/db/schema";
+import { organizationMembers, organizations, schools } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,6 +57,16 @@ export async function POST(request: Request) {
         organizationId: organizations.id,
         organizationName: organizations.name,
         organizationType: organizations.organizationType,
+      });
+
+      // Every organization starts with exactly one main school. Additional locations
+      // are created later as branches through /api/organizations/schools.
+      await tx.insert(schools).values({
+        organizationId: organization.organizationId,
+        name: organization.organizationName,
+        color: "#64748B",
+        isActive: true,
+        isMain: true,
       });
 
       await tx.insert(organizationMembers).values({

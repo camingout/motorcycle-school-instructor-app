@@ -4,7 +4,7 @@ import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
   students, lessonTypes, courseTemplates, studentCourses, lessons, payments,
-  schools, instructorSchoolPreferences, mobileSyncMappings,
+  schools, mobileSyncMappings, instructorSchoolAssignments,
 } from "@/lib/db/schema";
 import { assignCourseLessonNumbers } from "@/lib/mobile-initial-sync";
 
@@ -19,7 +19,7 @@ type StudentInput = { id: string; name: string; phone?: string; telegram?: strin
 type LessonTypeInput = { id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean };
 type LessonInput = {
   id: string; date: string; time: string; startsAt?: string; endsAt?: string; duration: number; student: string;
-  school?: string; color?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string; studentPhone?: string;
+  school?: string; schoolId?: string; color?: string; type: string; typeId?: string; price?: string; rent?: string; comment?: string; studentPhone?: string;
   status?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
 };
@@ -379,29 +379,42 @@ export async function POST(request: Request) {
         const status = (local.status || "scheduled") as typeof statuses[number];
         const price = amount(local.price);
         const rent = amount(local.rent);
-        const schoolName = text(local.school, 160) || null;
-        let schoolIdSnapshot: string | null = null;
-        let schoolColorSnapshot = typeof local.color === "string" && /^#[0-9a-f]{6}$/i.test(local.color)
-          ? local.color.toUpperCase()
+        const localSchoolId = typeof local.schoolId === "string" && UUID.test(local.schoolId)
+          ? local.schoolId
           : null;
-        if (schoolName) {
-          const [linkedSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
-            eq(schools.organizationId, orgId),
-            eq(schools.name, schoolName),
-            eq(schools.isActive, true),
-          )).limit(1);
-          if (linkedSchool) {
-            schoolIdSnapshot = linkedSchool.id;
-            const [preference] = await tx.select({
-              color: instructorSchoolPreferences.color,
-            }).from(instructorSchoolPreferences).where(and(
-              eq(instructorSchoolPreferences.organizationId, orgId),
-              eq(instructorSchoolPreferences.instructorId, instructorId),
-              eq(instructorSchoolPreferences.schoolId, linkedSchool.id),
-            )).limit(1);
-            schoolColorSnapshot = preference?.color ?? schoolColorSnapshot;
-          }
+        if (!localSchoolId) {
+          invalid("Заняття " + local.id + " не містить schoolId. Оновіть Android-застосунок і повторіть синхронізацію після вибору школи/філії.");
         }
+        const [linkedSchool] = await tx.select({
+          id: schools.id, name: schools.name, color: schools.color, isMain: schools.isMain,
+        }).from(schools).where(and(
+          eq(schools.organizationId, orgId),
+          eq(schools.id, localSchoolId),
+          eq(schools.isActive, true),
+        )).limit(1);
+        if (!linkedSchool) {
+          invalid("Школу/філію для заняття " + local.id + " не знайдено в поточній організації. Оновіть довідник шкіл і повторіть синхронізацію.");
+        }
+        const assignments = await tx.select({ schoolId: instructorSchoolAssignments.schoolId })
+          .from(instructorSchoolAssignments).where(and(
+            eq(instructorSchoolAssignments.organizationId, orgId),
+            eq(instructorSchoolAssignments.instructorId, instructorId),
+          ));
+        if (assignments.length > 0) {
+          if (!assignments.some((item) => item.schoolId === linkedSchool.id)) {
+            invalid("Інструктор не має призначення до школи/філії для заняття " + local.id + ". Зверніться до адміністратора організації.");
+          }
+        } else {
+          if (!linkedSchool.isMain) {
+            invalid("Для цього інструктора ще не налаштовано доступ до філії. Спочатку призначте його до школи в організаційному кабінеті.");
+          }
+          await tx.insert(instructorSchoolAssignments).values({
+            organizationId: orgId, instructorId, schoolId: linkedSchool.id,
+          }).onConflictDoNothing();
+        }
+        const schoolName = linkedSchool.name;
+        const schoolId = linkedSchool.id;
+        const schoolColorSnapshot = linkedSchool.color;
         const [created] = await tx.insert(lessons).values({
           organizationId: orgId, instructorId, studentId: remoteStudentId,
           studentCourseId: courseId ?? null, lessonTypeId: remoteTypeId ?? null,
@@ -410,8 +423,8 @@ export async function POST(request: Request) {
           lessonNumber: hasCourseNumber ? Number(derivedNumber) : null,
           courseTotalSnapshot: hasCourseNumber ? Number(courseTotal) : null,
           durationMinutes: local.duration, startsAt: start, endsAt: end, status,
-          priceAmount: price, rentAmount: rent, schoolNameSnapshot: schoolName,
-          schoolIdSnapshot, schoolColorSnapshot,
+          priceAmount: price, rentAmount: rent, schoolId,
+          schoolNameSnapshot: schoolName, schoolIdSnapshot: schoolId, schoolColorSnapshot,
           notes: text(local.comment, 4000) || null,
         }).returning({ id: lessons.id });
         remoteId = created.id; summary.lessonsCreated++;

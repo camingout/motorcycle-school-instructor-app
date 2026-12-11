@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, max, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, instructors, lessons, students, studentCourses, courseTemplates, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructors, lessons, students, studentCourses, courseTemplates, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,9 +80,13 @@ export async function GET(request: Request) {
     lessonNumber: lessons.lessonNumber, courseTotal: lessons.courseTotalSnapshot,
     durationMinutes: lessons.durationMinutes, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
     status: lessons.status, priceAmount: lessons.priceAmount, currency: lessons.currency, notes: lessons.notes,
-    schoolName: lessons.schoolNameSnapshot, rentAmount: lessons.rentAmount,
+    schoolId: lessons.schoolId,
+    schoolName: sql<string | null>`coalesce(${schools.name}, ${lessons.schoolNameSnapshot})`,
+    schoolColor: sql<string | null>`coalesce(${schools.color}, ${lessons.schoolColorSnapshot})`,
+    rentAmount: lessons.rentAmount,
   }).from(lessons)
     .innerJoin(students, and(eq(students.id, lessons.studentId), eq(students.organizationId, context.organizationId)))
+    .leftJoin(schools, and(eq(schools.id, lessons.schoolId), eq(schools.organizationId, lessons.organizationId)))
     .where(and(...conditions)).orderBy(asc(lessons.startsAt));
   return NextResponse.json({ lessons: rows }, { headers });
 }
@@ -95,6 +99,11 @@ export async function POST(request: Request) {
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+
+  const requestedSchoolId = body.schoolId;
+  if (typeof requestedSchoolId !== "string" || !UUID.test(requestedSchoolId)) {
+    return error("Для створення заняття потрібен schoolId. Оновіть застосунок і виберіть школу/філію.", 400);
+  }
 
   const requestedInstructorId = body.instructorId;
   if (requestedInstructorId !== undefined && requestedInstructorId !== null &&
@@ -122,6 +131,15 @@ export async function POST(request: Request) {
     if (!selectedInstructor) return error("Instructor not found", 404);
     instructorId = selectedInstructorId;
   }
+  const [selectedSchool] = await getDb().select({
+    id: schools.id, name: schools.name, color: schools.color,
+  }).from(schools).where(and(
+    eq(schools.id, requestedSchoolId),
+    eq(schools.organizationId, context.organizationId),
+    eq(schools.isActive, true),
+  )).limit(1);
+  if (!selectedSchool) return error("Вибрана школа або філія не знайдена чи неактивна в цій організації.", 400);
+
   const studentId = body.studentId;
   const startsAt = body.startsAt;
   const endsAt = body.endsAt;
@@ -187,6 +205,28 @@ export async function POST(request: Request) {
   const ends = new Date(endsAt);
   const created = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":" + instructorId}))`);
+    // Enforce the selected instructor school assignment. Legacy profiles with no
+    // assignments may bootstrap only to the organization active main school.
+    const assignments = await tx.select({ schoolId: instructorSchoolAssignments.schoolId })
+      .from(instructorSchoolAssignments).where(and(
+        eq(instructorSchoolAssignments.organizationId, context.organizationId),
+        eq(instructorSchoolAssignments.instructorId, instructorId),
+      ));
+    if (assignments.length > 0) {
+      if (!assignments.some((item) => item.schoolId === selectedSchool.id)) {
+        return { error: "Інструктор не має призначення до вибраної школи/філії.", status: 403 } as const;
+      }
+    } else {
+      const [mainSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
+        eq(schools.organizationId, context.organizationId), eq(schools.isMain, true), eq(schools.isActive, true),
+      )).limit(1);
+      if (!mainSchool || mainSchool.id !== selectedSchool.id) {
+        return { error: "Для цього інструктора ще не налаштовано доступ до філії. Спочатку призначте його до школи.", status: 403 } as const;
+      }
+      await tx.insert(instructorSchoolAssignments).values({
+        organizationId: context.organizationId, instructorId, schoolId: mainSchool.id,
+      }).onConflictDoNothing();
+    }
     const now = new Date();
     const [blockedSlot] = await tx.select({ id: instructorCalendarProposals.id })
       .from(instructorCalendarProposals).where(and(
@@ -400,7 +440,8 @@ export async function POST(request: Request) {
     }
 
     const [lesson] = await tx.insert(lessons).values({
-      organizationId: context.organizationId, instructorId,
+      organizationId: context.organizationId, instructorId, schoolId: selectedSchool.id,
+      schoolNameSnapshot: selectedSchool.name, schoolColorSnapshot: selectedSchool.color,
       studentId, studentCourseId, lessonTypeId, lessonTypeNameSnapshot: typeName,
       courseNameSnapshot: course?.nameSnapshot ?? null,
       lessonNumber,
