@@ -1184,3 +1184,11 @@ html[data-theme="dark"] .lessons-create-form .lesson-time-section .lesson-units-
 .lessons-create-form .lesson-student-select:focus{outline:2px solid var(--ip-action,#4bd0a0);outline-offset:2px}
 html[data-theme="dark"] .lessons-create-form .lesson-student-select{border-color:#3a414d;background-color:#171a20;color:#eef1f6;color-scheme:dark}
 @media(max-width:640px){.lessons-create-form .lesson-student-select{height:44px;min-height:44px;font-size:14px;padding-inline:10px 30px}}
+
+/* Shared active school selector in the private workspace header. */
+.instructor-app-branch-switcher{display:flex;flex-direction:column;gap:3px;min-width:120px;max-width:220px;color:#52645a;font-size:9px;font-weight:850;letter-spacing:.08em}
+.instructor-app-branch-switcher select{width:100%;min-width:0;height:40px;padding:0 28px 0 10px;border:1px solid #cbd9cf;border-radius:9px;background:#fff;color:#26382e;font:inherit;font-size:12px;font-weight:750;letter-spacing:0}
+.instructor-app-branch-switcher select:focus{outline:2px solid #4bd0a0;outline-offset:2px}
+html[data-theme="dark"] .instructor-app-branch-switcher{color:#aebdb6}
+html[data-theme="dark"] .instructor-app-branch-switcher select{background:#13283d;border-color:#30465b;color:#e1eaf1}
+@media(max-width:480px){.instructor-app-branch-switcher{min-width:110px;max-width:150px}.instructor-app-branch-switcher select{height:38px;font-size:11px}}
