@@ -12,7 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, type RemoteStudent, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, fetchAllInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, type RemoteStudent, updateInstructorSchoolColor, updateRemoteLesson, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -26,7 +26,7 @@ type Lesson = {
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
-  isServer?: boolean; serverLessonId?: string; organizationId?: string;
+  isServer?: boolean; serverLessonId?: string; organizationId?: string; schoolId?: string;
 };
 
 type Student = { id: string; name: string; phone: string; telegram?: string; email?: string; serverId?: string; organizationId?: string; latestSchoolName?: string | null; latestSchoolColor?: string | null };
@@ -69,6 +69,7 @@ const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
 const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v1';
 const SERVER_GOOGLE_MAP_KEY = 'moto-instructor-server-google-map-v1';
 const SERVER_GOOGLE_QUEUE_KEY = 'moto-instructor-server-google-queue-v1';
+const SERVER_GOOGLE_CURSOR_KEY = 'moto-instructor-server-google-cursor-v1';
 type ServerGoogleQueueItem = { key: string; organizationId: string; lessonId: string; localLessonId?: string; operation: 'upsert' | 'delete' };
 
 
@@ -391,6 +392,8 @@ export default function App() {
   const serverCalendarCursorRef = useRef<string | null>(null);
   const serverCalendarLessonsRef = useRef<InstructorCalendarLesson[]>([]);
   const serverCalendarSyncRunning = useRef(false);
+  const serverGooglePullRunning = useRef(false);
+  const serverGoogleCursorRef = useRef<string | null>(null);
   const [serverGoogleEventMap, setServerGoogleEventMap] = useState<Record<string, string>>({});
   const [serverGoogleQueue, setServerGoogleQueue] = useState<ServerGoogleQueueItem[]>([]);
   const [serverGoogleStorageReady, setServerGoogleStorageReady] = useState(false);
@@ -454,10 +457,6 @@ export default function App() {
       setMobileSession(nextSession);
       setStudents(previous => previous.filter(item => !item.serverId || item.organizationId === organizationId));
       setStudentSyncStatus('');
-      setServerCalendarLessons([]);
-      serverCalendarLessonsRef.current = [];
-      setServerCalendarCursor(null);
-      serverCalendarCursorRef.current = null;
       setServerCalendarCacheReady(false);
       setServerCalendarCacheUserId(null);
       setServerCalendarError('');
@@ -823,12 +822,14 @@ export default function App() {
     }
   }, [schools, lessonTypes, directoriesReady]);
 
+  // The daily instructor calendar is global to the signed-in instructor; Google sync remains organization-scoped.
   useEffect(() => {
     if (!mobileSession || !mobileSession.activeOrganizationId || Platform.OS === 'web') {
       setServerCalendarLessons([]);
       serverCalendarLessonsRef.current = [];
       setServerCalendarCursor(null);
       serverCalendarCursorRef.current = null;
+      serverGoogleCursorRef.current = null;
       setServerCalendarError('');
       setServerCalendarCacheUserId(null);
       setServerCalendarCacheReady(true);
@@ -844,48 +845,31 @@ export default function App() {
     setServerCalendarCacheReady(false);
     setServerGoogleStorageReady(false);
     const userId = mobileSession.user.id;
-    const scopeKey = `${userId}:${mobileSession.activeOrganizationId}`;
-    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${scopeKey}`;
-    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${scopeKey}`;
-    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${scopeKey}`;
-    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${scopeKey}`;
-    Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey), AsyncStorage.getItem(mapKey), AsyncStorage.getItem(queueKey)])
-      .then(async ([cache, cursor, savedMap, savedQueue]) => {
+    const organizationId = mobileSession.activeOrganizationId;
+    const aggregateScopeKey = `${userId}:all-organizations`;
+    const organizationScopeKey = `${userId}:${organizationId}`;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${aggregateScopeKey}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${aggregateScopeKey}`;
+    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${organizationScopeKey}`;
+    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${organizationScopeKey}`;
+    const googleCursorKey = `${SERVER_GOOGLE_CURSOR_KEY}:${organizationScopeKey}`;
+    Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey), AsyncStorage.getItem(mapKey), AsyncStorage.getItem(queueKey), AsyncStorage.getItem(googleCursorKey)])
+      .then(async ([cache, cursor, savedMap, savedQueue, googleCursor]) => {
         if (!active) return;
         let parsedLessons: InstructorCalendarLesson[] = [];
         let parsedMap: Record<string, string> = {};
         let parsedQueue: ServerGoogleQueueItem[] = [];
         let validCache = true;
-        try {
-          if (cache) {
-            const value = JSON.parse(cache);
-            if (!Array.isArray(value)) throw new Error('invalid_cache');
-            parsedLessons = value;
-          }
-        } catch { validCache = false; }
-        try {
-          if (savedMap) {
-            const value = JSON.parse(savedMap);
-            if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid_map');
-            parsedMap = value;
-          }
-        } catch { parsedMap = {}; }
-        try {
-          if (savedQueue) {
-            const value = JSON.parse(savedQueue);
-            if (!Array.isArray(value)) throw new Error('invalid_queue');
-            parsedQueue = value;
-          }
-        } catch { parsedQueue = []; }
-        if (!validCache) {
-          parsedLessons = [];
-          await Promise.all([AsyncStorage.removeItem(cacheKey), AsyncStorage.removeItem(cursorKey)]);
-        }
+        try { if (cache) { const value = JSON.parse(cache); if (!Array.isArray(value)) throw new Error('invalid_cache'); parsedLessons = value; } } catch { validCache = false; }
+        try { if (savedMap) { const value = JSON.parse(savedMap); if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid_map'); parsedMap = value; } } catch { parsedMap = {}; }
+        try { if (savedQueue) { const value = JSON.parse(savedQueue); if (!Array.isArray(value)) throw new Error('invalid_queue'); parsedQueue = value; } } catch { parsedQueue = []; }
+        if (!validCache) { parsedLessons = []; await Promise.all([AsyncStorage.removeItem(cacheKey), AsyncStorage.removeItem(cursorKey)]); }
         if (!active) return;
         serverCalendarLessonsRef.current = parsedLessons;
         setServerCalendarLessons(parsedLessons);
         serverCalendarCursorRef.current = validCache ? (cursor || null) : null;
         setServerCalendarCursor(validCache ? (cursor || null) : null);
+        serverGoogleCursorRef.current = googleCursor || null;
         setServerCalendarCacheUserId(userId);
         serverGoogleEventMapRef.current = parsedMap;
         setServerGoogleEventMap(parsedMap);
@@ -895,9 +879,10 @@ export default function App() {
       })
       .catch(() => {
         if (active) {
-          setServerCalendarError('Не вдалося прочитати локальний кеш календаря шкіл.');
+          setServerCalendarError('Не вдалося прочитати локальний кеш календаря.');
           serverCalendarLessonsRef.current = [];
           serverCalendarCursorRef.current = null;
+          serverGoogleCursorRef.current = null;
           serverGoogleEventMapRef.current = {};
           serverGoogleQueueRef.current = [];
           setServerCalendarLessons([]);
@@ -908,30 +893,54 @@ export default function App() {
           setServerGoogleStorageUserId(userId);
         }
       })
-      .finally(() => {
-        if (active) {
-          setServerCalendarCacheReady(true);
-          setServerGoogleStorageReady(true);
-        }
-      });
+      .finally(() => { if (active) { setServerCalendarCacheReady(true); setServerGoogleStorageReady(true); } });
     return () => { active = false; };
   }, [mobileSession?.user.id, mobileSession?.activeOrganizationId, Platform.OS]);
 
+  // Pull all organizations into one read-only aggregate cache. This cursor never drives Google Calendar work.
   useEffect(() => {
     if (!mobileSession || !mobileSession.activeOrganizationId || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
     let active = true;
     serverCalendarSyncRunning.current = true;
-    const scopeKey = `${mobileSession.user.id}:${mobileSession.activeOrganizationId}`;
-    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${scopeKey}`;
-    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${scopeKey}`;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}:all-organizations`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}:all-organizations`;
     const sync = async () => {
       try {
-        const changes = await fetchInstructorCalendarChanges(mobileSession, serverCalendarCursorRef.current || undefined);
+        const changes = await fetchAllInstructorCalendarChanges(mobileSession, serverCalendarCursorRef.current || undefined);
         if (!active) return;
         const next = new Map(serverCalendarLessonsRef.current.map(item => [`${item.organizationId}:${item.id}`, item]));
         changes.deletedLessonIds.forEach(item => next.delete(`${item.organizationId}:${item.id}`));
         changes.lessons.forEach(item => next.set(`${item.organizationId}:${item.id}`, item));
         const merged = Array.from(next.values());
+        await AsyncStorage.setItem(cacheKey, JSON.stringify(merged));
+        await AsyncStorage.setItem(cursorKey, changes.serverTime);
+        if (active) {
+          serverCalendarLessonsRef.current = merged;
+          serverCalendarCursorRef.current = changes.serverTime;
+          setServerCalendarLessons(merged);
+          setServerCalendarCursor(changes.serverTime);
+          setServerCalendarError('');
+        }
+      } catch (error) { if (active) setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити загальний календар.'); }
+      finally { serverCalendarSyncRunning.current = false; if (!active) setSyncTrigger(value => value + 1); }
+    };
+    void sync();
+    return () => { active = false; };
+  }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
+
+  // Google Calendar queue is populated only from the currently selected organization and has its own cursor.
+  useEffect(() => {
+    if (!mobileSession || !mobileSession.activeOrganizationId || Platform.OS === 'web' || !serverGoogleStorageReady || serverGoogleStorageUserId !== mobileSession.user.id || serverGooglePullRunning.current) return;
+    let active = true;
+    serverGooglePullRunning.current = true;
+    const organizationId = mobileSession.activeOrganizationId;
+    const scopeKey = `${mobileSession.user.id}:${organizationId}`;
+    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${scopeKey}`;
+    const cursorKey = `${SERVER_GOOGLE_CURSOR_KEY}:${scopeKey}`;
+    const syncGoogleQueue = async () => {
+      try {
+        const changes = await fetchInstructorCalendarChanges(mobileSession, serverGoogleCursorRef.current || undefined);
+        if (!active) return;
         const pending = new Map(serverGoogleQueueRef.current.map(item => [`${item.key}:${item.operation}`, item]));
         changes.lessons.forEach(item => {
           const key = `${item.organizationId}:${item.id}`;
@@ -945,30 +954,15 @@ export default function App() {
           pending.set(`${key}:delete`, { key, organizationId: item.organizationId, lessonId: item.id, localLessonId: item.localLessonId || undefined, operation: 'delete' });
         });
         const nextQueue = Array.from(pending.values());
-        // Persist the cache and pending Google work before advancing the server cursor.
-        await AsyncStorage.setItem(cacheKey, JSON.stringify(merged));
-        await AsyncStorage.setItem(`${SERVER_GOOGLE_QUEUE_KEY}:${mobileSession.user.id}:${mobileSession.activeOrganizationId}`, JSON.stringify(nextQueue));
+        await AsyncStorage.setItem(queueKey, JSON.stringify(nextQueue));
         await AsyncStorage.setItem(cursorKey, changes.serverTime);
-        if (active) {
-          serverCalendarLessonsRef.current = merged;
-          serverCalendarCursorRef.current = changes.serverTime;
-          serverGoogleQueueRef.current = nextQueue;
-          setServerCalendarLessons(merged);
-          setServerGoogleQueue(nextQueue);
-          setServerCalendarCursor(changes.serverTime);
-          setServerCalendarError('');
-        }
-      } catch (error) {
-        if (active) setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити календар зі шкіл.');
-      } finally {
-        serverCalendarSyncRunning.current = false;
-        if (!active) setSyncTrigger(value => value + 1);
-      }
+        if (active) { serverGoogleQueueRef.current = nextQueue; setServerGoogleQueue(nextQueue); serverGoogleCursorRef.current = changes.serverTime; }
+      } catch (error) { if (active) setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити чергу Google Calendar.'); }
+      finally { serverGooglePullRunning.current = false; if (!active) setSyncTrigger(value => value + 1); }
     };
-    void sync();
+    void syncGoogleQueue();
     return () => { active = false; };
-  }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
-
+  }, [mobileSession, syncTrigger, serverGoogleStorageReady, serverGoogleStorageUserId]);
   // Pull the organization's canonical student directory on sign-in and each foreground return.
   // The server cache is organization-scoped; the device-only directory remains separate.
   useEffect(() => {
@@ -1378,9 +1372,9 @@ export default function App() {
     return {
       id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, isServer: true,
       date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
-      school: remote.schoolName || remote.organizationName, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
+      school: remote.schoolName || remote.organizationName, schoolId: remote.schoolId || undefined, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
-      status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
+      status, paymentReceived: remote.paymentReceived === true, receivedAmount: remote.receivedAmount || '', courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
     };
   }), [serverCalendarLessons, schools]);
   // A server lesson can represent a local Android lesson imported earlier.
