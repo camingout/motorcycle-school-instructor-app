@@ -69,7 +69,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
       )).limit(1);
       if (!existingPaid) await tx.insert(payments).values({
         organizationId: auth.context.organizationId, studentId: current.studentId, studentCourseId: current.studentCourseId,
-        lessonId, amount: current.priceAmount, currency: current.currency, paymentMethod: "cash", status: "paid", paidAt: new Date(),
+        lessonId, amount: current.priceAmount, currency: current.currency, paymentMethod: null, status: "paid", paidAt: new Date(),
         notes: "Позначено оплаченим з Android",
       });
     } else if (body.paymentReceived === false) {
