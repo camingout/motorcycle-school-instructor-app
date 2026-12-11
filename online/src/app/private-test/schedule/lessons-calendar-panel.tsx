@@ -42,7 +42,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
-  const [calendarSchoolId, setCalendarSchoolId] = useState("all");
+  const [calendarSchoolId, setCalendarSchoolId] = useState(activeSchoolId || "all");
   const [canManageSchools, setCanManageSchools] = useState(false);
   const [calendarView, setCalendarView] = useState<"list" | "load">("list");
   const [students, setStudents] = useState<Student[]>([]);
@@ -86,12 +86,6 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
       // Lesson persistence remains authoritative; queued sync can be retried later.
     }
   }
-
-  useEffect(() => {
-    if (!activeSchoolId) return;
-    setCalendarSchoolId(activeSchoolId);
-    setSelectedSchoolId(activeSchoolId);
-  }, [activeSchoolId]);
 
   const range = useMemo(() => monthRange(month), [month]);
   const load = useCallback(async () => {
