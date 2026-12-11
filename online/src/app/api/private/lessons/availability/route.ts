@@ -12,6 +12,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Interval = { startsAt: string; endsAt: string };
 
 function subtractBreaks(rows: { intervalType: string; startsAt: string; endsAt: string }[]): Interval[] {
@@ -45,8 +46,27 @@ export async function GET(request: Request) {
   if (!date || !DATE.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date) {
     return NextResponse.json({ error: "Valid date is required" }, { status: 400, headers });
   }
+  if (schoolId && !UUID.test(schoolId)) return NextResponse.json({ error: "Invalid schoolId" }, { status: 400, headers });
   const db = getDb();
-  const requestedInstructorId = new URL(request.url).searchParams.get("instructorId");
+  if (schoolId) {
+    const [school] = await db.select({ id: schools.id }).from(schools).where(and(
+      eq(schools.id, schoolId), eq(schools.organizationId, context.organizationId), eq(schools.isActive, true),
+    )).limit(1);
+    if (!school) return NextResponse.json({ error: "School not found" }, { status: 404, headers });
+    if (context.role === "instructor" && context.instructorId) {
+      const assignments = await db.select({ schoolId: instructorSchoolAssignments.schoolId }).from(instructorSchoolAssignments).where(and(
+        eq(instructorSchoolAssignments.organizationId, context.organizationId), eq(instructorSchoolAssignments.instructorId, context.instructorId),
+      ));
+      if (assignments.length && !assignments.some(item => item.schoolId === schoolId)) return NextResponse.json({ error: "Instructor is not assigned to this school" }, { status: 403, headers });
+      if (!assignments.length) {
+        const [mainSchool] = await db.select({ id: schools.id }).from(schools).where(and(
+          eq(schools.organizationId, context.organizationId), eq(schools.isMain, true), eq(schools.isActive, true),
+        )).limit(1);
+        if (!mainSchool || mainSchool.id !== schoolId) return NextResponse.json({ error: "Instructor is not assigned to this school" }, { status: 403, headers });
+      }
+    }
+  }
+  const requestedInstructorId = url.searchParams.get("instructorId");
   let instructorId = context.instructorId;
   if (requestedInstructorId) {
     if (context.role === "instructor" && requestedInstructorId !== context.instructorId) {
@@ -72,6 +92,7 @@ export async function GET(request: Request) {
   }).from(lessons).where(and(
     eq(lessons.organizationId, context.organizationId),
     isNull(lessons.deletedAt),
+    ...(schoolId ? [eq(lessons.schoolId, schoolId)] : []),
     ne(lessons.status, "cancelled"),
     lt(lessons.startsAt, occupancyTo),
     gt(lessons.endsAt, occupancyFrom),
@@ -135,6 +156,7 @@ export async function GET(request: Request) {
 
   const [schoolSchedule] = await db.select({ id: organizationWeeklySchedules.id }).from(organizationWeeklySchedules).where(and(
     eq(organizationWeeklySchedules.organizationId, context.organizationId),
+    schoolId ? eq(organizationWeeklySchedules.schoolId, schoolId) : isNull(organizationWeeklySchedules.schoolId),
     eq(organizationWeeklySchedules.isActive, true),
     lte(organizationWeeklySchedules.effectiveFrom, date),
   )).orderBy(desc(organizationWeeklySchedules.effectiveFrom)).limit(1);
@@ -142,6 +164,7 @@ export async function GET(request: Request) {
     const [override] = await db.select({ id: organizationScheduleOverrides.id, isWorkingDay: organizationScheduleOverrides.isWorkingDay })
       .from(organizationScheduleOverrides).where(and(
         eq(organizationScheduleOverrides.organizationId, context.organizationId),
+        schoolId ? eq(organizationScheduleOverrides.schoolId, schoolId) : isNull(organizationScheduleOverrides.schoolId),
         eq(organizationScheduleOverrides.overrideDate, date),
       )).limit(1);
     if (override) {
