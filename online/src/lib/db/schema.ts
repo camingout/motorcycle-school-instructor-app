@@ -335,7 +335,6 @@ export const lessons = pgTable("lessons", {
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
   /** Optional private lesson notes visible according to organization access rules. */
   notes: text("notes"),
-  /** Historical display name of the school at scheduling time; never used for authorization. */
   /** Canonical school/branch location for this lesson; required by all new lesson writes. NULL only during legacy backfill. */
   schoolId: uuid("school_id"),
   /** Historical display name of the school at scheduling time; never used for authorization. */
@@ -359,6 +358,7 @@ export const lessons = pgTable("lessons", {
   unique("lessons_organization_id_id_key").on(t.organizationId, t.id),
   index("idx_lessons_instructor_start").on(t.organizationId, t.instructorId, t.startsAt),
   index("idx_lessons_student_start").on(t.organizationId, t.studentId, t.startsAt),
+  index("idx_lessons_org_school_start").on(t.organizationId, t.schoolId, t.startsAt),
   foreignKey({ name: "lessons_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
   foreignKey({ name: "lessons_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
   foreignKey({ name: "lessons_organization_id_school_id_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }),
