@@ -523,19 +523,21 @@ html[data-theme="dark"] .instructor-app-tool:hover{background:#19364c;border-col
   margin-bottom:20px;padding-bottom:12px;
   border-bottom:1px solid var(--border,#ddd);
 }
-.schedule-current-organization{
-  display:flex;flex:0 1 280px;min-width:190px;max-width:320px;
-  flex-direction:column;justify-content:center;align-items:flex-end;gap:4px;
-  margin-left:auto;padding:2px 0;
-  text-align:right;
-}
-.schedule-current-organization-label{
+.schedule-branch-switcher{
+  display:flex;flex:0 1 240px;min-width:180px;max-width:280px;
+  flex-direction:column;justify-content:center;gap:5px;margin-left:auto;
   color:var(--muted,#667085);font-size:9px;font-weight:750;letter-spacing:.09em;
 }
-.schedule-current-organization strong{
-  overflow:hidden;color:var(--muted,#667085);font-size:13px;
-  font-weight:650;text-overflow:ellipsis;white-space:nowrap;
+.schedule-branch-switcher select{
+  width:100%;min-width:0;height:42px;padding:0 30px 0 11px;
+  border:1px solid var(--border,#d0d5dd);border-radius:9px;
+  background:var(--surface,#fff);color:var(--text,#344054);
+  font:inherit;font-size:13px;font-weight:700;letter-spacing:0;
 }
+.schedule-branch-switcher select:focus{outline:2px solid #4bd0a0;outline-offset:2px}
+.schedule-branch-switcher select:disabled{opacity:.65}
+html[data-theme="dark"] .schedule-branch-switcher{color:#aebdb6}
+html[data-theme="dark"] .schedule-branch-switcher select{background:#13283d;border-color:#30465b;color:#e1eaf1}
 .schedule-tabs{
   display:flex;flex:1 1 600px;align-items:center;gap:8px;flex-wrap:wrap;
 }
@@ -543,7 +545,7 @@ html[data-theme="dark"] .instructor-app-tool:hover{background:#19364c;border-col
 @media(max-width:900px){
   .schedule-settings{padding-top:18px}
   .schedule-settings-toolbar{align-items:stretch;gap:12px}
-  .schedule-current-organization{flex:1 1 100%;max-width:none;align-items:flex-end}
+  .schedule-branch-switcher{flex:1 1 100%;max-width:none;margin-left:0}
   .schedule-tabs{flex:1 1 100%}
 }
 @media(max-width:560px){
