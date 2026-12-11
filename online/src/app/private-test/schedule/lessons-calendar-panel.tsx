@@ -321,7 +321,7 @@ export function LessonsCalendarPanel() {
       <section className="lesson-form-section lesson-time-section">
         <div className="lesson-section-heading"><span className="lesson-section-number">2</span><strong>{t("Час і тривалість")}</strong></div>
         <div className="lesson-time-fields">
-          <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
+          <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} instructorId={instructorId} />
           <fieldset className="lesson-value-fieldset">
             <legend>{t("Тривалість, хв")}</legend>
             <input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required />
@@ -448,7 +448,7 @@ export function LessonsCalendarPanel() {
           </div> : null;
         })()}
         {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
-          <SlotDateTimeInput label={t("Початок")} value={editStart} onChange={setEditStart} stepMinutes={slotStepMinutes} durationMinutes={Number(editDuration)} />
+          <label>{t("Початок")}<input type="datetime-local" value={editStart} onChange={event => setEditStart(event.target.value)} required /></label>
           <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={editDuration} onChange={e => setEditDuration(e.target.value)} required /></label>
           <p className="schedule-help" aria-live="polite">{t("Навчальні одиниці")}: <strong>{(Math.round((Number(editDuration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong> ({t("1 одиниця = 60 хв")}).</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Interval = { startsAt: string; endsAt: string };
+type OccupiedLesson = { startsAt: string; endsAt: string; status: string };
+
 function parts(value: string) {
   const [date = "", time = "09:00"] = value.split("T");
   const [hour = "09", minute = "00"] = time.split(":");
@@ -12,43 +14,86 @@ function toMinutes(value: string) {
   const [hour, minute] = value.split(":").map(Number);
   return hour * 60 + minute;
 }
+function localDateKey(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+function localTimeMinutes(value: string) {
+  const date = new Date(value);
+  return date.getHours() * 60 + date.getMinutes();
+}
 
-export function SlotDateTimeInput({ value, onChange, stepMinutes, label, durationMinutes = 60 }: {
-  value: string; onChange: (value: string) => void; stepMinutes: number; label: string; durationMinutes?: number;
+export function SlotDateTimeInput({ value, onChange, stepMinutes, label, durationMinutes = 60, instructorId }: {
+  value: string;
+  onChange: (value: string) => void;
+  stepMinutes: number;
+  label: string;
+  durationMinutes?: number;
+  instructorId: string;
 }) {
   const current = parts(value);
   const [intervals, setIntervals] = useState<Interval[] | null>(null);
   const [availabilityLoaded, setAvailabilityLoaded] = useState(false);
+  const [availabilityFailed, setAvailabilityFailed] = useState(false);
+  const [occupiedLessons, setOccupiedLessons] = useState<OccupiedLesson[]>([]);
+  const currentValueRef = useRef(value);
+  currentValueRef.current = value;
 
   useEffect(() => {
     let active = true;
     setAvailabilityLoaded(false);
-    fetch(`/api/private/lessons/availability?date=${encodeURIComponent(current.date)}`, { cache: "no-store" })
+    setAvailabilityFailed(false);
+    setIntervals(null);
+    setOccupiedLessons([]);
+    const query = new URLSearchParams({ date: current.date });
+    if (instructorId) query.set("instructorId", instructorId);
+    fetch(`/api/private/lessons/availability?${query.toString()}`, { cache: "no-store" })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("availability unavailable")))
-      .then(data => { if (active) setIntervals(Array.isArray(data.intervals) ? data.intervals : null); })
-      .catch(() => { if (active) setIntervals([]); })
+      .then(data => {
+        if (active) {
+          setIntervals(Array.isArray(data.intervals) ? data.intervals : data.intervals === null ? null : []);
+          setOccupiedLessons(Array.isArray(data.instructorLessons) ? data.instructorLessons : []);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setIntervals([]);
+          setAvailabilityFailed(true);
+        }
+      })
       .finally(() => { if (active) setAvailabilityLoaded(true); });
     return () => { active = false; };
-  }, [current.date]);
+  }, [current.date, instructorId]);
 
   const slots = useMemo(() => {
+    if (!intervals?.length || !current.date || !Number.isFinite(durationMinutes) || durationMinutes <= 0) return [];
     const step = [15, 30, 60].includes(stepMinutes) ? stepMinutes : 1;
-    // Manual lesson scheduling remains available even when the selected date has no
-    // configured working hours (or the school/instructor schedules do not overlap).
-    // The API accepts such lessons and returns an out-of-hours warning.
-    const windows = intervals?.length ? intervals : [{ startsAt: "00:00", endsAt: "24:00" }];
+    const occupied = occupiedLessons
+      .filter(lesson => localDateKey(lesson.startsAt) === current.date)
+      .map(lesson => ({ start: localTimeMinutes(lesson.startsAt), end: localTimeMinutes(lesson.endsAt) }));
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const earliest = current.date === todayKey ? today.getHours() * 60 + today.getMinutes() : 0;
+    if (current.date < todayKey) return [];
+
     const result: string[] = [];
-    for (const interval of windows) {
+    for (const interval of intervals) {
       const start = toMinutes(interval.startsAt);
       const end = interval.endsAt === "24:00" ? 1440 : toMinutes(interval.endsAt);
-      for (let minute = Math.ceil(start / step) * step; minute + durationMinutes <= end; minute += step) {
-        result.push(`${String(Math.floor(minute / 60)).padStart(2,"0")}:${String(minute % 60).padStart(2,"0")}`);
+      for (let minute = Math.max(Math.ceil(start / step) * step, Math.ceil(earliest / step) * step);
+        minute + durationMinutes <= end;
+        minute += step) {
+        const finish = minute + durationMinutes;
+        const overlaps = occupied.some(item => item.start < finish && item.end > minute);
+        if (!overlaps) result.push(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`);
       }
     }
     return Array.from(new Set(result)).sort();
-  }, [intervals, stepMinutes, durationMinutes]);
+  }, [intervals, stepMinutes, durationMinutes, occupiedLessons, current.date]);
 
-  const hours = Array.from(new Set(slots.map(slot => slot.slice(0,2))));
+  const hours = Array.from(new Set(slots.map(slot => slot.slice(0, 2))));
   const selectedHour = hours.includes(current.hour) ? current.hour : hours[0] ?? "";
   const minutes = slots.filter(slot => slot.startsWith(`${selectedHour}:`)).map(slot => slot.slice(3));
   const selectedMinute = minutes.includes(current.minute) ? current.minute : minutes[0] ?? "";
@@ -56,14 +101,15 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
     if (hour && minute) onChange(`${date}T${hour}:${minute}`);
   };
 
+  // On opening, or when date, instructor, or duration changes, choose the
+  // earliest genuinely available slot. Never change the date or instructor.
   useEffect(() => {
     if (!availabilityLoaded || !slots.length) return;
-    const currentTime = `${current.hour}:${current.minute}`;
-    if (!slots.includes(currentTime)) {
-      const next = slots.find(slot => slot >= currentTime) ?? slots[0];
-      onChange(`${current.date}T${next}`);
+    const firstAvailable = slots[0];
+    if (currentValueRef.current.slice(11, 16) !== firstAvailable) {
+      onChange(`${current.date}T${firstAvailable}`);
     }
-  }, [availabilityLoaded, slots, current.date, current.hour, current.minute, onChange]);
+  }, [availabilityLoaded, slots, current.date, onChange]);
 
   return <fieldset className="lesson-date-time-fieldset">
     <legend>{label}</legend>
@@ -79,8 +125,12 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
         {minutes.map(minute => <option key={minute} value={minute}>{minute}</option>)}
       </select>
     </div>
-    <small className="lesson-date-time-help">
-      {!availabilityLoaded ? "Завантаження графіка…" : intervals?.length === 0 ? "На цю дату робочого часу немає — час можна вибрати вручну" : stepMinutes > 0 ? `Крок ${stepMinutes} хв · робочий час` : "Робочий час"}
+    <small className="lesson-date-time-help" role="status" aria-live="polite">
+      {!availabilityLoaded ? "Завантаження доступного часу…" :
+        availabilityFailed ? "Не вдалося перевірити вільний час. Спробуйте змінити дату або повторити пізніше." :
+        intervals === null ? "Для цієї дати не налаштовано графік мотошколи або інструктора." :
+        slots.length === 0 ? "На цю дату в обраного інструктора немає вільного часу. Змініть дату або оберіть іншого інструктора." :
+        `Перший вільний час підібрано автоматично · крок ${stepMinutes > 0 ? stepMinutes : 1} хв`}
     </small>
   </fieldset>;
 }
