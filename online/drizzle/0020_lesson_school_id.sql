@@ -23,7 +23,7 @@ WHERE l.school_id IS NULL
 -- Then backfill only when the historical name maps to exactly one school
 -- within that organization. Ambiguous or missing matches remain NULL.
 WITH unique_name_matches AS (
-  SELECT l.id AS lesson_id, MIN(s.id) AS school_id
+  SELECT l.id AS lesson_id, (array_agg(s.id))[1] AS school_id
   FROM lessons AS l
   JOIN schools AS s
     ON s.organization_id = l.organization_id
