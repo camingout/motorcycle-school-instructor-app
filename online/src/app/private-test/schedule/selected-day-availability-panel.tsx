@@ -192,7 +192,7 @@ export function SelectedDayAvailabilityPanel({
           const style = isSelected
             ? { background: "rgba(37, 99, 235, .13)", border: "2px solid rgba(37, 99, 235, .65)" }
             : isRecommended
-              ? { background: "rgba(22, 163, 106, .16)", border: "1px solid rgba(22, 163, 106, .55)" }
+              ? { background: "rgba(22, 163, 106, .11)", border: "1px solid rgba(22, 163, 106, .32)" }
               : { background: colors.background, border: `1px solid ${colors.border}` };
           const content = <>
             <strong style={{ fontVariantNumeric: "tabular-nums" }}>{clock(slot.start)}–{clock(slot.end)}</strong>
