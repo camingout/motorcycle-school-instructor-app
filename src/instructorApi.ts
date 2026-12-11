@@ -48,6 +48,7 @@ export type InstructorCalendarLesson = {
   schoolId: string | null;
   schoolColor: string | null;
   rentAmount: string | null;
+  paymentReceived?: boolean;
 };
 export type RemoteStudent = {
   id: string;
@@ -187,6 +188,15 @@ export async function updateInstructorSchoolColor(
     "/api/private/instructor-directory",
     { method: "PATCH", body: JSON.stringify(school) },
   );
+}
+
+export async function fetchAllInstructorCalendarChanges(
+  session: MobileSignInResult,
+  since?: string,
+): Promise<InstructorCalendarChanges> {
+  const params = new URLSearchParams({ scope: "all" });
+  if (since) params.set("since", since);
+  return request<InstructorCalendarChanges>(session, `/api/private/instructor-calendar?${params.toString()}`);
 }
 
 export async function fetchInstructorCalendarChanges(
