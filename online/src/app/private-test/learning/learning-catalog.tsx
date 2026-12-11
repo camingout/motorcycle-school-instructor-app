@@ -36,6 +36,7 @@ export function LearningCatalog() {
   const [courseLength, setCourseLength] = useState("10");
   const [coursePrice, setCoursePrice] = useState("");
   const [courseTypeId, setCourseTypeId] = useState("");
+  const [editingItem, setEditingItem] = useState<{ kind: "lesson_type" | "course_template"; id: string; name: string; description: string; duration: string; price: string; courseLength: string; totalLessons: string; lessonTypeId: string } | null>(null);
 
   async function load() {
     setLoading(true); setError("");
@@ -109,6 +110,49 @@ export function LearningCatalog() {
     finally { setBusy(false); }
   }
 
+  function beginEdit(kind: "lesson_type" | "course_template", item: LessonType | CourseTemplate) {
+    const isType = kind === "lesson_type";
+    setEditingItem({
+      kind, id: item.id, name: item.name, description: item.description ?? "",
+      duration: isType ? String((item as LessonType).defaultDurationMinutes ?? "") : "",
+      price: item.priceAmount ?? "",
+      courseLength: isType ? String((item as LessonType).courseLength ?? "") : "",
+      totalLessons: isType ? "" : String((item as CourseTemplate).totalLessons),
+      lessonTypeId: isType ? "" : ((item as CourseTemplate).lessonTypeId ?? ""),
+    });
+  }
+
+  async function saveEdit() {
+    if (!editingItem || !editingItem.name.trim()) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const body = editingItem.kind === "lesson_type"
+        ? { kind: editingItem.kind, id: editingItem.id, name: editingItem.name, description: editingItem.description, defaultDurationMinutes: editingItem.duration || null, priceAmount: editingItem.price || null, courseLength: editingItem.courseLength || null }
+        : { kind: editingItem.kind, id: editingItem.id, name: editingItem.name, description: editingItem.description, totalLessons: Number(editingItem.totalLessons), priceAmount: editingItem.price || null, lessonTypeId: editingItem.lessonTypeId || null };
+      const response = await fetch("/api/private/learning-catalog", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося оновити запис."));
+      setEditingItem(null); setMessage(t("Зміни збережено.")); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка оновлення.")); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleActive(kind: "lesson_type" | "course_template", id: string, isActive: boolean) {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/learning-catalog", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, id, isActive: !isActive }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося змінити статус."));
+      setMessage(!isActive ? t("Запис активовано.") : t("Запис архівовано.")); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка зміни статусу.")); }
+    finally { setBusy(false); }
+  }
+
   return <div className="schedule-page">
     <a className="back" href="/private-test/schedule">{t("← До графіка занять")}</a>
     <header className="schedule-heading">
@@ -130,8 +174,19 @@ export function LearningCatalog() {
         <div><button className="button" type="submit" disabled={busy}>{t("Додати тип заняття")}</button></div>
       </form>
       <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
-        {lessonTypes.map(item => <div key={item.id} style={{ padding: 10, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10 }}>
-          <strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.defaultDurationMinutes ? `${item.defaultDurationMinutes} ${t("хв")}` : ""}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.courseLength ? ` · ${item.courseLength} ${t("год")}` : ""}</div>
+        {lessonTypes.map(item => <div key={item.id} style={{ padding: 10, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10, display: "grid", gap: 8, opacity: item.isActive ? 1 : 0.65 }}>
+          {editingItem?.kind === "lesson_type" && editingItem.id === item.id ? <>
+            <label>{t("Назва")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
+              <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" value={editingItem.duration} onChange={event => setEditingItem(current => current ? { ...current, duration: event.target.value } : current)} /></label>
+              <label>{t("Вартість")}<input type="number" min="0" step="0.01" value={editingItem.price} onChange={event => setEditingItem(current => current ? { ...current, price: event.target.value } : current)} /></label>
+              <label>{t("Кількість занять у курсі")}<input type="number" min="1" max="100" value={editingItem.courseLength} onChange={event => setEditingItem(current => current ? { ...current, courseLength: event.target.value } : current)} /></label>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
+          </> : <>
+            <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.defaultDurationMinutes ? `${item.defaultDurationMinutes} ${t("хв")}` : ""}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.courseLength ? ` · ${item.courseLength} ${t("занять у курсі")}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("lesson_type", item)}>{t("Редагувати")}</button><button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("lesson_type", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+          </>}
         </div>)}
         {!loading && lessonTypes.length === 0 && <p className="google-calendar-muted">{t("Типів занять поки немає.")}</p>}
       </div>
@@ -148,8 +203,19 @@ export function LearningCatalog() {
         <div><button className="button" type="submit" disabled={busy}>{t("Створити шаблон курсу")}</button></div>
       </form>
       <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
-        {templates.map(item => <div key={item.id} style={{ padding: 10, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10 }}>
-          <strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("год")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.lessonTypeId ? ` · ${lessonTypes.find(type => type.id === item.lessonTypeId)?.name ?? ""}` : ""}</div>
+        {templates.map(item => <div key={item.id} style={{ padding: 10, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10, display: "grid", gap: 8, opacity: item.isActive ? 1 : 0.65 }}>
+          {editingItem?.kind === "course_template" && editingItem.id === item.id ? <>
+            <label>{t("Назва курсу")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
+              <label>{t("Кількість занять")}<input type="number" min="1" max="100" value={editingItem.totalLessons} onChange={event => setEditingItem(current => current ? { ...current, totalLessons: event.target.value } : current)} /></label>
+              <label>{t("Тип заняття")}<select value={editingItem.lessonTypeId} onChange={event => setEditingItem(current => current ? { ...current, lessonTypeId: event.target.value } : current)}><option value="">{t("Не прив’язувати")}</option>{lessonTypes.filter(type => type.isActive).map(type => <option key={type.id} value={type.id}>{type.name}</option>)}</select></label>
+              <label>{t("Вартість")}<input type="number" min="0" step="0.01" value={editingItem.price} onChange={event => setEditingItem(current => current ? { ...current, price: event.target.value } : current)} /></label>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
+          </> : <>
+            <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("занять")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.lessonTypeId ? ` · ${lessonTypes.find(type => type.id === item.lessonTypeId)?.name ?? ""}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button><button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+          </>}
         </div>)}
         {!loading && templates.length === 0 && <p className="google-calendar-muted">{t("Шаблонів курсів поки немає.")}</p>}
       </div>
