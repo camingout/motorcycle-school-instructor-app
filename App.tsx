@@ -315,7 +315,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, la
     <GestureDetector gesture={pan}>
       <View
         collapsable={false}
-        style={[styles.lessonCard,{top:top+dragY,left:laneCount > 1 ? `${20 + laneIndex * (80 / laneCount)}%` : 82,right:laneCount > 1 ? `${20 + (laneCount-laneIndex-1) * (80 / laneCount)}%` : 12,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
+        style={[styles.lessonCard,{top:top+dragY,left:laneCount > 1 ? `${20 + laneIndex * (76 / laneCount)}%` : 82,right:laneCount > 1 ? `${4 + (laneCount-laneIndex-1) * (76 / laneCount)}%` : 12,height,borderLeftColor:lesson.color,backgroundColor:lesson.color+'14',opacity:dragActive?0.82:1,elevation:dragActive?8:1,zIndex:dragActive?5:1}]}
       >
         <View style={{flex:1,flexDirection:'row',alignItems:'stretch',minWidth:0}}>
           <Pressable style={{flex:1,minWidth:0}} onPress={onOpen}>
@@ -325,7 +325,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, la
             {height>60 && lesson.comment ? <Text style={[styles.lessonComment,{color:mutedColor}]} numberOfLines={1}>{lesson.comment}</Text> : null}
             {dragActive ? <Text style={[styles.lessonType,{color:lesson.color,fontWeight:'800'}]}>Переміщення · крок 15 хв</Text> : null}
           </Pressable>
-          <View style={{width:104,alignItems:'flex-end',justifyContent:'flex-start',gap:2}}>
+          <View style={{width:laneCount > 1 ? 56 : 104,alignItems:'flex-end',justifyContent:'flex-start',gap:2}}>
             <Text style={[styles.lessonSchool,{color:mutedColor,textAlign:'right'}]} numberOfLines={1}>{lesson.school || 'Без мотошколи'}</Text>
             <View accessibilityLabel={statusLabel} style={{width:10,height:10,borderRadius:2,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
             <Pressable
@@ -1681,7 +1681,7 @@ export default function App() {
   const saveRemoteEdit = async () => {
     if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy) return;
     const duration = Number(remoteEditDuration);
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(remoteEditDate) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(remoteEditTime) || !Number.isInteger(duration) || duration < 15 || duration > 1440 || duration % 15 !== 0) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(remoteEditDate) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(remoteEditTime) || !Number.isInteger(duration) || duration < 15 || duration > 1440 || duration % 15 !== 0) {
       localizedAlert('Перевірте дату, час і тривалість', 'Тривалість має бути від 15 хвилин і кратною 15.'); return;
     }
     const [year,month,day] = remoteEditDate.split('-').map(Number);
