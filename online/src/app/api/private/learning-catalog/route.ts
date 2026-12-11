@@ -303,16 +303,46 @@ export async function PUT(request: Request) {
   if (!UUID.test(id) || !name || name.length > 160 || priceAmount === undefined) return error("Перевірте дані запису.", 400);
 
   const db = getDb();
+  const requestedSchoolIds = body.schoolIds === undefined ? undefined : body.schoolIds;
+  if (requestedSchoolIds !== undefined &&
+      (!Array.isArray(requestedSchoolIds) || requestedSchoolIds.some(value => typeof value !== "string" || !UUID.test(value)) ||
+       new Set(requestedSchoolIds).size !== requestedSchoolIds.length)) {
+    return error("Перевірте список шкіл для цього запису.", 400);
+  }
+  if (Array.isArray(requestedSchoolIds)) {
+    const validSchools = await db.select({ id: schools.id }).from(schools).where(and(
+      eq(schools.organizationId, auth.context.organizationId), eq(schools.isActive, true),
+    ));
+    const validIds = new Set(validSchools.map(school => school.id));
+    if (requestedSchoolIds.some(value => !validIds.has(value as string))) {
+      return error("Одна або кілька шкіл не належать організації або неактивні.", 400);
+    }
+  }
   try {
     if (kind === "lesson_type") {
       const duration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
       const courseLength = parseOptionalInteger(body.courseLength, 1, 100);
       if (duration === undefined || courseLength === undefined) return error("Перевірте тривалість і кількість занять.", 400);
-      const [updated] = await db.update(lessonTypes).set({
-        name, description: description || null, defaultDurationMinutes: duration,
-        priceAmount, currency, courseLength, updatedAt: new Date(),
-      }).where(and(eq(lessonTypes.id, id), eq(lessonTypes.organizationId, auth.context.organizationId)))
-        .returning({ id: lessonTypes.id, name: lessonTypes.name });
+      const updated = await db.transaction(async tx => {
+        const [item] = await tx.update(lessonTypes).set({
+          name, description: description || null, defaultDurationMinutes: duration,
+          priceAmount, currency, courseLength, updatedAt: new Date(),
+        }).where(and(eq(lessonTypes.id, id), eq(lessonTypes.organizationId, auth.context.organizationId)))
+          .returning({ id: lessonTypes.id });
+        if (!item) return false;
+        if (Array.isArray(requestedSchoolIds)) {
+          await tx.delete(lessonTypeSchoolAvailability).where(and(
+            eq(lessonTypeSchoolAvailability.organizationId, auth.context.organizationId),
+            eq(lessonTypeSchoolAvailability.lessonTypeId, id),
+          ));
+          if (requestedSchoolIds.length) await tx.insert(lessonTypeSchoolAvailability).values(
+            requestedSchoolIds.map(schoolId => ({
+              organizationId: auth.context.organizationId, lessonTypeId: id, schoolId: schoolId as string,
+            })),
+          );
+        }
+        return true;
+      });
       return updated ? NextResponse.json({ updated: true }, { headers }) : error("Тип заняття не знайдено.", 404);
     }
     if (kind === "course_template") {
@@ -328,11 +358,26 @@ export async function PUT(request: Request) {
         )).limit(1);
         if (!type) return error("Тип заняття не знайдено.", 404);
       }
-      const [updated] = await db.update(courseTemplates).set({
-        name, totalLessons, lessonTypeId, description: description || null,
-        priceAmount, currency, updatedAt: new Date(),
-      }).where(and(eq(courseTemplates.id, id), eq(courseTemplates.organizationId, auth.context.organizationId)))
-        .returning({ id: courseTemplates.id });
+      const updated = await db.transaction(async tx => {
+        const [item] = await tx.update(courseTemplates).set({
+          name, totalLessons, lessonTypeId, description: description || null,
+          priceAmount, currency, updatedAt: new Date(),
+        }).where(and(eq(courseTemplates.id, id), eq(courseTemplates.organizationId, auth.context.organizationId)))
+          .returning({ id: courseTemplates.id });
+        if (!item) return false;
+        if (Array.isArray(requestedSchoolIds)) {
+          await tx.delete(courseTemplateSchoolAvailability).where(and(
+            eq(courseTemplateSchoolAvailability.organizationId, auth.context.organizationId),
+            eq(courseTemplateSchoolAvailability.courseTemplateId, id),
+          ));
+          if (requestedSchoolIds.length) await tx.insert(courseTemplateSchoolAvailability).values(
+            requestedSchoolIds.map(schoolId => ({
+              organizationId: auth.context.organizationId, courseTemplateId: id, schoolId: schoolId as string,
+            })),
+          );
+        }
+        return true;
+      });
       return updated ? NextResponse.json({ updated: true }, { headers }) : error("Шаблон курсу не знайдено.", 404);
     }
     return error("Unknown catalog item kind", 400);
