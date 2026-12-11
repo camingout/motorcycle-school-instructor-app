@@ -735,3 +735,11 @@ html[data-theme="dark"] .schedule-current-organization-label{color:#aab5f5}
   .schedule-tabs{gap:7px}
   .schedule-tabs .button{flex:1 1 calc(50% - 7px);min-height:44px;padding:9px 7px;font-size:12px}
 }
+
+
+/* Keep schedule workspace aligned with the full shared header container */
+@media(min-width:851px){
+  .schedule-settings-shell{
+    width:min(1240px,calc(100% - 64px));
+  }
+}
