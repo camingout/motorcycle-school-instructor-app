@@ -15,5 +15,12 @@ export default async function ScheduleSettingsPage() {
     redirect("/private-test");
   }
 
-  return <main className="shell"><ScheduleSettingsTabs organizationId={context.organizationId} /></main>;
+  return (
+    <main className="shell">
+      <ScheduleSettingsTabs
+        organizationId={context.organizationId}
+        organizationName={context.organizationName}
+      />
+    </main>
+  );
 }
