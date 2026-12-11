@@ -105,8 +105,9 @@ export async function POST(request: Request) {
     });
     return { course: created };
   });
-  if ("error" in enrollment) return error(enrollment.error, enrollment.status);
-  const created = enrollment.course;
+  if ("error" in enrollment && enrollment.error) return error(enrollment.error, enrollment.status ?? 500);
+  if (!("course" in enrollment) || !enrollment.course) return error("Не вдалося призначити курс.", 500);
+  return NextResponse.json({ course: enrollment.course }, { status: 201, headers });
 }
 
 
