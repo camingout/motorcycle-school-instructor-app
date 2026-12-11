@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/web-calendar-and-day-swipe
+      - feat/android-aggregate-instructor-calendar
   workflow_dispatch:
 
 permissions:
