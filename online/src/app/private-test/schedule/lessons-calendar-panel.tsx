@@ -62,6 +62,7 @@ export function LessonsCalendarPanel() {
   const [duration, setDuration] = useState("60");
   const [lessonTypeName, setLessonTypeName] = useState("Практичне заняття");
   const [lessonTypeId, setLessonTypeId] = useState("");
+  const [priceAmount, setPriceAmount] = useState("");
   const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
   const [notes, setNotes] = useState("");
   const [editingId, setEditingId] = useState("");
@@ -170,7 +171,7 @@ export function LessonsCalendarPanel() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           studentId, studentCourseId: studentCourseId || null, instructorId: instructorId || undefined, startsAt: start.toISOString(), endsAt: end.toISOString(),
-          durationMinutes: Number(duration), lessonTypeId: lessonTypeId || null, lessonTypeName, notes: notes || null,
+          durationMinutes: Number(duration), lessonTypeId: lessonTypeId || null, lessonTypeName, priceAmount: priceAmount ? Number(priceAmount) : null, notes: notes || null,
         }),
       });
       const data = await response.json();
@@ -297,7 +298,8 @@ export function LessonsCalendarPanel() {
         <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
         <label>{t("Тривалість")}<select value={duration} onChange={e => setDuration(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
       </div>
-      <label>{t("Тип заняття")}{lessonTypes.length ? <select value={lessonTypeId} onChange={e => { const id = e.target.value; const selected = lessonTypes.find(item => item.id === id); setLessonTypeId(id); if (selected) { setLessonTypeName(selected.name); if (selected.defaultDurationMinutes) setDuration(String(selected.defaultDurationMinutes)); } }} required style={{ display: "block", width: "100%", marginTop: 6 }}><option value="">{t("Оберіть тип заняття")}</option>{lessonTypes.map(item => <option key={item.id} value={item.id}>{item.name}{item.courseLength ? ` · ${item.courseLength} ${t("занять у курсі")}` : ""}</option>)}</select> : <input value={lessonTypeName} maxLength={160} onChange={e => { setLessonTypeName(e.target.value); setLessonTypeId(""); }} required style={{ display: "block", width: "100%", marginTop: 6 }} />}</label>
+      <label>{t("Тип заняття")}{lessonTypes.length ? <select value={lessonTypeId} onChange={e => { const id = e.target.value; const selected = lessonTypes.find(item => item.id === id); setLessonTypeId(id); if (selected) { setLessonTypeName(selected.name); if (selected.defaultDurationMinutes) setDuration(String(selected.defaultDurationMinutes)); setPriceAmount(selected.priceAmount ?? ""); } }} required style={{ display: "block", width: "100%", marginTop: 6 }}><option value="">{t("Оберіть тип заняття")}</option>{lessonTypes.map(item => <option key={item.id} value={item.id}>{item.name}{item.courseLength ? ` · ${item.courseLength} ${t("занять у курсі")}` : ""}</option>)}</select> : <input value={lessonTypeName} maxLength={160} onChange={e => { setLessonTypeName(e.target.value); setLessonTypeId(""); }} required style={{ display: "block", width: "100%", marginTop: 6 }} />}</label>
+      <label>{t("Вартість, грн")}<input type="number" min="0" step="0.01" value={priceAmount} onChange={e => setPriceAmount(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <label>{t("Примітка")}<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <div><button className="button" type="submit" disabled={busy || students.length === 0 || !instructorId}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
       {students.length === 0 && !loading && <p className="schedule-help">{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
