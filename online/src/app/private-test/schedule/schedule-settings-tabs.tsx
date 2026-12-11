@@ -16,13 +16,11 @@ const tabs = [
 
 export function ScheduleSettingsTabs({
   organizationId,
-  organizationName,
 }: {
   organizationId: string;
-  organizationName: string;
 }) {
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("lessons");
-  const { schools, selectedSchoolId, selectedSchool, loading: schoolsLoading, error: schoolError } = useSchoolContext();
+  const { schools, selectedSchoolId, setSelectedSchoolId, selectedSchool, loading: schoolsLoading, error: schoolError } = useSchoolContext();
 
   return (
     <div className="schedule-settings">
@@ -43,14 +41,18 @@ export function ScheduleSettingsTabs({
             </button>
           ))}
         </div>
-        <div className="schedule-current-organization" aria-label={`Поточна організація: ${organizationName}`}>
-          <span className="schedule-current-organization-label">ПОТОЧНА ОРГАНІЗАЦІЯ</span>
-          <strong title={organizationName}>{organizationName}</strong>
-        </div>
-        <div className="schedule-current-organization" aria-label={`Активна філія: ${selectedSchool?.name ?? "не вибрана"}`}>
-          <span className="schedule-current-organization-label">АКТИВНА ФІЛІЯ</span>
-          <strong title={selectedSchool?.name ?? ""}>{selectedSchool?.name ?? (schoolsLoading ? "Завантаження…" : "Не вибрана")}</strong>
-        </div>
+        <label className="schedule-branch-switcher">
+          <span>АКТИВНА ФІЛІЯ</span>
+          <select
+            aria-label="Активна філія"
+            value={selectedSchoolId}
+            disabled={schoolsLoading || schools.length === 0}
+            onChange={event => setSelectedSchoolId(event.target.value)}
+          >
+            {schools.length === 0 ? <option value="">{schoolsLoading ? "Завантаження…" : "Немає доступних філій"}</option> : null}
+            {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
+          </select>
+        </label>
       </div>
 
       {schoolError ? <p role="alert" className="google-calendar-error">{schoolError}</p> : null}
