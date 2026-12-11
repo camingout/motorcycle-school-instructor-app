@@ -50,10 +50,12 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     if (typeof body.status !== "string" || !statuses.includes(body.status as typeof statuses[number])) return error("Invalid status", 400);
     patch.status = body.status;
   }
-  if (Object.keys(patch).length === 1) return error("No supported changes provided", 400);
+  if (Object.keys(patch).length === 1 && body.paymentReceived === undefined) return error("No supported changes provided", 400);
 
   const db = getDb();
-  const updated = await db.transaction(async (tx) => {
+  let updated;
+  try {
+    updated = await db.transaction(async (tx) => {
     const [current] = await tx.select({ id: lessons.id, studentId: lessons.studentId, studentCourseId: lessons.studentCourseId, priceAmount: lessons.priceAmount, currency: lessons.currency }).from(lessons).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
@@ -80,7 +82,11 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
     if (!lesson) return null;
     return lesson;
-  });
+    });
+  } catch (cause) {
+    if (cause instanceof Error && cause.message === "Set a lesson price before marking it as paid") return error(cause.message, 400);
+    throw cause;
+  }
   if (!updated) return error("Lesson not found", 404);
   return NextResponse.json({ lesson: updated }, { headers });
 }
