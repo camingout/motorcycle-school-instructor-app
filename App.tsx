@@ -26,7 +26,7 @@ type Lesson = {
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string;
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
-  isServer?: boolean; serverLessonId?: string; organizationId?: string;
+  isServer?: boolean; serverLessonId?: string; organizationId?: string; schoolId?: string;
 };
 
 type Student = { id: string; name: string; phone: string; telegram?: string; email?: string; serverId?: string; organizationId?: string; latestSchoolName?: string | null; latestSchoolColor?: string | null };
@@ -1837,7 +1837,7 @@ export default function App() {
       student: studentName, studentPhone, school: effectiveSchool,
       color: getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
+      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(editing?.organizationId ? { organizationId: editing.organizationId } : mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}), ...(editing?.schoolId ? { schoolId: editing.schoolId } : mobileSession?.activeOrganizationId ? (() => { const branch = schools.find(item => item.organizationId === mobileSession.activeOrganizationId && item.name === effectiveSchool); return branch?.schoolId ? { schoolId: branch.schoolId } : {}; })() : {}), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
