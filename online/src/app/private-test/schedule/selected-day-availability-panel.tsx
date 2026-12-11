@@ -76,16 +76,28 @@ export function SelectedDayAvailabilityPanel({
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt)), [lessons, date]);
 
   const slots = useMemo(() => {
-    if (!intervals?.length) return [];
-    const all = [...intervals, ...breaks];
-    const start = Math.floor(Math.min(...all.map(item => minutes(item.startsAt))) / 60) * 60;
-    const end = Math.ceil(Math.max(...all.map(item => minutes(item.endsAt))) / 60) * 60;
-    const result: { start: number; end: number; kind: "free" | "break" | "busy"; title: string; schoolStudentCount: number }[] = [];
+    const scheduleRanges = [...(intervals ?? []), ...breaks].map(item => ({
+      start: minutes(item.startsAt),
+      end: minutes(item.endsAt),
+    }));
+    const lessonRanges = dayLessons.map(lesson => ({
+      start: localMinutes(lesson.startsAt),
+      end: localMinutes(lesson.endsAt),
+    }));
+    const ranges = [...scheduleRanges, ...lessonRanges];
+    if (!ranges.length) return [];
+
+    // Keep the configured schedule visible, but extend the timeline when a
+    // historical lesson starts before or ends after the configured hours.
+    // If no schedule exists for that weekday, show the lesson's own hour cells.
+    const start = Math.floor(Math.min(...ranges.map(item => item.start)) / 60) * 60;
+    const end = Math.max(start + 60, Math.ceil(Math.max(...ranges.map(item => item.end)) / 60) * 60);
+    const result: { start: number; end: number; kind: "free" | "break" | "busy" | "outside"; title: string; schoolStudentCount: number }[] = [];
     for (let at = start; at < end; at += 60) {
       const finish = at + 60;
       const lesson = dayLessons.find(item => localMinutes(item.startsAt) < finish && localMinutes(item.endsAt) > at);
       const pause = breaks.find(item => minutes(item.startsAt) < finish && minutes(item.endsAt) > at);
-      const working = intervals.some(item => minutes(item.startsAt) < finish && minutes(item.endsAt) > at);
+      const working = (intervals ?? []).some(item => minutes(item.startsAt) < finish && minutes(item.endsAt) > at);
       const hourStart = new Date(date + "T00:00:00");
       hourStart.setMinutes(at);
       const hourEnd = new Date(hourStart.getTime() + 60 * 60 * 1000);
@@ -93,9 +105,13 @@ export function SelectedDayAvailabilityPanel({
         .filter(item => new Date(item.startsAt) < hourEnd && new Date(item.endsAt) > hourStart)
         .map(item => item.studentId));
       const schoolStudentCount = occupyingStudents.size;
-      if (lesson) result.push({ start: at, end: finish, kind: "busy", title: lesson.studentName, schoolStudentCount });
+      const lessonTime = lesson
+        ? `${new Date(lesson.startsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}–${new Date(lesson.endsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}`
+        : "";
+      if (lesson) result.push({ start: at, end: finish, kind: "busy", title: `${lessonTime} · ${lesson.studentName}`, schoolStudentCount });
       else if (pause) result.push({ start: at, end: finish, kind: "break", title: "Перерва", schoolStudentCount });
       else if (working) result.push({ start: at, end: finish, kind: "free", title: "Вільно", schoolStudentCount });
+      else result.push({ start: at, end: finish, kind: "outside", title: "Поза робочим графіком", schoolStudentCount });
     }
     return result;
   }, [intervals, breaks, dayLessons, schoolLessons, date]);
@@ -108,31 +124,22 @@ export function SelectedDayAvailabilityPanel({
       <span style={{ fontSize: 12, color: "var(--muted, #667085)" }}>{dateLabel}</span>
     </div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "10px 0", fontSize: 11, color: "var(--muted, #667085)" }}>
-      <span>🟢 Вільно</span><span>🔴 Зайнято</span><span>🟠 Перерва</span>
+      <span>🟢 Вільно</span><span>🔴 Зайнято</span><span>🟠 Перерва</span><span>⚪ Поза графіком</span>
     </div>
     {loading ? <p className="schedule-help">Завантаження графіка…</p>
       : failed ? <p className="schedule-help">Не вдалося завантажити графік дня.</p>
-      : intervals === null ? <div>
-        <p className="schedule-help">Робочий графік для цього дня не налаштований. Зайняті заняття:</p>
-        {dayLessons.length ? dayLessons.map(lesson => <div key={lesson.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border, #eee)", fontSize: 12 }}>
-          <strong>{new Date(lesson.startsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}–{new Date(lesson.endsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}</strong> · {lesson.studentName}
-        </div>) : <p className="schedule-help">Занять поки немає.</p>}
-      </div>
-      : slots.length === 0 ? <div>
-        <p className="schedule-help">{dayLessons.length
-          ? "Робочих годин за графіком немає. Фактично проведені та заплановані заняття за цей день:" 
-          : "На цю дату робочих годин немає."}</p>
-        {dayLessons.map(lesson => <div key={lesson.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border, #eee)", fontSize: 12 }}>
-          <strong>{new Date(lesson.startsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}–{new Date(lesson.endsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}</strong> · {lesson.studentName}
-        </div>)}
-      </div>
+      : slots.length === 0 ? <p className="schedule-help">{intervals === null
+        ? "Робочий графік для цього дня не налаштований. Занять поки немає."
+        : "На цю дату робочих годин і занять немає."}</p>
       : <div style={{ display: "grid", gap: 5, maxHeight: 560, overflowY: "auto", paddingRight: 2 }}>
         {slots.map(slot => {
           const colors = slot.kind === "busy"
             ? { background: "rgba(217, 72, 72, .10)", border: "rgba(217, 72, 72, .35)", dot: "#D94848" }
             : slot.kind === "break"
               ? { background: "rgba(217, 154, 40, .12)", border: "rgba(217, 154, 40, .38)", dot: "#D99A28" }
-              : { background: "rgba(22, 163, 106, .09)", border: "rgba(22, 163, 106, .28)", dot: "#16A36A" };
+              : slot.kind === "free"
+                ? { background: "rgba(22, 163, 106, .09)", border: "rgba(22, 163, 106, .28)", dot: "#16A36A" }
+                : { background: "var(--surface-muted, rgba(128, 128, 128, .06))", border: "var(--border, rgba(128, 128, 128, .2))", dot: "var(--muted, #89909b)" };
           return <div key={slot.start} style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "7px 9px", border: `1px solid ${colors.border}`, borderRadius: 8, background: colors.background, fontSize: 12 }}>
             <strong style={{ fontVariantNumeric: "tabular-nums" }}>{clock(slot.start)}–{clock(slot.end)}</strong>
             <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
@@ -143,6 +150,6 @@ export function SelectedDayAvailabilityPanel({
           </div>;
         })}
       </div>}
-    {intervals !== null && intervals.length > 0 && dayLessons.length > 0 && <p className="schedule-help" style={{ marginBottom: 0 }}>Зайнятість показана з урахуванням тривалості кожного заняття.</p>}
+    {slots.length > 0 && dayLessons.length > 0 && <p className="schedule-help" style={{ marginBottom: 0 }}>Зайнятість показана у відповідних годинах з урахуванням фактичного часу кожного заняття.</p>}
   </aside>;
 }
