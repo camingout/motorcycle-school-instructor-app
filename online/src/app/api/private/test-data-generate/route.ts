@@ -103,12 +103,17 @@ export async function POST(request: Request) {
     for (let day = start; day <= end; day = addDays(day, 1)) {
       const count = 5 + Math.floor(rng() * 4);
       dailyCountsTotal += count;
-      const daySlots = [...slots].sort(() => rng() - 0.5).slice(0, count).sort();
+      const shuffledSlots = [...slots];
+      for (let i = shuffledSlots.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [shuffledSlots[i], shuffledSlots[j]] = [shuffledSlots[j], shuffledSlots[i]];
+      }
+      const daySlots = shuffledSlots.slice(0, count).sort();
       const date = dateKey(day);
       for (let index = 0; index < daySlots.length; index++) {
         const type = activeTypes.length ? activeTypes[Math.floor(rng() * activeTypes.length)] : null;
         const school = activeSchools.length ? activeSchools[Math.floor(rng() * activeSchools.length)] : null;
-        const duration = type?.duration && type.duration >= 45 && type.duration <= 120
+        const duration = type?.duration && type.duration >= 45 && type.duration <= 90
           ? type.duration : (rng() < 0.65 ? 60 : 90);
         const startsAt = localDateTime(date, daySlots[index]);
         const endsAt = new Date(startsAt.getTime() + duration * 60_000);
