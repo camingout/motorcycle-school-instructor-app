@@ -392,84 +392,13 @@ html[data-theme="dark"] body:has(.home-page) .home-nav a:hover{color:#aebaff}
 }
 
 
-/* Palette separation: cobalt workspace, green public landing */
-:root{
-  --ip-action:#5969c7;
-  --ip-action-hover:#4c5bb2;
-  --ip-action-pressed:#414f9f;
-  --ip-action-soft:#eef0fa;
-  --ip-action-ring:rgba(89,105,199,.16);
-  --ip-focus:rgba(89,105,199,.34);
-}
+/* Shared button elevation */
 .button,.home-primary,.home-login{
   box-shadow:0 2px 5px rgba(45,55,110,.08),0 5px 14px rgba(89,105,199,.09);
 }
 .button:hover,.home-primary:hover,.home-login:hover{
   box-shadow:0 3px 8px rgba(45,55,110,.10),0 7px 17px rgba(89,105,199,.12);
 }
-/* Workspace: remove green decorative/action states; use the page's cobalt accent */
-body:not(:has(.home-page)) .add-time,
-body:not(:has(.home-page)) .reset-month{color:var(--ip-action)}
-body:not(:has(.home-page)) .add-time:hover,
-body:not(:has(.home-page)) .reset-month:hover{color:var(--ip-action-hover)}
-body:not(:has(.home-page)) .day-toggle input{accent-color:var(--ip-action)}
-body:not(:has(.home-page)) .month-day.is-working{
-  background:#eef0fa;color:#46569f;border-color:#cbd1ef;
-}
-body:not(:has(.home-page)) .working-dot{background:var(--ip-action)}
-body:not(:has(.home-page)) .saved-note,
-body:not(:has(.home-page)) .google-calendar-connected,
-body:not(:has(.home-page)) .google-calendar-message,
-body:not(:has(.home-page)) .status:not(.muted){color:#5969c7}
-body:not(:has(.home-page)) .status:not(.muted){
-  background:rgba(89,105,199,.10);
-}
-body:not(:has(.home-page)) .dot{background:var(--ip-action)}
-body:not(:has(.home-page)) .section-heading>span{
-  background:rgba(89,105,199,.10);color:#5969c7;
-}
-body:not(:has(.home-page)) .demo-tag{
-  color:#5969c7;background:rgba(89,105,199,.10);
-}
-body:not(:has(.home-page)) .booking-result{
-  border-color:rgba(89,105,199,.32);background:rgba(89,105,199,.08);
-}
-body:not(:has(.home-page)) .booking-result strong{color:#5969c7}
-html[data-theme="dark"] body:not(:has(.home-page)) .month-day.is-working{
-  background:rgba(89,105,199,.18);color:#b9c2f5;border-color:#5969c7;
-}
-/* Public landing: retain its established green identity, including its CTA */
-.home-page{
-  --ip-action:#16834f;
-  --ip-action-hover:#08643a;
-  --ip-action-pressed:#075332;
-  --ip-action-soft:#e2f5e9;
-  --ip-action-ring:rgba(22,131,79,.18);
-  --ip-focus:rgba(22,131,79,.34);
-}
-.home-page .home-primary,.home-page .home-login{
-  background:#16834f;box-shadow:0 5px 14px rgba(22,131,79,.14);
-}
-.home-page .home-primary:hover,.home-page .home-login:hover{background:#08643a}
-.home-page .home-eyebrow,.home-page .home-hero h1 em{color:#16834f}
-.home-page .home-preference-controls button:hover{
-  background:#e2f5e9;color:#08643a;
-}
-html[data-theme="dark"] body:has(.home-page) .home-page{
-  --ip-action:#70c99a;--ip-action-hover:#8bd8b2;
-  --ip-action-soft:#20382f;--ip-focus:rgba(112,201,154,.34);
-}
-html[data-theme="dark"] body:has(.home-page) .home-primary,
-html[data-theme="dark"] body:has(.home-page) .home-login{background:#16834f}
-html[data-theme="dark"] body:has(.home-page) .home-primary:hover,
-html[data-theme="dark"] body:has(.home-page) .home-login:hover{background:#08643a}
-
-html[data-theme="dark"] body:has(.home-page) .home-preference-controls button:hover{
-  background:#20382f;color:#8bd8b2;
-}
-html[data-theme="dark"] body:has(.home-page) .home-hero h1 em,
-html[data-theme="dark"] body:has(.home-page) .home-eyebrow{color:#70c99a}
-
 
 /* FINAL PALETTE AUDIT — keep accent colours scoped to their own surfaces */
 body:not(:has(.home-page)){
@@ -583,117 +512,9 @@ html[data-theme="dark"] .instructor-app-tool:hover{background:#19364c;border-col
 @media(max-width:560px){.management-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.management-tabs .button{font-size:12px;padding:10px 6px}}
 
 
-/* Compact accordion navigation for the instructor workspace on mobile */
+/* Mobile menu toggle is hidden outside the mobile breakpoint. */
 .instructor-app-mobile-menu-toggle{display:none}
-@media(max-width:850px){
-  .instructor-app-header-inner{position:relative}
-  .instructor-app-mobile-menu-toggle{
-    display:inline-flex;align-items:center;justify-content:center;gap:9px;
-    min-height:40px;padding:0 13px;border:1px solid #dce6df;border-radius:9px;
-    background:#fff;color:#405349;font:inherit;font-size:12px;font-weight:800;
-    cursor:pointer;white-space:nowrap;
-  }
-  .instructor-app-mobile-menu-chevron{font-size:17px;line-height:1}
-  .instructor-app-nav{display:none;order:4;width:100%;padding:8px 0 2px;overflow:visible}
-  .instructor-app-nav.mobile-open{
-    display:flex;flex-direction:column;align-items:stretch;gap:6px;
-  }
-  .instructor-app-nav-link{width:100%;justify-content:flex-start;min-height:46px;padding:0 14px}
-  .instructor-app-header-actions{margin-left:auto}
-}
-@media(max-width:480px){
-  .instructor-app-mobile-menu-toggle{min-height:38px;padding:0 11px}
-  .instructor-app-nav-link{font-size:13px}
-}
-html[data-theme="dark"] .instructor-app-mobile-menu-toggle{
-  background:#13283d;border-color:#30465b;color:#dce6ef;
-}
-html[data-theme="dark"] .instructor-app-mobile-menu-toggle:hover{
-  background:#19364c;border-color:#4a8e76;
-}
-
-
-/* Mobile workspace header: keep brand, navigation and controls on one line */
-@media(max-width:850px){
-  .instructor-app-header-inner{
-    width:calc(100% - 20px);min-height:62px;padding:7px 0;
-    display:flex;flex-wrap:nowrap;align-items:center;gap:7px;
-  }
-  .instructor-app-brand{flex:0 0 auto;gap:6px;font-size:14px;letter-spacing:-.045em}
-  .instructor-app-brand-mark{width:30px;height:30px;border-radius:9px;font-size:11px}
-  .instructor-app-nav{
-    display:flex;flex:1 1 auto;order:0;min-width:0;width:auto;
-    justify-content:flex-start;gap:2px;padding:0;overflow-x:auto;
-    scrollbar-width:none;white-space:nowrap;
-  }
-  .instructor-app-nav::-webkit-scrollbar{display:none}
-  .instructor-app-nav-link{
-    flex:0 0 auto;min-height:36px;padding:0 6px;
-    border-radius:7px;font-size:10px;letter-spacing:-.02em;
-  }
-  .instructor-app-header-actions{flex:0 0 auto;margin-left:0;gap:4px}
-  .instructor-app-tool{min-height:34px;padding:0 7px;gap:0;font-size:11px}
-  .instructor-app-tool span:first-child{font-size:17px}
-  .instructor-app-tool-label{display:none}
-  .instructor-app-tool.language{min-width:34px;padding:0 5px;font-size:10px}
-  .instructor-app-mobile-menu-toggle{display:none!important}
-}
-@media(max-width:380px){
-  .instructor-app-header-inner{width:calc(100% - 14px);gap:4px}
-  .instructor-app-brand{font-size:12px;gap:4px}
-  .instructor-app-brand-mark{width:27px;height:27px}
-  .instructor-app-nav-link{padding:0 4px;font-size:9px}
-  .instructor-app-header-actions{gap:3px}
-  .instructor-app-tool{min-width:30px;padding:0 5px}
-}
-
-
-/* Mobile header: brand | theme | language | Menu; links open below */
-@media(max-width:850px){
-  .instructor-app-header-inner{
-    position:relative;width:calc(100% - 24px);min-height:64px;
-    padding:8px 0;display:flex;flex-wrap:nowrap;align-items:center;
-    justify-content:flex-start;gap:8px;
-  }
-  .instructor-app-brand{flex:0 0 auto;font-size:16px;gap:7px}
-  .instructor-app-brand-mark{width:31px;height:31px;border-radius:10px;font-size:11px}
-  .instructor-app-header-actions{display:flex;flex:0 0 auto;order:0;margin-left:auto;gap:5px}
-  .instructor-app-tool{min-width:36px;min-height:36px;padding:0 8px;gap:0}
-  .instructor-app-tool-label{display:none}
-  .instructor-app-tool.language{min-width:38px;padding:0 7px}
-  .instructor-app-mobile-menu-toggle{
-    display:inline-flex!important;flex:0 0 auto;order:1;align-items:center;
-    justify-content:center;min-height:36px;padding:0 10px;
-    border:1px solid #dce6df;border-radius:9px;background:#fff;
-    color:#405349;font:inherit;font-size:11px;font-weight:800;white-space:nowrap;
-  }
-  .instructor-app-nav{display:none!important}
-  .instructor-app-nav.mobile-open{
-    display:flex!important;position:absolute;z-index:1200;top:calc(100% + 1px);
-    left:0;right:0;width:100%;padding:9px;flex-direction:column;
-    align-items:stretch;gap:5px;background:#f7faf8;
-    border:1px solid #dce6df;border-radius:0 0 13px 13px;
-    box-shadow:0 12px 28px #193d2b20;
-  }
-  .instructor-app-nav.mobile-open .instructor-app-nav-link{
-    width:100%;justify-content:flex-start;min-height:43px;padding:0 12px;
-    font-size:12px;
-  }
-}
-@media(max-width:360px){
-  .instructor-app-header-inner{width:calc(100% - 16px);gap:5px}
-  .instructor-app-brand{font-size:14px;gap:5px}
-  .instructor-app-brand-mark{width:28px;height:28px}
-  .instructor-app-tool{min-width:32px;padding:0 6px}
-  .instructor-app-tool.language{min-width:34px;padding:0 5px}
-  .instructor-app-mobile-menu-toggle{min-height:34px;padding:0 8px;font-size:10px}
-}
-html[data-theme="dark"] .instructor-app-mobile-menu-toggle{
-  background:#13283d;border-color:#30465b;color:#dce6ef;
-}
-html[data-theme="dark"] .instructor-app-nav.mobile-open{
-  background:#191c22;border-color:#303540;box-shadow:0 12px 28px #0005;
-}
+.instructor-app-mobile-menu-chevron{font-size:17px;line-height:1}
 
 /* Desktop schedule toolbar: clear separation from the sticky app header */
 .schedule-settings{padding-top:24px}
