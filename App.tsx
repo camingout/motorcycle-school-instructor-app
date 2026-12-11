@@ -492,12 +492,14 @@ export default function App() {
       localizedAlert('Дані ще завантажуються', 'Зачекайте, поки локальні дані будуть готові до синхронізації.');
       return;
     }
+    const organizationLessons = lessons.filter(item => item.organizationId === mobileSession.activeOrganizationId);
+    const unassignedLocalLessons = lessons.length - organizationLessons.length;
     setCloudSyncBusy(true);
     setCloudSyncMessage('');
     try {
-      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true);
+      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, organizationLessons, coursePayments, true);
       const summary = preview.summary;
-      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}.`;
+      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}. Заняття інших організацій не передаються.${unassignedLocalLessons ? ` Локальних занять без прив’язки до організації не передано: ${unassignedLocalLessons}.` : ''}`;
       setCloudSyncMessage(previewMessage);
       Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nЦе лише попередній перегляд. Дані ще не записані.', [
         { text: 'Скасувати', style: 'cancel' },
@@ -505,7 +507,7 @@ export default function App() {
           void (async () => {
             setCloudSyncBusy(true);
             try {
-              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments);
+              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, organizationLessons, coursePayments);
               const done = result.summary;
               const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}.`;
               setCloudSyncMessage(message);
