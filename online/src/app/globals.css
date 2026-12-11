@@ -960,3 +960,24 @@ html[data-theme="dark"] .lessons-create-form .lesson-time-section .lesson-value-
     grid-column:auto;
   }
 }
+
+
+/* Keep numbered lesson-form section markers readable in both color schemes. */
+.lessons-create-form .lesson-form-section>div:first-child>span.lesson-section-number{
+  display:inline-flex;
+  flex:0 0 27px;
+  align-items:center;
+  justify-content:center;
+  width:27px!important;
+  height:27px!important;
+  border-radius:9px!important;
+  background:#d1fae5!important;
+  color:#065f46!important;
+  border:1px solid #a7f3d0!important;
+  font-weight:800!important;
+}
+html[data-theme="dark"] .lessons-create-form .lesson-form-section>div:first-child>span.lesson-section-number{
+  background:#174b3b!important;
+  color:#d1fae5!important;
+  border-color:#26765a!important;
+}
