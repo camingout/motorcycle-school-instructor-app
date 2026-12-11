@@ -66,6 +66,7 @@ export async function POST(request: Request) {
         name: organization.organizationName,
         color: "#64748B",
         isActive: true,
+        isMain: true,
       });
 
       await tx.insert(organizationMembers).values({
