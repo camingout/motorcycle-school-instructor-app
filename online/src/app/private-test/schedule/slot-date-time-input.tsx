@@ -106,7 +106,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
   useEffect(() => {
     if (!availabilityLoaded || !slots.length) return;
     const firstAvailable = slots[0];
-    if (`${current.hour}:${current.minute}` !== firstAvailable) {
+    if (currentValueRef.current.slice(11, 16) !== firstAvailable) {
       onChange(`${current.date}T${firstAvailable}`);
     }
   }, [availabilityLoaded, slots, current.date, onChange]);
