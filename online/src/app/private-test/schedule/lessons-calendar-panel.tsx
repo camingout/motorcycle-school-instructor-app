@@ -10,7 +10,7 @@ type Student = { id: string; fullName: string; phone: string | null };
 type LessonType = { id: string; name: string; defaultDurationMinutes: number | null; priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean };
 type Instructor = { id: string; displayName: string };
 type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
-type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
+type ProgressCourse = { id: string; studentId: string; instructorId: string; name: string; lessonTypeId: string | null; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
 type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string; courseProgressEnd: number | null; courseTotal: number | null };
 type Lesson = {
   id: string; studentId: string; studentName: string; lessonTypeName: string;
@@ -160,6 +160,19 @@ export function LessonsCalendarPanel() {
     finally { setBusy(false); }
   }
 
+  function selectStudentCourse(courseId: string) {
+    setStudentCourseId(courseId);
+    if (!courseId) return;
+    const course = progressCourses.find(item => item.id === courseId);
+    if (!course?.lessonTypeId) return;
+    const linkedType = lessonTypes.find(item => item.id === course.lessonTypeId);
+    if (!linkedType) return;
+    setLessonTypeId(linkedType.id);
+    setLessonTypeName(linkedType.name);
+    if (linkedType.defaultDurationMinutes) setDuration(String(linkedType.defaultDurationMinutes));
+    setPriceAmount(linkedType.priceAmount ?? "");
+  }
+
   async function createLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!studentId || !startsAt) { setError(t("Оберіть учня та час заняття.")); return; }
@@ -268,15 +281,15 @@ export function LessonsCalendarPanel() {
       </label>
       <p className="schedule-help">{t("Заняття буде закріплене за вибраним інструктором.")}</p>
       <label>Учень
-        <select required value={studentId} onChange={e => { const nextStudentId = e.target.value; setStudentId(nextStudentId); const activeCourses = progressCourses.filter(course => course.studentId === nextStudentId && course.status === "active" && !course.isClosed); setStudentCourseId(activeCourses.length === 1 ? activeCourses[0].id : ""); }} style={{ display: "block", width: "100%", marginTop: 6 }}>
+        <select required value={studentId} onChange={e => { const nextStudentId = e.target.value; setStudentId(nextStudentId); const activeCourses = progressCourses.filter(course => course.studentId === nextStudentId && course.instructorId === instructorId && course.status === "active" && !course.isClosed); selectStudentCourse(activeCourses.length === 1 ? activeCourses[0].id : ""); }} style={{ display: "block", width: "100%", marginTop: 6 }}>
           <option value="">{t("Оберіть учня")}</option>
           {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
         </select>
       </label>
-      {progressCourses.some(course => course.studentId === studentId && course.status === "active" && !course.isClosed) && <label>{t("Курс учня (необов’язково)")}
-        <select value={studentCourseId} onChange={e => setStudentCourseId(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
-          <option value="">{progressCourses.filter(course => course.studentId === studentId && course.status === "active" && !course.isClosed).length > 1 ? t("Оберіть курс або залиште без курсу") : t("Разове заняття / без курсу")}</option>
-          {progressCourses.filter(course => course.studentId === studentId && course.status === "active" && !course.isClosed).map(course =>
+      {progressCourses.some(course => course.studentId === studentId && course.instructorId === instructorId && course.status === "active" && !course.isClosed) && <label>{t("Курс учня (необов’язково)")}
+        <select value={studentCourseId} onChange={e => selectStudentCourse(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}>
+          <option value="">{progressCourses.filter(course => course.studentId === studentId && course.instructorId === instructorId && course.status === "active" && !course.isClosed).length > 1 ? t("Оберіть курс або залиште без курсу") : t("Разове заняття / без курсу")}</option>
+          {progressCourses.filter(course => course.studentId === studentId && course.instructorId === instructorId && course.status === "active" && !course.isClosed).map(course =>
             <option key={course.id} value={course.id}>{course.name} · {course.completedLessons}/{course.totalLessons}</option>
           )}
         </select>
