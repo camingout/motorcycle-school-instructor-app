@@ -56,10 +56,11 @@ export async function POST(request: Request) {
   if (!context) return error("Потрібна авторизація та вибрана організація.", 401);
   if (context.role !== "owner" && context.role !== "admin") return error("Генерація доступна лише власнику або адміністратору.", 403);
   if (!context.instructorId) return error("Для генерації потрібен активний профіль інструктора.", 403);
+  const instructorId = context.instructorId;
 
   const db = getDb();
   const [instructor] = await db.select({ id: instructors.id }).from(instructors).where(and(
-    eq(instructors.id, context.instructorId),
+    eq(instructors.id, instructorId),
     eq(instructors.organizationId, context.organizationId),
     eq(instructors.isActive, true),
   )).limit(1);
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
   const rng = random(20260401);
   const generatedStudents = Array.from({ length: 100 }, (_, index) => ({
     organizationId: context.organizationId,
-    primaryInstructorId: context.instructorId,
+    primaryInstructorId: instructorId,
     fullName: `Тестовий учень ${String(index + 1).padStart(3, "0")} · ${firstNames[index % firstNames.length]} ${lastNames[Math.floor(index / firstNames.length) % lastNames.length]}`,
     phone: `+380900${String(100000 + index).slice(-6)}`,
     email: null,
@@ -123,7 +124,7 @@ export async function POST(request: Request) {
         lessonRows.push({
           organizationId: context.organizationId,
           studentId,
-          instructorId: context.instructorId,
+          instructorId,
           lessonTypeId: type?.id ?? null,
           lessonTypeNameSnapshot: type?.name ?? "Практичне заняття",
           durationMinutes: duration,
