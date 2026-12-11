@@ -1665,7 +1665,41 @@ export default function App() {
     setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '', paidLessons: '0' });
     setModalVisible(true);
   };
+  const persistServerCalendarPatch = async (lesson: Lesson, patch: Partial<InstructorCalendarLesson>) => {
+    if (!lesson.organizationId || !lesson.serverLessonId) return;
+    const updated = serverCalendarLessonsRef.current.map(item => item.organizationId === lesson.organizationId && item.id === lesson.serverLessonId ? { ...item, ...patch } : item);
+    serverCalendarLessonsRef.current = updated;
+    setServerCalendarLessons(updated);
+    await AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession?.user.id}:all-organizations`, JSON.stringify(updated));
+  };
+
+  const saveServerLesson = async () => {
+    if (!editing?.isServer || !editing.serverLessonId || !editing.organizationId || !mobileSession) return;
+    const timePattern = /^(0[7-9]|1\\d|2[01]):(00|15|30|45)$/;
+    if (!timePattern.test(form.time)) { localizedAlert('Некоректний час', 'Початок заняття має бути в межах 07:00–21:45 з кроком 15 хвилин.'); return; }
+    const start = new Date(`${editing.date}T${form.time}:00`);
+    const end = new Date(start.getTime() + editing.duration * 60_000);
+    if (start.getHours() < 7 || end.getHours() > 22 || (end.getHours() === 22 && end.getMinutes() > 0)) { localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.'); return; }
+    const conflict = calendarLessons.find(item => item.date === editing.date && item.id !== editing.id && minutesOf(form.time) < minutesOf(item.time) + item.duration && minutesOf(form.time) + editing.duration > minutesOf(item.time));
+    if (conflict) { localizedAlert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`); return; }
+    try {
+      await updateRemoteLesson(mobileSession, editing.serverLessonId, { startsAt: start.toISOString(), endsAt: end.toISOString(), paymentReceived: form.paymentReceived }, editing.organizationId);
+      await persistServerCalendarPatch(editing, { startsAt: start.toISOString(), endsAt: end.toISOString(), paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (editing.price || null) : null });
+      setModalVisible(false);
+    } catch (error) { localizedAlert('Не вдалося зберегти зміни', error instanceof Error ? error.message : 'Перевірте з’єднання та повторіть.'); }
+  };
+
+  const moveServerLesson = async (lesson: Lesson, newTime: string) => {
+    if (!lesson.isServer || !lesson.serverLessonId || !lesson.organizationId || !mobileSession) return;
+    const start = new Date(`${lesson.date}T${newTime}:00`);
+    const end = new Date(start.getTime() + lesson.duration * 60_000);
+    try {
+      await updateRemoteLesson(mobileSession, lesson.serverLessonId, { startsAt: start.toISOString(), endsAt: end.toISOString() }, lesson.organizationId);
+      await persistServerCalendarPatch(lesson, { startsAt: start.toISOString(), endsAt: end.toISOString() });
+    } catch (error) { localizedAlert('Не вдалося змінити час', error instanceof Error ? error.message : 'Перевірте з’єднання та повторіть.'); }
+  };
   const saveLesson = () => {
+    if (editing?.isServer) { void saveServerLesson(); return; }
     const timePattern = /^(0[7-9]|1\d|2[01]):(00|15|30|45)$/;
     const duration = Number(form.duration);
     if (!form.student.trim()) {
@@ -1798,7 +1832,16 @@ export default function App() {
   };
   const updateLessonStatus = (lesson: Lesson, status: LessonStatus) => {
     const names: Record<LessonStatus,string> = {scheduled:t('Заплановано'),completed:t('Проведено'),no_show:t('Не відбулося'),cancelled:t('Скасовано'),needs_confirmation:t('Потребує підтвердження')};
-    const apply=()=>{const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);};
+    const apply=()=>{
+      if (lesson.isServer && lesson.serverLessonId && lesson.organizationId && mobileSession) {
+        void updateRemoteLesson(mobileSession, lesson.serverLessonId, { status }, lesson.organizationId).then(async () => {
+          await persistServerCalendarPatch(lesson, { status });
+          setEditing({ ...lesson, status });
+        }).catch(error => localizedAlert('Не вдалося змінити статус', error instanceof Error ? error.message : 'Перевірте з’єднання та повторіть.'));
+        return;
+      }
+      const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);
+    };
     if(status==='completed'||lesson.status==='completed') localizedAlert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
   };
   useEffect(() => {
@@ -2167,7 +2210,7 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => lesson.isServer ? localizedAlert(lesson.school || 'Заняття зі школи', `${lesson.student} · ${lesson.time} · ${lesson.duration} хв\\n${lesson.type}\\nЦей запис отримано із серверного календаря. Редагування буде доступне після реалізації безпечної синхронізації змін.`) : openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
@@ -2179,6 +2222,7 @@ export default function App() {
                   localizedAlert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`);
                   return;
                 }
+                if (lesson.isServer) { void moveServerLesson(lesson, newTime); return; }
                 const moved = {...lesson, time:newTime};
                 setLessons(prev => prev.map(item => item.id === lesson.id ? moved : item));
                 if (Platform.OS !== 'web') setSyncQueue(prev => [
@@ -2520,6 +2564,24 @@ export default function App() {
         <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
           <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>{editing ? 'РЕДАГУВАННЯ' : 'НОВЕ ЗАНЯТТЯ'}</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{editing ? 'Деталі заняття' : 'Додати до розкладу'}</Text></View><Pressable onPress={() => setModalVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {editing?.isServer ? (
+            <View style={{gap:12}}>
+              <Text style={{fontSize:12,color:palette.muted}}>Серверне заняття · лише дозволені зміни</Text>
+              <Text style={{fontSize:12,fontWeight:"800",color:palette.text}}>{editing.school || "Без філії"}</Text>
+              <Text style={{fontSize:12,color:palette.muted}}>Організація: {mobileSession?.organizations.find(item => item.organizationId === editing.organizationId)?.organizationName || editing.organizationId}</Text>
+              <Text style={{fontSize:12,color:palette.muted}}>Учень: {editing.student} · {editing.type}</Text>
+              <Text style={styles.fieldLabel}>Дата: {editing.date}</Text>
+              <Text style={styles.fieldLabel}>Час початку</Text>
+              <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.time} onChangeText={value => setField("time", value)} placeholder="09:30" />
+              <Text style={{fontSize:11,color:palette.muted}}>Тривалість: {editing.duration} хв · змінювати її не можна</Text>
+              <Pressable onPress={() => setForm(previous => ({ ...previous, paymentReceived: !previous.paymentReceived }))} style={{flexDirection:"row",alignItems:"center",gap:9,paddingVertical:8}}>
+                <View style={{width:20,height:20,borderRadius:5,borderWidth:1.5,borderColor:form.paymentReceived?"#176B55":palette.muted,backgroundColor:form.paymentReceived?"#176B55":"transparent",alignItems:"center",justifyContent:"center"}}>{form.paymentReceived?<Text style={{color:"#fff",fontSize:13,fontWeight:"900"}}>✓</Text>:null}</View>
+                <Text style={{fontSize:12,fontWeight:"800",color:palette.text}}>Оплату отримано</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+
             <Text style={styles.fieldLabel}>Дата нового заняття</Text>
             <View style={styles.copyDateRow}>
               <Pressable style={[styles.copyDateButton,{backgroundColor:palette.button}]} onPress={() => changeDay(-1)}><Text style={[styles.copyDateButtonText,{color:palette.text}]}>‹</Text></Pressable>
@@ -2637,9 +2699,12 @@ export default function App() {
             </>
             {pendingCoursePaymentWarning ? <View style={{marginTop:12,padding:11,borderRadius:9,backgroundColor:isDark?'#49351D':'#FFF4DF',borderWidth:1,borderColor:'#D97706'}}><Text style={{fontSize:12,fontWeight:'800',color:isDark?'#FBBF24':'#92400E'}}>Є неоплачені заняття</Text><Text style={{fontSize:11,color:palette.text,marginTop:3}}>{pendingCoursePaymentWarning} Запис на заняття не блокується.</Text></View> : null}
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
+          
+            </>
+          )}
           </ScrollView>
           {editing ? <View style={{marginTop:12}}><Text style={styles.fieldLabel}>Статус заняття</Text><View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>{([['scheduled','Заплановано'],['completed','Проведено'],['no_show','Не відбулося'],['cancelled','Скасовано'],['needs_confirmation','Потребує підтвердження']] as [LessonStatus,string][]).map(([status,label])=><Pressable key={status} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:(editing.status||'scheduled')===status?palette.button:'transparent'}]} onPress={()=>updateLessonStatus(editing,status)}><Text style={{color:palette.text,fontSize:11}}>{t(label)}</Text></Pressable>)}</View></View>:null}
-          <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>{t('Видалити')}</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>{t('Копіювати')}</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>{t('Зберегти заняття')}</Text></Pressable></View>
+          <View style={styles.modalActions}>{editing && !editing.isServer ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>{t('Видалити')}</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>{t('Копіювати')}</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>{t(editing?.isServer ? 'Зберегти зміни' : 'Зберегти заняття')}</Text></Pressable></View>
         </View></View>
       </Modal>
     </SafeAreaView>
