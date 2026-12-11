@@ -1368,7 +1368,7 @@ export default function App() {
     const studentSuggestions = useMemo(() => {
     const query = normalizeStudentName(form.student);
     if (!query || studentSuggestionDismissed) return [];
-    return students.filter(student => normalizeStudentName(student.name).includes(query)).slice(0, 5);
+    return students.filter(student => normalizeStudentName(student.name).includes(query)).sort((a, b) => a.name.localeCompare(b.name, getLocale()));
   }, [form.student, students, studentSuggestionDismissed]);
   const serverCalendarAsLessons = useMemo<Lesson[]>(() => serverCalendarLessons.map(remote => {
     const start = new Date(remote.startsAt);
@@ -2670,12 +2670,12 @@ export default function App() {
             {!editing && voiceError ? <Text style={[styles.voiceMessage,{color:voiceError.startsWith('Розпізнані')?'#176B55':'#B42318'}]}>{voiceError}</Text> : null}
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
-            {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+            {studentSuggestions.length > 0 ? <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border,maxHeight:220}]}>
               {studentSuggestions.map(student => <Pressable key={student.id} style={styles.studentSuggestion} onPress={() => selectExistingStudent(student)}>
                 <Text style={[styles.studentSuggestionName,{color:palette.text}]}>{student.name}</Text>
                 {student.phone ? <Text style={[styles.studentSuggestionPhone,{color:palette.muted}]}>{student.phone}</Text> : null}
               </Pressable>)}
-            </View> : null}
+            </ScrollView> : null}
             <Text style={styles.fieldLabel}>Телефон учня</Text>
             <View style={{flexDirection:'row',gap:8,alignItems:'center'}}>
               <Pressable onPress={() => { setPhoneCountrySearch(''); setPhoneCountryPickerVisible(true); }} style={{minHeight:48,paddingHorizontal:10,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.input,justifyContent:'center',flexDirection:'row',alignItems:'center',gap:6}}>
