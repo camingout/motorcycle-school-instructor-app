@@ -160,17 +160,25 @@ export async function POST(request: Request) {
   const lessonTypeId = typeof body.lessonTypeId === "string" && UUID.test(body.lessonTypeId) ? body.lessonTypeId : null;
   if (body.lessonTypeId !== undefined && body.lessonTypeId !== null && !lessonTypeId) return error("Invalid lesson type", 400);
   let typeName = lessonTypeName.trim();
+  let catalogUnitPrice: string | null = null;
   if (lessonTypeId) {
-    const [found] = await db.select({ name: lessonTypes.name }).from(lessonTypes).where(and(
+    const [found] = await db.select({ name: lessonTypes.name, priceAmount: lessonTypes.priceAmount }).from(lessonTypes).where(and(
       eq(lessonTypes.id, lessonTypeId), eq(lessonTypes.organizationId, context.organizationId),
       eq(lessonTypes.isActive, true),
     )).limit(1);
     if (!found) return error("Lesson type not found", 404);
     typeName = found.name;
+    catalogUnitPrice = found.priceAmount;
   }
   const status = typeof body.status === "string" && statuses.includes(body.status as typeof statuses[number]) ? body.status : "scheduled";
   const notes = typeof body.notes === "string" ? body.notes.slice(0, 4000) : null;
-  const priceAmount = typeof body.priceAmount === "number" && Number.isFinite(body.priceAmount) && body.priceAmount >= 0 ? String(body.priceAmount) : null;
+  // One-off catalog prices are per 60-minute learning unit. Course sessions
+  // are covered by the package and must not carry a per-session charge.
+  const suppliedPrice = typeof body.priceAmount === "number" && Number.isFinite(body.priceAmount) && body.priceAmount >= 0 ? body.priceAmount : null;
+  const unitPrice = catalogUnitPrice !== null ? Number(catalogUnitPrice) : suppliedPrice;
+  const priceAmount = studentCourseId || unitPrice === null || !Number.isFinite(unitPrice)
+    ? null
+    : (Math.round(unitPrice * Number(durationMinutes) / 60 * 100) / 100).toFixed(2);
   const starts = new Date(startsAt);
   const ends = new Date(endsAt);
   const created = await db.transaction(async (tx) => {
