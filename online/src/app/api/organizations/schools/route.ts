@@ -107,6 +107,8 @@ export async function POST(request: Request) {
           name: organization.name,
           color: "#64748B",
           isActive: true,
+          // Make the bootstrap school deterministically older than its first branch.
+          createdAt: new Date(0),
         });
       }
       const [created] = await tx.insert(schools).values({
