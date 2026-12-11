@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { usePreferences } from "../preferences-provider";
-import { useSchoolContext } from "./school-context-provider";
 
 const links = [
   { href: "/private-test/schedule#lessons-calendar-title", path: "/private-test/schedule", labelUk: "Календар занять", labelEn: "Lesson calendar" },
@@ -16,7 +15,6 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => setMobileMenuOpen(false), [pathname]);
   const { language, setLanguage, theme, setTheme } = usePreferences();
-  const { schools, selectedSchoolId, setSelectedSchoolId, loading: schoolsLoading } = useSchoolContext();
   const roleLinks = canManageLearning ? links : links.filter(link => link.path !== "/private-test/learning");
   const visibleLinks = showOrganizations ? [...roleLinks, { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" }] : roleLinks;
 
@@ -45,12 +43,6 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
           ) : null}
         </nav>
         <div className="instructor-app-header-actions">
-          {schools.length > 1 ? <label className="instructor-app-branch-switcher">
-            <span>{language === "uk" ? "ФІЛІЯ" : "BRANCH"}</span>
-            <select aria-label={language === "uk" ? "Активна школа або філія" : "Active school or branch"} value={selectedSchoolId} disabled={schoolsLoading} onChange={event => setSelectedSchoolId(event.target.value)}>
-              {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
-            </select>
-          </label> : null}
           <button type="button" className="instructor-app-tool" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? (language === "uk" ? "Увімкнути світлу тему" : "Switch to light theme") : (language === "uk" ? "Увімкнути темну тему" : "Switch to dark theme")}>
             <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><span className="instructor-app-tool-label">{theme === "dark" ? (language === "uk" ? "Світла" : "Light") : (language === "uk" ? "Темна" : "Dark")}</span>
           </button>
