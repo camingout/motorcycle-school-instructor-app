@@ -1,38 +1,47 @@
 -- Add per-school operational schedules while retaining NULL-scoped organization showcase schedules.
 ALTER TABLE public.organization_weekly_schedules
   ADD COLUMN school_id uuid;
+--> statement-breakpoint
 
 ALTER TABLE public.organization_weekly_schedules
   ADD CONSTRAINT organization_weekly_schedules_org_school_fkey
   FOREIGN KEY (organization_id, school_id)
   REFERENCES public.schools (organization_id, id)
   ON DELETE CASCADE;
+--> statement-breakpoint
 
 CREATE INDEX idx_organization_weekly_schedules_school_active
   ON public.organization_weekly_schedules (organization_id, school_id, is_active, effective_from);
+--> statement-breakpoint
 
 ALTER TABLE public.organization_schedule_overrides
   ADD COLUMN school_id uuid;
+--> statement-breakpoint
 
 ALTER TABLE public.organization_schedule_overrides
   DROP CONSTRAINT IF EXISTS organization_schedule_overrides_org_date_key;
+--> statement-breakpoint
 
 ALTER TABLE public.organization_schedule_overrides
   ADD CONSTRAINT organization_schedule_overrides_org_school_fkey
   FOREIGN KEY (organization_id, school_id)
   REFERENCES public.schools (organization_id, id)
   ON DELETE CASCADE;
+--> statement-breakpoint
 
 CREATE UNIQUE INDEX organization_schedule_overrides_org_date_showcase_key
   ON public.organization_schedule_overrides (organization_id, override_date)
   WHERE school_id IS NULL;
+--> statement-breakpoint
 
 CREATE UNIQUE INDEX organization_schedule_overrides_org_school_date_key
   ON public.organization_schedule_overrides (organization_id, school_id, override_date)
   WHERE school_id IS NOT NULL;
+--> statement-breakpoint
 
 CREATE INDEX idx_organization_schedule_overrides_school_date
   ON public.organization_schedule_overrides (organization_id, school_id, override_date);
+--> statement-breakpoint
 
 COMMENT ON COLUMN public.organization_weekly_schedules.school_id IS
   'NULL identifies the organization showcase schedule; a non-NULL UUID identifies the independent operational weekly schedule of exactly one school in the same organization. Created and maintained by organization owners/admins. Existing NULL rows are retained as showcase data; school rows are initialized from the showcase during this migration. Deleting a school cascades its operational schedule, while deactivation preserves history.';
@@ -50,9 +59,11 @@ COMMENT ON INDEX public.organization_schedule_overrides_org_school_date_key IS
   'Ensures one exception per school and date for operational school schedules.';
 COMMENT ON INDEX public.idx_organization_schedule_overrides_school_date IS
   'Supports loading date exceptions for a selected school or the organization showcase.';
+--> statement-breakpoint
 
 -- Preserve current operating hours: each active school receives an independent copy
 -- of the latest active organization schedule and all existing showcase date exceptions.
+--> statement-breakpoint
 DO $$
 DECLARE
   school_row record;
