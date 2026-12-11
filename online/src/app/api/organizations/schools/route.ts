@@ -92,17 +92,31 @@ export async function POST(request: Request) {
 
   const fullName = `${organization.name} — ${subname.trim()}`;
   try {
-    const [school] = await db.insert(schools).values({
-      organizationId: context.organizationId,
-      name: fullName,
-      color: "#64748B",
-      isActive: true,
-    }).returning({
-      id: schools.id,
-      name: schools.name,
-      color: schools.color,
-      isActive: schools.isActive,
-      createdAt: schools.createdAt,
+    const school = await db.transaction(async (tx) => {
+      const existing = await tx.select({ id: schools.id }).from(schools)
+        .where(eq(schools.organizationId, context.organizationId))
+        .orderBy(asc(schools.createdAt), asc(schools.name)).limit(1);
+      if (existing.length === 0) {
+        await tx.insert(schools).values({
+          organizationId: context.organizationId,
+          name: organization.name,
+          color: "#64748B",
+          isActive: true,
+        });
+      }
+      const [created] = await tx.insert(schools).values({
+        organizationId: context.organizationId,
+        name: fullName,
+        color: "#64748B",
+        isActive: true,
+      }).returning({
+        id: schools.id,
+        name: schools.name,
+        color: schools.color,
+        isActive: schools.isActive,
+        createdAt: schools.createdAt,
+      });
+      return created;
     });
     return NextResponse.json({ school: { ...school, kind: "branch" } }, { status: 201, headers });
   } catch (cause) {
