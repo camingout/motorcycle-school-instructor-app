@@ -2,10 +2,10 @@ ALTER TABLE schools
   ADD COLUMN is_main boolean NOT NULL DEFAULT false;
 
 -- Preserve the current deterministic convention for existing organizations:
--- their oldest school becomes the main school exactly once.
+-- their oldest active school becomes the main school; if all are inactive, the oldest record is retained as main.
 WITH ranked AS (
   SELECT id, row_number() OVER (
-    PARTITION BY organization_id ORDER BY created_at ASC, id ASC
+    PARTITION BY organization_id ORDER BY is_active DESC, created_at ASC, id ASC
   ) AS position
   FROM schools
 )
