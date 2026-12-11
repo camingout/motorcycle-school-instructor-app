@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     .from(organizationWeeklySchedules)
     .where(and(
       eq(organizationWeeklySchedules.organizationId, context.organizationId),
-      schoolId ? eq(organizationWeeklySchedules.schoolId, schoolId) : eq(organizationWeeklySchedules.schoolId, null as never),
+      schoolId ? eq(organizationWeeklySchedules.schoolId, schoolId) : isNull(organizationWeeklySchedules.schoolId),
       eq(organizationWeeklySchedules.isActive, true),
     ))
     .orderBy(desc(organizationWeeklySchedules.effectiveFrom)).limit(1);
