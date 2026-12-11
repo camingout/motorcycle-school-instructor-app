@@ -83,30 +83,82 @@ export function OrganizationWeeklyScheduleEditor() {
     } finally { setSaving(false); }
   }
 
-  return <section className="schedule-card" style={{ marginBottom: 20 }}>
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-      <div><h2 style={{ margin: 0 }}>Графік роботи мотошколи</h2><p className="schedule-help">Загальні години роботи школи. Вони застосовуються до всіх інструкторів.</p></div>
-      <button className="button" type="button" onClick={save} disabled={loading || saving}>{saving ? "Зберігаємо…" : "Зберегти графік школи"}</button>
-    </div>
-    {loading ? <p>Завантажуємо графік…</p> : <>
-      <label style={{ display: "grid", gap: 6, maxWidth: 320, marginTop: 16 }}><strong>Крок початку заняття</strong><select value={slotStepMinutes} onChange={e => { setSlotStepMinutes(e.target.value); setMessage(""); }}><option value="0">Без обмежень</option><option value="15">15 хвилин</option><option value="30">30 хвилин</option><option value="60">60 хвилин</option></select><small className="schedule-help">Визначає допустимі хвилини початку занять у мотошколі.</small></label>
-      <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
-      {values.map((day, index) => <div key={days[index][1]} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, alignItems: "center" }}>
-        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input type="checkbox" checked={day.enabled} onChange={e => update(index, { enabled: e.target.checked })} />
-          <strong>{days[index][0]}</strong>
-        </label>
-        <label style={{ display: "grid", gap: 3 }}><small>Відкриття</small><input type="time" value={day.start} disabled={!day.enabled} onChange={e => update(index, { start: e.target.value })} /></label>
-        <label style={{ display: "grid", gap: 3 }}><small>Закриття</small><input type="time" value={day.end} disabled={!day.enabled} onChange={e => update(index, { end: e.target.value })} /></label>
-        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={day.breakEnabled} disabled={!day.enabled} onChange={e => update(index, { breakEnabled: e.target.checked })} />Перерва</label>
-        <div style={{ display: "flex", gap: 6 }}>
-          <input aria-label={`Початок перерви: ${days[index][0]}`} type="time" value={day.breakStart} disabled={!day.enabled || !day.breakEnabled} onChange={e => update(index, { breakStart: e.target.value })} />
-          <input aria-label={`Кінець перерви: ${days[index][0]}`} type="time" value={day.breakEnd} disabled={!day.enabled || !day.breakEnabled} onChange={e => update(index, { breakEnd: e.target.value })} />
+  return <div className="schedule-page">
+    <section className="schedule-card">
+      <div className="schedule-card-title">
+        <div>
+          <h2>Графік роботи мотошколи</h2>
+          <p>Загальні години роботи школи. Вони застосовуються до всіх інструкторів.</p>
         </div>
-      </div>)}
       </div>
-    </>}
-    {error ? <p role="alert" style={{ color: "var(--danger, #b42318)" }}>{error}</p> : null}
-    {message ? <p role="status">{message}</p> : null}
-  </section>;
+      {loading ? <p className="schedule-help">Завантажуємо графік…</p> : (
+        <div className="day-list">
+          {values.map((day, index) => (
+            <article className={`day-row ${day.enabled ? "" : "day-off"}`} key={days[index][1]}>
+              <div className="day-top">
+                <label className="day-toggle">
+                  <input type="checkbox" checked={day.enabled} onChange={e => update(index, { enabled: e.target.checked })} />
+                  <strong>{days[index][0]}</strong>
+                </label>
+                {!day.enabled ? <span className="day-off-label">Вихідний</span> : null}
+              </div>
+              {day.enabled ? (
+                <div className="day-content">
+                  <div className="period-group">
+                    <span className="period-caption">Робочий час</span>
+                    <div className="time-range">
+                      <input aria-label={`Відкриття: ${days[index][0]}`} type="time" value={day.start} onChange={e => update(index, { start: e.target.value })} />
+                      <span>—</span>
+                      <input aria-label={`Закриття: ${days[index][0]}`} type="time" value={day.end} onChange={e => update(index, { end: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="period-group break-group">
+                    <label className="day-toggle">
+                      <input type="checkbox" checked={day.breakEnabled} onChange={e => update(index, { breakEnabled: e.target.checked })} />
+                      <strong>Перерва</strong>
+                    </label>
+                    {day.breakEnabled ? (
+                      <div className="time-range">
+                        <input aria-label={`Початок перерви: ${days[index][0]}`} type="time" value={day.breakStart} onChange={e => update(index, { breakStart: e.target.value })} />
+                        <span>—</span>
+                        <input aria-label={`Кінець перерви: ${days[index][0]}`} type="time" value={day.breakEnd} onChange={e => update(index, { breakEnd: e.target.value })} />
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      )}
+      {error ? <p className="google-calendar-error" role="alert">{error}</p> : null}
+    </section>
+
+    <section className="schedule-card">
+      <div className="schedule-card-title">
+        <div>
+          <h2>Крок початку заняття</h2>
+          <p>Визначає допустимі хвилини початку занять у мотошколі.</p>
+        </div>
+      </div>
+      <div className="rules-grid">
+        <label>
+          Крок початку заняття
+          <select value={slotStepMinutes} onChange={e => { setSlotStepMinutes(e.target.value); setMessage(""); }}>
+            <option value="0">Без обмежень</option>
+            <option value="15">15 хвилин</option>
+            <option value="30">30 хвилин</option>
+            <option value="60">60 хвилин</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <div className="schedule-save-row">
+      <button className="button" type="button" onClick={save} disabled={loading || saving}>
+        {saving ? "Зберігаємо…" : "Зберегти графік школи"}
+      </button>
+      {message ? <span className="saved-note" role="status">{message}</span> : null}
+    </div>
+  </div>;
 }
