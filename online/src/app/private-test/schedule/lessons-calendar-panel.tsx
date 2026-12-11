@@ -87,7 +87,13 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
     }
   }
 
-  useEffect(() => {\n    if (!activeSchoolId) return;\n    setCalendarSchoolId(activeSchoolId);\n    setSelectedSchoolId(activeSchoolId);\n  }, [activeSchoolId]);\n\n  const range = useMemo(() => monthRange(month), [month]);
+  useEffect(() => {
+    if (!activeSchoolId) return;
+    setCalendarSchoolId(activeSchoolId);
+    setSelectedSchoolId(activeSchoolId);
+  }, [activeSchoolId]);
+
+  const range = useMemo(() => monthRange(month), [month]);
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
