@@ -12,7 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, type RemoteStudent, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchAllInstructorCalendarChanges, fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, type RemoteStudent, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -69,6 +69,7 @@ const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
 const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v1';
 const SERVER_GOOGLE_MAP_KEY = 'moto-instructor-server-google-map-v1';
 const SERVER_GOOGLE_QUEUE_KEY = 'moto-instructor-server-google-queue-v1';
+const SERVER_GOOGLE_CURSOR_KEY = 'moto-instructor-server-google-cursor-v1';
 type ServerGoogleQueueItem = { key: string; organizationId: string; lessonId: string; localLessonId?: string; operation: 'upsert' | 'delete' };
 
 
@@ -454,13 +455,6 @@ export default function App() {
       setMobileSession(nextSession);
       setStudents(previous => previous.filter(item => !item.serverId || item.organizationId === organizationId));
       setStudentSyncStatus('');
-      setServerCalendarLessons([]);
-      serverCalendarLessonsRef.current = [];
-      setServerCalendarCursor(null);
-      serverCalendarCursorRef.current = null;
-      setServerCalendarCacheReady(false);
-      setServerCalendarCacheUserId(null);
-      setServerCalendarError('');
       setServerGoogleQueue([]);
       serverGoogleQueueRef.current = [];
       setServerGoogleEventMap({});
