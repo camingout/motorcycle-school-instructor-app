@@ -271,9 +271,7 @@ export async function updateRemoteLesson(
   patch: {
     startsAt?: string;
     endsAt?: string;
-    durationMinutes?: number;
     status?: RemoteLesson["status"];
-    notes?: string | null;
     paymentReceived?: boolean;
   },
 ) {
