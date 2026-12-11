@@ -82,8 +82,8 @@ export async function GET(request: Request) {
   if (contexts.length) {
     return NextResponse.json({
       organizations: catalogs,
-      lessonTypes: catalogs.flatMap(item => item.lessonTypes),
-      courseTemplates: catalogs.flatMap(item => item.courseTemplates),
+      lessonTypes: catalogs.flatMap(item => item.lessonTypes.map(type => ({ ...type, organizationName: item.organizationName }))),
+      courseTemplates: catalogs.flatMap(item => item.courseTemplates.map(template => ({ ...template, organizationName: item.organizationName }))),
     }, { headers });
   }
   return NextResponse.json({
