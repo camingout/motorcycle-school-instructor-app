@@ -597,6 +597,7 @@ export default function App() {
   const [studentPhoneDraft, setStudentPhoneDraft] = useState('');
   const [studentTelegramDraft, setStudentTelegramDraft] = useState('');
   const [selectedStudentName, setSelectedStudentName] = useState('');
+  const [studentDirectorySearch, setStudentDirectorySearch] = useState('');
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
@@ -2158,7 +2159,7 @@ export default function App() {
             <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
             {/* Keep voice lesson entry available directly from the home screen. */}
             <Pressable accessibilityRole="button" accessibilityLabel={t(voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом')} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Відкрити список учнів')} style={{width:36,height:36,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}} onPress={() => setStudentsListVisible(true)}><Text style={{fontSize:19}}>📖</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Відкрити список учнів')} style={{width:36,height:36,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}} onPress={() => { setStudentDirectorySearch(''); setStudentsListVisible(true); }}><Text style={{fontSize:19}}>📖</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t('Додати заняття')} style={{width:42,height:42,borderRadius:11,backgroundColor:'#176B55',alignItems:'center',justifyContent:'center'}} onPress={openNextAvailableLesson}><Text style={{color:'#fff',fontSize:30,fontWeight:'900',lineHeight:34}}>+</Text></Pressable>
           </View>
         </View>
@@ -2314,8 +2315,23 @@ export default function App() {
               <View style={{flex:1}}><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Учні ({students.length})</Text></View>
               <Pressable onPress={() => setStudentsListVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
+            <TextInput
+              value={studentDirectorySearch}
+              onChangeText={setStudentDirectorySearch}
+              placeholder="Пошук за ім’ям або телефоном"
+              placeholderTextColor={palette.muted}
+              autoCorrect={false}
+              style={[styles.input,{marginBottom:10,backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]}
+              accessibilityLabel="Пошук учнів за ім’ям або телефоном"
+            />
             <ScrollView showsVerticalScrollIndicator={false}>
-              {students.slice().sort((a,b)=>a.name.localeCompare(b.name,getLocale())).map(student => {
+              {students.filter(student => {
+                const query = normalizeStudentName(studentDirectorySearch.trim());
+                const name = normalizeStudentName(student.name);
+                const phone = student.phone.replace(/\\D/g, '');
+                const phoneQuery = studentDirectorySearch.replace(/\\D/g, '');
+                return !query || name.includes(query) || (!!phoneQuery && phone.includes(phoneQuery));
+              }).slice().sort((a,b)=>a.name.localeCompare(b.name,getLocale())).map(student => {
                 const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true||course.completed>=course.length}));
                 const active=cycles.filter(course=>!course.closed);
                 const oneOffLessons=lessons.filter(item=>normalizeStudentName(item.student)===normalizeStudentName(student.name)&&!getLessonTypeForLesson(item,lessonTypes)?.courseLength&&getLessonTypeForLesson(item,lessonTypes)?.id!=='trial'&&item.type!=='Пробне заняття'&&!['cancelled','no_show'].includes(item.status||'scheduled')).sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time));
@@ -2356,7 +2372,11 @@ export default function App() {
                   </View>
                 </View>;
               })}
-              {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Додайте першого учня кнопкою нижче.</Text> : null}
+              {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Додайте першого учня кнопкою нижче.</Text> : !students.some(student => {
+                const query = normalizeStudentName(studentDirectorySearch.trim());
+                const phoneQuery = studentDirectorySearch.replace(/\\D/g, '');
+                return !query || normalizeStudentName(student.name).includes(query) || (!!phoneQuery && student.phone.replace(/\\D/g, '').includes(phoneQuery));
+              }) ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>За цим запитом учнів не знайдено.</Text> : null}
             </ScrollView>
             <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:12}}><Pressable style={styles.settingsAddButton} onPress={openNewStudentEditor}><Text style={styles.settingsAddText}>＋ {t('Новий учень')}</Text></Pressable></View>
           </View>
