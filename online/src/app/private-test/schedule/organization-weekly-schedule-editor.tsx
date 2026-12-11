@@ -74,7 +74,7 @@ export function OrganizationWeeklyScheduleEditor({ schoolId, schoolName }: { sch
     try {
       const response = await fetch("/api/organizations/schedule", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Графік мотошколи", timezone: "Europe/Kyiv", slotStepMinutes: Number(slotStepMinutes), intervals }),
+        body: JSON.stringify({ schoolId: schoolId ?? null, name: schoolId ? `Графік — ${schoolName ?? "філія"}` : "Графік мотошколи", timezone: "Europe/Kyiv", slotStepMinutes: Number(slotStepMinutes), intervals }),
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Не вдалося зберегти графік мотошколи.");
@@ -88,8 +88,8 @@ export function OrganizationWeeklyScheduleEditor({ schoolId, schoolName }: { sch
     <section className="schedule-card">
       <div className="schedule-card-title">
         <div>
-          <h2>Графік роботи мотошколи</h2>
-          <p>Загальні години роботи школи. Вони застосовуються до всіх інструкторів.</p>
+          <h2>{schoolId ? `Графік роботи: ${schoolName ?? "філія"}` : "Графік мотошколи — вітрина"}</h2>
+          <p>{schoolId ? "Незалежні робочі години цієї філії. Налаштування інших філій не змінюються." : "Загальний інформаційний графік організації. Він не визначає операційну доступність філій."}</p>
         </div>
       </div>
       {loading ? <p className="schedule-help">Завантажуємо графік…</p> : (
