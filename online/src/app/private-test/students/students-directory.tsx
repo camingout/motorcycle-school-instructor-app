@@ -5,8 +5,8 @@ import { StudentContactFields } from "../schedule/student-contact-fields";
 import { usePreferences } from "../../preferences-provider";
 
 type Student = { id: string; fullName: string; phone: string | null; email: string | null; telegram: string | null; latestSchoolName: string | null; latestSchoolColor: string | null };
-type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; paidLessons: number; status: string; isClosed: boolean };
-type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string };
+type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
+type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; durationMinutes: number; courseProgressEnd: number | null; courseTotal: number | null; status: string; startsAt: string };
 type ProgressPayment = { lessonId: string | null; studentCourseId: string | null; status: string };
 
 export function StudentsDirectory() {
@@ -167,16 +167,28 @@ export function StudentsDirectory() {
                     {courses.filter(course => course.studentId === student.id && !course.isClosed && course.status !== "cancelled").map(course => {
                       const courseLessons = progressLessons.filter(lesson => lesson.studentCourseId === course.id);
                       return <div key={course.id} style={{ display: "grid", gap: 4 }}>
-                        <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{course.name} · {course.completedLessons}/{course.totalLessons}</span>
-                        <div aria-label={`Прогрес курсу ${course.name}`} style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                        <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{course.name} · {course.completedLessons}/{course.totalLessons} {t("навчальних одиниць")}</span>
+                        <div aria-label={`Прогрес курсу ${course.name}`} style={{ display: "flex", gap: 5, width: "100%" }}>
                           {Array.from({ length: course.totalLessons }, (_, index) => {
-                            const lesson = courseLessons.find(item => item.lessonNumber === index + 1);
+                            const occupying = courseLessons
+                              .map(lesson => {
+                                const units = Math.round(lesson.durationMinutes / 60 * 10) / 10;
+                                const end = lesson.courseProgressEnd ?? 0;
+                                return { ...lesson, unitStart: Math.round((end - units) * 10) / 10, unitEnd: end };
+                              })
+                              .filter(lesson => lesson.courseProgressEnd !== null && lesson.unitEnd > index && lesson.unitStart < index + 1)
+                              .sort((left, right) => left.unitEnd - right.unitEnd);
+                            const lesson = occupying[occupying.length - 1];
+                            const fill = lesson ? Math.max(0, Math.min(1, lesson.unitEnd - index)) : 0;
                             const paid = index < course.paidLessons;
                             const color = lesson?.status === "completed" ? (paid ? "#16A36A" : "#B42318")
                               : paid ? "#2563EB" : lesson ? "#D97706" : "var(--border, #dfe3eb)";
-                            return <span key={index} title={`Заняття ${index + 1}/${course.totalLessons}`} style={{ width: 13, height: 13, borderRadius: 7, background: color, display: "inline-block" }} />;
+                            return <span key={index} title={`${t("Одиниця")} ${index + 1}/${course.totalLessons}${fill > 0 && fill < 1 ? ` · ${Math.round(fill * 100)}%` : ""}`} style={{ flex: 1, minWidth: 8, height: 13, borderRadius: 7, background: "var(--border, #dfe3eb)", overflow: "hidden", display: "inline-block" }}>
+                              <span style={{ display: "block", width: `${fill * 100}%`, height: "100%", background: color, borderRadius: 7 }} />
+                            </span>;
                           })}
                         </div>
+                        <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>{t("Заплановано та проведено")}: {course.plannedLessons}/{course.totalLessons} {t("одиниць")}</span>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                           <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>Оплачено: {course.paidLessons}/{course.totalLessons} · залишилось оплатити: {Math.max(0, course.totalLessons - course.paidLessons)}</span>
                           <button className="button secondary" type="button" disabled={busy || course.paidLessons <= 0} onClick={() => void updatePaidLessons(course, course.paidLessons - 1)} aria-label={t("Зменшити кількість оплачених занять")}>−</button>
