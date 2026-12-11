@@ -43,6 +43,7 @@ export function LessonsCalendarPanel() {
   const [schools, setSchools] = useState<School[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
   const [calendarSchoolId, setCalendarSchoolId] = useState("all");
+  const [canManageSchools, setCanManageSchools] = useState(false);
   const [calendarView, setCalendarView] = useState<"list" | "load">("list");
   const [students, setStudents] = useState<Student[]>([]);
   const [instructorOptions, setInstructorOptions] = useState<Instructor[]>([]);
@@ -111,6 +112,7 @@ export function LessonsCalendarPanel() {
         const schoolData = await schoolsResponse.json();
         const activeSchools: School[] = (schoolData.schools ?? []).filter((item: School) => item.isActive);
         setSchools(activeSchools);
+        setCanManageSchools(Boolean(schoolData.canManageSchools));
         setSelectedSchoolId(current => activeSchools.some(item => item.id === current)
           ? current : activeSchools.find(item => item.kind === "main")?.id ?? activeSchools[0]?.id ?? "");
         if (schoolData.canManageSchools) {
@@ -401,7 +403,7 @@ export function LessonsCalendarPanel() {
     {schools.length > 1 && <label className="calendar-school-filter" style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0", maxWidth: 420 }}>
       <span>{t("Календар школи")}</span>
       <select aria-label={t("Фільтр за школою або філією")} value={calendarSchoolId} onChange={event => setCalendarSchoolId(event.target.value)} style={{ minWidth: 0, flex: 1 }}>
-        {!schools.some(school => school.kind === "main") || !instructorOptions.length ? null : <option value="all">{t("Усі призначені філії")}</option>}
+        {!canManageSchools && <option value="all">{t("Усі призначені філії")}</option>}
         {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
       </select>
     </label>}
