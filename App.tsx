@@ -335,7 +335,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, la
               hitSlop={4}
               style={{borderWidth:1,borderColor:'#176B55',borderRadius:5,paddingHorizontal:8,paddingVertical:2,marginTop:1}}
             >
-              <Text numberOfLines={1} style={{fontSize:12,lineHeight:15,fontWeight:'800',color:'#176B55'}}>Картка учня</Text>
+              <Text numberOfLines={1} style={{fontSize:12,lineHeight:15,fontWeight:'800',color:'#176B55'}}>{laneCount > 1 ? 'Учень' : 'Картка учня'}</Text>
             </Pressable>
           </View>
         </View>
