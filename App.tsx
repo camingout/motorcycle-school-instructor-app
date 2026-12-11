@@ -1131,7 +1131,7 @@ export default function App() {
 
   useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId ||
-        !mobileSession || !serverCalendarCacheReady || !serverGoogleStorageReady ||
+        !mobileSession || !mobileSession.activeOrganizationId || !serverCalendarCacheReady || !serverGoogleStorageReady ||
         serverGoogleStorageUserId !== mobileSession.user.id || serverGoogleSyncRunning.current ||
         serverGoogleQueue.length === 0) return;
     let active = true;
