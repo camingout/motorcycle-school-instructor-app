@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, max, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, instructors, lessons, students, studentCourses, courseTemplates, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructors, lessons, students, studentCourses, courseTemplates, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -96,6 +96,11 @@ export async function POST(request: Request) {
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
 
+  const requestedSchoolId = body.schoolId;
+  if (typeof requestedSchoolId !== "string" || !UUID.test(requestedSchoolId)) {
+    return error("Для створення заняття потрібен schoolId. Оновіть застосунок і виберіть школу/філію.", 400);
+  }
+
   const requestedInstructorId = body.instructorId;
   if (requestedInstructorId !== undefined && requestedInstructorId !== null &&
       (typeof requestedInstructorId !== "string" || !UUID.test(requestedInstructorId))) {
@@ -122,6 +127,15 @@ export async function POST(request: Request) {
     if (!selectedInstructor) return error("Instructor not found", 404);
     instructorId = selectedInstructorId;
   }
+  const [selectedSchool] = await getDb().select({
+    id: schools.id, name: schools.name, color: schools.color,
+  }).from(schools).where(and(
+    eq(schools.id, requestedSchoolId),
+    eq(schools.organizationId, context.organizationId),
+    eq(schools.isActive, true),
+  )).limit(1);
+  if (!selectedSchool) return error("Вибрана школа або філія не знайдена чи неактивна в цій організації.", 400);
+
   const studentId = body.studentId;
   const startsAt = body.startsAt;
   const endsAt = body.endsAt;
@@ -400,7 +414,8 @@ export async function POST(request: Request) {
     }
 
     const [lesson] = await tx.insert(lessons).values({
-      organizationId: context.organizationId, instructorId,
+      organizationId: context.organizationId, instructorId, schoolId: selectedSchool.id,
+      schoolNameSnapshot: selectedSchool.name, schoolColorSnapshot: selectedSchool.color,
       studentId, studentCourseId, lessonTypeId, lessonTypeNameSnapshot: typeName,
       courseNameSnapshot: course?.nameSnapshot ?? null,
       lessonNumber,
