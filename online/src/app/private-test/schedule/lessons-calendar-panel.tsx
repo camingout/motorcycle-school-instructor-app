@@ -323,9 +323,9 @@ export function LessonsCalendarPanel() {
         <div className="lesson-time-fields">
           <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
           <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 5 }} /></label>
-          <div style={{ padding: "8px 10px", borderRadius: 8, background: "var(--surface, #fff)", border: "1px solid var(--border, #ddd)", minWidth: 90 }}>
-            <span className="schedule-help" style={{ display: "block", margin: 0 }}>{t("Навч. одиниці")}</span>
-            <strong aria-live="polite">{(Math.round((Number(duration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong>
+          <div className="lesson-units-field" aria-live="polite">
+            <span>{t("Навч. одиниці")}</span>
+            <strong>{(Math.round((Number(duration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong>
           </div>
         </div>
         <p className="schedule-help" style={{ margin: 0 }}>{t("1 одиниця = 60 хв")} · {t("Заняття буде закріплене за вибраним інструктором.")}</p>
