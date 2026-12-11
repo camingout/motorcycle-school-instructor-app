@@ -65,9 +65,9 @@ export function StudentContactFields({
   return <>
     <label style={{ display: "grid", gap: 6 }}>
       {t("Телефон")}
-      <span style={{ display: "grid", gridTemplateColumns: "minmax(132px, 0.9fr) minmax(0, 1.5fr)", gap: 8 }}>
+      <span style={{ display: "grid", gridTemplateColumns: "minmax(88px, 0.55fr) minmax(0, 1.5fr)", gap: 8 }}>
         <select aria-label={t("Країна телефону")} value={countryIso} onChange={event => { setCountryIso(event.target.value); onPhoneChange(""); }} style={{ minWidth: 0, width: "100%" }}>
-          {countries.map(item => <option key={item.iso} value={item.iso}>{item.flag} {t(item.name)} (+{item.dial})</option>)}
+          {countries.map(item => <option key={item.iso} value={item.iso}>{item.flag} (+{item.dial})</option>)}
         </select>
         <input type="tel" inputMode="numeric" autoComplete="tel-national" value={formatDigits(displayDigits, country.groups)}
           placeholder={formatDigits("0".repeat(country.groups.reduce((a, b) => a + b, 0)), country.groups)}
