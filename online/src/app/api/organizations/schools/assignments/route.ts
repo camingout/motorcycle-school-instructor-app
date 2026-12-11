@@ -52,10 +52,12 @@ export async function PUT(request: Request) {
     return error("Виберіть інструктора та принаймні одну школу/філію.", 400);
   }
 
+  const validatedInstructorId = instructorId as string;
+  const selectedSchoolIds = schoolIds as string[];
   const db = getDb();
   const result = await db.transaction(async (tx) => {
     const [instructor] = await tx.select({ id: instructors.id }).from(instructors).where(and(
-      eq(instructors.id, instructorId),
+      eq(instructors.id, validatedInstructorId),
       eq(instructors.organizationId, context.organizationId),
       eq(instructors.isActive, true),
     )).limit(1);
@@ -64,19 +66,19 @@ export async function PUT(request: Request) {
     const selectedSchools = await tx.select({ id: schools.id }).from(schools).where(and(
       eq(schools.organizationId, context.organizationId),
       eq(schools.isActive, true),
-      inArray(schools.id, schoolIds as string[]),
+      inArray(schools.id, selectedSchoolIds),
     ));
-    if (selectedSchools.length !== schoolIds.length) {
+    if (selectedSchools.length !== selectedSchoolIds.length) {
       return { error: "Одна або декілька вибраних шкіл неактивні чи не належать цій організації.", status: 400 } as const;
     }
 
     await tx.delete(instructorSchoolAssignments).where(and(
       eq(instructorSchoolAssignments.organizationId, context.organizationId),
-      eq(instructorSchoolAssignments.instructorId, instructorId),
+      eq(instructorSchoolAssignments.instructorId, validatedInstructorId),
     ));
-    await tx.insert(instructorSchoolAssignments).values((schoolIds as string[]).map((schoolId) => ({
+    await tx.insert(instructorSchoolAssignments).values(selectedSchoolIds.map((schoolId) => ({
       organizationId: context.organizationId,
-      instructorId,
+      instructorId: validatedInstructorId,
       schoolId,
     })));
     return { saved: true as const };
