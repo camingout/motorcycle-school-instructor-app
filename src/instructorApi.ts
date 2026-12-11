@@ -274,6 +274,7 @@ export async function updateRemoteLesson(
     durationMinutes?: number;
     status?: RemoteLesson["status"];
     notes?: string | null;
+    paymentReceived?: boolean;
   },
 ) {
   const result = await request<{ lesson: RemoteLesson }>(
