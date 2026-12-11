@@ -155,6 +155,13 @@
       "when": 1797000465596,
       "tag": "0021_learning_catalog_school_availability",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797015064407,
+      "tag": "0022_school_specific_schedules",
+      "breakpoints": true
     }
   ]
 }
