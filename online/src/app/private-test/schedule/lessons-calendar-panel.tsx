@@ -318,7 +318,7 @@ export function LessonsCalendarPanel() {
           </div>
         </div>
         <label>{t("Школа / філія")}
-          <select required value={selectedSchoolId} onChange={event => setSelectedSchoolId(event.target.value)} style={{ display: "block", width: "100%", marginTop: 5 }}>
+          <select required value={selectedSchoolId} onChange={event => { setSelectedSchoolId(event.target.value); if (canManageSchools) setCalendarSchoolId(event.target.value); }} style={{ display: "block", width: "100%", marginTop: 5 }}>
             <option value="">{t("Оберіть школу або філію")}</option>
             {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
           </select>
@@ -402,7 +402,7 @@ export function LessonsCalendarPanel() {
     </div>}
     {schools.length > 1 && <label className="calendar-school-filter" style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0", maxWidth: 420 }}>
       <span>{t("Календар школи")}</span>
-      <select aria-label={t("Фільтр за школою або філією")} value={calendarSchoolId} onChange={event => setCalendarSchoolId(event.target.value)} style={{ minWidth: 0, flex: 1 }}>
+      <select aria-label={t("Фільтр за школою або філією")} value={calendarSchoolId} onChange={event => { const value = event.target.value; setCalendarSchoolId(value); if (value !== "all") setSelectedSchoolId(value); }} style={{ minWidth: 0, flex: 1 }}>
         {!canManageSchools && <option value="all">{t("Усі призначені філії")}</option>}
         {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
       </select>
