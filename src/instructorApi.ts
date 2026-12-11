@@ -67,6 +67,16 @@ export type LocalStudentForSync = {
 export type LocalLessonTypeForSync = {
   id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean;
 };
+export type RemoteLessonType = {
+  id: string; organizationId: string; organizationName: string; name: string;
+  description: string | null; defaultDurationMinutes: number | null;
+  priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean;
+};
+export async function fetchRemoteLearningCatalog(session: MobileSignInResult) {
+  const result = await request<{ lessonTypes: RemoteLessonType[] }>(session, "/api/private/learning-catalog");
+  return result.lessonTypes;
+}
+
 export type LocalLessonForSync = {
   id: string; date: string; time: string; duration: number; student: string;
   school?: string; color?: string; type: string; typeId?: string; price?: string;
