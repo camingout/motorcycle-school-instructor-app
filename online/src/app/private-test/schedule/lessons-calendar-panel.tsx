@@ -289,8 +289,15 @@ export function LessonsCalendarPanel() {
   const statusBarColors: Record<string, string> = { scheduled: "#E6A23C", completed: "#16A36A", cancelled: "#98A2B3", no_show: "#D92D20" };
 
   return <section className="schedule-card lessons-calendar-panel" aria-labelledby="lessons-calendar-title">
-    <div className="schedule-card-title">
+    <div className="schedule-card-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
+      {schools.length > 1 && <label className="calendar-school-filter" style={{ display: "flex", alignItems: "center", gap: 8, margin: 0, maxWidth: 420, flex: "0 1 360px" }}>
+        <span style={{ whiteSpace: "nowrap" }}>{t("Школа / філія")}</span>
+        <select aria-label={t("Школа або філія для перегляду календаря")} value={calendarSchoolId} onChange={event => { const value = event.target.value; setCalendarSchoolId(value); if (value !== "all") setSelectedSchoolId(value); }} style={{ minWidth: 0, flex: 1 }}>
+          {!canManageSchools && <option value="all">{t("Усі призначені філії")}</option>}
+          {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
+        </select>
+      </label>}
     </div>
     <div className="lessons-workspace-grid">
     <form className="lessons-create-form" onSubmit={createLesson}>
@@ -317,7 +324,7 @@ export function LessonsCalendarPanel() {
             </div>
           </div>
         </div>
-        <label>{t("Школа / філія")}
+        <label>{t("Школа заняття")}
           <select required value={selectedSchoolId} onChange={event => { setSelectedSchoolId(event.target.value); if (canManageSchools) setCalendarSchoolId(event.target.value); }} style={{ display: "block", width: "100%", marginTop: 5 }}>
             <option value="">{t("Оберіть школу або філію")}</option>
             {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
@@ -400,13 +407,7 @@ export function LessonsCalendarPanel() {
       <strong>{t("Заняття збережено, але зверніть увагу:")}</strong>
       <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{scheduleWarnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
     </div>}
-    {schools.length > 1 && <label className="calendar-school-filter" style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0", maxWidth: 420 }}>
-      <span>{t("Календар школи")}</span>
-      <select aria-label={t("Фільтр за школою або філією")} value={calendarSchoolId} onChange={event => { const value = event.target.value; setCalendarSchoolId(value); if (value !== "all") setSelectedSchoolId(value); }} style={{ minWidth: 0, flex: 1 }}>
-        {!canManageSchools && <option value="all">{t("Усі призначені філії")}</option>}
-        {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
-      </select>
-    </label>}
+    
     <div className="month-toolbar lessons-month-toolbar">
       <button type="button" className="month-nav" aria-label={t("Попередній місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
       <strong>{monthLabel}</strong>
