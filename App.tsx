@@ -36,8 +36,10 @@ const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
 const isOrganizationSchool = (school: Partial<School>) => school.source === 'organization' && typeof school.organizationId === 'string' && school.organizationId.length > 0 && typeof school.schoolId === 'string' && school.schoolId.length > 0 && school.id === school.organizationId + ':' + school.schoolId;
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean; organizationId?: string; organizationName?: string; defaultDurationMinutes?: number | null; priceAmount?: string | null; currency?: string; schoolIds?: string[]; isServer?: boolean };
+type CourseTemplateCache = { id: string; name: string; totalLessons: number; active: boolean; organizationId: string; organizationName: string; schoolIds: string[] };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
+const COURSE_TEMPLATES_KEY = 'moto-instructor-course-templates-v1';
 const CLEARED_SCHOOL_CATALOGS_KEY = 'moto-instructor-cleared-school-catalogs-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
@@ -491,6 +493,7 @@ export default function App() {
   const [studentsReady, setStudentsReady] = useState(false);
   const [schools, setSchools] = useState<School[]>([]);
   const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
+  const [courseTemplates, setCourseTemplates] = useState<CourseTemplateCache[]>([]);
   const [directoriesReady, setDirectoriesReady] = useState(false);
   const [clearedSchoolCatalogs, setClearedSchoolCatalogs] = useState<string[]>([]);
   const [clearedCatalogsReady, setClearedCatalogsReady] = useState(false);
@@ -782,7 +785,7 @@ export default function App() {
   useEffect(() => {
     if (!storageReady) return;
     let active = true;
-    Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY)]).then(async ([savedSchools, savedTypes]) => {
+    Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY), AsyncStorage.getItem(COURSE_TEMPLATES_KEY)]).then(async ([savedSchools, savedTypes, savedCourses]) => {
       if (!active) return;
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
@@ -804,6 +807,15 @@ export default function App() {
           id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true, ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId, organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола', isServer: true } : {}), ...(Number.isInteger(item.defaultDurationMinutes) ? { defaultDurationMinutes: item.defaultDurationMinutes } : {}), ...(typeof item.priceAmount === 'string' ? { priceAmount: item.priceAmount } : {}), ...(typeof item.currency === 'string' ? { currency: item.currency } : {}),
         })));
       }
+      if (savedCourses) {
+        const parsed = JSON.parse(savedCourses);
+        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
+          id: String(item.id), name: item.name, totalLessons: Number.isInteger(item.totalLessons) ? item.totalLessons : 0,
+          active: item.active !== false, organizationId: String(item.organizationId || ''),
+          organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола',
+          schoolIds: Array.isArray(item.schoolIds) ? item.schoolIds.filter((id: unknown) => typeof id === 'string') : [],
+        })));
+      }
       setDirectoriesReady(true);
     }).catch(() => { if (active) setDirectoriesReady(true); });
     return () => { active = false; };
@@ -813,8 +825,9 @@ export default function App() {
     if (directoriesReady) {
       AsyncStorage.setItem(SCHOOLS_KEY, JSON.stringify(schools)).catch(() => {});
       AsyncStorage.setItem(LESSON_TYPES_KEY, JSON.stringify(lessonTypes)).catch(() => {});
+      AsyncStorage.setItem(COURSE_TEMPLATES_KEY, JSON.stringify(courseTemplates)).catch(() => {});
     }
-  }, [schools, lessonTypes, directoriesReady]);
+  }, [schools, lessonTypes, courseTemplates, directoriesReady]);
 
   useEffect(() => {
     let active = true;
@@ -841,10 +854,10 @@ export default function App() {
       return;
     }
     let active = true;
-    fetchRemoteLearningCatalog(mobileSession).then(remoteTypes => {
+    fetchRemoteLearningCatalog(mobileSession).then(remoteCatalog => {
       if (!active) return;
       const clearedSet = new Set(clearedSchoolCatalogs);
-      const imported: LessonType[] = remoteTypes.map(item => ({
+      const imported: LessonType[] = remoteCatalog.lessonTypes.map(item => ({
         id: item.id,
         name: item.name,
         ...(item.courseLength ? { courseLength: item.courseLength } : {}),
@@ -858,10 +871,20 @@ export default function App() {
         schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
         isServer: true,
       }));
+      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.map(item => ({
+        id: item.id,
+        name: item.name,
+        totalLessons: item.totalLessons,
+        active: item.isActive,
+        organizationId: item.organizationId,
+        organizationName: item.organizationName,
+        schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
+      }));
       setLessonTypes(previous => [
         ...previous.filter(item => !item.organizationId),
         ...imported,
       ]);
+      setCourseTemplates(importedCourses);
     }).catch(error => {
       console.warn('[Instructor Pro sync] learning catalog refresh failed', error instanceof Error ? error.message : 'unknown');
     });
@@ -1071,6 +1094,10 @@ export default function App() {
           schoolIds: type.schoolIds.filter(schoolId => activeSchoolIds.has(type.organizationId + ':' + schoolId)),
         };
       }));
+      setCourseTemplates(previous => previous.map(item => ({
+        ...item,
+        schoolIds: item.schoolIds.filter(schoolId => activeSchoolIds.has(item.organizationId + ':' + schoolId)),
+      })));
     }).catch(error => {
       console.warn('[Instructor Pro directory] refresh failed', error instanceof Error ? error.message : 'Unknown error');
     });
@@ -2087,6 +2114,9 @@ export default function App() {
           setLessonTypes(previous => previous.map(type => type.organizationId !== school.organizationId || !Array.isArray(type.schoolIds)
             ? type
             : { ...type, schoolIds: type.schoolIds.filter(id => id !== school.schoolId) }));
+          setCourseTemplates(previous => previous.map(item => item.organizationId !== school.organizationId
+            ? item
+            : { ...item, schoolIds: item.schoolIds.filter(id => id !== school.schoolId) }));
         } },
       ],
     );
