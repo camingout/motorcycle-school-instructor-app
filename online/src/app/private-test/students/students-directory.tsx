@@ -8,6 +8,8 @@ type Student = { id: string; fullName: string; phone: string | null; email: stri
 type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
 type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; durationMinutes: number; courseProgressEnd: number | null; courseTotal: number | null; status: string; startsAt: string };
 type ProgressPayment = { lessonId: string | null; studentCourseId: string | null; status: string };
+type CourseTemplate = { id: string; name: string; totalLessons: number; priceAmount: string | null; currency: string; isActive: boolean };
+type InstructorOption = { id: string; name: string };
 
 export function StudentsDirectory() {
   const { t, language } = usePreferences();
@@ -15,6 +17,11 @@ export function StudentsDirectory() {
   const [courses, setCourses] = useState<ProgressCourse[]>([]);
   const [progressLessons, setProgressLessons] = useState<ProgressLesson[]>([]);
   const [progressPayments, setProgressPayments] = useState<ProgressPayment[]>([]);
+  const [courseTemplates, setCourseTemplates] = useState<CourseTemplate[]>([]);
+  const [instructors, setInstructors] = useState<InstructorOption[]>([]);
+  const [enrollingStudentId, setEnrollingStudentId] = useState("");
+  const [enrollTemplateId, setEnrollTemplateId] = useState("");
+  const [enrollInstructorId, setEnrollInstructorId] = useState("");
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -29,17 +36,32 @@ export function StudentsDirectory() {
   async function loadStudents() {
     setLoading(true); setError("");
     try {
-      const [response, progressResponse] = await Promise.all([
+      const [response, progressResponse, catalogResponse, membersResponse] = await Promise.all([
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
+        fetch("/api/private/learning-catalog", { cache: "no-store" }),
+        fetch("/api/organizations/members", { cache: "no-store" }),
       ]);
-      const [data, progressData] = await Promise.all([response.json(), progressResponse.json()]);
+      const [data, progressData, catalogData, membersData] = await Promise.all([
+        response.json(), progressResponse.json(), catalogResponse.json(), membersResponse.json(),
+      ]);
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося завантажити учнів."));
       if (!progressResponse.ok) throw new Error(progressData.error ?? t("Не вдалося завантажити прогрес учнів."));
+      if (!catalogResponse.ok) throw new Error(catalogData.error ?? t("Не вдалося завантажити каталог курсів."));
+      if (!membersResponse.ok) throw new Error(membersData.error ?? t("Не вдалося завантажити інструкторів."));
       setStudents(data.students ?? []);
       setCourses(progressData.courses ?? []);
       setProgressLessons(progressData.lessons ?? []);
       setProgressPayments(progressData.payments ?? []);
+      setCourseTemplates((catalogData.courseTemplates ?? []).filter((item: CourseTemplate) => item.isActive));
+      const activeInstructors = (membersData.members ?? [])
+        .filter((member: { status?: string; instructorId?: string | null; instructorIsActive?: boolean }) => member.status === "active" && member.instructorId && member.instructorIsActive === true)
+        .map((member: { instructorId: string; instructorName?: string | null; fullName?: string | null; email?: string }) => ({
+          id: member.instructorId,
+          name: member.instructorName?.trim() || member.fullName?.trim() || member.email || t("Інструктор"),
+        }));
+      setInstructors(activeInstructors);
+      setEnrollInstructorId(current => activeInstructors.some((item: InstructorOption) => item.id === current) ? current : (activeInstructors[0]?.id ?? ""));
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Помилка завантаження учнів."));
     } finally { setLoading(false); }
@@ -55,6 +77,27 @@ export function StudentsDirectory() {
         .some(value => value.toLocaleLowerCase("uk").includes(needle))
     );
   }, [students, query]);
+
+  async function assignCourse(studentId: string) {
+    if (!enrollTemplateId || !enrollInstructorId) {
+      setError(t("Оберіть курс та інструктора."));
+      return;
+    }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/student-courses", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId, instructorId: enrollInstructorId, courseTemplateId: enrollTemplateId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося призначити курс."));
+      setMessage(t("Курс призначено учню."));
+      setEnrollingStudentId(""); setEnrollTemplateId("");
+      await loadStudents();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Помилка призначення курсу."));
+    } finally { setBusy(false); }
+  }
 
   async function manageCourse(course: ProgressCourse, action: "extend" | "close", alsoPay = false) {
     if (action === "close" && !window.confirm(t("Закрити курс? Історія занять збережеться, але продовжити цей курс буде неможливо."))) return;
@@ -238,7 +281,18 @@ export function StudentsDirectory() {
                       <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{t("Курсів і разових занять ще немає")}</span>}
                   </div>
                 </div>
-                <button className="button secondary" type="button" onClick={() => startEdit(student)}>{t("Редагувати")}</button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button className="button secondary" type="button" onClick={() => startEdit(student)}>{t("Редагувати")}</button>
+                  <button className="button secondary" type="button" disabled={!courseTemplates.length || !instructors.length || busy} onClick={() => { setEnrollingStudentId(current => current === student.id ? "" : student.id); setEnrollTemplateId(""); }}>{t("Призначити курс")}</button>
+                </div>
+                {enrollingStudentId === student.id && <div style={{ display: "grid", gap: 8, padding: 10, marginTop: 8, border: "1px solid var(--border, #dfe3eb)", borderRadius: 10 }}>
+                  <label>{t("Курс")}<select value={enrollTemplateId} onChange={event => setEnrollTemplateId(event.target.value)}><option value="">{t("Оберіть курс")}</option>{courseTemplates.map(item => <option key={item.id} value={item.id}>{item.name} · {item.totalLessons} {t("одиниць")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}</option>)}</select></label>
+                  <label>{t("Інструктор")}<select value={enrollInstructorId} onChange={event => setEnrollInstructorId(event.target.value)}><option value="">{t("Оберіть інструктора")}</option>{instructors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button className="button" type="button" disabled={busy || !enrollTemplateId || !enrollInstructorId} onClick={() => void assignCourse(student.id)}>{t("Призначити")}</button>
+                    <button className="button secondary" type="button" disabled={busy} onClick={() => setEnrollingStudentId("")}>{t("Скасувати")}</button>
+                  </div>
+                </div>}
               </div>
             </>}
           </article>)}
