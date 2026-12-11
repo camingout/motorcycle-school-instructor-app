@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Interval = { startsAt: string; endsAt: string };
 type OccupiedLesson = { startsAt: string; endsAt: string; status: string };
@@ -25,7 +25,7 @@ function localTimeMinutes(value: string) {
   return date.getHours() * 60 + date.getMinutes();
 }
 
-export function SlotDateTimeInput({ value, onChange, stepMinutes, label, durationMinutes = 60, instructorId, lessons }: {
+export function SlotDateTimeInput({ value, onChange, stepMinutes, label, durationMinutes = 60, instructorId }: {
   value: string;
   onChange: (value: string) => void;
   stepMinutes: number;
@@ -38,18 +38,25 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
   const [intervals, setIntervals] = useState<Interval[] | null>(null);
   const [availabilityLoaded, setAvailabilityLoaded] = useState(false);
   const [availabilityFailed, setAvailabilityFailed] = useState(false);
+  const [occupiedLessons, setOccupiedLessons] = useState<OccupiedLesson[]>([]);
+  const currentValueRef = useRef(value);
+  currentValueRef.current = value;
 
   useEffect(() => {
     let active = true;
     setAvailabilityLoaded(false);
     setAvailabilityFailed(false);
     setIntervals(null);
+    setOccupiedLessons([]);
     const query = new URLSearchParams({ date: current.date });
     if (instructorId) query.set("instructorId", instructorId);
     fetch(`/api/private/lessons/availability?${query.toString()}`, { cache: "no-store" })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("availability unavailable")))
       .then(data => {
-        if (active) setIntervals(Array.isArray(data.intervals) ? data.intervals : data.intervals === null ? null : []);
+        if (active) {
+          setIntervals(Array.isArray(data.intervals) ? data.intervals : data.intervals === null ? null : []);
+          setOccupiedLessons(Array.isArray(data.instructorLessons) ? data.instructorLessons : []);
+        }
       })
       .catch(() => {
         if (active) {
@@ -86,7 +93,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
       }
     }
     return Array.from(new Set(result)).sort();
-  }, [intervals, stepMinutes, durationMinutes, lessons, current.date]);
+  }, [intervals, stepMinutes, durationMinutes, occupiedLessons, current.date]);
 
   const hours = Array.from(new Set(slots.map(slot => slot.slice(0, 2))));
   const selectedHour = hours.includes(current.hour) ? current.hour : hours[0] ?? "";
