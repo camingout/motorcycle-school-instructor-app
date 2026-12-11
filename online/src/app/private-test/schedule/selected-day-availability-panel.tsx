@@ -85,7 +85,7 @@ export function SelectedDayAvailabilityPanel({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [date, instructorId]);
+  }, [date, instructorId, schoolId]);
 
   const dayLessons = useMemo(() => lessons
     .filter(lesson => lesson.status !== "cancelled" && new Date(lesson.startsAt).getFullYear() === Number(date.slice(0, 4))
