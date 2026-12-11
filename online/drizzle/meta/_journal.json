@@ -134,6 +134,13 @@
       "when": 1796925452653,
       "tag": "0018_instructor_school_assignments",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796997600000,
+      "tag": "0019_main_school_marker",
+      "breakpoints": true
     }
   ]
 }
