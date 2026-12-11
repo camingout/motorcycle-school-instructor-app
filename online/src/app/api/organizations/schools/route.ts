@@ -33,9 +33,39 @@ export async function GET() {
   }).from(schools).where(eq(schools.organizationId, context.organizationId))
     .orderBy(asc(schools.createdAt), asc(schools.name));
 
-  return NextResponse.json({
-    schools: rows.map((school, index) => ({ ...school, kind: index === 0 ? "main" : "branch" })),
-  }, { headers });
+  const [organization] = await getDb().select({ name: organizations.name }).from(organizations)\n    .where(eq(organizations.id, context.organizationId)).limit(1);\n  return NextResponse.json({\n    organizationName: organization?.name ?? "",\n    schools: rows.map((school, index) => ({ ...school, kind: index === 0 ? "main" : "branch" })),\n  }, { headers });
+}
+
+/** Updates the main school's optional display subname without renaming the organization. */
+export async function PATCH(request: Request) {
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
+  const context = await requireOrganizationContext(["owner", "admin"]);
+  if (!context) return error("Organization administrator access required", 403);
+
+  let body: unknown;
+  try { body = await request.json(); }
+  catch { return error("Invalid JSON body", 400); }
+  const subname = typeof body === "object" && body !== null && "subname" in body
+    ? (body as { subname?: unknown }).subname
+    : "";
+  if (typeof subname !== "string" || subname.trim().length > 100) {
+    return error("Підназва головної школи має містити не більше 100 символів.", 400);
+  }
+
+  const db = getDb();
+  const [organization] = await db.select({ name: organizations.name }).from(organizations)
+    .where(eq(organizations.id, context.organizationId)).limit(1);
+  if (!organization) return error("Organization not found", 404);
+  const [mainSchool] = await db.select({ id: schools.id }).from(schools)
+    .where(eq(schools.organizationId, context.organizationId))
+    .orderBy(asc(schools.createdAt), asc(schools.name)).limit(1);
+  if (!mainSchool) return error("Main school not found", 404);
+
+  const name = subname.trim() ? `${organization.name} — ${subname.trim()}` : organization.name;
+  const [updated] = await db.update(schools).set({ name, updatedAt: new Date() })
+    .where(and(eq(schools.id, mainSchool.id), eq(schools.organizationId, context.organizationId)))
+    .returning({ id: schools.id, name: schools.name, color: schools.color, isActive: schools.isActive });
+  return NextResponse.json({ school: { ...updated, kind: "main" } }, { headers });
 }
 
 /** Creates a branch using a short subname; the organization name stays canonical. */
