@@ -34,6 +34,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   if (!UUID.test(lessonId)) return error("Lesson not found", 404);
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return error("Invalid lesson update body", 400);
 
   const allowedFields = new Set(["startsAt", "endsAt", "status", "paymentReceived"]);
   if (Object.keys(body).some((key) => !allowedFields.has(key))) return error("Only lesson time, status, and payment can be changed", 400);
