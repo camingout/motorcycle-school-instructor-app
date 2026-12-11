@@ -276,6 +276,26 @@ export function StudentsDirectory() {
                         </div>
                       </div>;
                     })()}
+                    {(() => {
+                      const recentLessons = progressLessons
+                        .filter(lesson => lesson.studentId === student.id)
+                        .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
+                        .slice(0, 5);
+                      if (!recentLessons.length) return null;
+                      return <div style={{ display: "grid", gap: 5, marginTop: 4, paddingTop: 8, borderTop: "1px solid var(--border, #dfe3eb)" }}>
+                        <strong style={{ fontSize: 12, color: "var(--muted, #667085)" }}>{t("Останні заняття")}</strong>
+                        {recentLessons.map(lesson => {
+                          const paid = progressPayments.some(payment => payment.lessonId === lesson.id && payment.status === "paid");
+                          const statusText = lesson.status === "completed" ? t("Проведено")
+                            : lesson.status === "scheduled" || lesson.status === "needs_confirmation" ? t("Заплановано")
+                            : lesson.status === "no_show" ? t("Не прийшов") : t("Скасовано");
+                          return <div key={lesson.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
+                            <span>{new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(lesson.startsAt))} · {lesson.lessonTypeName} · {lesson.durationMinutes} {t("хв")}</span>
+                            <span style={{ color: lesson.status === "completed" ? (paid ? "#16A36A" : "#B42318") : "var(--muted, #667085)" }}>{statusText}{paid ? ` · ${t("Оплачено")}` : ""}</span>
+                          </div>;
+                        })}
+                      </div>;
+                    })()}
                     {!courses.some(course => course.studentId === student.id && course.status !== "cancelled") &&
                       !progressLessons.some(lesson => lesson.studentId === student.id && !lesson.studentCourseId && !["cancelled", "no_show"].includes(lesson.status)) &&
                       <span style={{ color: "var(--muted, #667085)", fontSize: 12 }}>{t("Курсів і разових занять ще немає")}</span>}
