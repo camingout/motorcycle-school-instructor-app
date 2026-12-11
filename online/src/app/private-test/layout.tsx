@@ -9,9 +9,9 @@ export default async function PrivateTestLayout({ children }: { children: ReactN
   const context = await getCurrentOrganizationContext();
   const canManageLearning = context?.role === "owner" || context?.role === "admin";
   return (
-    <>
+    <SchoolContextProvider organizationId={context?.organizationId ?? ""}>
       <PrivateTestHeader showOrganizations={showOrganizations} canManageLearning={canManageLearning} hasMultipleOrganizations={organizations.length > 1} />
       {children}
-    </>
+    </SchoolContextProvider>
   );
 }
