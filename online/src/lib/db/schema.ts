@@ -295,31 +295,64 @@ export const studentCourses = pgTable("student_courses", {
   check("student_courses_status_check", sql`${t.status} in ('active', 'paused', 'completed', 'cancelled')`),
 ]);
 
+/**
+ * Scheduled lesson in an organization and a specific physical school/branch.
+ * organizationId is the tenant boundary; schoolId is the canonical location FK.
+ * Snapshot fields preserve the historical display values and are not authorization keys.
+ */
 export const lessons = pgTable("lessons", {
+  /** Stable lesson identifier. */
   id: uuid("id").defaultRandom().primaryKey(),
+  /** Tenant that owns the lesson, student, instructor, and selected school. */
   organizationId: uuid("organization_id").notNull(),
+  /** Organization-scoped student attending this lesson. */
   studentId: uuid("student_id").notNull(),
+  /** Organization-scoped instructor assigned to teach this lesson. */
   instructorId: uuid("instructor_id").notNull(),
+  /** Optional enrollment/course progress record this lesson contributes to. */
   studentCourseId: uuid("student_course_id"),
+  /** Optional organization lesson-type reference; snapshot remains readable if the type is renamed. */
   lessonTypeId: uuid("lesson_type_id"),
+  /** Lesson type display name captured when the lesson was created. */
   lessonTypeNameSnapshot: text("lesson_type_name_snapshot").notNull(),
+  /** Course display name captured for historical presentation. */
   courseNameSnapshot: text("course_name_snapshot"),
+  /** Ordinal of this lesson in the enrolled course, when applicable. */
   lessonNumber: integer("lesson_number"),
+  /** Total course units captured when this lesson was scheduled. */
   courseTotalSnapshot: integer("course_total_snapshot"),
+  /** Planned/recorded lesson duration in minutes. */
   durationMinutes: integer("duration_minutes").notNull(),
+  /** Scheduled start instant, stored with timezone. */
   startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  /** Scheduled end instant; must be later than startsAt. */
   endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  /** Lifecycle status: scheduled, completed, cancelled, no_show, or needs_confirmation. */
   status: text("status").notNull().default("scheduled"),
+  /** Agreed lesson price, in currency units; nullable when not set. */
   priceAmount: numeric("price_amount", { precision: 12, scale: 2 }),
+  /** ISO-style three-letter currency code for priceAmount. */
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
+  /** Optional private lesson notes visible according to organization access rules. */
   notes: text("notes"),
+  /** Historical display name of the school at scheduling time; never used for authorization. */
+  /** Canonical school/branch location for this lesson; required by all new lesson writes. NULL only during legacy backfill. */
+  schoolId: uuid("school_id"),
+  /** Historical display name of the school at scheduling time; never used for authorization. */
   schoolNameSnapshot: text("school_name_snapshot"),
+  /** Legacy school ID snapshot retained for migration/backfill compatibility; new code uses schoolId. */
   schoolIdSnapshot: uuid("school_id_snapshot"),
+  /** Historical UI color of the school at scheduling time; never an identifier or authorization value. */
   schoolColorSnapshot: text("school_color_snapshot"),
+  /** Optional rental cost associated with this lesson. */
   rentAmount: numeric("rent_amount", { precision: 12, scale: 2 }),
+  /** External calendar event identifier, when linked to a provider event. */
   externalCalendarEventId: text("external_calendar_event_id"),
+  /** Record creation timestamp. */
   createdAt: createdAt(),
+  /** Timestamp of the most recent lesson update. */
   updatedAt: updatedAt(),
+  /** Soft-delete timestamp; NULL means the lesson is active. */
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [
   foreignKey({ name: "lessons_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
@@ -328,6 +361,7 @@ export const lessons = pgTable("lessons", {
   index("idx_lessons_student_start").on(t.organizationId, t.studentId, t.startsAt),
   foreignKey({ name: "lessons_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
   foreignKey({ name: "lessons_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
+  foreignKey({ name: "lessons_organization_id_school_id_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }),
   foreignKey({ name: "lessons_organization_id_school_id_snapshot_fkey", columns: [t.organizationId, t.schoolIdSnapshot], foreignColumns: [schools.organizationId, schools.id] }),
   check("lessons_school_color_snapshot_check", sql`${t.schoolColorSnapshot} is null or ${t.schoolColorSnapshot} ~ '^#[0-9A-Fa-f]{6}$'`),
   foreignKey({ name: "lessons_organization_id_student_course_id_fkey", columns: [t.organizationId, t.studentCourseId], foreignColumns: [studentCourses.organizationId, studentCourses.id] }),
