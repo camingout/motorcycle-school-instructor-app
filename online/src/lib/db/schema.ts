@@ -163,14 +163,26 @@ export const students = pgTable("students", {
   check("students_status_check", sql`${t.status} in ('active', 'paused', 'completed', 'archived')`),
 ]);
 
+/**
+ * Physical school locations (the main location and its branches) inside an organization.
+ * This table does not own students or course catalogs; those are organization-scoped.
+ */
 export const schools = pgTable("schools", {
+  /** Stable identifier for this school/branch; referenced by assignments and lesson location data. */
   id: uuid("id").defaultRandom().primaryKey(),
+  /** Tenant owner. Every school and branch belongs to exactly one organization. */
   organizationId: uuid("organization_id").notNull(),
+  /** Display name, normally "<organization> — <branch subname>"; does not rename the organization. */
   name: text("name").notNull(),
+  /** UI-only branch color indicator (hex); never use as an identifier or authorization input. */
   color: text("color").notNull().default("#64748B"),
+  /** Whether this location is available for new scheduling; historical references must be retained. */
   isActive: boolean("is_active").notNull().default(true),
+  /** Marks the single canonical main location for this organization; at most one true row per organization. */
   isMain: boolean("is_main").notNull().default(false),
+  /** Creation timestamp; used for audit/order and legacy bootstrap tie-breaking, not main-school identity. */
   createdAt: createdAt(),
+  /** Last modification timestamp, including display name, color, active state, or main marker changes. */
   updatedAt: updatedAt(),
 }, (t) => [
   foreignKey({ name: "schools_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
