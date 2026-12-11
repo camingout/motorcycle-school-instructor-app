@@ -25,7 +25,7 @@ export async function GET(request: Request) {
 
   const [courses, lessonRows, paymentRows] = await Promise.all([
     db.select({
-      id: studentCourses.id, studentId: studentCourses.studentId, name: studentCourses.nameSnapshot,
+      id: studentCourses.id, studentId: studentCourses.studentId, instructorId: studentCourses.instructorId, name: studentCourses.nameSnapshot,
       courseTemplateId: studentCourses.courseTemplateId, lessonTypeId: courseTemplates.lessonTypeId,
       totalLessons: studentCourses.totalLessons, completedLessons: studentCourses.completedLessons,
       paidLessons: studentCourses.paidLessons, status: studentCourses.status, isClosed: studentCourses.isClosed,
