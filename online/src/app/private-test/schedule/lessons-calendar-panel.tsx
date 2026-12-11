@@ -7,6 +7,7 @@ import { SelectedDayAvailabilityPanel } from "./selected-day-availability-panel"
 import { usePreferences } from "../../preferences-provider";
 
 type Student = { id: string; fullName: string; phone: string | null };
+type LessonType = { id: string; name: string; defaultDurationMinutes: number | null; priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean };
 type Instructor = { id: string; displayName: string };
 type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
 type ProgressCourse = { id: string; studentId: string; name: string; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
@@ -60,6 +61,8 @@ export function LessonsCalendarPanel() {
   const [startsAt, setStartsAt] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
   const [duration, setDuration] = useState("60");
   const [lessonTypeName, setLessonTypeName] = useState("Практичне заняття");
+  const [lessonTypeId, setLessonTypeId] = useState("");
+  const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
   const [notes, setNotes] = useState("");
   const [editingId, setEditingId] = useState("");
   const [editStart, setEditStart] = useState("");
@@ -78,12 +81,13 @@ export function LessonsCalendarPanel() {
     setLoading(true);
     setError("");
     try {
-      const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse, membersResponse] = await Promise.all([
+      const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse, membersResponse, catalogResponse] = await Promise.all([
         fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&instructorId=${encodeURIComponent(instructorId)}`, { cache: "no-store" }),
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
         fetch("/api/private/lessons/slot-settings", { cache: "no-store" }),
         fetch("/api/organizations/members", { cache: "no-store" }),
+        fetch("/api/private/learning-catalog", { cache: "no-store" }),
       ]);
       if (!lessonResponse.ok || !studentResponse.ok) throw new Error(t("Не вдалося завантажити заняття або список учнів."));
       const [lessonData, studentData, progressData] = await Promise.all([
@@ -92,6 +96,13 @@ export function LessonsCalendarPanel() {
       ]);
       setLessons(lessonData.lessons ?? []);
       setStudents(studentData.students ?? []);
+      if (catalogResponse.ok) {
+        const catalogData = await catalogResponse.json();
+        const activeTypes: LessonType[] = (catalogData.lessonTypes ?? []).filter((item: LessonType) => item.isActive);
+        setLessonTypes(activeTypes);
+        setLessonTypeId(current => activeTypes.some(item => item.id === current) ? current : (activeTypes[0]?.id ?? ""));
+        if (activeTypes.length && !activeTypes.some(item => item.name === lessonTypeName)) setLessonTypeName(activeTypes[0].name);
+      }
       let hasInstructorOptions = false;
       if (membersResponse.ok) {
         const memberData = await membersResponse.json();
@@ -159,7 +170,7 @@ export function LessonsCalendarPanel() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           studentId, studentCourseId: studentCourseId || null, instructorId: instructorId || undefined, startsAt: start.toISOString(), endsAt: end.toISOString(),
-          durationMinutes: Number(duration), lessonTypeName, notes: notes || null,
+          durationMinutes: Number(duration), lessonTypeId: lessonTypeId || null, lessonTypeName, notes: notes || null,
         }),
       });
       const data = await response.json();
@@ -286,7 +297,7 @@ export function LessonsCalendarPanel() {
         <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
         <label>{t("Тривалість")}<select value={duration} onChange={e => setDuration(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }}><option value="60">{t("60 хв")}</option><option value="90">{t("90 хв")}</option><option value="120">{t("120 хв")}</option></select></label>
       </div>
-      <label>{t("Тип заняття")}<input value={lessonTypeName} maxLength={160} onChange={e => setLessonTypeName(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+      <label>{t("Тип заняття")}{lessonTypes.length ? <select value={lessonTypeId} onChange={e => { const id = e.target.value; const selected = lessonTypes.find(item => item.id === id); setLessonTypeId(id); if (selected) { setLessonTypeName(selected.name); if (selected.defaultDurationMinutes) setDuration(String(selected.defaultDurationMinutes)); } }} required style={{ display: "block", width: "100%", marginTop: 6 }}><option value="">{t("Оберіть тип заняття")}</option>{lessonTypes.map(item => <option key={item.id} value={item.id}>{item.name}{item.courseLength ? ` · ${item.courseLength} ${t("занять у курсі")}` : ""}</option>)}</select> : <input value={lessonTypeName} maxLength={160} onChange={e => { setLessonTypeName(e.target.value); setLessonTypeId(""); }} required style={{ display: "block", width: "100%", marginTop: 6 }} />}</label>
       <label>{t("Примітка")}<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <div><button className="button" type="submit" disabled={busy || students.length === 0 || !instructorId}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
       {students.length === 0 && !loading && <p className="schedule-help">{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
