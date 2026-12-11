@@ -937,7 +937,7 @@ export default function App() {
         const nextQueue = Array.from(pending.values());
         // Persist the cache and pending Google work before advancing the server cursor.
         await AsyncStorage.setItem(cacheKey, JSON.stringify(merged));
-        await AsyncStorage.setItem(`${SERVER_GOOGLE_QUEUE_KEY}:${mobileSession.user.id}`, JSON.stringify(nextQueue));
+        await AsyncStorage.setItem(`${SERVER_GOOGLE_QUEUE_KEY}:${mobileSession.user.id}:${mobileSession.activeOrganizationId}`, JSON.stringify(nextQueue));
         await AsyncStorage.setItem(cursorKey, changes.serverTime);
         if (active) {
           serverCalendarLessonsRef.current = merged;
