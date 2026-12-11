@@ -1,9 +1,7 @@
 "use client";
 
-
 import { usePreferences } from "../preferences-provider";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import type { AvailableOrganization } from "@/lib/organization-context";
 
 export function OrganizationSelector({
@@ -13,7 +11,6 @@ export function OrganizationSelector({
   organizations: AvailableOrganization[];
   selectedOrganizationId?: string | null;
 }) {
-  const router = useRouter();
   const { t } = usePreferences();
   const initialOrganizationId = organizations.some(
     (organization) => organization.organizationId === selectedOrganizationId,
@@ -40,7 +37,11 @@ export function OrganizationSelector({
         const result = (await response.json().catch(() => null)) as { error?: string } | null;
         throw new Error(result?.error ?? "Не вдалося вибрати організацію.");
       }
-      router.refresh();
+
+      // The server has stored the HttpOnly active-organization cookie.
+      // Do a full navigation so the destination server page resolves its context
+      // from that cookie instead of refreshing this selector in place.
+      window.location.assign("/private-test");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
       setIsSaving(false);
