@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
+import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 import { getDb } from "@/lib/db";
 import { courseTemplates, lessonTypes } from "@/lib/db/schema";
 
@@ -25,26 +26,70 @@ async function adminContext(request: Request) {
   }
   return { context } as const;
 }
+function parsePrice(value: unknown): string | null | undefined {
+  if (value === "" || value === null || value === undefined) return null;
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return String(value);
+  if (typeof value === "string" && /^\d+(?:\.\d{1,2})?$/.test(value)) return value;
+  return undefined;
+}
+function parseOptionalInteger(value: unknown, min: number, max: number): number | null | undefined {
+  if (value === "" || value === null || value === undefined) return null;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : undefined;
+}
 
 export async function GET(request: Request) {
-  const auth = await adminContext(request);
-  if ("response" in auth) return auth.response;
   const db = getDb();
-  const [types, templates] = await Promise.all([
-    db.select({
-      id: lessonTypes.id, name: lessonTypes.name, description: lessonTypes.description,
-      defaultDurationMinutes: lessonTypes.defaultDurationMinutes, priceAmount: lessonTypes.priceAmount,
-      currency: lessonTypes.currency, courseLength: lessonTypes.courseLength, isActive: lessonTypes.isActive,
-    }).from(lessonTypes).where(eq(lessonTypes.organizationId, auth.context.organizationId))
-      .orderBy(asc(lessonTypes.name)),
-    db.select({
-      id: courseTemplates.id, lessonTypeId: courseTemplates.lessonTypeId, name: courseTemplates.name,
-      totalLessons: courseTemplates.totalLessons, description: courseTemplates.description,
-      priceAmount: courseTemplates.priceAmount, currency: courseTemplates.currency, isActive: courseTemplates.isActive,
-    }).from(courseTemplates).where(eq(courseTemplates.organizationId, auth.context.organizationId))
-      .orderBy(asc(courseTemplates.name)),
-  ]);
-  return NextResponse.json({ lessonTypes: types, courseTemplates: templates }, { headers });
+  const authorization = request.headers.get("authorization");
+  const contexts = authorization?.startsWith("Bearer ")
+    ? await getMobileOrganizationContexts(authorization)
+    : [];
+  if (authorization?.startsWith("Bearer ") && contexts.length === 0) return error("Unauthorized", 401);
+
+  const webContext = authorization?.startsWith("Bearer ")
+    ? null
+    : await getRequestOrganizationContext(request);
+  if (!authorization?.startsWith("Bearer ") && !webContext) return error("Unauthorized", 401);
+
+  const organizations = contexts.length
+    ? contexts
+    : webContext ? [webContext] : [];
+  const catalogs = await Promise.all(organizations.map(async (context) => {
+    const [types, templates] = await Promise.all([
+      db.select({
+        id: lessonTypes.id, organizationId: lessonTypes.organizationId,
+        name: lessonTypes.name, description: lessonTypes.description,
+        defaultDurationMinutes: lessonTypes.defaultDurationMinutes, priceAmount: lessonTypes.priceAmount,
+        currency: lessonTypes.currency, courseLength: lessonTypes.courseLength, isActive: lessonTypes.isActive,
+      }).from(lessonTypes).where(eq(lessonTypes.organizationId, context.organizationId))
+        .orderBy(asc(lessonTypes.name)),
+      db.select({
+        id: courseTemplates.id, organizationId: courseTemplates.organizationId,
+        lessonTypeId: courseTemplates.lessonTypeId, name: courseTemplates.name,
+        totalLessons: courseTemplates.totalLessons, description: courseTemplates.description,
+        priceAmount: courseTemplates.priceAmount, currency: courseTemplates.currency, isActive: courseTemplates.isActive,
+      }).from(courseTemplates).where(eq(courseTemplates.organizationId, context.organizationId))
+        .orderBy(asc(courseTemplates.name)),
+    ]);
+    return {
+      organizationId: context.organizationId,
+      organizationName: context.organizationName,
+      lessonTypes: types,
+      courseTemplates: templates,
+    };
+  }));
+
+  if (contexts.length) {
+    return NextResponse.json({
+      organizations: catalogs,
+      lessonTypes: catalogs.flatMap(item => item.lessonTypes.map(type => ({ ...type, organizationName: item.organizationName }))),
+      courseTemplates: catalogs.flatMap(item => item.courseTemplates.map(template => ({ ...template, organizationName: item.organizationName }))),
+    }, { headers });
+  }
+  return NextResponse.json({
+    lessonTypes: catalogs[0]?.lessonTypes ?? [],
+    courseTemplates: catalogs[0]?.courseTemplates ?? [],
+  }, { headers });
 }
 
 export async function POST(request: Request) {
@@ -57,35 +102,24 @@ export async function POST(request: Request) {
   const kind = body.kind;
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const description = typeof body.description === "string" ? body.description.trim() : "";
-  const rawPrice = body.priceAmount;
-  const priceAmount = rawPrice === "" || rawPrice === null || rawPrice === undefined
-    ? null
-    : typeof rawPrice === "number" && Number.isFinite(rawPrice) && rawPrice >= 0
-      ? String(rawPrice)
-      : typeof rawPrice === "string" && /^\d+(?:\.\d{1,2})?$/.test(rawPrice) ? rawPrice : undefined;
+  const priceAmount = parsePrice(body.priceAmount);
   const currency = typeof body.currency === "string" && /^[A-Z]{3}$/.test(body.currency) ? body.currency : "UAH";
   if (!name || name.length > 160 || priceAmount === undefined) return error("Перевірте назву та вартість.", 400);
 
   const db = getDb();
   if (kind === "lesson_type") {
-    const rawDuration = body.defaultDurationMinutes;
-    const duration = rawDuration === "" || rawDuration === null || rawDuration === undefined
-      ? null : Number(rawDuration);
-    const rawCourseLength = body.courseLength;
-    const courseLength = rawCourseLength === "" || rawCourseLength === null || rawCourseLength === undefined
-      ? null : Number(rawCourseLength);
-    if ((duration !== null && (!Number.isInteger(duration) || duration < 1 || duration > 1440)) ||
-        (courseLength !== null && (!Number.isInteger(courseLength) || courseLength < 1 || courseLength > 100))) {
-      return error("Перевірте тривалість і кількість занять.", 400);
-    }
+    const duration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+    const courseLength = parseOptionalInteger(body.courseLength, 1, 100);
+    if (duration === undefined || courseLength === undefined) return error("Перевірте тривалість і кількість занять.", 400);
     try {
       const [created] = await db.insert(lessonTypes).values({
         organizationId: auth.context.organizationId, name, description: description || null,
         defaultDurationMinutes: duration, priceAmount, currency, courseLength,
       }).returning({
-        id: lessonTypes.id, name: lessonTypes.name, description: lessonTypes.description,
-        defaultDurationMinutes: lessonTypes.defaultDurationMinutes, priceAmount: lessonTypes.priceAmount,
-        currency: lessonTypes.currency, courseLength: lessonTypes.courseLength, isActive: lessonTypes.isActive,
+        id: lessonTypes.id, organizationId: lessonTypes.organizationId, name: lessonTypes.name,
+        description: lessonTypes.description, defaultDurationMinutes: lessonTypes.defaultDurationMinutes,
+        priceAmount: lessonTypes.priceAmount, currency: lessonTypes.currency,
+        courseLength: lessonTypes.courseLength, isActive: lessonTypes.isActive,
       });
       return NextResponse.json({ lessonType: created }, { status: 201, headers });
     } catch {
@@ -94,10 +128,10 @@ export async function POST(request: Request) {
   }
 
   if (kind === "course_template") {
-    const totalLessons = Number(body.totalLessons);
+    const totalLessons = parseOptionalInteger(body.totalLessons, 1, 100);
     const lessonTypeId = body.lessonTypeId === "" || body.lessonTypeId === null || body.lessonTypeId === undefined
       ? null : body.lessonTypeId;
-    if (!Number.isInteger(totalLessons) || totalLessons < 1 || totalLessons > 100 ||
+    if (totalLessons === null || totalLessons === undefined ||
         (lessonTypeId !== null && (typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)))) {
       return error("Перевірте кількість занять і тип заняття.", 400);
     }
@@ -113,14 +147,93 @@ export async function POST(request: Request) {
         organizationId: auth.context.organizationId, lessonTypeId, name, totalLessons,
         description: description || null, priceAmount, currency,
       }).returning({
-        id: courseTemplates.id, lessonTypeId: courseTemplates.lessonTypeId, name: courseTemplates.name,
+        id: courseTemplates.id, organizationId: courseTemplates.organizationId,
+        lessonTypeId: courseTemplates.lessonTypeId, name: courseTemplates.name,
         totalLessons: courseTemplates.totalLessons, description: courseTemplates.description,
         priceAmount: courseTemplates.priceAmount, currency: courseTemplates.currency, isActive: courseTemplates.isActive,
       });
       return NextResponse.json({ courseTemplate: created }, { status: 201, headers });
     } catch {
-      return error("Не вдалося створити шаблон курсу.", 400);
+      return error("Не вдалося створити шаблон курсу.", 409);
     }
+  }
+  return error("Unknown catalog item kind", 400);
+}
+
+export async function PUT(request: Request) {
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
+  const auth = await adminContext(request);
+  if ("response" in auth) return auth.response;
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+  const id = typeof body.id === "string" ? body.id : "";
+  const kind = body.kind;
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const priceAmount = parsePrice(body.priceAmount);
+  const currency = typeof body.currency === "string" && /^[A-Z]{3}$/.test(body.currency) ? body.currency : "UAH";
+  if (!UUID.test(id) || !name || name.length > 160 || priceAmount === undefined) return error("Перевірте дані запису.", 400);
+
+  const db = getDb();
+  try {
+    if (kind === "lesson_type") {
+      const duration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+      const courseLength = parseOptionalInteger(body.courseLength, 1, 100);
+      if (duration === undefined || courseLength === undefined) return error("Перевірте тривалість і кількість занять.", 400);
+      const [updated] = await db.update(lessonTypes).set({
+        name, description: description || null, defaultDurationMinutes: duration,
+        priceAmount, currency, courseLength, updatedAt: new Date(),
+      }).where(and(eq(lessonTypes.id, id), eq(lessonTypes.organizationId, auth.context.organizationId)))
+        .returning({ id: lessonTypes.id, name: lessonTypes.name });
+      return updated ? NextResponse.json({ updated: true }, { headers }) : error("Тип заняття не знайдено.", 404);
+    }
+    if (kind === "course_template") {
+      const totalLessons = parseOptionalInteger(body.totalLessons, 1, 100);
+      const lessonTypeId = body.lessonTypeId === "" || body.lessonTypeId === null || body.lessonTypeId === undefined
+        ? null : body.lessonTypeId;
+      if (totalLessons === null || totalLessons === undefined ||
+          (lessonTypeId !== null && (typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)))) return error("Перевірте параметри курсу.", 400);
+      if (lessonTypeId) {
+        const [type] = await db.select({ id: lessonTypes.id }).from(lessonTypes).where(and(
+          eq(lessonTypes.id, lessonTypeId), eq(lessonTypes.organizationId, auth.context.organizationId),
+          eq(lessonTypes.isActive, true),
+        )).limit(1);
+        if (!type) return error("Тип заняття не знайдено.", 404);
+      }
+      const [updated] = await db.update(courseTemplates).set({
+        name, totalLessons, lessonTypeId, description: description || null,
+        priceAmount, currency, updatedAt: new Date(),
+      }).where(and(eq(courseTemplates.id, id), eq(courseTemplates.organizationId, auth.context.organizationId)))
+        .returning({ id: courseTemplates.id });
+      return updated ? NextResponse.json({ updated: true }, { headers }) : error("Шаблон курсу не знайдено.", 404);
+    }
+    return error("Unknown catalog item kind", 400);
+  } catch {
+    return error("Не вдалося оновити запис. Перевірте унікальність назви.", 409);
+  }
+}
+
+export async function PATCH(request: Request) {
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
+  const auth = await adminContext(request);
+  if ("response" in auth) return auth.response;
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+  const id = typeof body.id === "string" ? body.id : "";
+  const kind = body.kind;
+  if (!UUID.test(id) || typeof body.isActive !== "boolean") return error("Invalid catalog status", 400);
+  const db = getDb();
+  if (kind === "lesson_type") {
+    const [updated] = await db.update(lessonTypes).set({ isActive: body.isActive, updatedAt: new Date() })
+      .where(and(eq(lessonTypes.id, id), eq(lessonTypes.organizationId, auth.context.organizationId)))
+      .returning({ id: lessonTypes.id });
+    return updated ? NextResponse.json({ updated: true }, { headers }) : error("Тип заняття не знайдено.", 404);
+  }
+  if (kind === "course_template") {
+    const [updated] = await db.update(courseTemplates).set({ isActive: body.isActive, updatedAt: new Date() })
+      .where(and(eq(courseTemplates.id, id), eq(courseTemplates.organizationId, auth.context.organizationId)))
+      .returning({ id: courseTemplates.id });
+    return updated ? NextResponse.json({ updated: true }, { headers }) : error("Шаблон курсу не знайдено.", 404);
   }
   return error("Unknown catalog item kind", 400);
 }
