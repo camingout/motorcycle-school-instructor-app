@@ -3,7 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 import { getDb } from "@/lib/db";
-import { courseTemplates, lessonTypes } from "@/lib/db/schema";
+import { courseTemplateSchoolAvailability, courseTemplates, instructorSchoolAssignments, lessonTypeSchoolAvailability, lessonTypes, schools } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,21 +41,16 @@ function parseOptionalInteger(value: unknown, min: number, max: number): number 
 export async function GET(request: Request) {
   const db = getDb();
   const authorization = request.headers.get("authorization");
-  const contexts = authorization?.startsWith("Bearer ")
-    ? await getMobileOrganizationContexts(authorization)
-    : [];
-  if (authorization?.startsWith("Bearer ") && contexts.length === 0) return error("Unauthorized", 401);
+  const isMobile = Boolean(authorization?.startsWith("Bearer "));
+  const contexts = isMobile ? await getMobileOrganizationContexts(authorization) : [];
+  if (isMobile && contexts.length === 0) return error("Unauthorized", 401);
 
-  const webContext = authorization?.startsWith("Bearer ")
-    ? null
-    : await getRequestOrganizationContext(request);
-  if (!authorization?.startsWith("Bearer ") && !webContext) return error("Unauthorized", 401);
+  const webContext = isMobile ? null : await getRequestOrganizationContext(request);
+  if (!isMobile && !webContext) return error("Unauthorized", 401);
 
-  const organizations = contexts.length
-    ? contexts
-    : webContext ? [webContext] : [];
+  const organizations = contexts.length ? contexts : webContext ? [webContext] : [];
   const catalogs = await Promise.all(organizations.map(async (context) => {
-    const [types, templates] = await Promise.all([
+    const [types, templates, activeSchools] = await Promise.all([
       db.select({
         id: lessonTypes.id, organizationId: lessonTypes.organizationId,
         name: lessonTypes.name, description: lessonTypes.description,
@@ -70,16 +65,82 @@ export async function GET(request: Request) {
         priceAmount: courseTemplates.priceAmount, currency: courseTemplates.currency, isActive: courseTemplates.isActive,
       }).from(courseTemplates).where(eq(courseTemplates.organizationId, context.organizationId))
         .orderBy(asc(courseTemplates.name)),
+      db.select({ id: schools.id, name: schools.name, color: schools.color })
+        .from(schools).where(and(eq(schools.organizationId, context.organizationId), eq(schools.isActive, true)))
+        .orderBy(asc(schools.createdAt), asc(schools.name)),
     ]);
+
+    const [typeAvailability, templateAvailability] = await Promise.all([
+      isMobile
+        ? db.select({ itemId: lessonTypeSchoolAvailability.lessonTypeId, schoolId: lessonTypeSchoolAvailability.schoolId })
+            .from(lessonTypeSchoolAvailability)
+            .innerJoin(schools, and(
+              eq(schools.organizationId, lessonTypeSchoolAvailability.organizationId),
+              eq(schools.id, lessonTypeSchoolAvailability.schoolId),
+              eq(schools.isActive, true),
+            ))
+            .innerJoin(instructorSchoolAssignments, and(
+              eq(instructorSchoolAssignments.organizationId, lessonTypeSchoolAvailability.organizationId),
+              eq(instructorSchoolAssignments.schoolId, lessonTypeSchoolAvailability.schoolId),
+              eq(instructorSchoolAssignments.instructorId, context.instructorId),
+            ))
+            .where(eq(lessonTypeSchoolAvailability.organizationId, context.organizationId))
+        : db.select({ itemId: lessonTypeSchoolAvailability.lessonTypeId, schoolId: lessonTypeSchoolAvailability.schoolId })
+            .from(lessonTypeSchoolAvailability)
+            .innerJoin(schools, and(
+              eq(schools.organizationId, lessonTypeSchoolAvailability.organizationId),
+              eq(schools.id, lessonTypeSchoolAvailability.schoolId),
+              eq(schools.isActive, true),
+            ))
+            .where(eq(lessonTypeSchoolAvailability.organizationId, context.organizationId)),
+      isMobile
+        ? db.select({ itemId: courseTemplateSchoolAvailability.courseTemplateId, schoolId: courseTemplateSchoolAvailability.schoolId })
+            .from(courseTemplateSchoolAvailability)
+            .innerJoin(schools, and(
+              eq(schools.organizationId, courseTemplateSchoolAvailability.organizationId),
+              eq(schools.id, courseTemplateSchoolAvailability.schoolId),
+              eq(schools.isActive, true),
+            ))
+            .innerJoin(instructorSchoolAssignments, and(
+              eq(instructorSchoolAssignments.organizationId, courseTemplateSchoolAvailability.organizationId),
+              eq(instructorSchoolAssignments.schoolId, courseTemplateSchoolAvailability.schoolId),
+              eq(instructorSchoolAssignments.instructorId, context.instructorId),
+            ))
+            .where(eq(courseTemplateSchoolAvailability.organizationId, context.organizationId))
+        : db.select({ itemId: courseTemplateSchoolAvailability.courseTemplateId, schoolId: courseTemplateSchoolAvailability.schoolId })
+            .from(courseTemplateSchoolAvailability)
+            .innerJoin(schools, and(
+              eq(schools.organizationId, courseTemplateSchoolAvailability.organizationId),
+              eq(schools.id, courseTemplateSchoolAvailability.schoolId),
+              eq(schools.isActive, true),
+            ))
+            .where(eq(courseTemplateSchoolAvailability.organizationId, context.organizationId)),
+    ]);
+
+    const typeSchoolIds = new Map<string, string[]>();
+    for (const row of typeAvailability) typeSchoolIds.set(row.itemId, [...(typeSchoolIds.get(row.itemId) ?? []), row.schoolId]);
+    const templateSchoolIds = new Map<string, string[]>();
+    for (const row of templateAvailability) templateSchoolIds.set(row.itemId, [...(templateSchoolIds.get(row.itemId) ?? []), row.schoolId]);
+
+    const visibleSchools = isMobile
+      ? activeSchools.filter(school => typeAvailability.some(row => row.schoolId === school.id) ||
+          templateAvailability.some(row => row.schoolId === school.id) ||
+          true /* retain assigned schools even when no catalog items are currently available */)
+          .filter(school => contexts.length > 0)
+      : activeSchools;
+
     return {
       organizationId: context.organizationId,
       organizationName: context.organizationName,
-      lessonTypes: types,
-      courseTemplates: templates,
+      schools: visibleSchools,
+      lessonTypes: types.map(type => ({ ...type, schoolIds: typeSchoolIds.get(type.id) ?? [] })),
+      courseTemplates: templates.map(template => ({ ...template, schoolIds: templateSchoolIds.get(template.id) ?? [] })),
     };
   }));
 
-  if (contexts.length) {
+  if (isMobile) {
+    // School membership is separately returned by instructor-directory; only availability
+    // for explicitly assigned schools is included in this mobile catalog response.
     return NextResponse.json({
       organizations: catalogs,
       lessonTypes: catalogs.flatMap(item => item.lessonTypes.map(type => ({ ...type, organizationName: item.organizationName }))),
@@ -89,6 +150,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     lessonTypes: catalogs[0]?.lessonTypes ?? [],
     courseTemplates: catalogs[0]?.courseTemplates ?? [],
+    schools: catalogs[0]?.schools ?? [],
   }, { headers });
 }
 
