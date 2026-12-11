@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, lessons, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools } from "@/lib/db/schema";
+import { instructorCalendarProposals, lessons, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -100,6 +100,29 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     if (!current) return { missing: true as const };
     if (!current.schoolId && patch.schoolId === undefined) {
       return { conflict: "Для цього legacy-заняття потрібно вибрати школу/філію перед збереженням." };
+    }
+    const targetSchoolId = typeof patch.schoolId === "string" ? patch.schoolId : current.schoolId;
+    if (targetSchoolId) {
+      const assignments = await tx.select({ schoolId: instructorSchoolAssignments.schoolId })
+        .from(instructorSchoolAssignments).where(and(
+          eq(instructorSchoolAssignments.organizationId, auth.context.organizationId),
+          eq(instructorSchoolAssignments.instructorId, instructorId),
+        ));
+      if (assignments.length > 0) {
+        if (!assignments.some((item) => item.schoolId === targetSchoolId)) {
+          return { forbidden: "Інструктор не має призначення до вибраної школи/філії." };
+        }
+      } else {
+        const [mainSchool] = await tx.select({ id: schools.id }).from(schools).where(and(
+          eq(schools.organizationId, auth.context.organizationId), eq(schools.isMain, true), eq(schools.isActive, true),
+        )).limit(1);
+        if (!mainSchool || mainSchool.id !== targetSchoolId) {
+          return { forbidden: "Для цього інструктора ще не налаштовано доступ до філії. Спочатку призначте його до школи." };
+        }
+        await tx.insert(instructorSchoolAssignments).values({
+          organizationId: auth.context.organizationId, instructorId, schoolId: mainSchool.id,
+        }).onConflictDoNothing();
+      }
     }
 
     const changesTime = patch.startsAt !== undefined || patch.endsAt !== undefined || patch.durationMinutes !== undefined;
@@ -301,6 +324,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     return lesson ? { lesson, warnings } : { missing: true as const };
   });
   if ("missing" in result) return error("Lesson not found", 404);
+  if ("forbidden" in result && typeof result.forbidden === "string") return error(result.forbidden, 403);
   if ("conflict" in result && typeof result.conflict === "string") return error(result.conflict, 409);
   return NextResponse.json({ lesson: result.lesson, warnings: result.warnings }, { headers });
 }
