@@ -36,7 +36,7 @@ const statusLabels: Record<string, string> = {
   scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано", no_show: "Не прийшов",
 };
 
-export function LessonsCalendarPanel() {
+export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: string }) {
   const { t, language } = usePreferences();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -87,7 +87,7 @@ export function LessonsCalendarPanel() {
     }
   }
 
-  const range = useMemo(() => monthRange(month), [month]);
+  useEffect(() => {\n    if (!activeSchoolId) return;\n    setCalendarSchoolId(activeSchoolId);\n    setSelectedSchoolId(activeSchoolId);\n  }, [activeSchoolId]);\n\n  const range = useMemo(() => monthRange(month), [month]);
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -191,7 +191,7 @@ export function LessonsCalendarPanel() {
   async function createLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!studentId || !startsAt) { setError(t("Оберіть учня та час заняття.")); return; }
-    const lessonSchoolId = calendarSchoolId !== "all" ? calendarSchoolId : selectedSchoolId;
+    const lessonSchoolId = activeSchoolId || (calendarSchoolId !== "all" ? calendarSchoolId : selectedSchoolId);
     if (!lessonSchoolId) { setError(t("Оберіть конкретну школу або філію у фільтрі календаря.")); return; }
     setBusy(true); setError(""); setMessage(""); setScheduleWarnings([]);
     const start = new Date(startsAt);
@@ -292,13 +292,7 @@ export function LessonsCalendarPanel() {
   return <section className="schedule-card lessons-calendar-panel" aria-labelledby="lessons-calendar-title">
     <div className="schedule-card-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
-      {schools.length > 1 && <label className="calendar-school-filter">
-        <span>{t("Школа / філія")}</span>
-        <select aria-label={t("Школа або філія для перегляду календаря")} value={calendarSchoolId} onChange={event => { const value = event.target.value; setCalendarSchoolId(value); if (value !== "all") setSelectedSchoolId(value); }}>
-          {!canManageSchools && <option value="all">{t("Усі призначені філії")}</option>}
-          {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
-        </select>
-      </label>}
+      {activeSchoolId ? <span className="calendar-school-filter"><span>{t("АКТИВНА ФІЛІЯ")}</span><strong>{schools.find(school => school.id === activeSchoolId)?.name ?? ""}</strong></span> : null}
     </div>
     <div className="lessons-workspace-grid">
     <form className="lessons-create-form" onSubmit={createLesson}>
