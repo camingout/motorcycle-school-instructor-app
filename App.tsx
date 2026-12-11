@@ -1941,7 +1941,7 @@ export default function App() {
     }));
   };
   const handleLessonTypeSelect = (type: LessonType) => {
-    setForm(prev => ({ ...prev, type: type.name, ...(type.courseLength ? { price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}) }));
+    setForm(prev => ({ ...prev, type: type.name, ...(type.defaultDurationMinutes ? { duration: String(type.defaultDurationMinutes) } : {}), ...(type.courseLength ? { price: '', rent: '', paymentReceived: false, receivedAmount: '' } : type.priceAmount ? { price: type.priceAmount, receivedAmount: type.priceAmount } : {}) }));
   };
   const availableLessonTypes = lessonTypes.filter(item => item.active && (!item.organizationId || item.organizationId === selectedSchool?.organizationId));
   const selectedLessonType = lessonTypes.find(item => item.name === form.type && (!item.organizationId || item.organizationId === selectedSchool?.organizationId));
