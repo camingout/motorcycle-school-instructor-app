@@ -841,7 +841,8 @@ export default function App() {
     setServerGoogleStorageReady(false);
     const userId = mobileSession.user.id;
     const scopeKey = `${userId}:${mobileSession.activeOrganizationId}`;
-    const calendarScopeKey = `${userId}:all-organizations`;
+    const membershipScope = mobileSession.organizations.map(item => item.organizationId).sort().join(',');
+    const calendarScopeKey = `${userId}:all-organizations:${membershipScope}`;
     const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${calendarScopeKey}`;
     const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${calendarScopeKey}`;
     const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${scopeKey}`;
@@ -918,7 +919,8 @@ export default function App() {
     if (!mobileSession || !mobileSession.activeOrganizationId || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
     let active = true;
     serverCalendarSyncRunning.current = true;
-    const calendarScopeKey = `${mobileSession.user.id}:all-organizations`;
+    const membershipScope = mobileSession.organizations.map(item => item.organizationId).sort().join(',');
+    const calendarScopeKey = `${mobileSession.user.id}:all-organizations:${membershipScope}`;
     const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${calendarScopeKey}`;
     const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${calendarScopeKey}`;
     const sync = async () => {
@@ -1705,6 +1707,10 @@ export default function App() {
         localizedAlert('Некоректний час', 'Початок заняття має бути в межах 07:00–21:45 з кроком 15 хвилин.');
         return;
       }
+      const newStartMinute = minutesOf(form.time);
+      if (newStartMinute + editing.duration > HOUR_END * 60) { localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.'); return; }
+      const conflict = calendarLessons.find(item => item.date === editing.date && item.id !== editing.id && newStartMinute < minutesOf(item.time) + item.duration && newStartMinute + editing.duration > minutesOf(item.time));
+      if (conflict) { localizedAlert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`); return; }
       const [year, month, day] = editing.date.split('-').map(Number);
       const [hour, minute] = form.time.split(':').map(Number);
       const startsAt = new Date(year, month - 1, day, hour, minute, 0, 0);
@@ -1721,7 +1727,7 @@ export default function App() {
           : item);
         serverCalendarLessonsRef.current = merged;
         setServerCalendarLessons(merged);
-        void AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}:all-organizations`, JSON.stringify(merged));
+        void AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}:all-organizations:${mobileSession.organizations.map(item => item.organizationId).sort().join(',')}`, JSON.stringify(merged));
         setEditing({ ...editing, time: form.time, paymentReceived: form.paymentReceived });
         setModalVisible(false);
       }).catch(error => localizedAlert('Не вдалося зберегти', error instanceof Error ? error.message : 'Помилка оновлення серверного заняття.'));
