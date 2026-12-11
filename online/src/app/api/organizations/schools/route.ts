@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { organizations, schools } from "@/lib/db/schema";
+import { instructorSchoolAssignments, organizations, schools } from "@/lib/db/schema";
 import { requireOrganizationContext } from "@/lib/organization-context";
 
 export const runtime = "nodejs";
@@ -19,25 +19,52 @@ function sameOrigin(request: Request) {
   catch { return false; }
 }
 
-/** Lists the main school and all branches in the active organization. */
+/** Lists the schools visible to the current organization member.
+ * Owners/admins can switch across all branches. Instructors only receive
+ * active schools explicitly assigned to their instructor profile; legacy
+ * profiles without assignments are limited to the active main school.
+ */
 export async function GET() {
-  const context = await requireOrganizationContext(["owner", "admin"]);
-  if (!context) return error("Organization administrator access required", 403);
+  const context = await requireOrganizationContext();
+  if (!context) return error("Organization membership required", 403);
 
-  const rows = await getDb().select({
-    id: schools.id,
-    name: schools.name,
-    color: schools.color,
-    isActive: schools.isActive,
-    createdAt: schools.createdAt,
-  }).from(schools).where(eq(schools.organizationId, context.organizationId))
+  const db = getDb();
+  let visibleSchoolIds: string[] | null = null;
+  const canManageSchools = context.role === "owner" || context.role === "admin";
+  if (!canManageSchools) {
+    if (context.role !== "instructor" || !context.instructorId) {
+      return error("Active instructor profile required", 403);
+    }
+    const assignments = await db.select({ schoolId: instructorSchoolAssignments.schoolId })
+      .from(instructorSchoolAssignments).where(and(
+        eq(instructorSchoolAssignments.organizationId, context.organizationId),
+        eq(instructorSchoolAssignments.instructorId, context.instructorId),
+      ));
+    visibleSchoolIds = assignments.length
+      ? assignments.map(item => item.schoolId)
+      : (await db.select({ id: schools.id }).from(schools).where(and(
+          eq(schools.organizationId, context.organizationId),
+          eq(schools.isMain, true), eq(schools.isActive, true),
+        )).limit(1)).map(item => item.id);
+  }
+
+  const conditions = [eq(schools.organizationId, context.organizationId)];
+  if (visibleSchoolIds) {
+    if (visibleSchoolIds.length === 0) {
+      return NextResponse.json({ organizationName: context.organizationName, canManageSchools: false, schools: [] }, { headers });
+    }
+    conditions.push(inArray(schools.id, visibleSchoolIds) as never, eq(schools.isActive, true) as never);
+  }
+  const rows = await db.select({
+    id: schools.id, name: schools.name, color: schools.color,
+    isActive: schools.isActive, isMain: schools.isMain, createdAt: schools.createdAt,
+  }).from(schools).where(and(...conditions))
     .orderBy(desc(schools.isMain), asc(schools.createdAt), asc(schools.id));
 
-  const [organization] = await getDb().select({ name: organizations.name }).from(organizations)
-    .where(eq(organizations.id, context.organizationId)).limit(1);
   return NextResponse.json({
-    organizationName: organization?.name ?? "",
-    schools: rows.map((school, index) => ({ ...school, kind: index === 0 ? "main" : "branch" })),
+    organizationName: context.organizationName,
+    canManageSchools,
+    schools: rows.map(school => ({ ...school, kind: school.isMain ? "main" : "branch" })),
   }, { headers });
 }
 

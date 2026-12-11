@@ -17,7 +17,7 @@ type ProgressLesson = { id: string; studentId: string; studentCourseId: string |
 type Lesson = {
   id: string; studentId: string; studentName: string; lessonTypeName: string;
   durationMinutes: number; startsAt: string; endsAt: string; status: string; notes: string | null;
-  schoolId: string | null; schoolName: string | null;
+  schoolId: string | null; schoolName: string | null; schoolColor: string | null;
 };
 
 function localInputValue(date: Date) {
@@ -42,6 +42,8 @@ export function LessonsCalendarPanel() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
+  const [calendarSchoolId, setCalendarSchoolId] = useState("all");
+  const [canManageSchools, setCanManageSchools] = useState(false);
   const [calendarView, setCalendarView] = useState<"list" | "load">("list");
   const [students, setStudents] = useState<Student[]>([]);
   const [instructorOptions, setInstructorOptions] = useState<Instructor[]>([]);
@@ -91,7 +93,7 @@ export function LessonsCalendarPanel() {
     setError("");
     try {
       const [lessonResponse, studentResponse, progressResponse, slotSettingsResponse, membersResponse, catalogResponse, schoolsResponse] = await Promise.all([
-        fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&instructorId=${encodeURIComponent(instructorId)}`, { cache: "no-store" }),
+        fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&instructorId=${encodeURIComponent(instructorId)}${calendarSchoolId !== "all" ? `&schoolId=${encodeURIComponent(calendarSchoolId)}` : ""}`, { cache: "no-store" }),
         fetch("/api/private/students", { cache: "no-store" }),
         fetch("/api/private/student-progress", { cache: "no-store" }),
         fetch("/api/private/lessons/slot-settings", { cache: "no-store" }),
@@ -110,7 +112,16 @@ export function LessonsCalendarPanel() {
         const schoolData = await schoolsResponse.json();
         const activeSchools: School[] = (schoolData.schools ?? []).filter((item: School) => item.isActive);
         setSchools(activeSchools);
-        setSelectedSchoolId(current => activeSchools.some(item => item.id === current) ? current : "");
+        setCanManageSchools(Boolean(schoolData.canManageSchools));
+        setSelectedSchoolId(current => activeSchools.some(item => item.id === current)
+          ? current : activeSchools.find(item => item.kind === "main")?.id ?? activeSchools[0]?.id ?? "");
+        if (schoolData.canManageSchools) {
+          setCalendarSchoolId(current => current === "all"
+            ? activeSchools.find(item => item.kind === "main")?.id ?? "all"
+            : activeSchools.some(item => item.id === current) ? current : activeSchools.find(item => item.kind === "main")?.id ?? "all");
+        } else {
+          setCalendarSchoolId(current => current === "all" || activeSchools.some(item => item.id === current) ? current : "all");
+        }
       }
       if (catalogResponse.ok) {
         const catalogData = await catalogResponse.json();
@@ -155,7 +166,7 @@ export function LessonsCalendarPanel() {
     } finally {
       setLoading(false);
     }
-  }, [range, instructorId]);
+  }, [range, instructorId, calendarSchoolId]);
   useEffect(() => { void load(); }, [load]);
 
   async function createStudent() {
@@ -307,7 +318,7 @@ export function LessonsCalendarPanel() {
           </div>
         </div>
         <label>{t("Школа / філія")}
-          <select required value={selectedSchoolId} onChange={event => setSelectedSchoolId(event.target.value)} style={{ display: "block", width: "100%", marginTop: 5 }}>
+          <select required value={selectedSchoolId} onChange={event => { setSelectedSchoolId(event.target.value); if (canManageSchools) setCalendarSchoolId(event.target.value); }} style={{ display: "block", width: "100%", marginTop: 5 }}>
             <option value="">{t("Оберіть школу або філію")}</option>
             {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
           </select>
@@ -389,6 +400,13 @@ export function LessonsCalendarPanel() {
       <strong>{t("Заняття збережено, але зверніть увагу:")}</strong>
       <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{scheduleWarnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
     </div>}
+    {schools.length > 1 && <label className="calendar-school-filter" style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0", maxWidth: 420 }}>
+      <span>{t("Календар школи")}</span>
+      <select aria-label={t("Фільтр за школою або філією")} value={calendarSchoolId} onChange={event => { const value = event.target.value; setCalendarSchoolId(value); if (value !== "all") setSelectedSchoolId(value); }} style={{ minWidth: 0, flex: 1 }}>
+        {!canManageSchools && <option value="all">{t("Усі призначені філії")}</option>}
+        {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
+      </select>
+    </label>}
     <div className="month-toolbar lessons-month-toolbar">
       <button type="button" className="month-nav" aria-label={t("Попередній місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
       <strong>{monthLabel}</strong>
@@ -442,7 +460,13 @@ export function LessonsCalendarPanel() {
             return { ...colors, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const };
           })()}>{t(statusLabels[lesson.status] ?? lesson.status)}</span>
         </div>
-        <div>{formatDate(lesson.startsAt, language)} · {lesson.durationMinutes} хв</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+          {lesson.schoolName && <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--muted, #667085)", fontSize: 12 }}>
+            <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 99, background: lesson.schoolColor || "#64748B", flex: "0 0 auto" }} />
+            {lesson.schoolName}
+          </span>}
+          <span>{formatDate(lesson.startsAt, language)} · {lesson.durationMinutes} хв</span>
+        </div>
         <div className="schedule-help">{lesson.lessonTypeName}{(() => {
           const coursePosition = progressLessons.find(item => item.id === lesson.id);
           return coursePosition?.courseProgressEnd != null && coursePosition.courseTotal
