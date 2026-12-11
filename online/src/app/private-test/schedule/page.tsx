@@ -19,7 +19,6 @@ export default async function ScheduleSettingsPage() {
     <main className="shell schedule-settings-shell">
       <ScheduleSettingsTabs
         organizationId={context.organizationId}
-        organizationName={context.organizationName}
       />
     </main>
   );
