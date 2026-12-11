@@ -87,7 +87,7 @@ test("learning catalog school availability migration backfills active items with
       FROM lesson_type_school_availability
       ORDER BY organization_id, school_id
     `;
-    assert.deepEqual(typeRows, [
+    assert.deepEqual(Array.from(typeRows), [
       { organization_id: orgA, lesson_type_id: typeA, school_id: schoolA1 },
       { organization_id: orgA, lesson_type_id: typeA, school_id: schoolA2 },
       { organization_id: orgB, lesson_type_id: typeB, school_id: schoolB1 },
@@ -98,7 +98,7 @@ test("learning catalog school availability migration backfills active items with
       FROM course_template_school_availability
       ORDER BY organization_id, school_id
     `;
-    assert.deepEqual(courseRows, [
+    assert.deepEqual(Array.from(courseRows), [
       { organization_id: orgA, course_template_id: courseA, school_id: schoolA1 },
       { organization_id: orgA, course_template_id: courseA, school_id: schoolA2 },
       { organization_id: orgB, course_template_id: courseB, school_id: schoolB1 },
