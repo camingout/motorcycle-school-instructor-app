@@ -2,6 +2,7 @@
 
 import { usePreferences } from "../preferences-provider";
 import { SignOutButton } from "./sign-out-button";
+import { TestDataReset } from "./test-data-reset";
 
 export function PrivateTestContent({ email, organizationName, role, organizationsCount }: {
   email: string; organizationName: string; role: string; organizationsCount: number;
@@ -23,6 +24,7 @@ export function PrivateTestContent({ email, organizationName, role, organization
           <a className="button secondary" href="/private-test/students">{t("Довідник учнів")}</a>
           {role === "owner" || role === "admin" ? <a className="button secondary" href="/private-test/backups">{t("Резервні копії")}</a> : null}
         </div>
+        {process.env.NEXT_PUBLIC_ENABLE_TEST_DATA_RESET === "true" && (role === "owner" || role === "admin") ? <TestDataReset organizationsCount={organizationsCount} /> : null}
         <div><SignOutButton /></div>
       </section>
     </main>
