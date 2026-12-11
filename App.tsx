@@ -12,7 +12,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, fetchInstructorDirectory, fetchRemoteStudents, RemoteStudent, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -29,7 +29,7 @@ type Lesson = {
   isServer?: boolean; serverLessonId?: string; organizationId?: string;
 };
 
-type Student = { id: string; name: string; phone: string; telegram?: string };
+type Student = { id: string; name: string; phone: string; telegram?: string; email?: string; serverId?: string; latestSchoolName?: string | null; latestSchoolColor?: string | null };
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
@@ -352,6 +352,10 @@ export default function App() {
   const [mobileAuthError, setMobileAuthError] = useState('');
   const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
   const [cloudSyncMessage, setCloudSyncMessage] = useState('');
+  const [studentSyncTrigger, setStudentSyncTrigger] = useState(0);
+  const [studentSyncBusy, setStudentSyncBusy] = useState(false);
+  const [studentSyncStatus, setStudentSyncStatus] = useState('');
+  const studentSyncRunning = useRef(false);
   const [serverCalendarLessons, setServerCalendarLessons] = useState<InstructorCalendarLesson[]>([]);
   const [serverCalendarError, setServerCalendarError] = useState('');
   const [serverCalendarCacheReady, setServerCalendarCacheReady] = useState(false);
@@ -897,6 +901,61 @@ export default function App() {
     return () => { active = false; };
   }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
 
+  // Pull the organization's canonical student directory on sign-in and each foreground return.
+  // Existing local-only students are preserved; only explicit server/local mappings are merged.
+  useEffect(() => {
+    if (!mobileSession || !studentsReady || Platform.OS === 'web' || studentSyncRunning.current) return;
+    let active = true;
+    studentSyncRunning.current = true;
+    setStudentSyncBusy(true);
+    fetchRemoteStudents(mobileSession).then(remoteStudents => {
+      if (!active) return;
+      setStudents(previous => {
+        const next = [...previous];
+        const byLocalId = new Map(previous.map(item => [item.id, item]));
+        const byServerId = new Map(previous.filter(item => item.serverId).map(item => [item.serverId as string, item]));
+        let added = 0;
+        let refreshed = 0;
+        for (const remote of remoteStudents) {
+          const mappedLocal = remote.localId ? byLocalId.get(remote.localId) : undefined;
+          const existing = mappedLocal || byServerId.get(remote.id) || byLocalId.get(remote.id);
+          const localId = existing?.id || remote.localId || remote.id;
+          const merged: Student = {
+            ...existing,
+            id: localId,
+            serverId: remote.id,
+            name: remote.fullName,
+            phone: remote.phone || existing?.phone || '',
+            telegram: remote.telegram || existing?.telegram || '',
+            email: remote.email || existing?.email,
+            latestSchoolName: remote.latestSchoolName,
+            latestSchoolColor: remote.latestSchoolColor,
+          };
+          const index = next.findIndex(item => item.id === localId);
+          if (index >= 0) {
+            next[index] = merged;
+            refreshed += 1;
+          } else {
+            next.push(merged);
+            added += 1;
+          }
+        }
+        setStudentSyncStatus(`Довідник оновлено: нових ${added}, актуалізовано ${refreshed}. Локальні записи без підтвердженого зіставлення збережені.`);
+        return next;
+      });
+    }).catch(error => {
+      if (active) {
+        const message = error instanceof Error ? error.message : 'Не вдалося завантажити довідник учнів.';
+        setStudentSyncStatus(`Помилка оновлення довідника: ${message}`);
+        console.warn('[Instructor Pro students] pull failed', message);
+      }
+    }).finally(() => {
+      studentSyncRunning.current = false;
+      if (active) setStudentSyncBusy(false);
+    });
+    return () => { active = false; };
+  }, [mobileSession, studentsReady, studentSyncTrigger]);
+
   useEffect(() => {
     if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
     let active = true;
@@ -940,7 +999,10 @@ export default function App() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') setSyncTrigger(value => value + 1);
+      if (state === 'active') {
+        setSyncTrigger(value => value + 1);
+        setStudentSyncTrigger(value => value + 1);
+      }
     });
     return () => subscription.remove();
   }, []);
@@ -2352,7 +2414,7 @@ export default function App() {
                 <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border,marginTop:10,alignSelf:'flex-start'}]} onPress={signOutMobile}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>Вийти з Instructor Pro</Text></Pressable> :
                 <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void signInMobile()} disabled={mobileAuthBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{mobileAuthBusy ? 'Підключення…' : 'Увійти через Google'}</Text></Pressable>}
               {mobileAuthError ? <Text style={{color:'#C2413B',fontSize:12,marginTop:8}}>{mobileAuthError}</Text> : null}
-              {mobileSession ? <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:cloudSyncBusy?0.65:1}} onPress={() => void runInitialCloudSync()} disabled={cloudSyncBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{cloudSyncBusy ? 'Передавання даних…' : 'Передати локальні дані в хмару'}</Text></Pressable> : null}
+              {mobileSession ? <><Pressable style={{backgroundColor:palette.button,borderColor:palette.border,borderWidth:1,borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:studentSyncBusy?0.65:1}} onPress={() => setStudentSyncTrigger(value => value + 1)} disabled={studentSyncBusy}><Text style={{color:palette.text,fontWeight:'800'}}>{studentSyncBusy ? 'Оновлення довідника…' : 'Оновити довідник учнів'}</Text></Pressable>{studentSyncStatus ? <Text style={{color:palette.muted,fontSize:11,marginTop:6}}>{studentSyncStatus}</Text> : null}<Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:cloudSyncBusy?0.65:1}} onPress={() => void runInitialCloudSync()} disabled={cloudSyncBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{cloudSyncBusy ? 'Передавання даних…' : 'Передати локальні дані в хмару'}</Text></Pressable></> : null}
               {cloudSyncMessage ? <Text style={{color:palette.muted,fontSize:12,marginTop:8}}>{cloudSyncMessage}</Text> : null}
             </View>
             <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12}}>
