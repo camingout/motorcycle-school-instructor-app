@@ -38,6 +38,7 @@ const isOrganizationSchool = (school: Partial<School>) => school.source === 'org
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean; organizationId?: string; organizationName?: string; defaultDurationMinutes?: number | null; priceAmount?: string | null; currency?: string; schoolIds?: string[]; isServer?: boolean };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
+const CLEARED_SCHOOL_CATALOGS_KEY = 'moto-instructor-cleared-school-catalogs-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
 const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
 const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v1';
@@ -491,6 +492,8 @@ export default function App() {
   const [schools, setSchools] = useState<School[]>([]);
   const [lessonTypes, setLessonTypes] = useState<LessonType[]>([]);
   const [directoriesReady, setDirectoriesReady] = useState(false);
+  const [clearedSchoolCatalogs, setClearedSchoolCatalogs] = useState<string[]>([]);
+  const [clearedCatalogsReady, setClearedCatalogsReady] = useState(false);
   const [uiLanguage, setUiLanguage] = useState<UiLanguage>(getDeviceUiLanguage());
   const [uiLanguageReady, setUiLanguageReady] = useState(false);
   setLocale(uiLanguage);
@@ -813,7 +816,19 @@ export default function App() {
   }, [schools, lessonTypes, directoriesReady]);
 
   useEffect(() => {
-    if (!directoriesReady || Platform.OS === 'web') return;
+    let active = true;
+    AsyncStorage.getItem(CLEARED_SCHOOL_CATALOGS_KEY).then(raw => {
+      if (!active || !raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setClearedSchoolCatalogs(parsed.filter(value => typeof value === 'string'));
+      } catch { /* Ignore malformed local cache marker; server assignment remains authoritative. */ }
+    }).finally(() => { if (active) setClearedCatalogsReady(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
     if (!mobileSession) {
       setLessonTypes(previous => previous.filter(item => !item.organizationId));
       return;
@@ -821,6 +836,7 @@ export default function App() {
     let active = true;
     fetchRemoteLearningCatalog(mobileSession).then(remoteTypes => {
       if (!active) return;
+      const clearedSet = new Set(clearedSchoolCatalogs);
       const imported: LessonType[] = remoteTypes.map(item => ({
         id: item.id,
         name: item.name,
@@ -832,7 +848,7 @@ export default function App() {
         defaultDurationMinutes: item.defaultDurationMinutes,
         priceAmount: item.priceAmount,
         currency: item.currency,
-        schoolIds: item.schoolIds,
+        schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
         isServer: true,
       }));
       setLessonTypes(previous => [
@@ -843,7 +859,7 @@ export default function App() {
       console.warn('[Instructor Pro sync] learning catalog refresh failed', error instanceof Error ? error.message : 'unknown');
     });
     return () => { active = false; };
-  }, [mobileSession?.user.id, directoriesReady, Platform.OS]);
+  }, [mobileSession?.user.id, directoriesReady, clearedCatalogsReady, clearedSchoolCatalogs, Platform.OS]);
 
   useEffect(() => {
     if (!mobileSession || Platform.OS === 'web') {
@@ -1004,7 +1020,7 @@ export default function App() {
   }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
 
   useEffect(() => {
-    if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
+    if (!mobileSession || !directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
       if (!active) return;
@@ -1033,7 +1049,14 @@ export default function App() {
           });
         return [...manualSchools, ...importedSchools];
       });
-      // This directory response is authoritative only after a successful HTTP response.
+      // A successful directory response is authoritative. Keep manual-clear markers
+      // only while the instructor still has the corresponding school assignment. When
+      // access is revoked, its marker is dropped so a later re-assignment can rehydrate.
+      setClearedSchoolCatalogs(previous => {
+        const next = previous.filter(key => activeSchoolIds.has(key));
+        AsyncStorage.setItem(CLEARED_SCHOOL_CATALOGS_KEY, JSON.stringify(next)).catch(() => {});
+        return next;
+      });
       // Remove revoked school availability from the local catalog cache, but retain the
       // shared catalog record and every lesson/course-history snapshot.
       setLessonTypes(previous => previous.map(type => {
@@ -2046,6 +2069,12 @@ export default function App() {
       [
         { text: 'Скасувати', style: 'cancel' },
         { text: 'Очистити', style: 'destructive', onPress: () => {
+          const key = school.organizationId + ':' + school.schoolId;
+          setClearedSchoolCatalogs(previous => {
+            const next = Array.from(new Set([...previous, key]));
+            AsyncStorage.setItem(CLEARED_SCHOOL_CATALOGS_KEY, JSON.stringify(next)).catch(() => {});
+            return next;
+          });
           setLessonTypes(previous => previous.map(type => type.organizationId !== school.organizationId || !Array.isArray(type.schoolIds)
             ? type
             : { ...type, schoolIds: type.schoolIds.filter(id => id !== school.schoolId) }));
