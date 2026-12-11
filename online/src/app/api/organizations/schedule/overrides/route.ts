@@ -1,8 +1,8 @@
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { requireOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
+import { organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,7 +105,7 @@ export async function PUT(request: Request) {
       ));
     } else {
       const [created] = await tx.insert(organizationScheduleOverrides).values({
-        organizationId: context.organizationId, overrideDate: row.overrideDate as string,
+        organizationId: context.organizationId, schoolId: schoolId as string | null, overrideDate: row.overrideDate as string,
         isWorkingDay: row.isWorkingDay as boolean, note,
       }).returning({ id: organizationScheduleOverrides.id });
       id = created.id;
