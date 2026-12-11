@@ -91,6 +91,43 @@ export function LearningCatalog() {
     finally { setBusy(false); }
   }
 
+  async function convertItem(kind: "lesson_type" | "course_template", item: LessonType | CourseTemplate) {
+    const targetKind = kind === "lesson_type" ? "course_template" : "lesson_type";
+    const answer = window.prompt(
+      targetKind === "course_template"
+        ? t("На скільки навчальних одиниць (по 60 хв) перетворити цей запис? Введіть число від 1 до 100.")
+        : t("Яка тривалість разового заняття у хвилинах?"),
+      targetKind === "course_template" ? "10" : "60",
+    );
+    if (answer === null) return;
+    const value = Number(answer);
+    if (!Number.isInteger(value) || value < 1 || value > (targetKind === "course_template" ? 100 : 1440)) {
+      setError(targetKind === "course_template" ? t("Вкажіть ціле число від 1 до 100.") : t("Вкажіть цілу тривалість від 1 до 1440 хв."));
+      return;
+    }
+    const confirmed = window.confirm(
+      targetKind === "course_template"
+        ? t("Буде створено курс із цією назвою, а разове заняття переміщено в архів. Історія проведених занять залишиться без змін. Продовжити?")
+        : t("Буде створено разове заняття з цією назвою, а курс переміщено в архів. Історія учнів і призначених курсів залишиться без змін. Продовжити?"),
+    );
+    if (!confirmed) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/private/learning-catalog", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "convert", id, targetKind,
+          ...(targetKind === "course_template" ? { totalLessons: value } : { defaultDurationMinutes: value }),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося змінити тип запису."));
+      setMessage(targetKind === "course_template" ? t("Разове заняття перетворено на курс. Старий запис в архіві.") : t("Курс перетворено на разове заняття. Старий запис в архіві."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка перетворення.")); }
+    finally { setBusy(false); }
+  }
+
   async function toggleActive(kind: "lesson_type" | "course_template", id: string, isActive: boolean) {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -141,7 +178,7 @@ export function LearningCatalog() {
             <div style={{ display: "flex", gap: 8 }}><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
           </> : <>
             <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.defaultDurationMinutes ? `${item.defaultDurationMinutes} ${t("хв")}` : ""}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("lesson_type", item)}>{t("Редагувати")}</button><button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("lesson_type", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("lesson_type", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("lesson_type", item)}>{t("Змінити на курс")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("lesson_type", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
           </>}
         </div>)}
         {!loading && lessonTypes.length === 0 && <p className="google-calendar-muted">{t("Разових занять поки немає.")}</p>}
@@ -168,7 +205,7 @@ export function LearningCatalog() {
             <div style={{ display: "flex", gap: 8 }}><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
           </> : <>
             <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("навчальних одиниць")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button><button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("course_template", item)}>{t("Змінити на разове")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
           </>}
         </div>)}
         {!loading && templates.length === 0 && <p className="google-calendar-muted">{t("Шаблонів курсів поки немає.")}</p>}
