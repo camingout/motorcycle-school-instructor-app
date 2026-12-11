@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, max, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, instructors, lessons, students, studentCourses, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructors, lessons, students, studentCourses, courseTemplates, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -141,7 +141,10 @@ export async function POST(request: Request) {
   )).limit(1);
   if (!student) return error("Student not found", 404);
 
-  const studentCourseId = typeof body.studentCourseId === "string" && UUID.test(body.studentCourseId) ? body.studentCourseId : null;
+  let studentCourseId = typeof body.studentCourseId === "string" && UUID.test(body.studentCourseId) ? body.studentCourseId : null;
+  const courseTemplateId = typeof body.courseTemplateId === "string" && UUID.test(body.courseTemplateId) ? body.courseTemplateId : null;
+  if (body.courseTemplateId !== undefined && body.courseTemplateId !== null && !courseTemplateId) return error("Invalid course template", 400);
+  if (studentCourseId && courseTemplateId) return error("Choose an existing course or a course template, not both", 400);
   if (body.studentCourseId !== undefined && body.studentCourseId !== null && !studentCourseId) return error("Invalid course", 400);
   let course: { id: string; nameSnapshot: string; totalLessons: number } | undefined;
   if (studentCourseId) {
@@ -321,6 +324,54 @@ export async function POST(request: Request) {
         if (!withinSchoolWork) warnings.push("Заняття виходить за межі робочого часу мотошколи.");
         if (overlapsSchoolBreak) warnings.push("Заняття перетинається з перервою мотошколи.");
       }
+    if (courseTemplateId) {
+      const [lockedStudent] = await tx.select({ id: students.id }).from(students).where(and(
+        eq(students.id, studentId), eq(students.organizationId, context.organizationId),
+        eq(students.status, "active"), isNull(students.deletedAt),
+      )).limit(1).for("update");
+      if (!lockedStudent) return { error: "Student not found", status: 404 } as const;
+
+      const [existingCourse] = await tx.select({
+        id: studentCourses.id, courseTemplateId: studentCourses.courseTemplateId, instructorId: studentCourses.instructorId,
+        nameSnapshot: studentCourses.nameSnapshot, totalLessons: studentCourses.totalLessons,
+      }).from(studentCourses).where(and(
+        eq(studentCourses.organizationId, context.organizationId),
+        eq(studentCourses.studentId, studentId),
+        eq(studentCourses.status, "active"),
+      )).limit(1).for("update");
+
+      if (existingCourse) {
+        if (existingCourse.courseTemplateId !== courseTemplateId || existingCourse.instructorId !== instructorId) {
+          return { error: "Учень уже має інший активний курс. Спочатку завершіть або закрийте його.", status: 409 } as const;
+        }
+        studentCourseId = existingCourse.id;
+        course = { id: existingCourse.id, nameSnapshot: existingCourse.nameSnapshot, totalLessons: existingCourse.totalLessons };
+      } else {
+        const [template] = await tx.select({
+          id: courseTemplates.id, name: courseTemplates.name, totalLessons: courseTemplates.totalLessons,
+          priceAmount: courseTemplates.priceAmount, currency: courseTemplates.currency,
+        }).from(courseTemplates).where(and(
+          eq(courseTemplates.id, courseTemplateId),
+          eq(courseTemplates.organizationId, context.organizationId),
+          eq(courseTemplates.isActive, true),
+        )).limit(1);
+        if (!template) return { error: "Course template not found", status: 404 } as const;
+
+        const [createdCourse] = await tx.insert(studentCourses).values({
+          organizationId: context.organizationId, studentId, instructorId,
+          courseTemplateId: template.id, nameSnapshot: template.name,
+          totalLessons: template.totalLessons, completedLessons: 0, paidLessons: 0,
+          priceAmount: template.priceAmount, currency: template.currency,
+          startedOn: starts.toISOString().slice(0, 10), status: "active",
+        }).returning({
+          id: studentCourses.id, nameSnapshot: studentCourses.nameSnapshot,
+          totalLessons: studentCourses.totalLessons,
+        });
+        studentCourseId = createdCourse.id;
+        course = createdCourse;
+      }
+    }
+
     let lessonNumber: number | null = null;
     if (course && studentCourseId) {
       const courseLessons = await tx.select({

@@ -157,6 +157,65 @@ export async function POST(request: Request) {
       return error("Не вдалося створити шаблон курсу.", 409);
     }
   }
+  if (kind === "convert") {
+    const id = typeof body.id === "string" ? body.id : "";
+    const targetKind = body.targetKind;
+    if (!UUID.test(id) || (targetKind !== "lesson_type" && targetKind !== "course_template")) {
+      return error("Некоректні параметри перетворення.", 400);
+    }
+    const totalLessons = targetKind === "course_template" ? parseOptionalInteger(body.totalLessons, 1, 100) : null;
+    const duration = targetKind === "lesson_type" ? parseOptionalInteger(body.defaultDurationMinutes, 1, 1440) : null;
+    if ((targetKind === "course_template" && (totalLessons === null || totalLessons === undefined)) ||
+        (targetKind === "lesson_type" && (duration === null || duration === undefined))) {
+      return error(targetKind === "course_template" ? "Вкажіть кількість навчальних одиниць." : "Вкажіть тривалість заняття.", 400);
+    }
+    try {
+      const converted = await db.transaction(async (tx) => {
+        if (targetKind === "course_template") {
+          const [source] = await tx.select().from(lessonTypes).where(and(
+            eq(lessonTypes.id, id), eq(lessonTypes.organizationId, auth.context.organizationId),
+          )).limit(1);
+          if (!source) throw new Error("SOURCE_NOT_FOUND");
+          const [created] = await tx.insert(courseTemplates).values({
+            organizationId: auth.context.organizationId, lessonTypeId: source.id, name: source.name,
+            totalLessons: totalLessons!, description: source.description, priceAmount: source.priceAmount,
+            currency: source.currency, isActive: source.isActive,
+          }).returning({ id: courseTemplates.id, name: courseTemplates.name });
+          await tx.update(lessonTypes).set({ isActive: false, updatedAt: new Date() }).where(and(
+            eq(lessonTypes.id, source.id), eq(lessonTypes.organizationId, auth.context.organizationId),
+          ));
+          return { kind: "course_template", ...created };
+        }
+        const [source] = await tx.select().from(courseTemplates).where(and(
+          eq(courseTemplates.id, id), eq(courseTemplates.organizationId, auth.context.organizationId),
+        )).limit(1);
+        if (!source) throw new Error("SOURCE_NOT_FOUND");
+        const [existingType] = await tx.select({ id: lessonTypes.id }).from(lessonTypes).where(and(
+          eq(lessonTypes.organizationId, auth.context.organizationId), eq(lessonTypes.name, source.name),
+        )).limit(1);
+        const [created] = existingType
+          ? await tx.update(lessonTypes).set({
+              description: source.description, defaultDurationMinutes: duration!, priceAmount: source.priceAmount,
+              currency: source.currency, isActive: source.isActive, updatedAt: new Date(),
+            }).where(and(eq(lessonTypes.id, existingType.id), eq(lessonTypes.organizationId, auth.context.organizationId)))
+              .returning({ id: lessonTypes.id, name: lessonTypes.name })
+          : await tx.insert(lessonTypes).values({
+              organizationId: auth.context.organizationId, name: source.name, description: source.description,
+              defaultDurationMinutes: duration!, priceAmount: source.priceAmount, currency: source.currency,
+              isActive: source.isActive,
+            }).returning({ id: lessonTypes.id, name: lessonTypes.name });
+        await tx.update(courseTemplates).set({ isActive: false, updatedAt: new Date() }).where(and(
+          eq(courseTemplates.id, source.id), eq(courseTemplates.organizationId, auth.context.organizationId),
+        ));
+        return { kind: "lesson_type", ...created };
+      });
+      return NextResponse.json({ converted }, { headers });
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === "SOURCE_NOT_FOUND") return error("Запис не знайдено.", 404);
+      return error("Не вдалося змінити тип запису. Перевірте, чи немає активного запису з такою назвою.", 409);
+    }
+  }
+
   return error("Unknown catalog item kind", 400);
 }
 
