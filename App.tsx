@@ -658,7 +658,7 @@ export default function App() {
       if (!active) return;
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setStudents(parsed.filter(item => item && typeof item.name === 'string').map(item => ({ id: String(item.id || normalizeStudentName(item.name)), name: item.name, phone: typeof item.phone === 'string' ? item.phone : '', telegram: typeof item.telegram === 'string' ? item.telegram : '' })));
+        if (Array.isArray(parsed)) setStudents(parsed.filter(item => item && typeof item.name === 'string').map(item => ({ id: String(item.id || normalizeStudentName(item.name)), name: item.name, phone: typeof item.phone === 'string' ? item.phone : '', telegram: typeof item.telegram === 'string' ? item.telegram : '', ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId } : {}), ...(typeof item.serverId === 'string' ? { serverId: item.serverId } : {}) })));
       } else {
         const storedLessons = await AsyncStorage.getItem(STORAGE_KEY);
         if (!active || !storedLessons) return;
@@ -807,7 +807,7 @@ export default function App() {
       if (savedTypes) {
         const parsed = JSON.parse(savedTypes);
         if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
-          id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true,
+          id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true, ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId } : {}),
         })));
       }
       setDirectoriesReady(true);
@@ -1564,7 +1564,7 @@ export default function App() {
       const newStudent: Student = { id: `student-${Date.now()}`, name, phone, telegram, ...(mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}) };
       setStudents(prev => [...prev, newStudent]);
     } else if (current) {
-      setStudents(prev => prev.map(item => item.id === editingStudentId ? { ...item, name, phone, telegram } : item));
+      setStudents(prev => prev.map(item => item.id === editingStudentId ? { ...item, name, phone, telegram, ...(item.organizationId ? {} : mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId } : {}) } : item));
       setLessons(prev => prev.map(lesson => normalizeStudentName(lesson.student) === normalizeStudentName(current.name) ? { ...lesson, student: name, studentPhone: phone } : lesson));
       setSelectedStudentName(prev => normalizeStudentName(prev) === normalizeStudentName(current.name) ? name : prev);
     }
