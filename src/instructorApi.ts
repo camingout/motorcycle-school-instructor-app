@@ -318,7 +318,15 @@ export async function uploadLocalDataToCloud(
   const lessons = localLessons.map(lesson => {
     const start = localDateTime(lesson.date, lesson.time);
     const end = new Date(start.getTime() + lesson.duration * 60_000);
-    return { ...lesson, startsAt: start.toISOString(), endsAt: end.toISOString() };
+    // Organization/branch ownership is enforced by the authenticated request context, not copied from client metadata.
+    return {
+      id: lesson.id, date: lesson.date, time: lesson.time, duration: lesson.duration, student: lesson.student,
+      school: lesson.school, color: lesson.color, type: lesson.type, typeId: lesson.typeId, price: lesson.price,
+      rent: lesson.rent, comment: lesson.comment, studentPhone: lesson.studentPhone, status: lesson.status,
+      courseCycleId: lesson.courseCycleId, courseLessonNumber: lesson.courseLessonNumber,
+      courseLengthSnapshot: lesson.courseLengthSnapshot, paymentReceived: lesson.paymentReceived,
+      receivedAmount: lesson.receivedAmount, startsAt: start.toISOString(), endsAt: end.toISOString(),
+    };
   });
   const stage = preview ? "initial-sync-preview" : "initial-sync-import";
   console.info("[Instructor Pro sync]", "sync payload prepared", { stage });
