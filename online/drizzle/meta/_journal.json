@@ -141,6 +141,13 @@
       "when": 1796997600000,
       "tag": "0019_main_school_marker",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796998200000,
+      "tag": "0020_lesson_school_id",
+      "breakpoints": true
     }
   ]
 }
