@@ -828,6 +828,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (clearedCatalogsReady) {
+      AsyncStorage.setItem(CLEARED_SCHOOL_CATALOGS_KEY, JSON.stringify(clearedSchoolCatalogs)).catch(() => {});
+    }
+  }, [clearedSchoolCatalogs, clearedCatalogsReady]);
+
+  useEffect(() => {
     if (!directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
     if (!mobileSession) {
       setLessonTypes(previous => previous.filter(item => !item.organizationId));
@@ -1053,9 +1059,7 @@ export default function App() {
       // only while the instructor still has the corresponding school assignment. When
       // access is revoked, its marker is dropped so a later re-assignment can rehydrate.
       setClearedSchoolCatalogs(previous => {
-        const next = previous.filter(key => activeSchoolIds.has(key));
-        AsyncStorage.setItem(CLEARED_SCHOOL_CATALOGS_KEY, JSON.stringify(next)).catch(() => {});
-        return next;
+        return previous.filter(key => activeSchoolIds.has(key));
       });
       // Remove revoked school availability from the local catalog cache, but retain the
       // shared catalog record and every lesson/course-history snapshot.
@@ -2071,9 +2075,7 @@ export default function App() {
         { text: 'Очистити', style: 'destructive', onPress: () => {
           const key = school.organizationId + ':' + school.schoolId;
           setClearedSchoolCatalogs(previous => {
-            const next = Array.from(new Set([...previous, key]));
-            AsyncStorage.setItem(CLEARED_SCHOOL_CATALOGS_KEY, JSON.stringify(next)).catch(() => {});
-            return next;
+            return Array.from(new Set([...previous, key]));
           });
           setLessonTypes(previous => previous.map(type => type.organizationId !== school.organizationId || !Array.isArray(type.schoolIds)
             ? type
