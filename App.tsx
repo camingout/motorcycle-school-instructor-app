@@ -1819,7 +1819,7 @@ export default function App() {
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
       status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '',
       organizationId: editing?.organizationId || mobileSession?.activeOrganizationId || undefined,
-      schoolId: editing?.schoolId || schools.find(item => item.name === effectiveSchool && (!item.organizationId || item.organizationId === (editing?.organizationId || mobileSession?.activeOrganizationId)))?.schoolId,
+      schoolId: schools.find(item => item.name === effectiveSchool && (!item.organizationId || item.organizationId === (editing?.organizationId || mobileSession?.activeOrganizationId)))?.schoolId || (effectiveSchool === editing?.school ? editing?.schoolId : undefined),
       ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
