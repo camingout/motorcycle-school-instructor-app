@@ -46,7 +46,8 @@ export function SchoolContextProvider({ organizationId, children }: { organizati
         if (cancelled) return;
         const active = (data.schools ?? []).filter(school => school.isActive);
         setSchools(active);
-        let stored = "";\n        try { stored = window.localStorage.getItem(storageKey) ?? ""; } catch { /* Storage may be unavailable in private browsing. */ }
+        let stored = "";
+        try { stored = window.localStorage.getItem(storageKey) ?? ""; } catch { /* Storage may be unavailable in private browsing. */ }
         const next = stored && active.some(school => school.id === stored)
           ? stored
           : active.find(school => school.kind === "main")?.id ?? active[0]?.id ?? "";
