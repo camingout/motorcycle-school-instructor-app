@@ -178,6 +178,12 @@ export async function POST(request: Request) {
         priceAmount: lessonTypes.priceAmount, currency: lessonTypes.currency,
         courseLength: lessonTypes.courseLength, isActive: lessonTypes.isActive,
       });
+      const activeSchools = await db.select({ schoolId: schools.id }).from(schools).where(and(
+        eq(schools.organizationId, auth.context.organizationId), eq(schools.isActive, true),
+      ));
+      if (activeSchools.length) await db.insert(lessonTypeSchoolAvailability).values(activeSchools.map(school => ({
+        organizationId: auth.context.organizationId, lessonTypeId: created.id, schoolId: school.schoolId,
+      })));
       return NextResponse.json({ lessonType: created }, { status: 201, headers });
     } catch {
       return error("Не вдалося створити тип заняття. Можливо, така назва вже існує.", 409);
@@ -209,6 +215,12 @@ export async function POST(request: Request) {
         totalLessons: courseTemplates.totalLessons, description: courseTemplates.description,
         priceAmount: courseTemplates.priceAmount, currency: courseTemplates.currency, isActive: courseTemplates.isActive,
       });
+      const activeSchools = await db.select({ schoolId: schools.id }).from(schools).where(and(
+        eq(schools.organizationId, auth.context.organizationId), eq(schools.isActive, true),
+      ));
+      if (activeSchools.length) await db.insert(courseTemplateSchoolAvailability).values(activeSchools.map(school => ({
+        organizationId: auth.context.organizationId, courseTemplateId: created.id, schoolId: school.schoolId,
+      })));
       return NextResponse.json({ courseTemplate: created }, { status: 201, headers });
     } catch {
       return error("Не вдалося створити шаблон курсу.", 409);
