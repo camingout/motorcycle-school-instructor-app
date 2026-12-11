@@ -265,11 +265,10 @@ export function LessonsCalendarPanel() {
     <div className="schedule-card-title">
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
     </div>
-    <div className="lessons-workspace-grid" style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "start", marginBottom: 20 }}>
-    <form className="lessons-create-form" onSubmit={createLesson} style={{ display: "grid", gap: 14, padding: 18, border: "1px solid var(--border, #ddd)", borderRadius: 14, marginBottom: 0, minWidth: 0, flex: "1 1 520px", background: "var(--surface, transparent)", boxShadow: "0 4px 16px rgba(0,0,0,.08)" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <div><h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3><p className="schedule-help" style={{ margin: "4px 0 0" }}>{t("Заповніть основні параметри та збережіть у календарі.")}</p></div>
-        <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 11, background: "var(--surface-muted, #F2F4F7)", fontSize: 19 }}>＋</span>
+    <div className="lessons-workspace-grid">
+    <form className="lessons-create-form" onSubmit={createLesson}>
+      <div className="lessons-create-heading">
+        <div><h3>{t("Додати заняття")}</h3><p className="schedule-help">{t("Заповніть основні параметри та збережіть у календарі.")}</p></div>
       </div>
 
       <section style={{ display: "grid", gap: 10, padding: 13, borderRadius: 11, background: "var(--surface-muted, rgba(127,127,127,.07))", border: "1px solid var(--border, #ddd)" }}>
@@ -319,9 +318,9 @@ export function LessonsCalendarPanel() {
         </div>}
       </section>
 
-      <section style={{ display: "grid", gap: 10, padding: 13, borderRadius: 11, background: "var(--surface-muted, rgba(127,127,127,.07))", border: "1px solid var(--border, #ddd)" }}>
+      <section className="lesson-time-section" style={{ display: "grid", gap: 10, padding: 13, borderRadius: 11, background: "var(--surface-muted, rgba(127,127,127,.07))", border: "1px solid var(--border, #ddd)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}><span style={{ display: "grid", placeItems: "center", width: 25, height: 25, borderRadius: 8, background: "var(--surface, #fff)", fontSize: 12, fontWeight: 800 }}>2</span><strong>{t("Час і тривалість")}</strong></div>
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.5fr) minmax(115px,.7fr) auto", alignItems: "end", gap: 10 }}>
+        <div className="lesson-time-fields">
           <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
           <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 5 }} /></label>
           <div style={{ padding: "8px 10px", borderRadius: 8, background: "var(--surface, #fff)", border: "1px solid var(--border, #ddd)", minWidth: 90 }}>
@@ -360,7 +359,7 @@ export function LessonsCalendarPanel() {
     {error && <p role="alert" className="google-calendar-error">{t(error)}</p>}
     {message && <p role="status" className="google-calendar-message">{message}</p>}
 
-    <div className="lessons-view-tabs" role="tablist" aria-label={t("Вигляд календаря")} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+    <div className="lessons-view-tabs" role="tablist" aria-label={t("Вигляд календаря")}>
       <button type="button" role="tab" aria-selected={calendarView === "list"} className={calendarView === "list" ? "button" : "button secondary"} onClick={() => setCalendarView("list")}>{t("Список занять")}</button>
       <button type="button" role="tab" aria-selected={calendarView === "load"} className={calendarView === "load" ? "button" : "button secondary"} onClick={() => setCalendarView("load")}>{t("Завантаження місяця")}</button>
     </div>

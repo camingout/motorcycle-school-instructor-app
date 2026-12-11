@@ -605,3 +605,73 @@ html[data-theme="dark"] .exception-status.is-working{background:rgba(137,151,235
   .exception-entry{align-items:flex-start;flex-direction:column}
   .exception-remove-button{align-self:flex-start}
 }
+
+
+/* Lessons calendar layout: stable columns on desktop, stacked panels on compact screens. */
+.lessons-workspace-grid{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(260px,310px);
+  align-items:start!important;
+  gap:16px!important;
+  margin:0 0 4px!important;
+}
+.lessons-create-form{
+  display:grid!important;
+  grid-column:1;
+  min-width:0;
+  width:100%;
+  gap:14px!important;
+  align-content:start;
+  padding:18px!important;
+  margin:0!important;
+  border:1px solid var(--border,#ddd);
+  border-radius:14px;
+  background:var(--surface,transparent);
+  box-shadow:0 3px 12px rgba(20,30,50,.045);
+}
+.lessons-create-heading{display:flex;align-items:center;gap:12px;min-width:0}
+.lessons-create-heading h3{margin:0;font-size:17px}
+.lessons-create-heading .schedule-help{margin:4px 0 0}
+.lessons-create-form>section{
+  min-width:0;
+  padding:13px!important;
+  border:1px solid var(--border,#ddd)!important;
+  border-radius:12px!important;
+  background:var(--surface-muted,rgba(127,127,127,.055))!important;
+}
+.lessons-create-form label,.lessons-create-form>section>div{min-width:0}
+.lessons-create-form input,.lessons-create-form select,.lessons-create-form textarea{max-width:100%}
+.lessons-workspace-grid>[aria-label="Зайнятість вибраного дня"]{
+  grid-column:2;
+  grid-row:1;
+  width:100%;
+  min-width:0!important;
+  padding:15px!important;
+  border-radius:14px!important;
+}
+.lesson-time-fields{
+  display:grid;
+  grid-template-columns:minmax(0,1.5fr) minmax(110px,.7fr) minmax(90px,auto);
+  align-items:end;
+  gap:10px;
+  min-width:0;
+}
+.lesson-time-fields>*,.lesson-time-fields fieldset{min-width:0}
+.lesson-time-fields fieldset{max-width:100%}
+.lessons-calendar-panel .month-toolbar{margin:2px 0}
+.lessons-view-tabs{display:flex;gap:8px;margin:0 0 2px}
+@media(max-width:900px){
+  .lessons-workspace-grid{grid-template-columns:minmax(0,1fr)}
+  .lessons-create-form,.lessons-workspace-grid>[aria-label="Зайнятість вибраного дня"]{grid-column:1;grid-row:auto}
+}
+@media(max-width:640px){
+  .lessons-create-form{padding:14px!important;gap:12px!important}
+  .lesson-time-fields{grid-template-columns:minmax(0,1fr) minmax(105px,.7fr)}
+  .lesson-time-fields>div:last-child{grid-column:1/-1}
+  .lessons-create-form>section{padding:11px!important}
+}
+@media(max-width:390px){
+  .lesson-time-fields{grid-template-columns:minmax(0,1fr)}
+  .lesson-time-fields>div:last-child{grid-column:auto}
+  .lessons-view-tabs .button{flex:1 1 100%}
+}
