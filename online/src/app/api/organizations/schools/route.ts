@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { organizations, schools } from "@/lib/db/schema";
 import { requireOrganizationContext } from "@/lib/organization-context";
@@ -31,7 +31,7 @@ export async function GET() {
     isActive: schools.isActive,
     createdAt: schools.createdAt,
   }).from(schools).where(eq(schools.organizationId, context.organizationId))
-    .orderBy(asc(schools.createdAt), asc(schools.name));
+    .orderBy(asc(schools.createdAt), asc(schools.id));
 
   const [organization] = await getDb().select({ name: organizations.name }).from(organizations)
     .where(eq(organizations.id, context.organizationId)).limit(1);
@@ -63,7 +63,7 @@ export async function PATCH(request: Request) {
   if (!organization) return error("Organization not found", 404);
   const [mainSchool] = await db.select({ id: schools.id }).from(schools)
     .where(eq(schools.organizationId, context.organizationId))
-    .orderBy(asc(schools.createdAt), asc(schools.name)).limit(1);
+    .orderBy(asc(schools.createdAt), asc(schools.id)).limit(1);
   if (!mainSchool) return error("Main school not found", 404);
 
   const name = subname.trim() ? `${organization.name} — ${subname.trim()}` : organization.name;
@@ -98,9 +98,12 @@ export async function POST(request: Request) {
   const fullName = `${organization.name} — ${subname.trim()}`;
   try {
     const school = await db.transaction(async (tx) => {
+      // Serialize branch creation per organization so concurrent requests cannot
+      // bootstrap more than one main school for a legacy organization.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.organizationId + ":schools"}))`);
       const existing = await tx.select({ id: schools.id }).from(schools)
         .where(eq(schools.organizationId, context.organizationId))
-        .orderBy(asc(schools.createdAt), asc(schools.name)).limit(1);
+        .orderBy(asc(schools.createdAt), asc(schools.id)).limit(1);
       if (existing.length === 0) {
         await tx.insert(schools).values({
           organizationId: context.organizationId,
