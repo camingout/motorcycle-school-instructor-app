@@ -122,12 +122,7 @@ export async function GET(request: Request) {
     const templateSchoolIds = new Map<string, string[]>();
     for (const row of templateAvailability) templateSchoolIds.set(row.itemId, [...(templateSchoolIds.get(row.itemId) ?? []), row.schoolId]);
 
-    const visibleSchools = isMobile
-      ? activeSchools.filter(school => typeAvailability.some(row => row.schoolId === school.id) ||
-          templateAvailability.some(row => row.schoolId === school.id) ||
-          true /* retain assigned schools even when no catalog items are currently available */)
-          .filter(school => contexts.length > 0)
-      : activeSchools;
+    const visibleSchools = isMobile ? [] : activeSchools;
 
     return {
       organizationId: context.organizationId,
