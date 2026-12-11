@@ -266,63 +266,85 @@ export function LessonsCalendarPanel() {
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
     </div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "start", marginBottom: 20 }}>
-    <form onSubmit={createLesson} style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--border, #ddd)", borderRadius: 12, marginBottom: 0, minWidth: 0, flex: "1 1 520px" }}>
-      <h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3>
-      <label>{t("Інструктор")}
-        {instructorOptions.length > 0 ? <select required value={instructorId} onChange={e => { setInstructorId(e.target.value); setStudentCourseId(""); setCourseTemplateId(""); }} style={{ display: "block", width: "100%", marginTop: 6 }}>
-          {instructorOptions.map(instructor => <option key={instructor.id} value={instructor.id}>{instructor.displayName}</option>)}
-        </select> : <div style={{ marginTop: 6, padding: "9px 12px", border: "1px solid var(--border, #ddd)", borderRadius: 8 }}>{currentInstructorName || t("Поточний інструктор")}</div>}
-      </label>
-      <p className="schedule-help">{t("Заняття буде закріплене за вибраним інструктором.")}</p>
-      <label>Учень
-        <select required value={studentId} onChange={e => { setStudentId(e.target.value); setStudentCourseId(""); setCourseTemplateId(""); }} style={{ display: "block", width: "100%", marginTop: 6 }}>
-          <option value="">{t("Оберіть учня")}</option>
-          {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
-        </select>
-      </label>
-      <label>{t("Тип заняття")}
-        <select value={courseTemplateId ? `course:${courseTemplateId}` : lessonTypeId ? `oneoff:${lessonTypeId}` : ""} onChange={e => {
-          const value = e.target.value;
-          if (value.startsWith("course:")) {
-            setCourseTemplateId(value.slice(7)); setStudentCourseId(""); setLessonTypeId(""); setPriceAmount("");
-            const template = courseTemplates.find(item => item.id === value.slice(7));
-            if (template) setLessonTypeName(template.name);
-          } else if (value.startsWith("oneoff:")) {
-            const id = value.slice(7); const selected = lessonTypes.find(item => item.id === id);
-            setCourseTemplateId(""); setStudentCourseId(""); setLessonTypeId(id);
-            if (selected) { setLessonTypeName(selected.name); if (selected.defaultDurationMinutes) setDuration(String(selected.defaultDurationMinutes)); setPriceAmount(selected.priceAmount ?? ""); }
-          } else { setCourseTemplateId(""); setStudentCourseId(""); setLessonTypeId(""); }
-        }} required style={{ display: "block", width: "100%", marginTop: 6 }}>
-          <option value="">{t("Оберіть тип заняття")}</option>
-          {lessonTypes.map(item => <option key={`oneoff:${item.id}`} value={`oneoff:${item.id}`}>{item.name} · {t("Разове")}</option>)}
-          {courseTemplates.map(item => <option key={`course:${item.id}`} value={`course:${item.id}`}>{item.name} · {item.totalLessons} {t("занять у курсі")}</option>)}
-        </select>
-      </label>
-      {courseTemplateId && <p className="schedule-help">{t("Курс буде автоматично призначено учню та додано до його картки разом із заняттям.")}</p>}
-      <div>
-        <button type="button" className="button secondary" onClick={() => setAddingStudent(value => !value)}>
-          {addingStudent ? t("Скасувати додавання учня") : "+ Новий учень"}
-        </button>
+    <form onSubmit={createLesson} style={{ display: "grid", gap: 14, padding: 18, border: "1px solid var(--border, #ddd)", borderRadius: 14, marginBottom: 0, minWidth: 0, flex: "1 1 520px", background: "var(--surface, transparent)", boxShadow: "0 4px 16px rgba(0,0,0,.08)" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <div><h3 style={{ margin: 0 }}>{t("Додати заняття")}</h3><p className="schedule-help" style={{ margin: "4px 0 0" }}>{t("Заповніть основні параметри та збережіть у календарі.")}</p></div>
+        <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 11, background: "var(--surface-muted, #F2F4F7)", fontSize: 19 }}>＋</span>
       </div>
-      {addingStudent && <div style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--border, #ddd)", borderRadius: 10 }}>
-        <strong>{t("Новий учень")}</strong>
-        <label>{t("Ім’я та прізвище")}<input required value={newStudentName} maxLength={160} onChange={e => setNewStudentName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-        <StudentContactFields phone={newStudentPhone} onPhoneChange={setNewStudentPhone} telegram={newStudentTelegram} onTelegramChange={setNewStudentTelegram} />
-        <label>Email<input type="email" value={newStudentEmail} maxLength={254} onChange={e => setNewStudentEmail(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-        <div><button type="button" className="button" disabled={busy || !newStudentName.trim()} onClick={() => void createStudent()}>{t("Зберегти учня")}</button></div>
-      </div>}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
-        <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
-        <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-        <p className="schedule-help" aria-live="polite">{t("Навчальні одиниці")}: <strong>{(Math.round((Number(duration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong> ({t("1 одиниця = 60 хв")}).</p>
+
+      <section style={{ display: "grid", gap: 10, padding: 13, borderRadius: 11, background: "var(--surface-muted, rgba(127,127,127,.07))", border: "1px solid var(--border, #ddd)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9 }}><span style={{ display: "grid", placeItems: "center", width: 25, height: 25, borderRadius: 8, background: "var(--surface, #fff)", fontSize: 12, fontWeight: 800 }}>1</span><strong>{t("Учасники та програма")}</strong></div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10 }}>
+          <label>{t("Інструктор")}
+            {instructorOptions.length > 0 ? <select required value={instructorId} onChange={e => { setInstructorId(e.target.value); setStudentCourseId(""); setCourseTemplateId(""); }} style={{ display: "block", width: "100%", marginTop: 5 }}>
+              {instructorOptions.map(instructor => <option key={instructor.id} value={instructor.id}>{instructor.displayName}</option>)}
+            </select> : <div style={{ marginTop: 5, padding: "8px 10px", border: "1px solid var(--border, #ddd)", borderRadius: 8 }}>{currentInstructorName || t("Поточний інструктор")}</div>}
+          </label>
+          <div>
+            <label>Учень</label>
+            <div style={{ display: "flex", gap: 7, marginTop: 5 }}>
+              <select required value={studentId} onChange={e => { setStudentId(e.target.value); setStudentCourseId(""); setCourseTemplateId(""); }} style={{ minWidth: 0, flex: 1 }}>
+                <option value="">{t("Оберіть учня")}</option>
+                {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
+              </select>
+              <button type="button" className="button secondary" onClick={() => setAddingStudent(value => !value)} style={{ whiteSpace: "nowrap", paddingInline: 11 }}>{addingStudent ? t("Скасувати") : "+ Учень"}</button>
+            </div>
+          </div>
+        </div>
+        <label>{t("Тип заняття")}
+          <select value={courseTemplateId ? `course:${courseTemplateId}` : lessonTypeId ? `oneoff:${lessonTypeId}` : ""} onChange={e => {
+            const value = e.target.value;
+            if (value.startsWith("course:")) {
+              setCourseTemplateId(value.slice(7)); setStudentCourseId(""); setLessonTypeId(""); setPriceAmount("");
+              const template = courseTemplates.find(item => item.id === value.slice(7));
+              if (template) setLessonTypeName(template.name);
+            } else if (value.startsWith("oneoff:")) {
+              const id = value.slice(7); const selected = lessonTypes.find(item => item.id === id);
+              setCourseTemplateId(""); setStudentCourseId(""); setLessonTypeId(id);
+              if (selected) { setLessonTypeName(selected.name); if (selected.defaultDurationMinutes) setDuration(String(selected.defaultDurationMinutes)); setPriceAmount(selected.priceAmount ?? ""); }
+            } else { setCourseTemplateId(""); setStudentCourseId(""); setLessonTypeId(""); }
+          }} required style={{ display: "block", width: "100%", marginTop: 5 }}>
+            <option value="">{t("Оберіть тип заняття")}</option>
+            {lessonTypes.map(item => <option key={`oneoff:${item.id}`} value={`oneoff:${item.id}`}>{item.name} · {t("Разове")}</option>)}
+            {courseTemplates.map(item => <option key={`course:${item.id}`} value={`course:${item.id}`}>{item.name} · {item.totalLessons} {t("занять у курсі")}</option>)}
+          </select>
+        </label>
+        {courseTemplateId && <p className="schedule-help" style={{ margin: 0 }}>{t("Курс буде автоматично призначено учню та додано до його картки разом із заняттям.")}</p>}
+        {addingStudent && <div style={{ display: "grid", gap: 9, padding: 12, border: "1px solid var(--border, #ddd)", borderRadius: 9, background: "var(--surface, transparent)" }}>
+          <strong>{t("Новий учень")}</strong>
+          <label>{t("Ім’я та прізвище")}<input required value={newStudentName} maxLength={160} onChange={e => setNewStudentName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 5 }} /></label>
+          <StudentContactFields phone={newStudentPhone} onPhoneChange={setNewStudentPhone} telegram={newStudentTelegram} onTelegramChange={setNewStudentTelegram} />
+          <label>Email<input type="email" value={newStudentEmail} maxLength={254} onChange={e => setNewStudentEmail(e.target.value)} style={{ display: "block", width: "100%", marginTop: 5 }} /></label>
+          <div><button type="button" className="button" disabled={busy || !newStudentName.trim()} onClick={() => void createStudent()}>{t("Зберегти учня")}</button></div>
+        </div>}
+      </section>
+
+      <section style={{ display: "grid", gap: 10, padding: 13, borderRadius: 11, background: "var(--surface-muted, rgba(127,127,127,.07))", border: "1px solid var(--border, #ddd)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9 }}><span style={{ display: "grid", placeItems: "center", width: 25, height: 25, borderRadius: 8, background: "var(--surface, #fff)", fontSize: 12, fontWeight: 800 }}>2</span><strong>{t("Час і тривалість")}</strong></div>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.5fr) minmax(115px,.7fr) auto", alignItems: "end", gap: 10 }}>
+          <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
+          <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required style={{ display: "block", width: "100%", marginTop: 5 }} /></label>
+          <div style={{ padding: "8px 10px", borderRadius: 8, background: "var(--surface, #fff)", border: "1px solid var(--border, #ddd)", minWidth: 90 }}>
+            <span className="schedule-help" style={{ display: "block", margin: 0 }}>{t("Навч. одиниці")}</span>
+            <strong aria-live="polite">{(Math.round((Number(duration || 0) / 60) * 10) / 10).toLocaleString(language === "en" ? "en-US" : "uk-UA", { maximumFractionDigits: 1 })}</strong>
+          </div>
+        </div>
+        <p className="schedule-help" style={{ margin: 0 }}>{t("1 одиниця = 60 хв")} · {t("Заняття буде закріплене за вибраним інструктором.")}</p>
+      </section>
+
+      <section style={{ display: "grid", gap: 10, padding: 13, borderRadius: 11, background: "var(--surface-muted, rgba(127,127,127,.07))", border: "1px solid var(--border, #ddd)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9 }}><span style={{ display: "grid", placeItems: "center", width: 25, height: 25, borderRadius: 8, background: "var(--surface, #fff)", fontSize: 12, fontWeight: 800 }}>3</span><strong>{t("Вартість і примітка")}</strong></div>
+        {studentCourseId || courseTemplateId ? <p className="schedule-help" style={{ margin: 0 }}>{t("Оплата цього заняття входить у вартість призначеного курсу.")}</p> : <div style={{ display: "grid", gridTemplateColumns: "minmax(150px,240px) 1fr", gap: 12, alignItems: "end" }}>
+          <label>{t("Вартість за 60 хв, грн")}<input type="number" min="0" step="0.01" value={priceAmount} onChange={e => setPriceAmount(e.target.value)} style={{ display: "block", width: "100%", marginTop: 5 }} /></label>
+          {priceAmount !== "" && Number.isFinite(Number(priceAmount)) && Number(priceAmount) >= 0 && <p className="schedule-help" style={{ margin: "0 0 8px" }}>{t("Вартість заняття")}: <strong>{(Math.round(Number(priceAmount) * Number(duration || 0) / 60 * 100) / 100).toLocaleString(language === "en" ? "en-US" : "uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} грн</strong></p>}
+        </div>}
+        <label>{t("Примітка")}<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} placeholder={t("Необов’язкова інформація про заняття")} style={{ display: "block", width: "100%", marginTop: 5, resize: "vertical" }} /></label>
+      </section>
+
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+        {students.length === 0 && !loading && <p className="schedule-help" style={{ margin: 0 }}>{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
+        <button className="button" type="submit" disabled={busy || students.length === 0 || !instructorId} style={{ minWidth: 170, marginLeft: "auto" }}>{busy ? t("Збереження…") : t("Додати заняття")}</button>
       </div>
-      {studentCourseId || courseTemplateId ? <p className="schedule-help">{t("Оплата цього заняття входить у вартість призначеного курсу.")}</p> : <div>
-        <label>{t("Вартість за 60 хв, грн")}<input type="number" min="0" step="0.01" value={priceAmount} onChange={e => setPriceAmount(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-        {priceAmount !== "" && Number.isFinite(Number(priceAmount)) && Number(priceAmount) >= 0 && <p className="schedule-help">{t("Вартість заняття")}: <strong>{(Math.round(Number(priceAmount) * Number(duration || 0) / 60 * 100) / 100).toLocaleString(language === "en" ? "en-US" : "uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} грн</strong></p>}
-      </div>}
-      <label>{t("Примітка")}<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={4000} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-      <div><button className="button" type="submit" disabled={busy || students.length === 0 || !instructorId}>{busy ? t("Збереження…") : t("Додати заняття")}</button></div>
-      {students.length === 0 && !loading && <p className="schedule-help">{t("Додайте першого учня кнопкою «Новий учень» вище.")}</p>}
     </form>
     <SelectedDayAvailabilityPanel date={startsAt.slice(0, 10)} instructorId={instructorId} lessons={lessons} />
     </div>
