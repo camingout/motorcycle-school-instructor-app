@@ -1055,7 +1055,7 @@ html[data-theme="dark"] .lesson-progress-summary{
   }
 
   .lessons-create-form .lesson-time-section .lesson-time-fields {
-    grid-template-columns: minmax(0, 1.4fr) minmax(88px, .7fr) minmax(82px, .62fr);
+    grid-template-columns: minmax(0, 1.4fr) minmax(108px, .7fr) minmax(108px, .62fr);
     gap: 8px;
   }
 
