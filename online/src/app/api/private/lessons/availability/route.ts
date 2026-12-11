@@ -39,7 +39,9 @@ function intersect(a: Interval[], b: Interval[]): Interval[] {
 export async function GET(request: Request) {
   const context = await getRequestOrganizationContext(request);
   if (!context) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
-  const url = new URL(request.url);\n  const date = url.searchParams.get("date");\n  const schoolId = url.searchParams.get("schoolId");
+  const url = new URL(request.url);
+  const date = url.searchParams.get("date");
+  const schoolId = url.searchParams.get("schoolId");
   if (!date || !DATE.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date) {
     return NextResponse.json({ error: "Valid date is required" }, { status: 400, headers });
   }
