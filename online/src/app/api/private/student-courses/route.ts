@@ -63,35 +63,50 @@ export async function POST(request: Request) {
   if (!instructor[0]) return error("Активного інструктора не знайдено.", 404);
   if (!template[0]) return error("Активний шаблон курсу не знайдено.", 404);
 
-  const [existingActiveCourse] = await db.select({
-    id: studentCourses.id, name: studentCourses.nameSnapshot,
-  }).from(studentCourses).where(and(
-    eq(studentCourses.organizationId, context.organizationId),
-    eq(studentCourses.studentId, studentId),
-    eq(studentCourses.status, "active"),
-  )).limit(1);
-  if (existingActiveCourse) {
-    return error(`Учень уже має активний курс «${existingActiveCourse.name}». Спочатку завершіть або закрийте його.`, 409);
-  }
+  const enrollment = await db.transaction(async (tx) => {
+    // Serialize course enrollment per student so concurrent requests cannot
+    // create two active courses for the same student in this school.
+    const [lockedStudent] = await tx.select({ id: students.id }).from(students).where(and(
+      eq(students.id, studentId), eq(students.organizationId, context.organizationId),
+      eq(students.status, "active"), isNull(students.deletedAt),
+    )).limit(1).for("update");
+    if (!lockedStudent) return { error: "Учня не знайдено.", status: 404 as const };
 
-  const [created] = await db.insert(studentCourses).values({
-    organizationId: context.organizationId,
-    studentId, instructorId, courseTemplateId,
-    nameSnapshot: template[0].name,
-    totalLessons: template[0].totalLessons,
-    completedLessons: 0,
-    paidLessons: 0,
-    priceAmount: template[0].priceAmount,
-    currency: template[0].currency,
-    startedOn,
-    status: "active",
-  }).returning({
-    id: studentCourses.id, studentId: studentCourses.studentId, instructorId: studentCourses.instructorId,
-    name: studentCourses.nameSnapshot, totalLessons: studentCourses.totalLessons,
-    completedLessons: studentCourses.completedLessons, paidLessons: studentCourses.paidLessons,
-    priceAmount: studentCourses.priceAmount, currency: studentCourses.currency,
+    const [existingActiveCourse] = await tx.select({
+      id: studentCourses.id, name: studentCourses.nameSnapshot,
+    }).from(studentCourses).where(and(
+      eq(studentCourses.organizationId, context.organizationId),
+      eq(studentCourses.studentId, studentId),
+      eq(studentCourses.status, "active"),
+    )).limit(1).for("update");
+    if (existingActiveCourse) {
+      return {
+        error: `Учень уже має активний курс «${existingActiveCourse.name}». Спочатку завершіть або закрийте його.`,
+        status: 409 as const,
+      };
+    }
+
+    const [created] = await tx.insert(studentCourses).values({
+      organizationId: context.organizationId,
+      studentId, instructorId, courseTemplateId,
+      nameSnapshot: template[0].name,
+      totalLessons: template[0].totalLessons,
+      completedLessons: 0,
+      paidLessons: 0,
+      priceAmount: template[0].priceAmount,
+      currency: template[0].currency,
+      startedOn,
+      status: "active",
+    }).returning({
+      id: studentCourses.id, studentId: studentCourses.studentId, instructorId: studentCourses.instructorId,
+      name: studentCourses.nameSnapshot, totalLessons: studentCourses.totalLessons,
+      completedLessons: studentCourses.completedLessons, paidLessons: studentCourses.paidLessons,
+      priceAmount: studentCourses.priceAmount, currency: studentCourses.currency,
+    });
+    return { course: created };
   });
-  return NextResponse.json({ course: created }, { status: 201, headers });
+  if ("error" in enrollment) return error(enrollment.error, enrollment.status);
+  const created = enrollment.course;
 }
 
 
