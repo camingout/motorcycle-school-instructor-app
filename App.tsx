@@ -1399,7 +1399,7 @@ export default function App() {
     return {
       id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, isServer: true,
       date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
-      school: remote.schoolName || remote.organizationName, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
+      school: remote.schoolName ? `${remote.organizationName} · ${remote.schoolName}` : remote.organizationName, color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
       status, paymentReceived: remote.paymentReceived === true, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
     };
@@ -2238,7 +2238,7 @@ export default function App() {
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
               const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
-              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => lesson.isServer ? localizedAlert(lesson.school || 'Заняття зі школи', `${lesson.student} · ${lesson.time} · ${lesson.duration} хв\\n${lesson.type}\\nЦей запис отримано із серверного календаря. Редагування буде доступне після реалізації безпечної синхронізації змін.`) : openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
+              return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} onOpen={() => openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
                 if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
@@ -2251,11 +2251,25 @@ export default function App() {
                   return;
                 }
                 const moved = {...lesson, time:newTime};
-                setLessons(prev => prev.map(item => item.id === lesson.id ? moved : item));
-                if (Platform.OS !== 'web') setSyncQueue(prev => [
-                  ...prev.filter(item => item.lessonId !== lesson.id),
-                  { lessonId: lesson.id, operation: 'upsert', lesson: moved, eventId: googleEventIds[lesson.id] },
-                ]);
+                if (lesson.isServer && lesson.serverLessonId && lesson.organizationId && mobileSession) {
+                  const [year, month, day] = lesson.date.split('-').map(Number);
+                  const [hour, minute] = newTime.split(':').map(Number);
+                  const startsAt = new Date(year, month - 1, day, hour, minute, 0, 0);
+                  const endsAt = new Date(startsAt.getTime() + lesson.duration * 60000);
+                  const orgSession = { ...mobileSession, activeOrganizationId: lesson.organizationId };
+                  updateRemoteLesson(orgSession, lesson.serverLessonId, { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() }).then(() => {
+                    const merged = serverCalendarLessonsRef.current.map(item => item.id === lesson.serverLessonId && item.organizationId === lesson.organizationId ? { ...item, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } : item);
+                    serverCalendarLessonsRef.current = merged;
+                    setServerCalendarLessons(merged);
+                    void AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}:all-organizations`, JSON.stringify(merged));
+                  }).catch(error => localizedAlert('Не вдалося змінити час', error instanceof Error ? error.message : 'Помилка оновлення серверного заняття.'));
+                } else {
+                  setLessons(prev => prev.map(item => item.id === lesson.id ? moved : item));
+                  if (Platform.OS !== 'web') setSyncQueue(prev => [
+                    ...prev.filter(item => item.lessonId !== lesson.id),
+                    { lessonId: lesson.id, operation: 'upsert', lesson: moved, eventId: googleEventIds[lesson.id] },
+                  ]);
+                }
               }} />;
             })}
           </ScrollView>
