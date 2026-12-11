@@ -59,7 +59,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     if (body.notes !== null && typeof body.notes !== "string") return error("Invalid notes", 400);
     patch.notes = typeof body.notes === "string" ? body.notes.slice(0, 4000) : null;
   }
-  if (Object.keys(patch).length === 1) return error("No supported changes provided", 400);
+  if (Object.keys(patch).length === 1 && body.paymentReceived === undefined) return error("No supported changes provided", 400);
 
   const db = getDb();
   const updated = await db.transaction(async (tx) => {
