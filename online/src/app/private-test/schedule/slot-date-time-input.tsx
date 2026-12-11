@@ -25,7 +25,7 @@ function localTimeMinutes(value: string) {
   return date.getHours() * 60 + date.getMinutes();
 }
 
-export function SlotDateTimeInput({ value, onChange, stepMinutes, label, durationMinutes = 60, instructorId }: {
+export function SlotDateTimeInput({ value, onChange, stepMinutes, label, durationMinutes = 60, instructorId, schoolId }: {
   value: string;
   onChange: (value: string) => void;
   stepMinutes: number;
@@ -48,7 +48,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
     setIntervals(null);
     setOccupiedLessons([]);
     const query = new URLSearchParams({ date: current.date });
-    if (instructorId) query.set("instructorId", instructorId);
+    if (instructorId) query.set("instructorId", instructorId);\n    if (schoolId) query.set("schoolId", schoolId);
     fetch(`/api/private/lessons/availability?${query.toString()}`, { cache: "no-store" })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("availability unavailable")))
       .then(data => {
@@ -65,7 +65,7 @@ export function SlotDateTimeInput({ value, onChange, stepMinutes, label, duratio
       })
       .finally(() => { if (active) setAvailabilityLoaded(true); });
     return () => { active = false; };
-  }, [current.date, instructorId]);
+  }, [current.date, instructorId, schoolId]);
 
   const slots = useMemo(() => {
     if (!current.date || !Number.isFinite(durationMinutes) || durationMinutes <= 0) return [];
