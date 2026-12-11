@@ -12,6 +12,7 @@ type DayLesson = {
   status: string;
   lessonTypeName: string;
 };
+type OccupiedLesson = { startsAt: string; endsAt: string; status: string };
 
 function minutes(value: string) {
   const [hours, mins] = value.split(":").map(Number);
@@ -24,19 +25,33 @@ function localMinutes(value: string) {
   const date = new Date(value);
   return date.getHours() * 60 + date.getMinutes();
 }
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
 
 export function SelectedDayAvailabilityPanel({
   date,
   instructorId,
   lessons,
+  durationMinutes,
+  stepMinutes,
+  selectedStartAt,
+  onSelectTime,
+  onToday,
 }: {
   date: string;
   instructorId: string;
   lessons: DayLesson[];
+  durationMinutes: number;
+  stepMinutes: number;
+  selectedStartAt: string;
+  onSelectTime: (value: string) => void;
+  onToday: () => void;
 }) {
   const [intervals, setIntervals] = useState<Interval[] | null>(null);
   const [breaks, setBreaks] = useState<Interval[]>([]);
   const [schoolLessons, setSchoolLessons] = useState<SchoolLesson[]>([]);
+  const [instructorLessons, setInstructorLessons] = useState<OccupiedLesson[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -45,6 +60,7 @@ export function SelectedDayAvailabilityPanel({
       setIntervals(null);
       setBreaks([]);
       setSchoolLessons([]);
+      setInstructorLessons([]);
       return;
     }
     let active = true;
@@ -57,12 +73,14 @@ export function SelectedDayAvailabilityPanel({
         setIntervals(Array.isArray(data.intervals) ? data.intervals : data.intervals === null ? null : []);
         setBreaks(Array.isArray(data.breaks) ? data.breaks : []);
         setSchoolLessons(Array.isArray(data.schoolLessons) ? data.schoolLessons : []);
+        setInstructorLessons(Array.isArray(data.instructorLessons) ? data.instructorLessons : []);
       })
       .catch(() => {
         if (!active) return;
         setIntervals([]);
         setBreaks([]);
         setSchoolLessons([]);
+        setInstructorLessons([]);
         setFailed(true);
       })
       .finally(() => { if (active) setLoading(false); });
@@ -75,6 +93,33 @@ export function SelectedDayAvailabilityPanel({
       && new Date(lesson.startsAt).getDate() === Number(date.slice(8, 10)))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt)), [lessons, date]);
 
+  // Keep the recommendation in lockstep with SlotDateTimeInput: same working
+  // intervals, slot step, lesson duration, current-time cutoff and occupied lessons.
+  const availableStarts = useMemo(() => {
+    if (!date || !Number.isFinite(durationMinutes) || durationMinutes <= 0 || date < localDateKey(new Date())) return [];
+    const step = [15, 30, 60].includes(stepMinutes) ? stepMinutes : 1;
+    const occupied = instructorLessons
+      .filter(lesson => localDateKey(new Date(lesson.startsAt)) === date)
+      .map(lesson => ({ start: localMinutes(lesson.startsAt), end: localMinutes(lesson.endsAt) }));
+    const now = new Date();
+    const earliest = date === localDateKey(now) ? now.getHours() * 60 + now.getMinutes() : 0;
+    const result: number[] = [];
+    for (const interval of intervals ?? []) {
+      const start = minutes(interval.startsAt);
+      const end = interval.endsAt === "24:00" ? 1440 : minutes(interval.endsAt);
+      for (let minute = Math.max(Math.ceil(start / step) * step, Math.ceil(earliest / step) * step);
+        minute + durationMinutes <= end;
+        minute += step) {
+        const finish = minute + durationMinutes;
+        if (!occupied.some(item => item.start < finish && item.end > minute)) result.push(minute);
+      }
+    }
+    return Array.from(new Set(result)).sort((a, b) => a - b);
+  }, [date, durationMinutes, stepMinutes, intervals, instructorLessons]);
+
+  const recommendedStart = availableStarts[0] ?? null;
+  const selectedMinutes = selectedStartAt.startsWith(date + "T") ? minutes(selectedStartAt.slice(11, 16)) : null;
+
   const slots = useMemo(() => {
     const scheduleRanges = [...(intervals ?? []), ...breaks].map(item => ({
       start: minutes(item.startsAt),
@@ -85,10 +130,6 @@ export function SelectedDayAvailabilityPanel({
       end: localMinutes(lesson.endsAt),
     }));
     const ranges = [...scheduleRanges, ...lessonRanges];
-
-    // Keep the configured schedule visible, extending it for lessons outside
-    // working hours. If there are no intervals and no lessons, still render
-    // the full calendar day as outside working hours.
     const start = scheduleRanges.length
       ? Math.floor(Math.min(...ranges.map(item => item.start)) / 60) * 60
       : 0;
@@ -122,8 +163,9 @@ export function SelectedDayAvailabilityPanel({
   const dateLabel = date ? new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(new Date(date + "T12:00:00")) : "Оберіть дату";
 
   return <aside aria-label="Зайнятість вибраного дня" style={{ border: "1px solid var(--border, #ddd)", borderRadius: 12, padding: 14, minWidth: 0, alignSelf: "start", background: "var(--surface, transparent)", flex: "1 1 280px" }}>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       <h3 style={{ margin: 0, fontSize: 16 }}>Графік дня</h3>
+      <button type="button" className="button secondary" onClick={onToday} style={{ padding: "5px 10px", minHeight: 32, fontSize: 12 }}>Сьогодні</button>
       <span style={{ fontSize: 12, color: "var(--muted, #667085)" }}>{dateLabel}</span>
     </div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "10px 0", fontSize: 11, color: "var(--muted, #667085)" }}>
@@ -143,16 +185,33 @@ export function SelectedDayAvailabilityPanel({
               : slot.kind === "free"
                 ? { background: "rgba(22, 163, 106, .09)", border: "rgba(22, 163, 106, .28)", dot: "#16A36A" }
                 : { background: "var(--surface-muted, rgba(128, 128, 128, .06))", border: "var(--border, rgba(128, 128, 128, .2))", dot: "var(--muted, #89909b)" };
-          return <div key={slot.start} style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "7px 9px", border: `1px solid ${colors.border}`, borderRadius: 8, background: colors.background, fontSize: 12 }}>
+          const isSelected = selectedMinutes !== null && selectedMinutes >= slot.start && selectedMinutes < slot.end;
+          const isRecommended = recommendedStart !== null && recommendedStart >= slot.start && recommendedStart < slot.end;
+          const selectableStart = availableStarts.find(start => start >= slot.start && start < slot.end);
+          const canSelect = slot.kind === "free" && selectableStart !== undefined;
+          const style = isSelected
+            ? { background: "rgba(37, 99, 235, .13)", border: "2px solid rgba(37, 99, 235, .65)" }
+            : isRecommended
+              ? { background: "rgba(22, 163, 106, .16)", border: "1px solid rgba(22, 163, 106, .55)" }
+              : { background: colors.background, border: `1px solid ${colors.border}` };
+          const content = <>
             <strong style={{ fontVariantNumeric: "tabular-nums" }}>{clock(slot.start)}–{clock(slot.end)}</strong>
             <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
               <span aria-hidden="true" style={{ width: 7, height: 7, flex: "0 0 7px", borderRadius: 8, background: colors.dot }} />
               <span style={{ overflowWrap: "anywhere" }}>{slot.title}</span>
               <span style={{ marginLeft: "auto", color: "var(--muted, #667085)", whiteSpace: "nowrap" }}>У школі: {slot.schoolStudentCount}</span>
             </span>
-          </div>;
+          </>;
+          return canSelect
+            ? <button key={slot.start} type="button" onClick={() => onSelectTime(`${date}T${clock(selectableStart!)}`)} aria-pressed={isSelected} aria-label={`Обрати ${clock(selectableStart!)}` } style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "10px 9px", borderRadius: 8, fontSize: 12, textAlign: "left", width: "100%", color: "inherit", cursor: "pointer", ...style }}>
+              {content}
+            </button>
+            : <div key={slot.start} style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 8, fontSize: 12, ...style }}>
+              {content}
+            </div>;
         })}
       </div>}
+    {recommendedStart === null && !loading && !failed && date >= localDateKey(new Date()) && <p className="schedule-help" style={{ marginBottom: 0 }}>На цю дату немає доступного часу для вибраної тривалості заняття.</p>}
     {slots.length > 0 && dayLessons.length > 0 && <p className="schedule-help" style={{ marginBottom: 0 }}>Зайнятість показана у відповідних годинах з урахуванням фактичного часу кожного заняття.</p>}
   </aside>;
 }

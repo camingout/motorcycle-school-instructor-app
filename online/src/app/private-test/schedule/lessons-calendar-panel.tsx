@@ -348,7 +348,20 @@ export function LessonsCalendarPanel() {
         <button className="button" type="submit" disabled={busy || students.length === 0 || !instructorId} style={{ minWidth: 170, marginLeft: "auto" }}>{busy ? t("Збереження…") : t("Додати заняття")}</button>
       </div>
     </form>
-    <SelectedDayAvailabilityPanel date={startsAt.slice(0, 10)} instructorId={instructorId} lessons={lessons} />
+    <SelectedDayAvailabilityPanel
+      date={startsAt.slice(0, 10)}
+      instructorId={instructorId}
+      lessons={lessons}
+      durationMinutes={Number(duration)}
+      stepMinutes={slotStepMinutes}
+      selectedStartAt={startsAt}
+      onSelectTime={setStartsAt}
+      onToday={() => {
+        const today = new Date();
+        const pad = (value: number) => String(value).padStart(2, "0");
+        setStartsAt(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}T${startsAt.slice(11, 16)}`);
+      }}
+    />
     </div>
     {scheduleWarnings.length > 0 && <div role="status" aria-live="polite" style={{ padding: 12, marginBottom: 16, border: "1px solid #D97706", borderRadius: 10, background: "var(--surface-muted, #FFFAEB)", color: "var(--foreground, #7A2E0E)" }}>
       <strong>{t("Заняття збережено, але зверніть увагу:")}</strong>
