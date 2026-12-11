@@ -2328,8 +2328,8 @@ export default function App() {
               {students.filter(student => {
                 const query = normalizeStudentName(studentDirectorySearch.trim());
                 const name = normalizeStudentName(student.name);
-                const phone = student.phone.replace(/\\D/g, '');
-                const phoneQuery = studentDirectorySearch.replace(/\\D/g, '');
+                const phone = student.phone.replace(/\D/g, '');
+                const phoneQuery = studentDirectorySearch.replace(/\D/g, '');
                 return !query || name.includes(query) || (!!phoneQuery && phone.includes(phoneQuery));
               }).slice().sort((a,b)=>a.name.localeCompare(b.name,getLocale())).map(student => {
                 const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true||course.completed>=course.length}));
@@ -2374,8 +2374,8 @@ export default function App() {
               })}
               {!students.length ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>Список учнів поки порожній. Додайте першого учня кнопкою нижче.</Text> : !students.some(student => {
                 const query = normalizeStudentName(studentDirectorySearch.trim());
-                const phoneQuery = studentDirectorySearch.replace(/\\D/g, '');
-                return !query || normalizeStudentName(student.name).includes(query) || (!!phoneQuery && student.phone.replace(/\\D/g, '').includes(phoneQuery));
+                const phoneQuery = studentDirectorySearch.replace(/\D/g, '');
+                return !query || normalizeStudentName(student.name).includes(query) || (!!phoneQuery && student.phone.replace(/\D/g, '').includes(phoneQuery));
               }) ? <Text style={{fontSize:12,color:palette.muted,textAlign:'center',paddingVertical:24}}>За цим запитом учнів не знайдено.</Text> : null}
             </ScrollView>
             <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:12}}><Pressable style={styles.settingsAddButton} onPress={openNewStudentEditor}><Text style={styles.settingsAddText}>＋ {t('Новий учень')}</Text></Pressable></View>
