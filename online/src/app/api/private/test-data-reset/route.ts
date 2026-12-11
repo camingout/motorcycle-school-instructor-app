@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { getAvailableOrganizationsForCurrentUser } from "@/lib/organization-context";
+import { getAvailableOrganizationsForCurrentUser, getCurrentOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
   auditLogs,
@@ -64,8 +64,9 @@ export async function POST(request: Request) {
     return error("Confirmation text does not match", 400);
   }
 
+  const context = await getCurrentOrganizationContext();
   const organizations = await getAvailableOrganizationsForCurrentUser();
-  if (organizations.length === 0) return error("Unauthorized", 401);
+  if (!context || organizations.length === 0) return error("Unauthorized", 401);
   // The reset spans every organization visible to this account. Require owner/admin
   // rights in all of them; never partially reset organizations where the caller is an instructor.
   if (organizations.some(item => item.role !== "owner" && item.role !== "admin")) {
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
         // Keep a durable audit marker for the reset itself.
         await tx.insert(auditLogs).values({
           organizationId: organization.organizationId,
-          actorUserId: organizations[0] ? (await import("next-auth")).getServerSession ? null : null : null,
+          actorUserId: context.userId,
           action: "test_data_reset",
           entityType: "organization",
           entityId: organization.organizationId,
