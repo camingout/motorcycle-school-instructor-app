@@ -8,7 +8,7 @@ type LessonType = {
   priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean;
 };
 type CourseTemplate = {
-  id: string; lessonTypeId: string | null; name: string; totalLessons: number;
+  id: string; name: string; totalLessons: number;
   description: string | null; priceAmount: string | null; currency: string; isActive: boolean;
 };
 
@@ -27,8 +27,7 @@ export function LearningCatalog() {
   const [courseName, setCourseName] = useState("");
   const [courseLength, setCourseLength] = useState("10");
   const [coursePrice, setCoursePrice] = useState("");
-  const [courseTypeId, setCourseTypeId] = useState("");
-  const [editingItem, setEditingItem] = useState<{ kind: "lesson_type" | "course_template"; id: string; name: string; description: string; duration: string; price: string; courseLength: string; totalLessons: string; lessonTypeId: string } | null>(null);
+  const [editingItem, setEditingItem] = useState<{ kind: "lesson_type" | "course_template"; id: string; name: string; description: string; duration: string; price: string; courseLength: string; totalLessons: string } | null>(null);
 
   async function load() {
     setLoading(true); setError("");
@@ -50,7 +49,7 @@ export function LearningCatalog() {
     try {
       const body = kind === "lesson_type"
         ? { kind, name, defaultDurationMinutes: typeDuration || null, priceAmount: typePrice || null }
-        : { kind, name, totalLessons: Number(courseLength), priceAmount: coursePrice || null, lessonTypeId: courseTypeId || null };
+        : { kind, name, totalLessons: Number(courseLength), priceAmount: coursePrice || null };
       const response = await fetch("/api/private/learning-catalog", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
@@ -72,7 +71,6 @@ export function LearningCatalog() {
       price: item.priceAmount ?? "",
       courseLength: "",
       totalLessons: isType ? "" : String((item as CourseTemplate).totalLessons),
-      lessonTypeId: isType ? "" : ((item as CourseTemplate).lessonTypeId ?? ""),
     });
   }
 
@@ -82,7 +80,7 @@ export function LearningCatalog() {
     try {
       const body = editingItem.kind === "lesson_type"
         ? { kind: editingItem.kind, id: editingItem.id, name: editingItem.name, description: editingItem.description, defaultDurationMinutes: editingItem.duration || null, priceAmount: editingItem.price || null }
-        : { kind: editingItem.kind, id: editingItem.id, name: editingItem.name, description: editingItem.description, totalLessons: Number(editingItem.totalLessons), priceAmount: editingItem.price || null, lessonTypeId: editingItem.lessonTypeId || null };
+        : { kind: editingItem.kind, id: editingItem.id, name: editingItem.name, description: editingItem.description, totalLessons: Number(editingItem.totalLessons), priceAmount: editingItem.price || null };
       const response = await fetch("/api/private/learning-catalog", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
@@ -155,7 +153,6 @@ export function LearningCatalog() {
         <label>{t("Назва курсу")}<input required maxLength={160} value={courseName} onChange={event => setCourseName(event.target.value)} placeholder={t("Наприклад, Базовий курс категорії A")} /></label>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
           <label>{t("Навчальних одиниць у курсі")}<select value={courseLength} onChange={event => setCourseLength(event.target.value)}><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></label>
-          <label>{t("Тип заняття")}<select value={courseTypeId} onChange={event => setCourseTypeId(event.target.value)}><option value="">{t("Не прив’язувати")}</option>{lessonTypes.filter(item => item.isActive).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label>{t("Вартість усього курсу, грн")}<input type="number" min="0" step="0.01" value={coursePrice} onChange={event => setCoursePrice(event.target.value)} placeholder="—" /></label>
         </div>
         <div><button className="button" type="submit" disabled={busy}>{t("Створити курс")}</button></div>
@@ -166,12 +163,11 @@ export function LearningCatalog() {
             <label>{t("Назва курсу")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
               <label>{t("Навчальних одиниць")}<input type="number" min="1" max="100" value={editingItem.totalLessons} onChange={event => setEditingItem(current => current ? { ...current, totalLessons: event.target.value } : current)} /></label>
-              <label>{t("Тип заняття")}<select value={editingItem.lessonTypeId} onChange={event => setEditingItem(current => current ? { ...current, lessonTypeId: event.target.value } : current)}><option value="">{t("Не прив’язувати")}</option>{lessonTypes.filter(type => type.isActive).map(type => <option key={type.id} value={type.id}>{type.name}</option>)}</select></label>
               <label>{t("Вартість")}<input type="number" min="0" step="0.01" value={editingItem.price} onChange={event => setEditingItem(current => current ? { ...current, price: event.target.value } : current)} /></label>
             </div>
             <div style={{ display: "flex", gap: 8 }}><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
           </> : <>
-            <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("навчальних одиниць")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.lessonTypeId ? ` · ${lessonTypes.find(type => type.id === item.lessonTypeId)?.name ?? ""}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
+            <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("навчальних одиниць")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button><button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
           </>}
         </div>)}
