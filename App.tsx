@@ -846,15 +846,16 @@ export default function App() {
     setServerGoogleStorageReady(false);
     const userId = mobileSession.user.id;
     const organizationId = mobileSession.activeOrganizationId;
-    const aggregateScopeKey = `${userId}:all-organizations`;
+    const organizationSetKey = mobileSession.organizations.map(item => item.organizationId).sort().join(',');
+    const aggregateScopeKey = `${userId}:all-organizations:${organizationSetKey}`;
     const organizationScopeKey = `${userId}:${organizationId}`;
     const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${aggregateScopeKey}`;
     const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${aggregateScopeKey}`;
     const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${organizationScopeKey}`;
     const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${organizationScopeKey}`;
     const googleCursorKey = `${SERVER_GOOGLE_CURSOR_KEY}:${organizationScopeKey}`;
-    Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey), AsyncStorage.getItem(mapKey), AsyncStorage.getItem(queueKey), AsyncStorage.getItem(googleCursorKey)])
-      .then(async ([cache, cursor, savedMap, savedQueue, googleCursor]) => {
+    Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey), AsyncStorage.getItem(mapKey), AsyncStorage.getItem(queueKey), AsyncStorage.getItem(googleCursorKey), AsyncStorage.getItem(`${SERVER_CALENDAR_CURSOR_KEY}:${organizationScopeKey}`)])
+      .then(async ([cache, cursor, savedMap, savedQueue, googleCursor, legacyOrganizationCursor]) => {
         if (!active) return;
         let parsedLessons: InstructorCalendarLesson[] = [];
         let parsedMap: Record<string, string> = {};
@@ -869,7 +870,7 @@ export default function App() {
         setServerCalendarLessons(parsedLessons);
         serverCalendarCursorRef.current = validCache ? (cursor || null) : null;
         setServerCalendarCursor(validCache ? (cursor || null) : null);
-        serverGoogleCursorRef.current = googleCursor || null;
+        serverGoogleCursorRef.current = googleCursor || legacyOrganizationCursor || null;
         setServerCalendarCacheUserId(userId);
         serverGoogleEventMapRef.current = parsedMap;
         setServerGoogleEventMap(parsedMap);
@@ -902,8 +903,10 @@ export default function App() {
     if (!mobileSession || !mobileSession.activeOrganizationId || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
     let active = true;
     serverCalendarSyncRunning.current = true;
-    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}:all-organizations`;
-    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}:all-organizations`;
+    const organizationSetKey = mobileSession.organizations.map(item => item.organizationId).sort().join(',');
+    const aggregateScopeKey = `${mobileSession.user.id}:all-organizations:${organizationSetKey}`;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${aggregateScopeKey}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${aggregateScopeKey}`;
     const sync = async () => {
       try {
         const changes = await fetchAllInstructorCalendarChanges(mobileSession, serverCalendarCursorRef.current || undefined);
@@ -1670,16 +1673,16 @@ export default function App() {
     const updated = serverCalendarLessonsRef.current.map(item => item.organizationId === lesson.organizationId && item.id === lesson.serverLessonId ? { ...item, ...patch } : item);
     serverCalendarLessonsRef.current = updated;
     setServerCalendarLessons(updated);
-    await AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession?.user.id}:all-organizations`, JSON.stringify(updated));
+    await AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession?.user.id}:all-organizations:${mobileSession?.organizations.map(item => item.organizationId).sort().join(',')}`, JSON.stringify(updated));
   };
 
   const saveServerLesson = async () => {
     if (!editing?.isServer || !editing.serverLessonId || !editing.organizationId || !mobileSession) return;
-    const timePattern = /^(0[7-9]|1\\d|2[01]):(00|15|30|45)$/;
+    const timePattern = /^(0[7-9]|1\d|2[01]):(00|15|30|45)$/;
     if (!timePattern.test(form.time)) { localizedAlert('Некоректний час', 'Початок заняття має бути в межах 07:00–21:45 з кроком 15 хвилин.'); return; }
     const start = new Date(`${editing.date}T${form.time}:00`);
     const end = new Date(start.getTime() + editing.duration * 60_000);
-    if (start.getHours() < 7 || end.getHours() > 22 || (end.getHours() === 22 && end.getMinutes() > 0)) { localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.'); return; }
+    if (minutesOf(form.time) < 7 * 60 || minutesOf(form.time) + editing.duration > 22 * 60) { localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.'); return; }
     const conflict = calendarLessons.find(item => item.date === editing.date && item.id !== editing.id && minutesOf(form.time) < minutesOf(item.time) + item.duration && minutesOf(form.time) + editing.duration > minutesOf(item.time));
     if (conflict) { localizedAlert('Час уже зайнятий', `Перетин із заняттям о ${conflict.time} (${conflict.student}).`); return; }
     try {
