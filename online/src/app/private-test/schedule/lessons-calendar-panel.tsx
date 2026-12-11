@@ -317,7 +317,7 @@ export function LessonsCalendarPanel() {
           <div>
             <label>Учень</label>
             <div style={{ display: "flex", gap: 7, marginTop: 5 }}>
-              <select required value={studentId} onChange={e => { setStudentId(e.target.value); setStudentCourseId(""); setCourseTemplateId(""); }} style={{ minWidth: 0, flex: 1 }}>
+              <select className="lesson-student-select" required value={studentId} onChange={e => { setStudentId(e.target.value); setStudentCourseId(""); setCourseTemplateId(""); }}>
                 <option value="">{t("Оберіть учня")}</option>
                 {students.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` · ${student.phone}` : ""}</option>)}
               </select>
