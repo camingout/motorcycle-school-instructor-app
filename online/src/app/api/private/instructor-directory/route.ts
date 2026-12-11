@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instructorSchoolPreferences, schools } from "@/lib/db/schema";
-import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
+import { getMobileOrganizationContext } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,8 +14,8 @@ const SCHOOL_COLORS = [
 ];
 
 export async function PATCH(request: Request) {
-  const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
-  if (contexts.length === 0) {
+  const context = await getMobileOrganizationContext(request.headers.get("authorization"), request.headers.get("x-organization-id"));
+  if (!context) {
     return NextResponse.json({ error: "Unauthorized or no active instructor memberships" }, { status: 401, headers });
   }
 
@@ -36,8 +36,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid school color settings" }, { status: 400, headers });
   }
 
-  const context = contexts.find(item => item.organizationId === organizationId);
-  if (!context) return NextResponse.json({ error: "Organization access denied" }, { status: 403, headers });
+  if (context.organizationId !== organizationId) return NextResponse.json({ error: "Organization access denied" }, { status: 403, headers });
 
   const db = getDb();
   const [school] = await db.select({ id: schools.id }).from(schools).where(and(
@@ -65,13 +64,13 @@ export async function PATCH(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
-  if (contexts.length === 0) {
+  const context = await getMobileOrganizationContext(request.headers.get("authorization"), request.headers.get("x-organization-id"));
+  if (!context) {
     return NextResponse.json({ error: "Unauthorized or no active instructor memberships" }, { status: 401, headers });
   }
 
   const db = getDb();
-  const schoolGroups = await Promise.all(contexts.map(async (context) => {
+  const schoolGroups = await Promise.all([context].map(async (context) => {
     const rows = await db.select({
       id: schools.id,
       name: schools.name,
@@ -112,7 +111,7 @@ export async function GET(request: Request) {
     }
   });
 
-  const schoolsForInstructor = await Promise.all(contexts.map(async (context) => {
+  const schoolsForInstructor = await Promise.all([context].map(async (context) => {
     const rows = await db.select({
       id: schools.id,
       name: schools.name,

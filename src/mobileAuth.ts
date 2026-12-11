@@ -1,7 +1,7 @@
 export type MobileOrganization = {
   organizationId: string;
   organizationName: string;
-  organizationType: string;
+  organizationType?: string;
   role: "owner" | "admin" | "instructor";
   instructorId: string | null;
 };
@@ -12,6 +12,7 @@ export type MobileSignInResult = {
   expiresAt: string;
   user: { id: string; email: string };
   organizations: MobileOrganization[];
+  activeOrganizationId: string | null;
 };
 
 type ApiError = { error?: string };
@@ -55,5 +56,9 @@ export async function signInWithGoogleAccessToken(
     throw new Error("The server returned an invalid sign-in response");
   }
 
-  return body as MobileSignInResult;
+  const organizations = body.organizations as MobileOrganization[];
+  return {
+    ...(body as Omit<MobileSignInResult, "activeOrganizationId">),
+    activeOrganizationId: organizations.length === 1 ? organizations[0].organizationId : null,
+  };
 }

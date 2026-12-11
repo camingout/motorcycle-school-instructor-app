@@ -93,6 +93,10 @@ async function request<T>(
     throw new Error("Сесія Instructor Pro завершилася. Увійдіть знову.");
   }
 
+  if (!session.activeOrganizationId) {
+    throw new Error("Оберіть організацію для синхронізації.");
+  }
+
   const startedAt = Date.now();
   console.info("[Instructor Pro sync]", "request started", { stage: diagnosticStage });
 
@@ -104,6 +108,7 @@ async function request<T>(
         Accept: "application/json",
         "Content-Type": "application/json",
         Authorization: `Bearer ${session.accessToken}`,
+        "X-Organization-Id": session.activeOrganizationId,
         ...(init.headers || {}),
       },
     });

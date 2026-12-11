@@ -88,7 +88,7 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
 export async function getRequestOrganizationContext(request: Request): Promise<OrganizationContext | null> {
   const authorization = request.headers.get("authorization");
   if (authorization?.startsWith("Bearer ")) {
-    return getMobileOrganizationContext(authorization);
+    return getMobileOrganizationContext(authorization, request.headers.get("x-organization-id"));
   }
 
   const session = await getServerSession(authOptions);

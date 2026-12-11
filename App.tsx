@@ -407,7 +407,14 @@ export default function App() {
       try {
         const session = JSON.parse(saved) as MobileSignInResult;
         if (session.accessToken && Date.parse(session.expiresAt) > Date.now()) {
-          setMobileSession(session);
+          const activeOrganizationId = session.organizations.some(item => item.organizationId === session.activeOrganizationId)
+            ? session.activeOrganizationId
+            : session.organizations.length === 1 ? session.organizations[0].organizationId : null;
+          const restoredSession = { ...session, activeOrganizationId };
+          setMobileSession(restoredSession);
+          if (restoredSession.activeOrganizationId !== session.activeOrganizationId) {
+            void SecureStore.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(restoredSession));
+          }
         } else {
           void SecureStore.deleteItemAsync(MOBILE_SESSION_KEY);
         }
@@ -430,12 +437,39 @@ export default function App() {
       const session = await signInWithGoogleAccessToken(googleAccessToken);
       await SecureStore.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(session));
       setMobileSession(session);
-      const organizationId = session.organizations[0]?.organizationId;
+      const organizationId = session.activeOrganizationId;
       setStudents(previous => previous.filter(item => !item.serverId || item.organizationId === organizationId));
     } catch (error) {
       setMobileAuthError(error instanceof Error ? error.message : 'Не вдалося увійти.');
     } finally {
       setMobileAuthBusy(false);
+    }
+  };
+
+  const selectMobileOrganization = async (organizationId: string) => {
+    if (!mobileSession?.organizations.some(item => item.organizationId === organizationId)) return;
+    const nextSession = { ...mobileSession, activeOrganizationId: organizationId };
+    try {
+      await SecureStore.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(nextSession));
+      setMobileSession(nextSession);
+      setStudents(previous => previous.filter(item => !item.serverId || item.organizationId === organizationId));
+      setStudentSyncStatus('');
+      setServerCalendarLessons([]);
+      serverCalendarLessonsRef.current = [];
+      setServerCalendarCursor(null);
+      serverCalendarCursorRef.current = null;
+      setServerCalendarCacheReady(false);
+      setServerCalendarCacheUserId(null);
+      setServerCalendarError('');
+      setServerGoogleQueue([]);
+      serverGoogleQueueRef.current = [];
+      setServerGoogleEventMap({});
+      serverGoogleEventMapRef.current = {};
+      setServerGoogleStorageReady(false);
+      setServerGoogleStorageUserId(null);
+      setCloudSyncMessage('');
+    } catch {
+      setMobileAuthError('Не вдалося зберегти вибрану організацію.');
     }
   };
 
@@ -459,7 +493,7 @@ export default function App() {
   const [students, setStudents] = useState<Student[]>([]);
 
   const runInitialCloudSync = async () => {
-    if (!mobileSession || cloudSyncBusy) return;
+    if (!mobileSession || !mobileSession.activeOrganizationId || cloudSyncBusy) return;
     if (!storageReady || !studentsReady || !directoriesReady || !coursePaymentsReady) {
       localizedAlert('Дані ще завантажуються', 'Зачекайте, поки локальні дані будуть готові до синхронізації.');
       return;
@@ -790,7 +824,7 @@ export default function App() {
   }, [schools, lessonTypes, directoriesReady]);
 
   useEffect(() => {
-    if (!mobileSession || Platform.OS === 'web') {
+    if (!mobileSession || !mobileSession.activeOrganizationId || Platform.OS === 'web') {
       setServerCalendarLessons([]);
       serverCalendarLessonsRef.current = [];
       setServerCalendarCursor(null);
@@ -810,10 +844,11 @@ export default function App() {
     setServerCalendarCacheReady(false);
     setServerGoogleStorageReady(false);
     const userId = mobileSession.user.id;
-    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${userId}`;
-    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${userId}`;
-    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${userId}`;
-    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${userId}`;
+    const scopeKey = `${userId}:${mobileSession.activeOrganizationId}`;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${scopeKey}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${scopeKey}`;
+    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${scopeKey}`;
+    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${scopeKey}`;
     Promise.all([AsyncStorage.getItem(cacheKey), AsyncStorage.getItem(cursorKey), AsyncStorage.getItem(mapKey), AsyncStorage.getItem(queueKey)])
       .then(async ([cache, cursor, savedMap, savedQueue]) => {
         if (!active) return;
@@ -880,14 +915,15 @@ export default function App() {
         }
       });
     return () => { active = false; };
-  }, [mobileSession?.user.id, Platform.OS]);
+  }, [mobileSession?.user.id, mobileSession?.activeOrganizationId, Platform.OS]);
 
   useEffect(() => {
-    if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
+    if (!mobileSession || !mobileSession.activeOrganizationId || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
     let active = true;
     serverCalendarSyncRunning.current = true;
-    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}`;
-    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}`;
+    const scopeKey = `${mobileSession.user.id}:${mobileSession.activeOrganizationId}`;
+    const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${scopeKey}`;
+    const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${scopeKey}`;
     const sync = async () => {
       try {
         const changes = await fetchInstructorCalendarChanges(mobileSession, serverCalendarCursorRef.current || undefined);
@@ -911,7 +947,7 @@ export default function App() {
         const nextQueue = Array.from(pending.values());
         // Persist the cache and pending Google work before advancing the server cursor.
         await AsyncStorage.setItem(cacheKey, JSON.stringify(merged));
-        await AsyncStorage.setItem(`${SERVER_GOOGLE_QUEUE_KEY}:${mobileSession.user.id}`, JSON.stringify(nextQueue));
+        await AsyncStorage.setItem(`${SERVER_GOOGLE_QUEUE_KEY}:${mobileSession.user.id}:${mobileSession.activeOrganizationId}`, JSON.stringify(nextQueue));
         await AsyncStorage.setItem(cursorKey, changes.serverTime);
         if (active) {
           serverCalendarLessonsRef.current = merged;
@@ -936,7 +972,7 @@ export default function App() {
   // Pull the organization's canonical student directory on sign-in and each foreground return.
   // The server cache is organization-scoped; the device-only directory remains separate.
   useEffect(() => {
-    const organizationId = mobileSession?.organizations[0]?.organizationId;
+    const organizationId = mobileSession?.activeOrganizationId;
     if (!mobileSession || !organizationId || !studentsReady || Platform.OS === 'web' ) return;
     let active = true;
     setStudentSyncBusy(true);
@@ -971,7 +1007,7 @@ export default function App() {
   }, [mobileSession, studentsReady, studentSyncTrigger]);
 
   useEffect(() => {
-    if (!mobileSession || !directoriesReady || Platform.OS === 'web') return;
+    if (!mobileSession || !mobileSession.activeOrganizationId || !directoriesReady || Platform.OS === 'web') return;
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
       if (!active) return;
@@ -1105,14 +1141,15 @@ export default function App() {
 
   useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId ||
-        !mobileSession || !serverCalendarCacheReady || !serverGoogleStorageReady ||
+        !mobileSession || !mobileSession.activeOrganizationId || !serverCalendarCacheReady || !serverGoogleStorageReady ||
         serverGoogleStorageUserId !== mobileSession.user.id || serverGoogleSyncRunning.current ||
         serverGoogleQueue.length === 0) return;
     let active = true;
     serverGoogleSyncRunning.current = true;
     const userId = mobileSession.user.id;
-    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${userId}`;
-    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${userId}`;
+    const scopeKey = `${userId}:${mobileSession.activeOrganizationId}`;
+    const queueKey = `${SERVER_GOOGLE_QUEUE_KEY}:${scopeKey}`;
+    const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${scopeKey}`;
     const flushRemoteQueue = async () => {
       try {
         const token = await authorizeGoogleCalendar();
@@ -1926,7 +1963,7 @@ export default function App() {
       return;
     }
     if (current.source === 'organization') {
-      if (!mobileSession || !current.organizationId || !current.schoolId) {
+      if (!mobileSession || !mobileSession.activeOrganizationId || !current.organizationId || !current.schoolId) {
         localizedAlert('Немає підключення', 'Щоб змінити колір підключеної мотошколи, увійдіть в Instructor Pro.');
         return;
       }
@@ -2440,7 +2477,21 @@ export default function App() {
                 <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border,marginTop:10,alignSelf:'flex-start'}]} onPress={signOutMobile}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>Вийти з Instructor Pro</Text></Pressable> :
                 <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void signInMobile()} disabled={mobileAuthBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{mobileAuthBusy ? 'Підключення…' : 'Увійти через Google'}</Text></Pressable>}
               {mobileAuthError ? <Text style={{color:'#C2413B',fontSize:12,marginTop:8}}>{mobileAuthError}</Text> : null}
-              {mobileSession ? <><Pressable style={{backgroundColor:palette.button,borderColor:palette.border,borderWidth:1,borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:studentSyncBusy?0.65:1}} onPress={() => setStudentSyncTrigger(value => value + 1)} disabled={studentSyncBusy}><Text style={{color:palette.text,fontWeight:'800'}}>{studentSyncBusy ? 'Оновлення довідника…' : 'Оновити довідник учнів'}</Text></Pressable>{studentSyncStatus ? <Text style={{color:palette.muted,fontSize:11,marginTop:6}}>{studentSyncStatus}</Text> : null}<Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:cloudSyncBusy?0.65:1}} onPress={() => void runInitialCloudSync()} disabled={cloudSyncBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{cloudSyncBusy ? 'Передавання даних…' : 'Передати локальні дані в хмару'}</Text></Pressable></> : null}
+              {mobileSession ? <>
+                {mobileSession.organizations.length > 1 ? <View style={{marginTop:12}}>
+                  <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Активна організація</Text>
+                  <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:4}]}>Синхронізація працює лише в межах вибраної організації.</Text>
+                  {mobileSession.organizations.map(organization => <Pressable key={organization.organizationId} onPress={() => void selectMobileOrganization(organization.organizationId)} style={{borderWidth:1,borderColor:mobileSession.activeOrganizationId===organization.organizationId?'#176B55':palette.border,borderRadius:9,padding:10,marginTop:7,backgroundColor:mobileSession.activeOrganizationId===organization.organizationId?palette.button:'transparent'}}>
+                    <Text style={{color:palette.text,fontWeight:'700'}}>{organization.organizationName}{mobileSession.activeOrganizationId===organization.organizationId?'  ✓':''}</Text>
+                    <Text style={{color:palette.muted,fontSize:11,marginTop:2}}>{organization.role==='owner'?'Власник':organization.role==='admin'?'Адміністратор':'Інструктор'}</Text>
+                  </Pressable>)}
+                </View> : null}
+                {mobileSession.activeOrganizationId ? <>
+                  <Pressable style={{backgroundColor:palette.button,borderColor:palette.border,borderWidth:1,borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:studentSyncBusy?0.65:1}} onPress={() => setStudentSyncTrigger(value => value + 1)} disabled={studentSyncBusy}><Text style={{color:palette.text,fontWeight:'800'}}>{studentSyncBusy ? 'Оновлення довідника…' : 'Оновити довідник учнів'}</Text></Pressable>
+                  {studentSyncStatus ? <Text style={{color:palette.muted,fontSize:11,marginTop:6}}>{studentSyncStatus}</Text> : null}
+                  <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:cloudSyncBusy?0.65:1}} onPress={() => void runInitialCloudSync()} disabled={cloudSyncBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{cloudSyncBusy ? 'Передавання даних…' : 'Передати локальні дані в хмару'}</Text></Pressable>
+                </> : <Text style={{color:'#C2413B',fontSize:12,marginTop:10}}>Оберіть організацію, щоб увімкнути синхронізацію.</Text>}
+              </> : null}
               {cloudSyncMessage ? <Text style={{color:palette.muted,fontSize:12,marginTop:8}}>{cloudSyncMessage}</Text> : null}
             </View>
             <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12}}>
