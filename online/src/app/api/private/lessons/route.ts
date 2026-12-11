@@ -175,10 +175,11 @@ export async function POST(request: Request) {
   // One-off catalog prices are per 60-minute learning unit. Course sessions
   // are covered by the package and must not carry a per-session charge.
   const suppliedPrice = typeof body.priceAmount === "number" && Number.isFinite(body.priceAmount) && body.priceAmount >= 0 ? body.priceAmount : null;
-  const unitPrice = catalogUnitPrice !== null ? Number(catalogUnitPrice) : suppliedPrice;
-  const priceAmount = studentCourseId || unitPrice === null || !Number.isFinite(unitPrice)
-    ? null
-    : (Math.round(unitPrice * Number(durationMinutes) / 60 * 100) / 100).toFixed(2);
+  const catalogUnitPriceNumber = catalogUnitPrice === null ? null : Number(catalogUnitPrice);
+  const finalOneOffPrice = catalogUnitPriceNumber !== null && Number.isFinite(catalogUnitPriceNumber)
+    ? Math.round(catalogUnitPriceNumber * Number(durationMinutes) / 60 * 100) / 100
+    : suppliedPrice;
+  const priceAmount = studentCourseId || finalOneOffPrice === null ? null : finalOneOffPrice.toFixed(2);
   const starts = new Date(startsAt);
   const ends = new Date(endsAt);
   const created = await db.transaction(async (tx) => {
