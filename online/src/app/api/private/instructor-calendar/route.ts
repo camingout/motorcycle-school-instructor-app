@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
@@ -82,12 +82,11 @@ export async function GET(request: Request) {
       priceAmount: lessons.priceAmount,
       currency: lessons.currency,
       notes: lessons.notes,
-      // Prefer the current school name when the lesson has a stable school ID.
-      // Older lessons without an ID retain the historical name-based fallback.
+      // Canonical school FK drives location identity; snapshots remain historical display fallbacks.
       schoolName: sql<string | null>`coalesce(${schools.name}, ${lessons.schoolNameSnapshot})`,
-      schoolId: lessons.schoolIdSnapshot,
-      // Calendar colors are instructor-specific snapshots/preferences, never schools.color.
-      schoolColor: sql<string | null>`coalesce(${lessons.schoolColorSnapshot}, ${instructorSchoolPreferences.color})`,
+      schoolId: lessons.schoolId,
+      // Instructor preference overrides historical color; school color is the final display fallback.
+      schoolColor: sql<string | null>`coalesce(${instructorSchoolPreferences.color}, ${lessons.schoolColorSnapshot}, ${schools.color})`,
       rentAmount: lessons.rentAmount,
     }).from(lessons)
       .innerJoin(students, and(
@@ -102,18 +101,12 @@ export async function GET(request: Request) {
       ))
       .leftJoin(schools, and(
         eq(schools.organizationId, lessons.organizationId),
-        or(
-          eq(schools.id, lessons.schoolIdSnapshot),
-          and(
-            isNull(lessons.schoolIdSnapshot),
-            eq(schools.name, lessons.schoolNameSnapshot),
-          ),
-        ),
+        eq(schools.id, lessons.schoolId),
       ))
       .leftJoin(instructorSchoolPreferences, and(
         eq(instructorSchoolPreferences.organizationId, lessons.organizationId),
         eq(instructorSchoolPreferences.instructorId, lessons.instructorId),
-        eq(instructorSchoolPreferences.schoolId, sql`coalesce(${lessons.schoolIdSnapshot}, ${schools.id})`),
+        eq(instructorSchoolPreferences.schoolId, lessons.schoolId),
       ))
       .where(and(...conditions))
       .orderBy(asc(lessons.startsAt));
