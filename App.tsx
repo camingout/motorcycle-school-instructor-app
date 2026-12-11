@@ -1202,11 +1202,7 @@ export default function App() {
               const start = new Date(remote.startsAt);
               const localDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
               const localTime = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
-              const lessonOrganizationId = editing?.organizationId || mobileSession?.activeOrganizationId;
-    const lessonOrganizationName = editing?.organizationName || mobileSession?.organizations.find(item => item.organizationId === lessonOrganizationId)?.organizationName;
-    const selectedBranch = lessonOrganizationId ? schools.find(item => item.organizationId === lessonOrganizationId && item.name === effectiveSchool) : undefined;
-    const lessonSchoolId = selectedBranch?.schoolId || (editing?.school === effectiveSchool ? editing?.schoolId : undefined);
-    const lesson: Lesson = {
+              const lesson: Lesson = {
                 id: localId, date: localDate, time: localTime, duration: remote.durationMinutes,
                 student: remote.studentName, studentPhone: remote.studentPhone || undefined,
                 school: remote.schoolName ? `${remote.organizationName} · ${remote.schoolName}` : remote.organizationName, schoolId: remote.schoolId || undefined, organizationName: remote.organizationName, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
@@ -1851,7 +1847,11 @@ export default function App() {
     const nextCourseNumber = courseLength
       ? (existingCourseNumber || (lockedCycle ? Math.max(0, ...lockedCycle.validLessons.map(item => item.courseLessonNumber || Number((numberedLessons[item.id] || '').split('/')[0]) || 0)) + 1 : 1))
       : undefined;
-    const lesson: Lesson = {
+        const lessonOrganizationId = editing?.organizationId || mobileSession?.activeOrganizationId;
+    const lessonOrganizationName = editing?.organizationName || mobileSession?.organizations.find(item => item.organizationId === lessonOrganizationId)?.organizationName;
+    const selectedBranch = lessonOrganizationId ? schools.find(item => item.organizationId === lessonOrganizationId && item.name === effectiveSchool) : undefined;
+    const lessonSchoolId = selectedBranch?.schoolId || (editing?.school === effectiveSchool ? editing?.schoolId : undefined);
+const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
       student: studentName, studentPhone, school: effectiveSchool,
