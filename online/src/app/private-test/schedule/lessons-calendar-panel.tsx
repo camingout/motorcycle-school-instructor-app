@@ -321,7 +321,7 @@ export function LessonsCalendarPanel() {
       <section className="lesson-form-section lesson-time-section">
         <div className="lesson-section-heading"><span className="lesson-section-number">2</span><strong>{t("Час і тривалість")}</strong></div>
         <div className="lesson-time-fields">
-          <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} />
+          <SlotDateTimeInput label={t("Дата й час")} value={startsAt} onChange={setStartsAt} stepMinutes={slotStepMinutes} durationMinutes={Number(duration)} instructorId={instructorId} lessons={lessons} />
           <fieldset className="lesson-value-fieldset">
             <legend>{t("Тривалість, хв")}</legend>
             <input type="number" min="15" max="1440" step="15" value={duration} onChange={e => setDuration(e.target.value)} required />
