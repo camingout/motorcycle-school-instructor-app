@@ -1202,7 +1202,11 @@ export default function App() {
               const start = new Date(remote.startsAt);
               const localDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
               const localTime = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
-              const lesson: Lesson = {
+              const lessonOrganizationId = editing?.organizationId || mobileSession?.activeOrganizationId;
+    const lessonOrganizationName = editing?.organizationName || mobileSession?.organizations.find(item => item.organizationId === lessonOrganizationId)?.organizationName;
+    const selectedBranch = lessonOrganizationId ? schools.find(item => item.organizationId === lessonOrganizationId && item.name === effectiveSchool) : undefined;
+    const lessonSchoolId = selectedBranch?.schoolId || (editing?.school === effectiveSchool ? editing?.schoolId : undefined);
+    const lesson: Lesson = {
                 id: localId, date: localDate, time: localTime, duration: remote.durationMinutes,
                 student: remote.studentName, studentPhone: remote.studentPhone || undefined,
                 school: remote.schoolName ? `${remote.organizationName} · ${remote.schoolName}` : remote.organizationName, schoolId: remote.schoolId || undefined, organizationName: remote.organizationName, color: remote.schoolColor || DEFAULT_LESSON_COLOR,
@@ -1849,7 +1853,7 @@ export default function App() {
       student: studentName, studentPhone, school: effectiveSchool,
       color: getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(editing?.organizationId ? { organizationId: editing.organizationId, organizationName: editing.organizationName } : mobileSession?.activeOrganizationId ? { organizationId: mobileSession.activeOrganizationId, organizationName: mobileSession.organizations.find(item => item.organizationId === mobileSession.activeOrganizationId)?.organizationName } : {}), ...(editing?.schoolId ? { schoolId: editing.schoolId } : mobileSession?.activeOrganizationId ? (() => { const branch = schools.find(item => item.organizationId === mobileSession.activeOrganizationId && item.name === effectiveSchool); return branch?.schoolId ? { schoolId: branch.schoolId } : {}; })() : {}), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
+      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(lessonOrganizationId ? { organizationId: lessonOrganizationId, ...(lessonOrganizationName ? { organizationName: lessonOrganizationName } : {}) } : {}), ...(lessonSchoolId ? { schoolId: lessonSchoolId } : {}), ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName && (item.organizationId || '') === (mobileSession?.activeOrganizationId || ''));
