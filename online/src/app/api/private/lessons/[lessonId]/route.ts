@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { lessons } from "@/lib/db/schema";
+import { lessons, payments } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +34,10 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   if (!UUID.test(lessonId)) return error("Lesson not found", 404);
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+  if (isMobileBearer && Object.keys(body).some((key) => !["startsAt", "endsAt", "status", "paymentReceived"].includes(key))) {
+    return error("Mobile lesson updates may change only time, lesson status, and payment state", 400);
+  }
+  if (body.paymentReceived !== undefined && typeof body.paymentReceived !== "boolean") return error("Invalid payment state", 400);
 
   const patch: Record<string, unknown> = { updatedAt: new Date() };
   if (body.startsAt !== undefined || body.endsAt !== undefined) {
@@ -55,15 +59,31 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     if (body.notes !== null && typeof body.notes !== "string") return error("Invalid notes", 400);
     patch.notes = typeof body.notes === "string" ? body.notes.slice(0, 4000) : null;
   }
-  if (Object.keys(patch).length === 1) return error("No supported changes provided", 400);
+  if (Object.keys(patch).length === 1 && body.paymentReceived === undefined) return error("No supported changes provided", 400);
 
   const db = getDb();
   const updated = await db.transaction(async (tx) => {
-    const [lesson] = await tx.update(lessons).set(patch).where(and(
+    const where = and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
-    )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
+    );
+    const [existing] = await tx.select({ studentId: lessons.studentId, priceAmount: lessons.priceAmount, currency: lessons.currency }).from(lessons).where(where).limit(1);
+    if (!existing) return null;
+    const [lesson] = await tx.update(lessons).set(patch).where(where).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
     if (!lesson) return null;
+    if (body.paymentReceived === true) {
+      const [paidPayment] = await tx.select({ id: payments.id }).from(payments).where(and(
+        eq(payments.organizationId, auth.context.organizationId), eq(payments.lessonId, lessonId), eq(payments.status, "paid"),
+      )).limit(1);
+      if (!paidPayment) await tx.insert(payments).values({
+        organizationId: auth.context.organizationId, studentId: existing.studentId, lessonId,
+        amount: existing.priceAmount && Number(existing.priceAmount) > 0 ? existing.priceAmount : null, currency: existing.currency, status: "paid", paidAt: new Date(),
+      });
+    } else if (body.paymentReceived === false) {
+      await tx.update(payments).set({ status: "cancelled", paidAt: null }).where(and(
+        eq(payments.organizationId, auth.context.organizationId), eq(payments.lessonId, lessonId), eq(payments.status, "paid"),
+      ));
+    }
     return lesson;
   });
   if (!updated) return error("Lesson not found", 404);

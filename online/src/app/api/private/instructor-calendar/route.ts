@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorSchoolPreferences, lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
-import { getMobileOrganizationContext } from "@/lib/mobile-organization-context";
+import { instructorSchoolPreferences, lessons, mobileSyncMappings, payments, schools, students } from "@/lib/db/schema";
+import { getMobileOrganizationContext, getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,10 +23,13 @@ function error(message: string, status: number) {
  * the instructor's calendar client is responsible for displaying conflicts.
  */
 export async function GET(request: Request) {
-  const context = await getMobileOrganizationContext(request.headers.get("authorization"), request.headers.get("x-organization-id"));
-  if (!context) return error("Unauthorized or active organization selection required", 401);
-
   const url = new URL(request.url);
+  const allOrganizations = url.searchParams.get("scope") === "all";
+  const contexts = allOrganizations
+    ? await getMobileOrganizationContexts(request.headers.get("authorization"))
+    : [await getMobileOrganizationContext(request.headers.get("authorization"), request.headers.get("x-organization-id"))].filter((context): context is NonNullable<typeof context> => context !== null);
+  if (contexts.length === 0) return error("Unauthorized or active instructor organization required", 401);
+
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
   const since = url.searchParams.get("since");
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
   const serverTime = new Date();
   const sinceDate = since ? new Date(since) : null;
   const db = getDb();
-  const groups = await Promise.all([context].map(async (context) => {
+  const groups = await Promise.all(contexts.map(async (context) => {
     const conditions = [
       eq(lessons.organizationId, context.organizationId),
       eq(lessons.instructorId, context.instructorId),
@@ -73,10 +76,12 @@ export async function GET(request: Request) {
       // Prefer the current school name when the lesson has a stable school ID.
       // Older lessons without an ID retain the historical name-based fallback.
       schoolName: sql<string | null>`coalesce(${schools.name}, ${lessons.schoolNameSnapshot})`,
-      schoolId: lessons.schoolIdSnapshot,
+      schoolId: sql<string | null>`coalesce(${lessons.schoolIdSnapshot}, ${schools.id})`,
       // Calendar colors are instructor-specific snapshots/preferences, never schools.color.
       schoolColor: sql<string | null>`coalesce(${lessons.schoolColorSnapshot}, ${instructorSchoolPreferences.color})`,
       rentAmount: lessons.rentAmount,
+      paymentReceived: sql<boolean>`exists (select 1 from ${payments} p where p.organization_id = ${lessons.organizationId} and p.lesson_id = ${lessons.id} and p.status = 'paid')`,
+      receivedAmount: sql<string | null>`(select sum(p.amount)::text from ${payments} p where p.organization_id = ${lessons.organizationId} and p.lesson_id = ${lessons.id} and p.status = 'paid')`,
     }).from(lessons)
       .innerJoin(students, and(
         eq(students.id, lessons.studentId),
