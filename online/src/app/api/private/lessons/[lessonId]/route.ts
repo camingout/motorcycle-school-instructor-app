@@ -340,6 +340,7 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
   if (!UUID.test(lessonId)) return error("Lesson not found", 404);
   const now = new Date();
   const db = getDb();
+  const deleted = await db.transaction(async (tx) => {
     const [current] = await tx.select({ schoolId: lessons.schoolId }).from(lessons).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
