@@ -190,11 +190,20 @@ export async function POST(request: Request) {
           eq(courseTemplates.id, id), eq(courseTemplates.organizationId, auth.context.organizationId),
         )).limit(1);
         if (!source) throw new Error("SOURCE_NOT_FOUND");
-        const [created] = await tx.insert(lessonTypes).values({
-          organizationId: auth.context.organizationId, name: source.name, description: source.description,
-          defaultDurationMinutes: duration!, priceAmount: source.priceAmount, currency: source.currency,
-          isActive: source.isActive,
-        }).returning({ id: lessonTypes.id, name: lessonTypes.name });
+        const [existingType] = await tx.select({ id: lessonTypes.id }).from(lessonTypes).where(and(
+          eq(lessonTypes.organizationId, auth.context.organizationId), eq(lessonTypes.name, source.name),
+        )).limit(1);
+        const [created] = existingType
+          ? await tx.update(lessonTypes).set({
+              description: source.description, defaultDurationMinutes: duration!, priceAmount: source.priceAmount,
+              currency: source.currency, isActive: source.isActive, updatedAt: new Date(),
+            }).where(and(eq(lessonTypes.id, existingType.id), eq(lessonTypes.organizationId, auth.context.organizationId)))
+              .returning({ id: lessonTypes.id, name: lessonTypes.name })
+          : await tx.insert(lessonTypes).values({
+              organizationId: auth.context.organizationId, name: source.name, description: source.description,
+              defaultDurationMinutes: duration!, priceAmount: source.priceAmount, currency: source.currency,
+              isActive: source.isActive,
+            }).returning({ id: lessonTypes.id, name: lessonTypes.name });
         await tx.update(courseTemplates).set({ isActive: false, updatedAt: new Date() }).where(and(
           eq(courseTemplates.id, source.id), eq(courseTemplates.organizationId, auth.context.organizationId),
         ));
