@@ -44,3 +44,25 @@ export function assignCourseLessonNumbers(
   }
   return result;
 }
+
+export type MobileSyncMappingState = {
+  localRemoteId?: string | null;
+  remoteLocalId?: string | null;
+};
+
+export type MobileSyncMappingAction = "insert" | "already-mapped" | "conflict";
+
+/**
+ * Keep mobile mappings one-to-one. A second local copy may resolve to a
+ * canonical remote record that is already mapped to another local ID.
+ */
+export function getMobileSyncMappingAction(
+  state: MobileSyncMappingState,
+  remoteId: string,
+): MobileSyncMappingAction {
+  if (state.localRemoteId) {
+    return state.localRemoteId === remoteId ? "already-mapped" : "conflict";
+  }
+  if (state.remoteLocalId) return "already-mapped";
+  return "insert";
+}
