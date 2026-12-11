@@ -1873,7 +1873,7 @@ export default function App() {
         const merged = serverCalendarLessonsRef.current.map(item => item.id === lesson.serverLessonId && item.organizationId === lesson.organizationId ? { ...item, status } : item);
         serverCalendarLessonsRef.current = merged;
         setServerCalendarLessons(merged);
-        void AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}:all-organizations`, JSON.stringify(merged));
+        void AsyncStorage.setItem(`${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}:all-organizations:${mobileSession.organizations.map(item => item.organizationId).sort().join(',')}`, JSON.stringify(merged));
         setEditing({ ...lesson, status });
       }).catch(error => localizedAlert('Не вдалося змінити статус', error instanceof Error ? error.message : 'Помилка оновлення серверного заняття.'));
       return;
