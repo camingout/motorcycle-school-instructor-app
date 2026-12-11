@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
-import { instructors } from "@/lib/db/schema";
+import { instructors, instructorSchoolAssignments, schools } from "@/lib/db/schema";
 import { requireOrganizationContext } from "@/lib/organization-context";
 
 export const runtime = "nodejs";
@@ -61,5 +61,14 @@ export async function POST(request: Request) {
   }).returning({ id: instructors.id });
 
   if (!profile) return NextResponse.json({ error: "Не вдалося створити профіль інструктора." }, { status: 500, headers });
+  const [mainSchool] = await getDb().select({ id: schools.id }).from(schools).where(and(
+    eq(schools.organizationId, context.organizationId),
+    eq(schools.isMain, true),
+    eq(schools.isActive, true),
+  )).limit(1);
+  if (!mainSchool) return NextResponse.json({ error: "У мотошколі не налаштовано головну школу." }, { status: 409, headers });
+  await getDb().insert(instructorSchoolAssignments).values({
+    organizationId: context.organizationId, instructorId: profile.id, schoolId: mainSchool.id,
+  }).onConflictDoNothing();
   return NextResponse.json({ instructorId: profile.id, created: true }, { status: 201, headers });
 }
