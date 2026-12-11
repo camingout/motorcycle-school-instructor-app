@@ -169,12 +169,14 @@ export const schools = pgTable("schools", {
   name: text("name").notNull(),
   color: text("color").notNull().default("#64748B"),
   isActive: boolean("is_active").notNull().default(true),
+  isMain: boolean("is_main").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
   foreignKey({ name: "schools_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   unique("schools_organization_id_id_key").on(t.organizationId, t.id),
   unique("schools_organization_id_name_key").on(t.organizationId, t.name),
+  uniqueIndex("schools_one_main_per_org_idx").on(t.organizationId).where(sql`${t.isMain} = true`),
 ]);
 
 export const instructorSchoolAssignments = pgTable("instructor_school_assignments", {
