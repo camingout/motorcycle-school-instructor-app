@@ -191,7 +191,8 @@ export function LessonsCalendarPanel() {
   async function createLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!studentId || !startsAt) { setError(t("Оберіть учня та час заняття.")); return; }
-    if (!selectedSchoolId) { setError(t("Оберіть школу або філію для заняття.")); return; }
+    const lessonSchoolId = calendarSchoolId !== "all" ? calendarSchoolId : selectedSchoolId;
+    if (!lessonSchoolId) { setError(t("Оберіть конкретну школу або філію у фільтрі календаря.")); return; }
     setBusy(true); setError(""); setMessage(""); setScheduleWarnings([]);
     const start = new Date(startsAt);
     const end = new Date(start.getTime() + Number(duration) * 60_000);
@@ -199,7 +200,7 @@ export function LessonsCalendarPanel() {
       const response = await fetch("/api/private/lessons", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          studentId, schoolId: selectedSchoolId, studentCourseId: studentCourseId || null, courseTemplateId: courseTemplateId || null, instructorId: instructorId || undefined, startsAt: start.toISOString(), endsAt: end.toISOString(),
+          studentId, schoolId: lessonSchoolId, studentCourseId: studentCourseId || null, courseTemplateId: courseTemplateId || null, instructorId: instructorId || undefined, startsAt: start.toISOString(), endsAt: end.toISOString(),
           durationMinutes: Number(duration), lessonTypeId: courseTemplateId ? null : (lessonTypeId || null), lessonTypeName: courseTemplateId ? (courseTemplates.find(item => item.id === courseTemplateId)?.name ?? lessonTypeName) : lessonTypeName,
           priceAmount: studentCourseId || courseTemplateId || !priceAmount || !Number.isFinite(Number(priceAmount)) ? null : Math.round(Number(priceAmount) * Number(duration) / 60 * 100) / 100,
           notes: notes || null,
@@ -291,9 +292,9 @@ export function LessonsCalendarPanel() {
   return <section className="schedule-card lessons-calendar-panel" aria-labelledby="lessons-calendar-title">
     <div className="schedule-card-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
       <div><h2 id="lessons-calendar-title">{t("Календар занять")}</h2><p>{t("Заняття зберігаються на сервері та доступні після входу з іншого пристрою")}</p></div>
-      {schools.length > 1 && <label className="calendar-school-filter" style={{ display: "flex", alignItems: "center", gap: 8, margin: 0, maxWidth: 420, flex: "0 1 360px" }}>
-        <span style={{ whiteSpace: "nowrap" }}>{t("Школа / філія")}</span>
-        <select aria-label={t("Школа або філія для перегляду календаря")} value={calendarSchoolId} onChange={event => { const value = event.target.value; setCalendarSchoolId(value); if (value !== "all") setSelectedSchoolId(value); }} style={{ minWidth: 0, flex: 1 }}>
+      {schools.length > 1 && <label className="calendar-school-filter">
+        <span>{t("Школа / філія")}</span>
+        <select aria-label={t("Школа або філія для перегляду календаря")} value={calendarSchoolId} onChange={event => { const value = event.target.value; setCalendarSchoolId(value); if (value !== "all") setSelectedSchoolId(value); }}>
           {!canManageSchools && <option value="all">{t("Усі призначені філії")}</option>}
           {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
         </select>
@@ -324,12 +325,13 @@ export function LessonsCalendarPanel() {
             </div>
           </div>
         </div>
-        <label>{t("Школа заняття")}
-          <select required value={selectedSchoolId} onChange={event => { setSelectedSchoolId(event.target.value); if (canManageSchools) setCalendarSchoolId(event.target.value); }} style={{ display: "block", width: "100%", marginTop: 5 }}>
+        {!canManageSchools && calendarSchoolId === "all" && <label>{t("Школа заняття")}
+          <select required value={selectedSchoolId} onChange={event => setSelectedSchoolId(event.target.value)} style={{ display: "block", width: "100%", marginTop: 5 }}>
             <option value="">{t("Оберіть школу або філію")}</option>
             {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
           </select>
-        </label>
+          <span className="schedule-help">{t("Коли календар показує всі призначені філії, виберіть філію для нового заняття.")}</span>
+        </label>}
         <label>{t("Навчальна програма")}
           <select value={courseTemplateId ? `course:${courseTemplateId}` : lessonTypeId ? `oneoff:${lessonTypeId}` : ""} onChange={e => {
             const value = e.target.value;
