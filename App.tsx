@@ -1450,7 +1450,7 @@ export default function App() {
       organizationId: remote.organizationId,
       color: remote.schoolColor || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
-      status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.studentCourseTotal || remote.courseTotal || undefined,
+      status, paymentReceived: remote.paymentReceived === true, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.studentCourseTotal || remote.courseTotal || undefined,
       courseNameSnapshot: remote.studentCourseName || remote.courseName || undefined,
       serverCourseTotal: remote.studentCourseTotal ?? remote.courseTotal ?? undefined,
       serverCourseCompleted: remote.studentCourseCompleted ?? undefined,
@@ -1825,6 +1825,18 @@ export default function App() {
         } finally { setRemoteEditBusy(false); }
       })(); } },
     ]);
+  };
+  const saveRemotePayment = async (paymentReceived: boolean) => {
+    if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy || remoteEditing.paymentReceived === paymentReceived) return;
+    setRemoteEditBusy(true);
+    try {
+      const updated = await updateRemoteLesson(mobileSession, remoteEditing.organizationId || '', remoteEditing.serverLessonId, { paymentReceived });
+      setServerCalendarLessons(previous => previous.map(item => item.id === updated.id ? { ...item, paymentReceived } : item));
+      setRemoteEditing(previous => previous && previous.serverLessonId === updated.id ? { ...previous, paymentReceived } : previous);
+      setSyncTrigger(value => value + 1);
+    } catch (error) {
+      localizedAlert('Не вдалося змінити оплату', error instanceof Error ? error.message : 'Перевірте з’єднання та права доступу.');
+    } finally { setRemoteEditBusy(false); }
   };
   const saveRemoteEdit = async () => {
     if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy) return;
@@ -2883,6 +2895,13 @@ export default function App() {
                 </Pressable>;
               })}
             </View>
+            {['scheduled','completed'].includes(remoteEditing.status || 'scheduled') ? <>
+              <Text style={[styles.fieldLabel,{color:palette.muted}]}>Оплата заняття</Text>
+              <Pressable accessibilityRole="button" disabled={remoteEditBusy} onPress={() => saveRemotePayment(remoteEditing.paymentReceived !== true)} style={{flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.button,marginBottom:14,opacity:remoteEditBusy?0.55:1}}>
+                <View style={{width:13,height:13,borderRadius:7,backgroundColor:remoteEditing.status==='completed'?(remoteEditing.paymentReceived?'#16A36A':'#B42318'):(remoteEditing.paymentReceived?'#2563EB':'#D97706')}} />
+                <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{remoteEditing.paymentReceived ? 'Оплачено · натисніть, щоб скасувати оплату' : 'Не оплачено · натисніть, щоб позначити оплату'}</Text>
+              </Pressable>
+            </> : null}
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Дата (РРРР-ММ-ДД)</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={remoteEditDate} onChangeText={setRemoteEditDate} placeholder="2026-12-11" />
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Початок (ГГ:ХХ)</Text>
