@@ -53,7 +53,7 @@
 - Вебверсія розгортається через Vercel.
 - Серверна база даних — Neon Postgres.
 - Серверний API для занять і учнів уже існує.
-- **10.12.2026 — read-only аудит учнів:** `GET /api/private/students` повертає активних учнів лише поточної `organizationId`; mobile bearer token перевіряється сервером, а членство та активний instructor profile перевіряються повторно. Mobile sign-in наразі дозволяє рівно одну активну організацію. Дані різних організацій у цьому API не змішуються.
+- **12.12.2026 — мобільна межа даних (гілка PR #149):** mobile bearer token перевіряється сервером; Android-хмарний контекст містить лише активні організації типу `school` з профілем інструктора, а не всі членства користувача. Вхід без підключеної мотошколи дозволений для локального режиму. Дані різних організацій у API не змішуються.
 - Android `fetchRemoteStudents()` уже реалізований у `src/instructorApi.ts`, але `App.tsx` його не викликає; картка учня зараз змінює локальний AsyncStorage. Створення/редагування учнів у мобільному UI не відправляється до API.
 - Під час initial import пошук існуючих учнів обмежений `organizationId + primaryInstructorId`, а `GET` повертає всіх активних учнів організації. Потрібно окремо визначити безпечну політику зіставлення організаційних учнів, які можуть не мати `primaryInstructorId` поточного інструктора. До цього не вмикати автоматичне об'єднання/імпорт у масовому сценарії.
 - Для занять доступне серверне редагування через PATCH API з поки що обмеженим набором полів.
@@ -435,7 +435,7 @@
 - Android server-calendar polling is limited to one request per 60 seconds after the immediate initial load. Concurrent triggers are coalesced; returning to foreground does not bypass the limit.
 - The retry interval for the Google Calendar synchronization queue is 60 seconds. Failed attempts retain the local cache and sync cursor.
 - Connected-school lessons are assigned by the school administrator. Android does not create or upload lessons, students, schools, or course catalogs into connected-school organizations.
-- The Android personal directory is restricted to private_instructor organization data. School organization students, branches, and programs remain separate from the personal directory.
+- Android personal directory is local-only (AsyncStorage); it is not backed by a `private_instructor` Neon workspace. The mobile cloud directory/catalog/calendar expose only explicitly connected `school` organizations. School organization students, branches, and programs remain separate from personal local records.
 - The instructor calendar payload includes course progress and lesson payment state. Student-course data is joined only by matching organization, student, and instructor.
 - In the mobile client, instructors can record only completed or no_show. The shared lesson PATCH endpoint enforces the same rule for instructor web sessions and mobile bearer sessions; owner/admin web sessions retain the full status controls. Administrator cancellation continues through the web schedule.
 - Cancelled lessons are omitted from the instructor calendar and returned as incremental tombstones, allowing Android to remove cached lessons and corresponding Google Calendar events.
