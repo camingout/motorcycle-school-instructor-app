@@ -2156,7 +2156,7 @@ export default function App() {
   const setField = (key: keyof typeof form, value: string) => {
     if (key === 'time' || key === 'duration') { setTimeSuggestions([]); setTimeConflictDetected(false); }
     if (key === 'student') setStudentSuggestionDismissed(false);
-    setForm(prev => ({ ...prev, [key]: value, ...(key === 'school' ? { schoolId: schools.filter(item => item.name === value).length === 1 ? schools.find(item => item.name === value)?.id || '' : '' } : {}) }));
+    setForm(prev => ({ ...prev, [key]: value, ...(key === 'school' ? { schoolId: schools.filter(item => item.name === value).length === 1 ? schools.find(item => item.name === value)?.id || '' : '', type: '', courseTemplateId: '' } : {}) }));
   };
   const selectExistingStudent = (student: Student) => {
     setStudentSuggestionDismissed(true);
@@ -2986,7 +2986,7 @@ export default function App() {
                         opacity: selected ? 1 : 0.48,
                       },
                     ]}
-                    onPress={() => setForm(prev => ({ ...prev, school: item.name, schoolId: item.id }))}
+                    onPress={() => setForm(prev => ({ ...prev, school: item.name, schoolId: item.id, type: '', courseTemplateId: '' }))}
                   >
                     <View
                       style={[
