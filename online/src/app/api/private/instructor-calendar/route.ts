@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, schools, studentCourses, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
@@ -70,6 +70,12 @@ export async function GET(request: Request) {
       studentName: students.fullName,
       studentPhone: students.phone,
       studentCourseId: lessons.studentCourseId,
+      studentCourseName: studentCourses.nameSnapshot,
+      studentCourseTotal: studentCourses.totalLessons,
+      studentCourseCompleted: studentCourses.completedLessons,
+      studentCoursePaid: studentCourses.paidLessons,
+      studentCourseClosed: studentCourses.isClosed,
+      studentCourseStatus: studentCourses.status,
       lessonTypeId: lessons.lessonTypeId,
       lessonTypeName: lessons.lessonTypeNameSnapshot,
       courseName: lessons.courseNameSnapshot,
@@ -92,6 +98,12 @@ export async function GET(request: Request) {
       .innerJoin(students, and(
         eq(students.id, lessons.studentId),
         eq(students.organizationId, lessons.organizationId),
+      ))
+      .leftJoin(studentCourses, and(
+        eq(studentCourses.id, lessons.studentCourseId),
+        eq(studentCourses.organizationId, lessons.organizationId),
+        eq(studentCourses.studentId, lessons.studentId),
+        eq(studentCourses.instructorId, lessons.instructorId),
       ))
       .leftJoin(mobileSyncMappings, and(
         eq(mobileSyncMappings.organizationId, lessons.organizationId),
