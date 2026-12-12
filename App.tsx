@@ -368,6 +368,8 @@ export default function App() {
   const serverCalendarProposalVersionsRef = useRef<Record<string, number>>({});
   const serverCalendarLessonsRef = useRef<InstructorCalendarLesson[]>([]);
   const serverCalendarSyncRunning = useRef(false);
+  const serverCalendarSyncPending = useRef(false);
+  const serverCalendarLastSyncAt = useRef(0);
   const [serverGoogleEventMap, setServerGoogleEventMap] = useState<Record<string, string>>({});
   const [serverGoogleQueue, setServerGoogleQueue] = useState<ServerGoogleQueueItem[]>([]);
   const [serverGoogleStorageReady, setServerGoogleStorageReady] = useState(false);
@@ -990,9 +992,22 @@ export default function App() {
   }, [mobileSession?.user.id, Platform.OS]);
 
   useEffect(() => {
-    if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
+    if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id) return;
+    if (serverCalendarSyncRunning.current) {
+      serverCalendarSyncPending.current = true;
+      return;
+    }
     let active = true;
+    const elapsedSinceLastSync = Date.now() - serverCalendarLastSyncAt.current;
+    if (serverCalendarLastSyncAt.current > 0 && elapsedSinceLastSync < 60000) {
+      const retryTimer = setTimeout(() => {
+        if (active) setSyncTrigger(value => value + 1);
+      }, 60000 - elapsedSinceLastSync);
+      return () => { active = false; clearTimeout(retryTimer); };
+    }
     serverCalendarSyncRunning.current = true;
+    serverCalendarSyncPending.current = false;
+    serverCalendarLastSyncAt.current = Date.now();
     const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}`;
     const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}`;
     const sync = async () => {
@@ -1047,7 +1062,11 @@ export default function App() {
         if (active) setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити календар зі шкіл.');
       } finally {
         serverCalendarSyncRunning.current = false;
-        if (!active) setSyncTrigger(value => value + 1);
+        if (serverCalendarSyncPending.current) {
+          serverCalendarSyncPending.current = false;
+          const remaining = Math.max(0, 60000 - (Date.now() - serverCalendarLastSyncAt.current));
+          setTimeout(() => setSyncTrigger(value => value + 1), remaining);
+        }
       }
     };
     void sync();
@@ -1131,7 +1150,7 @@ export default function App() {
 
   useEffect(() => {
     if (Platform.OS === 'web' || (!syncQueue.length && !serverGoogleQueue.length) || googleState !== 'connected' || !selectedCalendarId) return;
-    const retry = setInterval(() => setSyncTrigger(value => value + 1), 30000);
+    const retry = setInterval(() => setSyncTrigger(value => value + 1), 60000);
     return () => clearInterval(retry);
   }, [syncQueue.length, serverGoogleQueue.length, googleState, selectedCalendarId]);
 
@@ -1315,7 +1334,6 @@ export default function App() {
           : 'Не вдалося синхронізувати серверні заняття з Google Calendar. Спробу буде повторено.');
       } finally {
         serverGoogleSyncRunning.current = false;
-        if (!active) setSyncTrigger(value => value + 1);
       }
     };
     void flushRemoteQueue();
