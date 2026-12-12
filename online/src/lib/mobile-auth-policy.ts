@@ -11,6 +11,16 @@ export function createGoogleTokenInfoRequest(accessToken: string) {
   };
 }
 
+export function getGoogleTokenRemainingSeconds(
+  tokenInfo: { expires_in?: string | number; exp?: string | number },
+  nowSeconds = Math.floor(Date.now() / 1000),
+): number {
+  const expiresIn = Number(tokenInfo.expires_in);
+  if (tokenInfo.expires_in !== undefined && Number.isFinite(expiresIn)) return expiresIn;
+  const expiresAt = Number(tokenInfo.exp);
+  return Number.isFinite(expiresAt) ? expiresAt - nowSeconds : Number.NaN;
+}
+
 export function parseAllowedGoogleClientIds(rawClientIds?: string | null): string[] {
   if (!rawClientIds) return [];
   return rawClientIds
