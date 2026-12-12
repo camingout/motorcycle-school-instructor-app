@@ -122,7 +122,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
-  if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
+  if (isMobileBearer) return error("Lessons in connected schools are created by school administrators", 403);
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
 

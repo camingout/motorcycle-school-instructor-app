@@ -83,7 +83,11 @@ function validArray(value: unknown): value is unknown[] { return Array.isArray(v
 
 export async function POST(request: Request) {
   const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
-  if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
+  // The legacy bulk importer uploads the personal Android CRM into Neon.
+  // Keep it unavailable to mobile clients; connected-school lessons are created
+  // by the web/admin workflow and updated through scoped lesson endpoints.
+  if (isMobileBearer) return error("Bulk upload from Android is disabled", 403);
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
   if (!context.instructorId) return error("Active instructor profile required", 403);

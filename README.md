@@ -4,9 +4,16 @@
 
 > **Документ робочого стану проєкту.** Оновлювати після кожного завершеного етапу, суттєвої зміни архітектури, перевірки або виявлення важливої проблеми.
 
+## Основна документація
+
+- [Архітектура та правила системи](docs/ARCHITECTURE.md) — канонічні правила особистого Android-режиму, підключених мотошкіл, володіння даними та синхронізації.
+- [Журнал архітектурних рішень](docs/DECISIONS.md) — погоджені рішення, їхні причини та наслідки.
+- [Android Google Calendar](docs/android-google-calendar.md) — правила та план інтеграції календаря.
+- [Google OAuth backend](docs/google-oauth-backend.md) — серверний OAuth flow та вимоги безпеки.
+
 ## 1. Поточний стан
 
-**Останнє оновлення:** 11 грудня 2026 року (звірка README з Production після PR #80–#82)
+**Останнє оновлення:** 12 грудня 2026 року (опис меж локальних Android-даних і хмарних організацій; робоча гілка)
 
 - Основна вебверсія працює через Vercel.
 - Production-гілка: `main`.
@@ -53,7 +60,7 @@
 - Вебверсія розгортається через Vercel.
 - Серверна база даних — Neon Postgres.
 - Серверний API для занять і учнів уже існує.
-- **10.12.2026 — read-only аудит учнів:** `GET /api/private/students` повертає активних учнів лише поточної `organizationId`; mobile bearer token перевіряється сервером, а членство та активний instructor profile перевіряються повторно. Mobile sign-in наразі дозволяє рівно одну активну організацію. Дані різних організацій у цьому API не змішуються.
+- **12.12.2026 — мобільна межа даних (гілка PR #149):** mobile bearer token перевіряється сервером; Android-хмарний контекст містить лише активні організації типу `school` з профілем інструктора, а не всі членства користувача. Вхід без підключеної мотошколи дозволений для локального режиму. Дані різних організацій у API не змішуються.
 - Android `fetchRemoteStudents()` уже реалізований у `src/instructorApi.ts`, але `App.tsx` його не викликає; картка учня зараз змінює локальний AsyncStorage. Створення/редагування учнів у мобільному UI не відправляється до API.
 - Під час initial import пошук існуючих учнів обмежений `organizationId + primaryInstructorId`, а `GET` повертає всіх активних учнів організації. Потрібно окремо визначити безпечну політику зіставлення організаційних учнів, які можуть не мати `primaryInstructorId` поточного інструктора. До цього не вмикати автоматичне об'єднання/імпорт у масовому сценарії.
 - Для занять доступне серверне редагування через PATCH API з поки що обмеженим набором полів.
@@ -78,8 +85,9 @@
 - Google Calendar не є основною базою даних застосунку.
 
 ### Напрямки синхронізації
-- **Сервер/веб → Android:** автоматичне отримання змін під час запуску застосунку та повернення у foreground.
-- **Android → сервер:** ручний запуск вивантаження користувачем через кнопку синхронізації.
+- **Підключена мотошкола → Android:** автоматичне отримання призначених занять, шкільних довідників і курсів під час запуску/оновлення застосунку. Серверний контекст мобільної синхронізації включає лише організації типу `school`, де є активний профіль інструктора.
+- **Особистий Android → Neon:** заборонено. Особисті школи, учні, типи занять, курси й заняття зберігаються локально в AsyncStorage; legacy bulk endpoint `POST /api/private/initial-sync` відхиляє Bearer-запити Android. Кнопки експорту/вивантаження немає.
+- **Android → підключена мотошкола:** зміни дозволених полів уже призначеного серверного заняття надсилаються окремим PATCH із явним `organizationId`; створення особистих локальних занять не створює рядків у Neon.
 - **Android → Google Calendar:** синхронізацію виконує Android; вебверсія не створює події календаря напряму.
 - Не використовувати постійний частий polling без окремої потреби.
 
@@ -429,14 +437,40 @@
 - Кольорова цяточка в заголовку картки замінена повною кольоровою текстовою міткою. Керування оплатою залишається доступним через кнопку дії в картці; окремий стан оплати й статус заняття зберігаються незалежно.
 
 
+## Особистий Android-режим і членство в мотошколі (12.12.2026)
+
+- Особисте створення занять, власний довідник учнів, особисті школи та каталоги залишаються доступними незалежно від того, чи має користувач активне членство в організації типу `school`.
+- Членство в мотошколі визначає доступ до серверних шкільних даних і дій, але не є глобальним feature gate для особистого Android-простору.
+- Голосове введення та кнопка створення заняття належать до особистого сценарію й не приховуються через підключення мотошколи.
+- Доступність особистого режиму покрита регресійними тестами для акаунта без школи, з одним school membership та з одночасним personal + school membership.
+- Зміна не змінює API, tenant isolation, Neon, Production або правила створення серверних шкільних занять.
+
+## Android — зручний вибір часу початку заняття (12.12.2026)
+
+- Час початку в мобільній формі вибирається вертикальними степерами годин і хвилин замість ручного редагування цифр.
+- Години обмежені робочим діапазоном 07:00–21:00; кнопки вимикаються на межах.
+- Хвилини циклічно перемикаються лише серед значень, дозволених налаштуванням кроку (1, 15, 30 або 60 хвилин), тому неможливо випадково ввести час, який форма відхилить.
+- Збереження, перевірка конфліктів, Google Calendar та формат часу `HH:mm` не змінюються.
+
 ## Android calendar synchronization — safe integration (12.12.2026)
 
 - Android server-calendar polling is limited to one request per 60 seconds after the immediate initial load. Concurrent triggers are coalesced; returning to foreground does not bypass the limit.
 - The retry interval for the Google Calendar synchronization queue is 60 seconds. Failed attempts retain the local cache and sync cursor.
 - Connected-school lessons are assigned by the school administrator. Android does not create or upload lessons, students, schools, or course catalogs into connected-school organizations.
-- The Android personal directory is restricted to private_instructor organization data. School organization students, branches, and programs remain separate from the personal directory.
+- Android personal directory is local-only (AsyncStorage); it is not backed by a `private_instructor` Neon workspace. The mobile cloud directory/catalog/calendar expose only explicitly connected `school` organizations. School organization students, branches, and programs remain separate from personal local records.
 - The instructor calendar payload includes course progress and lesson payment state. Student-course data is joined only by matching organization, student, and instructor.
 - In the mobile client, instructors can record only completed or no_show. The shared lesson PATCH endpoint enforces the same rule for instructor web sessions and mobile bearer sessions; owner/admin web sessions retain the full status controls. Administrator cancellation continues through the web schedule.
 - Cancelled lessons are omitted from the instructor calendar and returned as incremental tombstones, allowing Android to remove cached lessons and corresponding Google Calendar events.
 - Per-lesson payment state uses the existing payments table. Marking paid is idempotent; unmarking changes active paid rows to cancelled and preserves history. Course prepayment counters are not modified.
 - No database schema migration is required by this integration. The existing web lesson-card payment status and explicit payment action from PR #145 must be preserved.
+
+
+## Android — робочий діапазон календаря та графіки мотошкіл (12.12.2026)
+
+- Незмінний мінімум календаря — 07:00–20:00. Інструктор може додатково розширити початок до 00:00 і завершення до 24:00; звузити мінімум не можна. Налаштування зберігається локально в AsyncStorage.
+- Мобільний endpoint `GET /api/private/instructor-directory` повертає графік роботи кожної призначеної активної філії: часовий пояс, дату набрання чинності та інтервали за днями тижня. Повертаються лише філії, до яких має доступ поточний профіль інструктора; організаційний showcase-графік без `school_id` не видається як графік філії.
+- Android об'єднує всі інтервали типу `work` для підключених шкіл і визначає найраніший початок та найпізніше завершення. Перерви не розширюють календар. Графіки за днями тижня зберігаються в payload, але UI використовує одну найширшу сітку на всі дні.
+- Календар також автоматично розширює viewport, якщо на вибрану дату є заняття поза розрахованим діапазоном.
+- Особисті заняття можна створити та перемістити в будь-який час доби; вони залишаються локальними й не залежать від шкільних графіків.
+- Використано наявні таблиці `organization_weekly_schedules` і `organization_schedule_intervals`; нова DB-міграція не потрібна. Фактичні заняття не використовуються як заміна графіка роботи.
+- Додано unit-тести об'єднання графіків, мінімального діапазону, перерв, опівночі та некоректних інтервалів.

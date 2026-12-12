@@ -366,7 +366,8 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
 
 export async function DELETE(request: Request, routeContext: RouteContext) {
   const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
-  if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
+  if (isMobileBearer) return error("Connected-school lessons are cancelled by school administrators", 403);
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const auth = await authorizedContext(request);
   if ("response" in auth) return auth.response;
   const instructorId = auth.context.instructorId;

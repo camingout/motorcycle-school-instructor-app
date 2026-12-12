@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorSchoolAssignments, instructorSchoolPreferences, schools } from "@/lib/db/schema";
+import { instructorSchoolAssignments, instructorSchoolPreferences, organizationScheduleIntervals, organizationWeeklySchedules, schools } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
+import { verifyMobileAccessToken } from "@/lib/mobile-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ export async function PATCH(request: Request) {
   }
 
   const context = contexts.find(item => item.organizationId === organizationId);
-  if (!context || context.organizationType !== "private_instructor") return NextResponse.json({ error: "Only private instructor schools are available in the mobile directory" }, { status: 403, headers });
+  if (!context || context.organizationType !== "school") return NextResponse.json({ error: "Connected school context required" }, { status: 403, headers });
 
   const db = getDb();
   const [school] = await db.select({ id: schools.id }).from(schools).innerJoin(instructorSchoolAssignments, and(
@@ -69,13 +70,15 @@ export async function PATCH(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const allContexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
-  if (allContexts.length === 0) {
-    return NextResponse.json({ error: "Unauthorized or no active instructor memberships" }, { status: 401, headers });
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ") ||
+      !verifyMobileAccessToken(authorization.slice("Bearer ".length).trim())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
   }
-  // The mobile directory contains only schools owned by the private instructor's own workspace.
-  // Linked school organizations remain visible through calendar lesson snapshots, not as directory records.
-  const contexts = allContexts.filter(context => context.organizationType === "private_instructor");
+  const allContexts = await getMobileOrganizationContexts(authorization);
+  // Only assigned branches from connected motorcycle-school organizations are exposed.
+  // Personal schools remain local Android records and are never pulled from Neon.
+  const contexts = allContexts;
   if (contexts.length === 0) return NextResponse.json({ schools: [] }, { headers });
 
   const db = getDb();
@@ -142,15 +145,48 @@ export async function GET(request: Request) {
       eq(schools.isActive, true),
     )).orderBy(asc(schools.createdAt), asc(schools.name));
 
-    return rows.map(school => ({
-      id: `${context.organizationId}:${school.id}`,
-      schoolId: school.id,
-      organizationId: context.organizationId,
-      organizationName: context.organizationName,
-      name: school.name,
-      color: school.color,
-      active: true,
-      source: "organization" as const,
+    return Promise.all(rows.map(async school => {
+      // Only return the operational schedule for this exact assigned branch.
+      // The organization showcase schedule (school_id IS NULL) is not a branch schedule.
+      const [weeklySchedule] = await db.select({
+        id: organizationWeeklySchedules.id,
+        timezone: organizationWeeklySchedules.timezone,
+        effectiveFrom: organizationWeeklySchedules.effectiveFrom,
+      }).from(organizationWeeklySchedules).where(and(
+        eq(organizationWeeklySchedules.organizationId, context.organizationId),
+        eq(organizationWeeklySchedules.schoolId, school.id),
+        eq(organizationWeeklySchedules.isActive, true),
+      )).orderBy(desc(organizationWeeklySchedules.effectiveFrom), desc(organizationWeeklySchedules.updatedAt)).limit(1);
+
+      const intervals = weeklySchedule ? await db.select({
+        dayOfWeek: organizationScheduleIntervals.dayOfWeek,
+        intervalType: organizationScheduleIntervals.intervalType,
+        startsAt: organizationScheduleIntervals.startsAt,
+        endsAt: organizationScheduleIntervals.endsAt,
+      }).from(organizationScheduleIntervals).where(and(
+        eq(organizationScheduleIntervals.organizationId, context.organizationId),
+        eq(organizationScheduleIntervals.weeklyScheduleId, weeklySchedule.id),
+      )).orderBy(asc(organizationScheduleIntervals.dayOfWeek), asc(organizationScheduleIntervals.startsAt)) : [];
+
+      return {
+        id: context.organizationId + ":" + school.id,
+        schoolId: school.id,
+        organizationId: context.organizationId,
+        organizationName: context.organizationName,
+        name: school.name,
+        color: school.color,
+        active: true,
+        source: "organization" as const,
+        weeklySchedule: weeklySchedule ? {
+          timezone: weeklySchedule.timezone,
+          effectiveFrom: weeklySchedule.effectiveFrom,
+          intervals: intervals.map(item => ({
+            ...item,
+            startsAt: item.startsAt.slice(0, 5),
+            endsAt: item.endsAt.slice(0, 5),
+          })),
+        } : null,
+      };
     }));
   }));
 

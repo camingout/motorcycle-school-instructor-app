@@ -1,5 +1,8 @@
 import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles } from './src/courseProgress';
 import { findOverlappingLessons } from './src/schedulingConflicts';
+import { snapCalendarTapTime } from './src/calendarTime';
+import { getSchoolScheduleBounds } from './src/schoolScheduleRange';
+import { canCreatePersonalLessons } from './src/personalContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -13,7 +16,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, type InstructorDirectorySchool, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -253,6 +256,7 @@ const DEFAULT_LESSON_COLOR = '#64748B';
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
 const PERSONAL_SLOT_STEP_KEY = 'moto-instructor-personal-slot-step-v1';
+const PERSONAL_DISPLAY_RANGE_KEY = 'moto-instructor-personal-display-range-v1';
 const MOBILE_SESSION_KEY = 'instructor-pro-mobile-session-v1';
 const GOOGLE_CONNECTED_KEY = 'instructor-pro-google-calendar-connected-v1';
 const GOOGLE_CALENDAR_ID_KEY = 'instructor-pro-google-calendar-id-v1';
@@ -299,7 +303,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, la
       const delta = Math.round((event.translationY / HOUR_HEIGHT * 60) / 15) * 15;
       if (delta !== 0) {
         const next = minutesOf(lesson.time) + delta;
-        if (next >= HOUR_START * 60 && next < HOUR_END * 60) {
+        if (next >= 0 && next + lesson.duration <= 24 * 60) {
           onMove(`${pad(Math.floor(next / 60))}:${pad(next % 60)}`);
         }
       }
@@ -505,10 +509,13 @@ export default function App() {
   const [remoteEditBusy, setRemoteEditBusy] = useState(false);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [minutePickerOpen, setMinutePickerOpen] = useState(false);
   const [organizationSlotStepsByOrganization, setOrganizationSlotStepsByOrganization] = useState<Record<string, { school: number; instructor: number }>>({});
   const [personalSlotStep, setPersonalSlotStep] = useState(0);
   const [personalSlotStepReady, setPersonalSlotStepReady] = useState(false);
+  const [personalDisplayStartHour, setPersonalDisplayStartHour] = useState(7);
+  const [personalDisplayEndHour, setPersonalDisplayEndHour] = useState(20);
+  const [connectedSchoolSchedules, setConnectedSchoolSchedules] = useState<InstructorDirectorySchool[]>([]);
+  const [personalDisplayRangeReady, setPersonalDisplayRangeReady] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', schoolId: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
   const [studentSuggestionDismissed, setStudentSuggestionDismissed] = useState(false);
   useEffect(() => {
@@ -523,6 +530,21 @@ export default function App() {
   useEffect(() => {
     if (personalSlotStepReady) AsyncStorage.setItem(PERSONAL_SLOT_STEP_KEY, String(personalSlotStep)).catch(() => {});
   }, [personalSlotStep, personalSlotStepReady]);
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(PERSONAL_DISPLAY_RANGE_KEY).then(saved => {
+      if (!active || !saved) return;
+      try {
+        const parsed = JSON.parse(saved) as { start?: number; end?: number };
+        if (Number.isInteger(parsed.start) && parsed.start! >= 0 && parsed.start! <= 7) setPersonalDisplayStartHour(parsed.start!);
+        if (Number.isInteger(parsed.end) && parsed.end! >= 20 && parsed.end! <= 24) setPersonalDisplayEndHour(parsed.end!);
+      } catch { /* Keep the default 07:00–20:00 range for invalid local settings. */ }
+    }).catch(() => {}).finally(() => { if (active) setPersonalDisplayRangeReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (personalDisplayRangeReady) AsyncStorage.setItem(PERSONAL_DISPLAY_RANGE_KEY, JSON.stringify({ start: personalDisplayStartHour, end: personalDisplayEndHour })).catch(() => {});
+  }, [personalDisplayStartHour, personalDisplayEndHour, personalDisplayRangeReady]);
   useEffect(() => {
     let cancelled = false;
     async function loadSchoolSlotSteps() {
@@ -730,12 +752,12 @@ export default function App() {
   useEffect(() => {
     if (!storageReady || !mobileAuthReady) return;
     let active = true;
-    const privateInstructorOrganizationIds = new Set((mobileSession?.organizations ?? []).filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
+    const connectedSchoolOrganizationIds = new Set((mobileSession?.organizations ?? []).filter(item => item.organizationType === 'school').map(item => item.organizationId));
     Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY), AsyncStorage.getItem(COURSE_TEMPLATES_KEY)]).then(async ([savedSchools, savedTypes, savedCourses]) => {
       if (!active) return;
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
-        if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string' && (item.source !== 'organization' || (typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)))).map((item, index) => ({
+        if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string' && (item.source !== 'organization' || (typeof item.organizationId === 'string' && connectedSchoolOrganizationIds.has(item.organizationId)))).map((item, index) => ({
           id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? 'organization' : 'manual', ...(item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? { organizationId: item.organizationId, schoolId: item.schoolId } : {}),
         })));
       } else {
@@ -749,13 +771,13 @@ export default function App() {
       }
       if (savedTypes) {
         const parsed = JSON.parse(savedTypes);
-        if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string' && (!item.organizationId || (typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)))).map(item => ({
+        if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string' && (!item.organizationId || (typeof item.organizationId === 'string' && connectedSchoolOrganizationIds.has(item.organizationId)))).map(item => ({
           id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true, ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId, organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола', isServer: true } : {}), ...(Array.isArray(item.schoolIds) ? { schoolIds: item.schoolIds.filter((id: unknown) => typeof id === 'string') } : {}), ...(Number.isInteger(item.defaultDurationMinutes) ? { defaultDurationMinutes: item.defaultDurationMinutes } : {}), ...(typeof item.priceAmount === 'string' ? { priceAmount: item.priceAmount } : {}), ...(typeof item.currency === 'string' ? { currency: item.currency } : {}),
         })));
       }
       if (savedCourses) {
         const parsed = JSON.parse(savedCourses);
-        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string' && typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
+        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string' && typeof item.organizationId === 'string' && connectedSchoolOrganizationIds.has(item.organizationId)).map(item => ({
           id: String(item.id), name: item.name, totalLessons: Number.isInteger(item.totalLessons) ? item.totalLessons : 0,
           lessonTypeId: typeof item.lessonTypeId === 'string' ? item.lessonTypeId : null,
           active: item.active !== false, organizationId: String(item.organizationId || ''),
@@ -807,8 +829,8 @@ export default function App() {
     fetchRemoteLearningCatalog(mobileSession).then(remoteCatalog => {
       if (!active) return;
       const clearedSet = new Set(clearedSchoolCatalogs);
-      const privateInstructorOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
-      const imported: LessonType[] = remoteCatalog.lessonTypes.filter(item => privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
+      const connectedSchoolOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'school').map(item => item.organizationId));
+      const imported: LessonType[] = remoteCatalog.lessonTypes.filter(item => connectedSchoolOrganizationIds.has(item.organizationId)).map(item => ({
         id: item.id,
         name: item.name,
         ...(item.courseLength ? { courseLength: item.courseLength } : {}),
@@ -822,7 +844,7 @@ export default function App() {
         schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
         isServer: true,
       }));
-      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.filter(item => privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
+      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.filter(item => connectedSchoolOrganizationIds.has(item.organizationId)).map(item => ({
         id: item.id,
         name: item.name,
         totalLessons: item.totalLessons,
@@ -864,6 +886,9 @@ export default function App() {
     setServerCalendarCacheReady(false);
     setServerGoogleStorageReady(false);
     const userId = mobileSession.user.id;
+    const connectedSchoolOrganizationIds = new Set(mobileSession.organizations
+      .filter(item => item.organizationType === 'school' && item.instructorId)
+      .map(item => item.organizationId));
     const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${userId}`;
     const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${userId}`;
     const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${userId}`;
@@ -879,7 +904,10 @@ export default function App() {
           if (cache) {
             const value = JSON.parse(cache);
             if (!Array.isArray(value)) throw new Error('invalid_cache');
-            parsedLessons = value;
+            parsedLessons = value.filter((item: InstructorCalendarLesson) => connectedSchoolOrganizationIds.has(item.organizationId));
+            // If access filtering removed any formerly cached organization data, discard
+            // the old incremental cursor so the newly connected schools receive a full pull.
+            if (parsedLessons.length !== value.length) validCache = false;
           }
         } catch { validCache = false; }
         try {
@@ -893,7 +921,7 @@ export default function App() {
           if (savedQueue) {
             const value = JSON.parse(savedQueue);
             if (!Array.isArray(value)) throw new Error('invalid_queue');
-            parsedQueue = value;
+            parsedQueue = value.filter((item: ServerGoogleQueueItem) => connectedSchoolOrganizationIds.has(item.organizationId));
           }
         } catch { parsedQueue = []; }
         if (!validCache) {
@@ -934,7 +962,7 @@ export default function App() {
         }
       });
     return () => { active = false; };
-  }, [mobileSession?.user.id, Platform.OS]);
+  }, [mobileSession?.user.id, mobileSession?.organizations.map(item => item.organizationId).join(','), Platform.OS]);
 
   useEffect(() => {
     if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id) return;
@@ -1019,12 +1047,14 @@ export default function App() {
   }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
 
   useEffect(() => {
-    if (!mobileSession || !directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
+    if (!mobileSession) { setConnectedSchoolSchedules([]); return; }
+    if (!directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
       if (!active) return;
-      const privateInstructorOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
-      const personalSchools = remoteSchools.filter(item => privateInstructorOrganizationIds.has(item.organizationId));
+      const connectedSchoolOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'school').map(item => item.organizationId));
+      const personalSchools = remoteSchools.filter(item => connectedSchoolOrganizationIds.has(item.organizationId));
+      setConnectedSchoolSchedules(personalSchools);
       const activeSchoolIds = new Set(personalSchools
         .filter(item => typeof item.organizationId === 'string' && typeof item.schoolId === 'string')
         .map(item => item.organizationId + ':' + item.schoolId));
@@ -1442,6 +1472,10 @@ export default function App() {
     [lessons, serverCalendarAsLessons, syncedLocalLessonIds]
   );
   const dayLessons = useMemo(() => calendarLessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [calendarLessons, selectedDate]);
+  // Preserve the configured display range and expand it automatically for any lesson outside it.
+  const schoolScheduleBounds = getSchoolScheduleBounds(connectedSchoolSchedules.map(item => item.weeklySchedule).filter((schedule): schedule is NonNullable<InstructorDirectorySchool['weeklySchedule']> => schedule !== null));
+  const timelineStartHour = Math.max(0, Math.min(personalDisplayStartHour, schoolScheduleBounds.startHour, ...dayLessons.map(item => Math.floor(minutesOf(item.time) / 60))));
+  const timelineEndHour = Math.min(24, Math.max(personalDisplayEndHour, schoolScheduleBounds.endHour, ...dayLessons.map(item => Math.ceil((minutesOf(item.time) + item.duration) / 60))));
   const dayLessonLanes = useMemo(() => {
     const ordered = dayLessons.slice().sort((a,b) => minutesOf(a.time)-minutesOf(b.time) || a.id.localeCompare(b.id));
     const result: Record<string,{ lane:number; count:number }> = {};
@@ -1745,8 +1779,10 @@ export default function App() {
     localizedAlert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
   };
 
-  const canCreateLocalLessons = !mobileSession || mobileSession.organizations.some(item => item.organizationType === 'private_instructor');
-  const creatableSchools = schools.filter(item => item.active && (!mobileSession || item.source === 'manual' || mobileSession.organizations.some(organization => organization.organizationId === item.organizationId && organization.organizationType === 'private_instructor')));
+  // Personal Android workspace is independent of school memberships. School membership only governs server-side school actions.
+  const canCreateLocalLessons = canCreatePersonalLessons(mobileSession?.organizations || []);
+  // Android-created lessons are personal/local; connected school lessons are created by school admins on the web.
+  const creatableSchools = schools.filter(item => item.active && (!mobileSession || item.source === 'manual'));
   const openNew = (time?: string) => {
     if (!canCreateLocalLessons) {
       localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі. В Android можна переглядати призначені заняття та змінювати їхній час.');
@@ -1857,7 +1893,7 @@ export default function App() {
     setModalVisible(true);
   };
   const selectedSchool = schools.find(item => item.id === form.schoolId);
-  const selectedSchoolAllowedForLocalCreation = !selectedSchool || selectedSchool.source !== 'organization' || !mobileSession || mobileSession.organizations.some(organization => organization.organizationId === selectedSchool.organizationId && organization.organizationType === 'private_instructor');
+  const selectedSchoolAllowedForLocalCreation = !selectedSchool || selectedSchool.source !== 'organization' || !mobileSession || mobileSession.organizations.some(organization => organization.organizationId === selectedSchool.organizationId && organization.organizationType === 'school');
   const selectedOrganizationId = selectedSchool?.source === 'organization' ? selectedSchool.organizationId : undefined;
   const selectedSchoolIdentityUnavailable = selectedSchool?.source === 'organization' && (!selectedSchool.organizationId || !selectedSchool.schoolId);
   const schoolSelectionAmbiguous = Boolean(form.school.trim() && !form.schoolId);
@@ -1867,6 +1903,18 @@ export default function App() {
   const organizationRulesUnavailable = Boolean(selectedOrganizationId && (!organizationSlotSettings || schoolSlotStep < 0 || instructorSlotStep < 0));
   const effectiveSlotStep = selectedOrganizationId ? Math.max(schoolSlotStep, instructorSlotStep) : personalSlotStep;
   const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
+  const adjustStartHour = (delta: number) => {
+    const [hour, minute] = form.time.split(':');
+    const nextHour = Math.min(23, Math.max(0, Number(hour) + delta));
+    setField('time', `${pad(nextHour)}:${minute || '00'}`);
+  };
+  const adjustStartMinute = (delta: number) => {
+    const currentMinute = form.time.slice(3, 5);
+    const currentIndex = allowedMinutes.indexOf(currentMinute);
+    const baseIndex = currentIndex >= 0 ? currentIndex : 0;
+    const nextIndex = (baseIndex + delta + allowedMinutes.length) % allowedMinutes.length;
+    setField('time', `${form.time.slice(0, 2)}:${allowedMinutes[nextIndex]}`);
+  };
   const saveLesson = () => {
     if (!editing && (!canCreateLocalLessons || !selectedSchoolAllowedForLocalCreation)) {
       localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі. В Android можна створювати лише приватні заняття.');
@@ -1875,7 +1923,7 @@ export default function App() {
     if (schoolSelectionAmbiguous) { localizedAlert('Потрібно уточнити мотошколу', 'Не вдалося однозначно визначити мотошколу. Обери конкретний запис із позначкою «ПРИЄДНАНА» або «ЛОКАЛЬНА».'); return; }
     if (selectedSchoolIdentityUnavailable) { localizedAlert('Школа ще не синхронізована', 'Дочекайся, поки Android отримає підтверджену назву та ідентифікатор мотошколи із сервера.'); return; }
     if (organizationRulesUnavailable) { localizedAlert('Налаштування мотошколи недоступні', 'Підключись до мережі та повтори спробу. Приватні заняття можна створювати автономно.'); return; }
-    const timePattern = new RegExp('^(0[7-9]|1\\d|2[01]):(' + allowedMinutes.join('|') + ')$');
+    const timePattern = new RegExp('^([01]\\d|2[0-3]):(' + allowedMinutes.join('|') + ')$');
     const duration = Number(form.duration);
     if (!form.student.trim()) {
       localizedAlert('Потрібно вказати учня', 'Заповніть ім’я учня перед збереженням.');
@@ -1895,16 +1943,16 @@ export default function App() {
     }
     const start = minutesOf(form.time);
     const end = start + duration;
-    if (end > HOUR_END * 60) {
-      localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.');
+    if (end > 24 * 60) {
+      localizedAlert('Заняття поза межами доби', 'Особисте заняття має завершитися до 24:00.');
       return;
     }
     const sameDayLessons = calendarLessons.filter(item => item.date === dateKey(selectedDate) && item.id !== editing?.id);
     const conflicts = findOverlappingLessons(sameDayLessons, form.time, duration);
     if (conflicts.local.length > 0) {
-      const latestStart = HOUR_END * 60 - duration;
+      const latestStart = 24 * 60 - duration;
       const candidates: number[] = [];
-      for (let candidate = HOUR_START * 60; candidate <= latestStart; candidate += 15) {
+      for (let candidate = 0; candidate <= latestStart; candidate += 15) {
         const candidateEnd = candidate + duration;
         const isFree = sameDayLessons.every(item => {
           const otherStart = minutesOf(item.time);
@@ -2440,26 +2488,26 @@ export default function App() {
 
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття для деталей</Text></View>
         <Animated.View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border,transform:[{translateX:swipeX}]}]}>
-          <ScrollView style={styles.timelineScroll} scrollEnabled={!lessonDragging} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
-            {Array.from({length:(HOUR_END-HOUR_START)*4}, (_,i) => {
-              const hour=HOUR_START+Math.floor(i/4);
+          <ScrollView style={styles.timelineScroll} scrollEnabled={!lessonDragging} contentContainerStyle={{height:(timelineEndHour-timelineStartHour)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
+            {Array.from({length:(timelineEndHour-timelineStartHour)*4}, (_,i) => {
+              const hour=timelineStartHour+Math.floor(i/4);
               const minute=(i%4)*15;
               const slotTime=`${pad(hour)}:${pad(minute)}`;
-              return <Pressable key={slotTime} style={[styles.hourRow,{top:i*(HOUR_HEIGHT/4),height:HOUR_HEIGHT/4}]} onPress={() => openNew(slotTime)}>
+              return <Pressable key={slotTime} style={[styles.hourRow,{top:i*(HOUR_HEIGHT/4),height:HOUR_HEIGHT/4}]} onPress={() => openNew(snapCalendarTapTime(slotTime, personalSlotStep))}>
                 <Text style={[styles.hourLabel,{color:palette.muted}]}>{minute===0 ? `${pad(hour)}:00` : ''}</Text><View style={[styles.hourLine,{borderTopColor:minute!==0 ? palette.slot : palette.line}]} />
               </Pressable>;
             })}
             {dayLessons.map(lesson => {
-              const offset=minutesOf(lesson.time)-HOUR_START*60;
+              const offset=minutesOf(lesson.time)-timelineStartHour*60;
               const top=offset/60*HOUR_HEIGHT;
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
-              const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
+              const displayTop=Math.max(0, Math.min(top, (timelineEndHour-timelineStartHour)*HOUR_HEIGHT-height));
               return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} laneIndex={dayLessonLanes[lesson.id]?.lane || 0} laneCount={dayLessonLanes[lesson.id]?.count || 1} onOpen={() => lesson.isServer ? openRemoteEdit(lesson) : openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
-                if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
-                  localizedAlert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
+                if (lesson.isServer ? (newStart < HOUR_START*60 || newEnd > HOUR_END*60) : (newStart < 0 || newEnd > 24*60)) {
+                  localizedAlert('Поза доступним часом', lesson.isServer ? 'Шкільне заняття можна переміщувати лише в межах 07:00–22:00.' : 'Особисте заняття має повністю розміщуватися в межах однієї доби.');
                   return;
                 }
                 if (lesson.isServer) {
@@ -2710,6 +2758,26 @@ export default function App() {
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мова інтерфейсу</Text>
             <View style={styles.directoryChoices}>
               {([{value:'uk',flag:'🇺🇦',code:'UA'},{value:'en',flag:'🇬🇧',code:'EN'},{value:'ru',flag:'🇷🇺',code:'RU'}] as const).map(option => <Pressable key={option.value} onPress={() => setUiLanguage(option.value)} style={[styles.directoryChoice,{flex:1,justifyContent:'center',paddingHorizontal:8,borderColor:uiLanguage===option.value?'#176B55':palette.border,borderWidth:uiLanguage===option.value?2:1,backgroundColor:uiLanguage===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800',textAlign:'center'}}>{option.flag}  {option.code}</Text></Pressable>)}
+            </View>
+            <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Робоче поле календаря</Text>
+            <Text style={{fontSize:11,color:palette.muted,lineHeight:17,marginBottom:9}}>Мінімум 07:00–20:00. Графіки підключених шкіл можуть автоматично розширити календар; власний діапазон можна лише додатково розширювати. Усі заняття поза ним залишаються видимими.</Text>
+            <View style={{flexDirection:'row',gap:10,marginBottom:12}}>
+              <View style={{flex:1,borderWidth:1,borderColor:palette.border,borderRadius:10,padding:10,backgroundColor:palette.input}}>
+                <Text style={{fontSize:10,color:palette.muted,fontWeight:'800'}}>ПОЧАТОК</Text>
+                <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:5}}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Розширити початок раніше')} disabled={personalDisplayStartHour===0} onPress={() => setPersonalDisplayStartHour(value => Math.max(0,value-1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayStartHour===0?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>−</Text></Pressable>
+                  <Text style={{fontSize:18,fontWeight:'900',color:palette.text}}>{pad(personalDisplayStartHour)}:00</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Повернути початок пізніше')} disabled={personalDisplayStartHour===7} onPress={() => setPersonalDisplayStartHour(value => Math.min(7,value+1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayStartHour===7?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>+</Text></Pressable>
+                </View>
+              </View>
+              <View style={{flex:1,borderWidth:1,borderColor:palette.border,borderRadius:10,padding:10,backgroundColor:palette.input}}>
+                <Text style={{fontSize:10,color:palette.muted,fontWeight:'800'}}>ЗАВЕРШЕННЯ</Text>
+                <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:5}}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Повернути завершення раніше')} disabled={personalDisplayEndHour===20} onPress={() => setPersonalDisplayEndHour(value => Math.max(20,value-1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayEndHour===20?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>−</Text></Pressable>
+                  <Text style={{fontSize:18,fontWeight:'900',color:palette.text}}>{personalDisplayEndHour===24?'24:00':`${pad(personalDisplayEndHour)}:00`}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Розширити завершення пізніше')} disabled={personalDisplayEndHour===24} onPress={() => setPersonalDisplayEndHour(value => Math.min(24,value+1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayEndHour===24?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>+</Text></Pressable>
+                </View>
+              </View>
             </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Створення занять</Text>
             <Text style={{fontSize:11,color:palette.muted,lineHeight:17,marginBottom:9}}>Застосовується лише до приватних занять. Для занять мотошколи діють погоджені правила школи та інструктора з вебкабінету.</Text>
@@ -2981,28 +3049,29 @@ export default function App() {
             <View style={[styles.fieldRow,{alignItems:'flex-start'}]}>
   <View style={{flex:1,minWidth:0}}>
     <Text style={styles.fieldLabel}>Час початку</Text>
-    <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
-      <TextInput style={[styles.input,{width:58,textAlign:'center',paddingHorizontal:6,flexGrow:0}]} value={form.time.slice(0,2)} keyboardType="number-pad" maxLength={2} onChangeText={hour=>setField('time',hour.replace(/[^0-9]/g,'').slice(0,2)+':'+form.time.slice(3,5))} placeholder="09" />
-      <Text style={{color:palette.text,fontWeight:'800'}}>:</Text>
-      <Pressable onPress={()=>setMinutePickerOpen(value=>!value)} style={[styles.input,{minWidth:66,alignItems:'center',justifyContent:'center',paddingVertical:10,backgroundColor:minutePickerOpen?palette.button:palette.input,borderColor:minutePickerOpen?'#176B55':palette.border}]}>
-        <Text style={{color:palette.text,fontSize:14,fontWeight:'800'}}>{form.time.slice(3,5)}  {minutePickerOpen?'▴':'▾'}</Text>
-      </Pressable>
+    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+      {[
+        { label: 'ГОД', value: form.time.slice(0,2), onUp: () => adjustStartHour(1), onDown: () => adjustStartHour(-1), min: Number(form.time.slice(0,2)) <= 7, max: Number(form.time.slice(0,2)) >= 21 },
+        { label: 'ХВ', value: form.time.slice(3,5), onUp: () => adjustStartMinute(1), onDown: () => adjustStartMinute(-1), min: false, max: false },
+      ].map((part,index)=><View key={part.label} style={{width: index===0 ? 66 : 76,alignItems:'center',borderWidth:1,borderColor:palette.border,borderRadius:11,backgroundColor:palette.input,paddingVertical:4}}>
+        <Pressable accessibilityRole="button" accessibilityLabel={index===0?'Збільшити години':'Збільшити хвилини'} disabled={part.max} onPress={part.onUp} style={{width:'100%',alignItems:'center',paddingVertical:3,opacity:part.max?0.3:1}}>
+          <Text style={{fontSize:17,fontWeight:'900',color:palette.text}}>⌃</Text>
+        </Pressable>
+        <Text style={{fontSize:9,fontWeight:'800',letterSpacing:0.8,color:palette.muted}}>{part.label}</Text>
+        <Text style={{fontSize:23,fontWeight:'900',fontVariant:['tabular-nums'],color:palette.text,paddingVertical:1}}>{part.value}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={index===0?'Зменшити години':'Зменшити хвилини'} disabled={part.min} onPress={part.onDown} style={{width:'100%',alignItems:'center',paddingVertical:3,opacity:part.min?0.3:1}}>
+          <Text style={{fontSize:17,fontWeight:'900',color:palette.text}}>⌄</Text>
+        </Pressable>
+      </View>)}
+      <Text style={{fontSize:10,color:palette.muted,marginLeft:2}}>крок {effectiveSlotStep > 0 ? effectiveSlotStep + ' хв' : '1 хв'}</Text>
     </View>
-    <Text style={{fontSize:10,color:palette.muted,marginTop:4}}>{effectiveSlotStep > 0 ? 'Крок ' + effectiveSlotStep + ' хв' : 'Без обмежень'}{selectedOrganizationId && (schoolSlotStep > 0 || instructorSlotStep > 0) ? ' · правила мотошколи та інструктора' : ''}</Text>
+    <Text style={{fontSize:10,color:palette.muted,marginTop:4}}>{effectiveSlotStep > 0 ? 'Доступні хвилини відповідають налаштованому кроку' : 'Можна вибрати будь-яку хвилину'}{selectedOrganizationId && (schoolSlotStep > 0 || instructorSlotStep > 0) ? ' · правила мотошколи та інструктора' : ''}</Text>
   </View>
   <View style={{width:92,flexGrow:0}}>
     <Text style={styles.fieldLabel}>Тривалість, хв</Text>
     <TextInput style={[styles.input,{width:'100%',textAlign:'center',paddingHorizontal:6}]} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" />
   </View>
 </View>
-{minutePickerOpen ? <View style={{marginTop:8,padding:10,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.panel}}>
-  <Text style={{fontSize:11,fontWeight:'700',color:palette.muted,marginBottom:8}}>Оберіть хвилини</Text>
-  <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
-    {allowedMinutes.map(minute=><Pressable key={minute} onPress={()=>{setField('time',form.time.slice(0,2)+':'+minute);setMinutePickerOpen(false);}} style={{width:46,paddingVertical:9,alignItems:'center',borderRadius:8,borderWidth:1,borderColor:form.time.slice(3,5)===minute?'#176B55':palette.border,backgroundColor:form.time.slice(3,5)===minute?(isDark?'#176B5540':'#DDF3E9'):palette.input}}>
-      <Text style={{color:palette.text,fontWeight:'700'}}>{minute}</Text>
-    </Pressable>)}
-  </View>
-</View> : null}
             {timeConflictDetected ? <View style={styles.suggestionsPanel}>
               <Text style={styles.suggestionsTitle}>Цей час зайнятий. {timeSuggestions.length > 0 ? 'Найближчі вільні початки:' : 'На цей день немає вільного вікна такої тривалості.'}</Text>
               {timeSuggestions.length > 0 ? <View style={styles.suggestionsRow}>{timeSuggestions.map(time => <Pressable key={time} style={styles.suggestionButton} onPress={() => { setField('time',time); setTimeSuggestions([]); setTimeConflictDetected(false); }}><Text style={styles.suggestionText}>{time}</Text></Pressable>)}</View> : null}
