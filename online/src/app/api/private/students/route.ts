@@ -28,6 +28,11 @@ async function authorizedContext(request: Request) {
 export async function GET(request: Request) {
   const auth = await authorizedContext(request);
   if ("response" in auth) return auth.response;
+  // School students are included only in assigned lesson snapshots, never exposed
+  // as a bulk directory that could be imported into the personal Android CRM.
+  if (request.headers.get("authorization")?.startsWith("Bearer ")) {
+    return NextResponse.json({ students: [] }, { headers });
+  }
   const db = getDb();
   const [rows, latestLessons] = await Promise.all([
     db.select({
