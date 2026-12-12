@@ -11,6 +11,14 @@ export function createGoogleTokenInfoRequest(accessToken: string) {
   };
 }
 
+export function getGoogleTokenInfoErrorCode(payload: unknown): string {
+  if (!payload || typeof payload !== "object" || !("error" in payload)) return "unknown";
+  const value = (payload as { error?: unknown }).error;
+  return typeof value === "string" && /^[a-z0-9_]{1,64}$/i.test(value)
+    ? value
+    : "unknown";
+}
+
 export function getGoogleTokenRemainingSeconds(
   tokenInfo: { expires_in?: string | number; exp?: string | number },
   nowSeconds = Math.floor(Date.now() / 1000),
