@@ -1556,7 +1556,7 @@ export default function App() {
   const selectedStudentPhone = selectedStudent?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const selectedStudentTelegram = selectedStudent?.telegram || '';
   const selectedStudentSchool = selectedServerStudentContext?.schoolName || '';
-  const selectedCourseTemplate = courseTemplates.find(item => item.id === form.courseTemplateId && item.active);
+  const selectedCourseTemplate = courseTemplates.find(item => item.id === form.courseTemplateId);
   const selectedCourseTypeId = selectedCourseTemplate?.lessonTypeId || (selectedCourseTemplate ? `course-template:${selectedCourseTemplate.id}` : '');
   const selectedCourseLessonType = selectedCourseTypeId ? lessonTypes.find(item => item.id === selectedCourseTypeId) : undefined;
   const selectedFormLessonType = selectedCourseLessonType || lessonTypes.find(item => item.name === form.type);
@@ -1565,13 +1565,14 @@ export default function App() {
     const activeCourses = getCourseCycles(lessons, lessonTypes, studentName).filter(course => course.active && coursePayments[course.id]?.closed !== true);
     const activeCourse = activeCourses.length === 1 ? activeCourses[0] : undefined;
     const studentLessons = lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(studentName) && !['cancelled', 'no_show'].includes(item.status || 'scheduled')).sort((x,y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time));
-    const courseLesson = activeCourse?.validLessons.slice().sort((x,y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time)).at(-1);
-    const referenceLesson = courseLesson || studentLessons.at(-1);
+    const orderedCourseLessons = activeCourse?.validLessons.slice().sort((x,y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time)) || [];
+    const courseLesson = orderedCourseLessons[orderedCourseLessons.length - 1];
+    const referenceLesson = courseLesson || studentLessons[studentLessons.length - 1];
     if (!referenceLesson) return {};
     const matchingSchool = referenceLesson.schoolSource === 'organization'
       ? schools.find(item => item.source === 'organization' && item.organizationId === referenceLesson.organizationId && item.schoolId === referenceLesson.schoolId)
       : (schools.find(item => item.id === referenceLesson.schoolId && item.source === 'manual') || (schools.filter(item => item.source === 'manual' && item.name === referenceLesson.school).length === 1 ? schools.find(item => item.source === 'manual' && item.name === referenceLesson.school) : undefined));
-    const matchingTemplate = activeCourse ? courseTemplates.find(item => item.lessonTypeId === activeCourse.typeId && (item.name === courseLesson?.courseNameSnapshot || item.totalLessons === activeCourse.length)) : undefined;
+    const matchingTemplate = activeCourse ? courseTemplates.find(item => (item.lessonTypeId || `course-template:${item.id}`) === activeCourse.typeId && (item.name === courseLesson?.courseNameSnapshot || item.totalLessons === activeCourse.length)) : undefined;
     const activeType = activeCourse ? lessonTypes.find(item => item.id === activeCourse.typeId) : undefined;
     return { school: referenceLesson.school || '', schoolId: matchingSchool?.id || '', ...(activeCourse ? { type: activeType?.name || activeCourse.type, courseTemplateId: matchingTemplate?.id || '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}) };
   };
@@ -2140,7 +2141,7 @@ export default function App() {
     const recognizedCourses = recognizedStudent ? getCourseCycles(lessons, lessonTypes, recognizedStudent.name).filter(course => course.active && coursePayments[course.id]?.closed !== true) : [];
     setForm({
       time: '09:00', duration: '60', student: '', studentPhone: '', school: '', schoolId: '',
-      type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0',
+      type: '', courseTemplateId: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0',
       ...parsed.fields,
       ...(recognizedCourses.length === 1 ? { type: recognizedCourses[0].type, school: recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : recognizedCourses.length > 1 ? { type: '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}),
       schoolId: schools.filter(item => item.name === (recognizedCourses.length === 1 ? recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' : parsed.fields.school || '')).length === 1 ? schools.find(item => item.name === (recognizedCourses.length === 1 ? recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' : parsed.fields.school || ''))?.id || '' : '',
