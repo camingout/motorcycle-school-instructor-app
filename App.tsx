@@ -503,10 +503,11 @@ export default function App() {
     try {
       const organizationLessons = lessons.filter(item => !item.organizationId || item.organizationId === mobileSession.activeOrganizationId);
       const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, organizationLessons, coursePayments, true);
-      const summary = preview.summary;
-      const previewMessage = `Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}.`;
+      const counts = preview.previewCounts;
+      if (!counts) throw new Error('Сервер не повернув результат швидкої перевірки. Повторіть спробу.');
+      const previewMessage = `До обробки: учнів ${counts.students}, мотошкіл ${counts.schools}, типів занять ${counts.lessonTypes}, занять ${counts.lessons}, записів оплат курсів ${counts.coursePayments}.`;
       setCloudSyncMessage(previewMessage);
-      Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nЦе лише попередній перегляд. Дані ще не записані.', [
+      Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nЦе попередня перевірка структури й прив’язки занять до філій. Остаточне зіставлення та підрахунок нових записів виконується під час імпорту.', [
         { text: 'Скасувати', style: 'cancel' },
         { text: 'Підтвердити імпорт', onPress: () => {
           void (async () => {
