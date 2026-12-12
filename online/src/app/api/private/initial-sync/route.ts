@@ -112,6 +112,23 @@ export async function POST(request: Request) {
   const lessonsInput = lessonsValue as LessonInput[];
   const paymentsInput = body.coursePayments as Record<string, CoursePaymentInput>;
   const previewOnly = body.preview === true;
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    !!value && typeof value === "object" && !Array.isArray(value);
+  const uniqueIds = (items: unknown[]) => items.every(item =>
+    isRecord(item) && typeof item.id === "string" && item.id.length > 0 && item.id.length <= 200
+  ) && new Set(items.map(item => (item as { id: string }).id)).size === items.length;
+  if (![schoolsInput, studentsInput, typesInput, lessonsInput].every(uniqueIds)) {
+    return error("Every local record must have a unique, non-empty ID", 400);
+  }
+  if (studentsInput.some(item => !isRecord(item) || !text(item.name, 160)) ||
+      typesInput.some(item => !isRecord(item) || !text(item.name, 160) ||
+        (item.courseLength !== undefined && (!Number.isInteger(item.courseLength) || item.courseLength < 1 || item.courseLength > 100))) ||
+      schoolsInput.some(item => !isRecord(item) || !text(item.name, 160)) ||
+      lessonsInput.some(item => !isRecord(item) || !text(item.student, 160) || !text(item.type, 160) ||
+        !Number.isInteger(item.duration) || item.duration < 1 || item.duration > 1440)) {
+    return error("One or more local records contain invalid fields", 400);
+  }
+
   // Preview is intentionally a lightweight, read-only payload check. The previous
   // implementation ran the complete import transaction and rolled it back, which
   // made large Android datasets appear to hang before the confirmation dialog.
@@ -139,23 +156,6 @@ export async function POST(request: Request) {
       },
     }, { status: 200, headers });
   }
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    !!value && typeof value === "object" && !Array.isArray(value);
-  const uniqueIds = (items: unknown[]) => items.every(item =>
-    isRecord(item) && typeof item.id === "string" && item.id.length > 0 && item.id.length <= 200
-  ) && new Set(items.map(item => (item as { id: string }).id)).size === items.length;
-  if (![schoolsInput, studentsInput, typesInput, lessonsInput].every(uniqueIds)) {
-    return error("Every local record must have a unique, non-empty ID", 400);
-  }
-  if (studentsInput.some(item => !isRecord(item) || !text(item.name, 160)) ||
-      typesInput.some(item => !isRecord(item) || !text(item.name, 160) ||
-        (item.courseLength !== undefined && (!Number.isInteger(item.courseLength) || item.courseLength < 1 || item.courseLength > 100))) ||
-      schoolsInput.some(item => !isRecord(item) || !text(item.name, 160)) ||
-      lessonsInput.some(item => !isRecord(item) || !text(item.student, 160) || !text(item.type, 160) ||
-        !Number.isInteger(item.duration) || item.duration < 1 || item.duration > 1440)) {
-    return error("One or more local records contain invalid fields", 400);
-  }
-
   const db = getDb();
   const orgId = context.organizationId;
   const instructorId = context.instructorId;
