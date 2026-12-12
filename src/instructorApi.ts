@@ -56,6 +56,7 @@ export type InstructorCalendarLesson = {
   startsAt: string;
   endsAt: string;
   status: string;
+  paymentReceived: boolean;
   priceAmount: string | null;
   currency: string;
   notes: string | null;
@@ -256,6 +257,7 @@ export async function updateRemoteLesson(
     endsAt?: string;
     durationMinutes?: number;
     status?: RemoteLesson["status"];
+    paymentReceived?: boolean;
     notes?: string | null;
   },
 ) {
