@@ -55,8 +55,8 @@ export async function POST(request: Request) {
   };
 
   try {
-    // Send the bearer credential in the request body, never in a URL that
-    // could be copied into proxy, platform, or upstream access logs.
+    // Google tokeninfo requires the token as a query parameter. Keep this
+    // URL ephemeral and never log it or include it in error messages.
     const tokenInfoRequest = createGoogleTokenInfoRequest(googleAccessToken);
     const tokenResponse = await fetch(tokenInfoRequest.url, tokenInfoRequest.init);
     if (!tokenResponse.ok) {
