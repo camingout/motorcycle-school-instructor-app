@@ -41,6 +41,12 @@ export type InstructorCalendarLesson = {
   studentName: string;
   studentPhone: string | null;
   studentCourseId: string | null;
+  studentCourseName: string | null;
+  studentCourseTotal: number | null;
+  studentCourseCompleted: number | null;
+  studentCoursePaid: number | null;
+  studentCourseClosed: boolean | null;
+  studentCourseStatus: string | null;
   lessonTypeId: string | null;
   lessonTypeName: string;
   courseName: string | null;
