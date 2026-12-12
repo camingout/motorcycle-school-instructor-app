@@ -13,7 +13,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -356,9 +356,6 @@ export default function App() {
   const [mobileAuthReady, setMobileAuthReady] = useState(Platform.OS === 'web');
   const [mobileAuthBusy, setMobileAuthBusy] = useState(false);
   const [mobileAuthError, setMobileAuthError] = useState('');
-  const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
-  const [cloudSyncMessage, setCloudSyncMessage] = useState('');
-  const [cloudSyncOrganizationPickerVisible, setCloudSyncOrganizationPickerVisible] = useState(false);
   const [serverCalendarLessons, setServerCalendarLessons] = useState<InstructorCalendarLesson[]>([]);
   const [serverCalendarError, setServerCalendarError] = useState('');
   const [serverCalendarCacheReady, setServerCalendarCacheReady] = useState(false);
@@ -431,62 +428,6 @@ export default function App() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [lessonDragging, setLessonDragging] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
-
-  const runInitialCloudSyncForOrganization = async (organizationId: string) => {
-    if (!mobileSession || cloudSyncBusy) return;
-    if (!storageReady || !studentsReady || !directoriesReady || !coursePaymentsReady) {
-      localizedAlert('Дані ще завантажуються', 'Зачекайте, поки локальні дані будуть готові до синхронізації.');
-      return;
-    }
-    setCloudSyncBusy(true);
-    setCloudSyncMessage('');
-    try {
-      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true, organizationId);
-      const summary = preview.summary;
-      const organizationName = mobileSession.organizations.find(item => item.organizationId === organizationId)?.organizationName || 'мотошкола';
-      const previewMessage = `Місце призначення: ${organizationName}. Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}.`;
-      setCloudSyncMessage(previewMessage);
-      Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nДані буде передано лише до вибраної мотошколи. Це лише попередній перегляд.', [
-        { text: 'Скасувати', style: 'cancel' },
-        { text: 'Підтвердити імпорт', onPress: () => {
-          void (async () => {
-            setCloudSyncBusy(true);
-            try {
-              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, false, organizationId);
-              const done = result.summary;
-              const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}.`;
-              setCloudSyncMessage(message);
-              localizedAlert('Передавання в хмару завершено', message);
-            } catch (error) {
-              const message = error instanceof Error ? error.message : 'Не вдалося передати дані в хмару.';
-              setCloudSyncMessage(message);
-              localizedAlert('Помилка синхронізації', message);
-            } finally { setCloudSyncBusy(false); }
-          })();
-        }},
-      ]);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не вдалося перевірити дані перед імпортом.';
-      setCloudSyncMessage(message);
-      localizedAlert('Помилка перевірки', message);
-    } finally {
-      setCloudSyncBusy(false);
-    }
-  };
-
-  const runInitialCloudSync = async () => {
-    if (!mobileSession || cloudSyncBusy) return;
-    const instructorOrganizations = mobileSession.organizations.filter(item => Boolean(item.instructorId));
-    if (instructorOrganizations.length === 0) {
-      localizedAlert('Немає профілю інструктора', 'Для передавання даних потрібен активний профіль інструктора в мотошколі.');
-      return;
-    }
-    if (instructorOrganizations.length === 1) {
-      void runInitialCloudSyncForOrganization(instructorOrganizations[0].organizationId);
-      return;
-    }
-    setCloudSyncOrganizationPickerVisible(true);
-  };
 
   const [coursePayments, setCoursePayments] = useState<Record<string, CoursePayment>>({});
   const [coursePaymentsReady, setCoursePaymentsReady] = useState(false);
@@ -1596,6 +1537,7 @@ export default function App() {
   };
   const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
   const openStudentLessonForm = (student: Student) => {
+    if (!canCreateLocalLessons) return;
     const activeCourse = getCourseCycles(lessons, lessonTypes, student.name).find(course => course.active && coursePayments[course.id]?.closed !== true);
     setStudentsListVisible(false);
     openNew();
@@ -1719,6 +1661,7 @@ export default function App() {
   const monthPlanned = monthLessons.filter(item => ['scheduled', 'needs_confirmation'].includes(item.status || 'scheduled')).length;
 
   const openNextAvailableLesson = () => {
+    if (!canCreateLocalLessons) return;
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     for (let dayOffset = 0; dayOffset < 366; dayOffset++) {
@@ -1749,12 +1692,18 @@ export default function App() {
     localizedAlert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
   };
 
+  const canCreateLocalLessons = !mobileSession || mobileSession.organizations.some(item => item.organizationType === 'private_instructor');
+  const creatableSchools = schools.filter(item => item.active && (!mobileSession || item.source === 'manual' || mobileSession.organizations.some(organization => organization.organizationId === item.organizationId && organization.organizationType === 'private_instructor')));
   const openNew = (time?: string) => {
+    if (!canCreateLocalLessons) {
+      localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі. В Android можна переглядати призначені заняття та змінювати їхній час.');
+      return;
+    }
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
     setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
-    const activeSchools = schools.filter(item => item.active);
+    const activeSchools = creatableSchools;
     const activeTypes = lessonTypes.filter(item => item.active);
     setPhoneCountry(PHONE_COUNTRIES[0]);
     setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: activeSchools.length === 1 ? activeSchools[0].name : '', schoolId: activeSchools.length === 1 ? activeSchools[0].id : '', type: activeTypes.length === 1 ? activeTypes[0].name : '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
@@ -1811,6 +1760,7 @@ export default function App() {
     setModalVisible(true);
   };
   const copyLesson = (lesson: Lesson) => {
+    if (!canCreateLocalLessons) return;
     const nextDate = new Date(`${lesson.date}T12:00:00`);
     nextDate.setDate(nextDate.getDate() + 1);
     setSelectedDate(nextDate);
@@ -1832,6 +1782,10 @@ export default function App() {
   const effectiveSlotStep = selectedOrganizationId ? Math.max(schoolSlotStep, instructorSlotStep) : personalSlotStep;
   const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
   const saveLesson = () => {
+    if (!editing && !canCreateLocalLessons) {
+      localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі.');
+      return;
+    }
     if (schoolSelectionAmbiguous) { localizedAlert('Потрібно уточнити мотошколу', 'Не вдалося однозначно визначити мотошколу. Обери конкретний запис із позначкою «ПРИЄДНАНА» або «ЛОКАЛЬНА».'); return; }
     if (selectedSchoolIdentityUnavailable) { localizedAlert('Школа ще не синхронізована', 'Дочекайся, поки Android отримає підтверджену назву та ідентифікатор мотошколи із сервера.'); return; }
     if (organizationRulesUnavailable) { localizedAlert('Налаштування мотошколи недоступні', 'Підключись до мережі та повтори спробу. Приватні заняття можна створювати автономно.'); return; }
@@ -2039,6 +1993,7 @@ export default function App() {
     },
   }), []);
   const startVoiceRecognition = async () => {
+    if (!canCreateLocalLessons) return;
     if (voiceStarting || voiceRecognizing) return;
     setVoiceStarting(true);
     setVoiceError('');
@@ -2290,10 +2245,9 @@ export default function App() {
             </Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t('Налаштування довідників')} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
-            {/* Keep voice lesson entry available directly from the home screen. */}
-            <Pressable accessibilityRole="button" accessibilityLabel={t(voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом')} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable>
+            {canCreateLocalLessons ? <Pressable accessibilityRole="button" accessibilityLabel={t(voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом')} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t('Відкрити список учнів')} style={{width:36,height:36,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}} onPress={() => setStudentsListVisible(true)}><Text style={{fontSize:19}}>📖</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Додати заняття')} style={{width:42,height:42,borderRadius:11,backgroundColor:'#176B55',alignItems:'center',justifyContent:'center'}} onPress={openNextAvailableLesson}><Text style={{color:'#fff',fontSize:30,fontWeight:'900',lineHeight:34}}>+</Text></Pressable>
+            {canCreateLocalLessons ? <Pressable accessibilityRole="button" accessibilityLabel={t('Додати заняття')} style={{width:42,height:42,borderRadius:11,backgroundColor:'#176B55',alignItems:'center',justifyContent:'center'}} onPress={openNextAvailableLesson}><Text style={{color:'#fff',fontSize:30,fontWeight:'900',lineHeight:34}}>+</Text></Pressable> : null}
           </View>
         </View>
         {(voiceStarting || voiceRecognizing || voiceError) ? <View accessibilityLiveRegion="polite" style={[styles.homeVoiceStatus,{backgroundColor:voiceError?(isDark?'#3A2022':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:voiceError?'#D98B8B':'#9CCDB8'}]}>
@@ -2722,37 +2676,6 @@ export default function App() {
         </View></View>
       </Modal>
 
-      <Modal visible={cloudSyncOrganizationPickerVisible} transparent animationType="fade" onRequestClose={() => setCloudSyncOrganizationPickerVisible(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.settingsModalCard,{backgroundColor:palette.panel,maxHeight:'75%'}]}>
-            <View style={styles.modalHeader}>
-              <View style={{flex:1}}>
-                <Text style={styles.modalEyebrow}>ХМАРНА СИНХРОНІЗАЦІЯ</Text>
-                <Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть мотошколу</Text>
-              </View>
-              <Pressable onPress={() => setCloudSyncOrganizationPickerVisible(false)}>
-                <Text style={[styles.closeButton,{color:palette.muted}]}>×</Text>
-              </Pressable>
-            </View>
-            <Text style={{color:palette.muted,fontSize:13,marginBottom:12}}>Локальні дані будуть імпортовані лише до вибраної організації. Календар усіх шкіл залишається спільним.</Text>
-            <ScrollView>
-              {(mobileSession?.organizations ?? []).filter(item => Boolean(item.instructorId)).map(organization => (
-                <Pressable
-                  key={organization.organizationId}
-                  onPress={() => {
-                    setCloudSyncOrganizationPickerVisible(false);
-                    void runInitialCloudSyncForOrganization(organization.organizationId);
-                  }}
-                  style={{padding:14,borderWidth:1,borderColor:palette.border,borderRadius:10,marginBottom:8}}
-                >
-                  <Text style={{color:palette.text,fontSize:15,fontWeight:'800'}}>{organization.organizationName}</Text>
-                  <Text style={{color:palette.muted,fontSize:12,marginTop:3}}>{organization.role}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
 
       <Modal visible={schoolEditorVisible} transparent animationType="fade" onRequestClose={() => setSchoolEditorVisible(false)}>
         <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
@@ -2795,8 +2718,6 @@ export default function App() {
                 <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border,marginTop:10,alignSelf:'flex-start'}]} onPress={signOutMobile}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>Вийти з Instructor Pro</Text></Pressable> :
                 <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void signInMobile()} disabled={mobileAuthBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{mobileAuthBusy ? 'Підключення…' : 'Увійти через Google'}</Text></Pressable>}
               {mobileAuthError ? <Text style={{color:'#C2413B',fontSize:12,marginTop:8}}>{mobileAuthError}</Text> : null}
-              {mobileSession ? <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:cloudSyncBusy?0.65:1}} onPress={() => void runInitialCloudSync()} disabled={cloudSyncBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{cloudSyncBusy ? 'Передавання даних…' : 'Передати локальні дані в хмару'}</Text></Pressable> : null}
-              {cloudSyncMessage ? <Text style={{color:palette.muted,fontSize:12,marginTop:8}}>{cloudSyncMessage}</Text> : null}
             </View>
             <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12}}>
               <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Google Calendar</Text>
@@ -2905,7 +2826,7 @@ export default function App() {
                 </Text>
               </Pressable>
 
-              {schools.filter(item => item.active).map(item => {
+              {(editing ? schools.filter(item => item.active) : creatableSchools).map(item => {
                 const selected = form.schoolId === item.id;
 
                 return (
