@@ -125,6 +125,11 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       preview: true,
+      summary: {
+        schoolsCreated: 0, studentsCreated: 0, lessonTypesCreated: 0,
+        courseTemplatesCreated: 0, studentCoursesCreated: 0, lessonsCreated: 0,
+        paymentsCreated: 0, alreadySynced: 0,
+      },
       previewCounts: {
         schools: schoolsValue.length,
         students: studentsValue.length,
