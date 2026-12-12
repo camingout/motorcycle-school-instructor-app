@@ -2,6 +2,7 @@ import type { MobileSignInResult } from "./mobileAuth";
 
 export type LocalSchoolForSync = {
   id: string; name: string; color?: string; active?: boolean;
+  schoolId?: string; organizationId?: string;
 };
 export type InstructorDirectorySchool = {
   id: string;
@@ -69,7 +70,7 @@ export type LocalLessonTypeForSync = {
 };
 export type LocalLessonForSync = {
   id: string; date: string; time: string; duration: number; student: string;
-  school?: string; color?: string; type: string; typeId?: string; price?: string;
+  school?: string; schoolId?: string; color?: string; type: string; typeId?: string; price?: string;
   rent?: string; comment?: string; studentPhone?: string; status?: string; courseCycleId?: string;
   courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
@@ -300,6 +301,28 @@ export async function deleteRemoteLesson(session: MobileSignInResult, lessonId: 
 const normalizeName = (value: string) =>
   value.trim().normalize("NFKC").replace(/\\s+/g, " ").toLocaleLowerCase();
 
+/** Resolve a lesson's canonical school UUID without guessing across organizations or duplicate names. */
+export function resolveLocalLessonSchoolId(
+  lesson: Pick<LocalLessonForSync, "school" | "schoolId">,
+  localSchools: LocalSchoolForSync[],
+  organizationId: string,
+): string | null {
+  const eligible = localSchools.filter(school =>
+    school.active !== false &&
+    typeof school.schoolId === "string" &&
+    !!school.schoolId &&
+    (!school.organizationId || school.organizationId === organizationId)
+  );
+  if (lesson.schoolId) {
+    const direct = eligible.find(school => school.schoolId === lesson.schoolId);
+    if (direct) return direct.schoolId!;
+  }
+  const name = normalizeName(lesson.school || "");
+  if (!name) return null;
+  const matches = eligible.filter(school => normalizeName(school.name) === name);
+  return matches.length === 1 ? matches[0].schoolId! : null;
+}
+
 function localDateTime(date: string, time: string) {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
@@ -316,12 +339,17 @@ export async function uploadLocalDataToCloud(
   preview = false,
 ) {
   const lessons = localLessons.map(lesson => {
+    const schoolId = resolveLocalLessonSchoolId(lesson, localSchools, session.activeOrganizationId);
+    if (!schoolId) {
+      throw new Error("Не вдалося визначити школу/філію для заняття " + lesson.id +
+        ". Оновіть довідник шкіл і перевірте, чи назва школи в занятті відповідає філії організації.");
+    }
     const start = localDateTime(lesson.date, lesson.time);
     const end = new Date(start.getTime() + lesson.duration * 60_000);
-    // Organization/branch ownership is enforced by the authenticated request context, not copied from client metadata.
+    // Organization ownership comes from the authenticated session; schoolId is resolved against its loaded directory.
     return {
       id: lesson.id, date: lesson.date, time: lesson.time, duration: lesson.duration, student: lesson.student,
-      school: lesson.school, color: lesson.color, type: lesson.type, typeId: lesson.typeId, price: lesson.price,
+      school: lesson.school, schoolId, color: lesson.color, type: lesson.type, typeId: lesson.typeId, price: lesson.price,
       rent: lesson.rent, comment: lesson.comment, studentPhone: lesson.studentPhone, status: lesson.status,
       courseCycleId: lesson.courseCycleId, courseLessonNumber: lesson.courseLessonNumber,
       courseLengthSnapshot: lesson.courseLengthSnapshot, paymentReceived: lesson.paymentReceived,
