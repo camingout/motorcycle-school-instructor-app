@@ -32,16 +32,14 @@ function monthRange(date: Date) {
 function formatDate(value: string, language: "uk" | "en" = "uk") {
   return new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
-const statusLabels: Record<string, string> = {
-  scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано",
-  no_show: "Не прийшов", needs_confirmation: "Потребує підтвердження",
-};
-const statusBadgeColors: Record<string, { color: string; background: string; border: string }> = {
-  scheduled: { color: "#2563EB", background: "#EFF6FF", border: "#BFDBFE" },
-  completed: { color: "#16A36A", background: "#ECFDF3", border: "#ABEFC6" },
+const statusBadgeColors = {
+  paidCompleted: { color: "#16A36A", background: "#ECFDF3", border: "#ABEFC6" },
+  unpaidCompleted: { color: "#B42318", background: "#FEF3F2", border: "#FECDCA" },
+  paidScheduled: { color: "#2563EB", background: "#EFF6FF", border: "#BFDBFE" },
+  unpaidScheduled: { color: "#D97706", background: "#FFFAEB", border: "#FEDF89" },
   cancelled: { color: "#98A2B3", background: "#F2F4F7", border: "#D0D5DD" },
-  no_show: { color: "#B42318", background: "#FEF3F2", border: "#FECDCA" },
-  needs_confirmation: { color: "#D97706", background: "#FFFAEB", border: "#FEDF89" },
+  noShow: { color: "#B42318", background: "#FEF3F2", border: "#FECDCA" },
+  needsConfirmation: { color: "#D97706", background: "#FFFAEB", border: "#FEDF89" },
 };
 
 export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: string }) {
@@ -471,19 +469,24 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
       {lessons.map(lesson => <article className="lesson-entry-card" key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <strong>{lesson.studentName}</strong>
-          <span style={(() => {
-            const colors = statusBadgeColors[lesson.status] ?? statusBadgeColors.scheduled;
-            return { color: colors.color, background: colors.background, border: `1px solid ${colors.border}`, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const };
-          })()}>{t(statusLabels[lesson.status] ?? lesson.status)}</span>
-          {["scheduled", "completed"].includes(lesson.status) && (() => {
+          {(() => {
             const paid = payments.some(payment => payment.lessonId === lesson.id && payment.status === "paid");
-            const dotColor = lesson.status === "completed" ? (paid ? "#16A36A" : "#B42318") : (paid ? "#2563EB" : "#D97706");
-            return <button type="button" disabled={busy} onClick={() => void changePayment(lesson, !paid)}
-              aria-label={paid ? t("Скасувати оплату") : t("Позначити як оплачене")}
-              title={paid ? t("Оплачено — натисніть, щоб скасувати") : t("Не оплачено — натисніть, щоб позначити оплату")}
-              style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid var(--border, #D0D5DD)", borderRadius: 999, background: "transparent", cursor: busy ? "wait" : "pointer" }}>
-              <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 99, background: dotColor, display: "block" }} />
-            </button>;
+            const statusKey = lesson.status === "cancelled" ? "cancelled"
+              : lesson.status === "no_show" ? "noShow"
+              : lesson.status === "needs_confirmation" ? "needsConfirmation"
+              : lesson.status === "completed" ? (paid ? "paidCompleted" : "unpaidCompleted")
+              : paid ? "paidScheduled" : "unpaidScheduled";
+            const labels: Record<string, string> = {
+              paidCompleted: "Проведено й оплачено",
+              unpaidCompleted: "Проведено, але не оплачено",
+              paidScheduled: "Заплановано й оплачено",
+              unpaidScheduled: "Заплановано, але не оплачено",
+              cancelled: "Скасовано",
+              noShow: "Не відбулося",
+              needsConfirmation: "Потребує підтвердження",
+            };
+            const colors = statusBadgeColors[statusKey as keyof typeof statusBadgeColors];
+            return <span style={{ color: colors.color, background: colors.background, border: `1px solid ${colors.border}`, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>{t(labels[statusKey])}</span>;
           })()}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
