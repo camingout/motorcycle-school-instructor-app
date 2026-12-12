@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createGoogleTokenInfoRequest,
+  describeGoogleTokenRejection,
   getGoogleTokenRemainingSeconds,
   parseAllowedGoogleClientIds,
   isAllowedGoogleTokenAudience,
@@ -51,4 +52,25 @@ test("Google token expiry accepts expires_in and absolute exp claims", () => {
   assert.equal(getGoogleTokenRemainingSeconds({ expires_in: "120" }, 1000), 120);
   assert.equal(getGoogleTokenRemainingSeconds({ exp: "1120" }, 1000), 120);
   assert.equal(Number.isNaN(getGoogleTokenRemainingSeconds({}, 1000)), true);
+});
+
+
+test("Google token rejection diagnostics expose only bounded upstream error fields", () => {
+  assert.deepEqual(
+    describeGoogleTokenRejection(400, {
+      error: "invalid_token",
+      error_description: "Invalid Value",
+      access_token: "must-never-be-included",
+    }),
+    {
+      errorCode: "invalid_token",
+      errorDescription: "Invalid Value",
+      message: "Google rejected the access token (HTTP 400: invalid_token: Invalid Value). Sign in again and retry.",
+    },
+  );
+  const fallback = describeGoogleTokenRejection(503, "unexpected");
+  assert.equal(fallback.errorCode, null);
+  assert.equal(fallback.errorDescription, null);
+  assert.equal(fallback.message, "Google rejected the access token (HTTP 503). Sign in again and retry.");
+  assert.equal(describeGoogleTokenRejection(400, { error_description: "x".repeat(200) }).errorDescription?.length, 120);
 });
