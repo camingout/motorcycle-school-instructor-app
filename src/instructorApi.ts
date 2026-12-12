@@ -351,11 +351,15 @@ export async function uploadLocalDataToCloud(
 
   return request<{
     success: boolean;
-    summary: {
+    summary?: {
       schoolsCreated: number; studentsCreated: number; lessonTypesCreated: number;
       courseTemplatesCreated: number; studentCoursesCreated: number; lessonsCreated: number;
       paymentsCreated: number; alreadySynced: number;
     };
+    previewCounts?: {
+      schools: number; students: number; lessonTypes: number; lessons: number; coursePayments: number;
+    };
+    preview?: boolean;
   }>(session, "/api/private/initial-sync", {
     method: "POST",
     body: JSON.stringify({
