@@ -377,3 +377,12 @@
 - Google's current Cloud documentation describes access-token introspection using `GET https://oauth2.googleapis.com/tokeninfo?access_token=...`. The helper and regression test now follow that documented endpoint/method. The token is sent only to Google's HTTPS endpoint; application logs must not include the resulting URL or token.
 - The backend still verifies the bearer token through Google's userinfo endpoint and checks scopes, expiry, and configured client audience before issuing an Instructor Pro session. The expiry check accepts both `expires_in` (remaining seconds) and `exp` (absolute Unix timestamp), as returned by Google token introspection.
 - This is a server-only change with no database migration. It is not deployed to Production until separately approved. Google Calendar's independent authorization flow and its generic error message remain a separate follow-up.
+
+
+## Android: частота синхронізації календаря (12.12.2026)
+
+- Отримання змін серверного календаря обмежене інтервалом не частіше одного запиту за 60 секунд на активну сесію застосунку. Початкове завантаження після входу виконується одразу.
+- Повторні тригери під час активного запиту об'єднуються в один відкладений запуск; вони не запускають паралельні запити.
+- Повернення застосунку у foreground не обходить 60-секундне обмеження.
+- Повторна спроба синхронізації черги Google Calendar також переведена з 30 на 60 секунд.
+- Після помилки наступна спроба відбувається не раніше завершення 60-секундного інтервалу; локальний кеш і курсор синхронізації не очищаються.
