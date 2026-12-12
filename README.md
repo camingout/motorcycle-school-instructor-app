@@ -445,6 +445,13 @@
 - Доступність особистого режиму покрита регресійними тестами для акаунта без школи, з одним school membership та з одночасним personal + school membership.
 - Зміна не змінює API, tenant isolation, Neon, Production або правила створення серверних шкільних занять.
 
+## Android — зручний вибір часу початку заняття (12.12.2026)
+
+- Час початку в мобільній формі вибирається вертикальними степерами годин і хвилин замість ручного редагування цифр.
+- Години обмежені робочим діапазоном 07:00–21:00; кнопки вимикаються на межах.
+- Хвилини циклічно перемикаються лише серед значень, дозволених налаштуванням кроку (1, 15, 30 або 60 хвилин), тому неможливо випадково ввести час, який форма відхилить.
+- Збереження, перевірка конфліктів, Google Calendar та формат часу `HH:mm` не змінюються.
+
 ## Android calendar synchronization — safe integration (12.12.2026)
 
 - Android server-calendar polling is limited to one request per 60 seconds after the immediate initial load. Concurrent triggers are coalesced; returning to foreground does not bypass the limit.
