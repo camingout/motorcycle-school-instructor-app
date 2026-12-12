@@ -5,6 +5,7 @@ import { listAvailableOrganizationsForUser } from "@/lib/organization-repository
 import { issueMobileAccessToken } from "@/lib/mobile-auth";
 import {
   createGoogleTokenInfoRequest,
+  describeGoogleTokenRejection,
   getGoogleTokenRemainingSeconds,
   hasInstructorMobileOrganization,
   isAllowedGoogleTokenAudience,
@@ -58,7 +59,18 @@ export async function POST(request: Request) {
     // could be copied into proxy, platform, or upstream access logs.
     const tokenInfoRequest = createGoogleTokenInfoRequest(googleAccessToken);
     const tokenResponse = await fetch(tokenInfoRequest.url, tokenInfoRequest.init);
-    if (!tokenResponse.ok) return error("Google access token is invalid or expired", 401);
+    if (!tokenResponse.ok) {
+      const rejection = await tokenResponse.json().catch(() => ({}));
+      const diagnostic = describeGoogleTokenRejection(tokenResponse.status, rejection);
+      // Never log the token, token-info URL, or the full upstream response.
+      console.warn("Mobile Google access token rejected", {
+        status: tokenResponse.status,
+        errorCode: diagnostic.errorCode,
+        errorDescription: diagnostic.errorDescription,
+        tokenLength: googleAccessToken.length,
+      });
+      return error(diagnostic.message, 401);
+    }
     tokenInfo = await tokenResponse.json();
 
     const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
