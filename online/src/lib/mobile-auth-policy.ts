@@ -55,7 +55,7 @@ export function describeGoogleTokenRejection(
     ? payload as Record<string, unknown>
     : {};
   const clean = (value: unknown) => typeof value === "string"
-    ? value.replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 120) || null
+    ? value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120) || null
     : null;
   const errorCode = clean(record.error);
   const errorDescription = clean(record.error_description);
