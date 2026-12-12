@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createGoogleTokenInfoRequest,
+  getGoogleTokenInfoErrorCode,
   getGoogleTokenRemainingSeconds,
   parseAllowedGoogleClientIds,
   isAllowedGoogleTokenAudience,
@@ -17,6 +18,13 @@ test("Google access-token introspection uses Google's documented GET endpoint", 
   assert.equal(request.init.method, "GET");
   assert.equal((request.init as RequestInit).body, undefined);
   assert.equal(request.init.cache, "no-store");
+});
+
+test("Google token introspection errors expose only a safe error code", () => {
+  assert.equal(getGoogleTokenInfoErrorCode({ error: "invalid_token" }), "invalid_token");
+  assert.equal(getGoogleTokenInfoErrorCode({ error: "invalid token; access_token=secret" }), "unknown");
+  assert.equal(getGoogleTokenInfoErrorCode({ error_description: "secret" }), "unknown");
+  assert.equal(getGoogleTokenInfoErrorCode(null), "unknown");
 });
 
 test("allowed Google client IDs are parsed and normalized", () => {
