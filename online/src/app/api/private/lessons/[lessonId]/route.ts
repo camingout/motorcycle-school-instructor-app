@@ -77,7 +77,11 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     patch.durationMinutes = body.durationMinutes;
   }
   if (body.status !== undefined) {
-    if (typeof body.status !== "string" || !statuses.includes(body.status as typeof statuses[number])) return error("Invalid status", 400);
+    // This instructor-facing API may record attendance outcomes only.
+    // Cancellation and scheduling decisions belong to the school administrator.
+    if (body.status !== "completed" && body.status !== "no_show") {
+      return error("Інструктор може встановити лише статус «Проведено» або «Неявка».", 403);
+    }
     patch.status = body.status;
   }
   if (body.notes !== undefined) {
