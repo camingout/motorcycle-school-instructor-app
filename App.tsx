@@ -755,7 +755,7 @@ export default function App() {
       }
       if (savedCourses) {
         const parsed = JSON.parse(savedCourses);
-        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string' && typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
+        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string' && typeof item.organizationId === 'string' && connectedSchoolOrganizationIds.has(item.organizationId)).map(item => ({
           id: String(item.id), name: item.name, totalLessons: Number.isInteger(item.totalLessons) ? item.totalLessons : 0,
           lessonTypeId: typeof item.lessonTypeId === 'string' ? item.lessonTypeId : null,
           active: item.active !== false, organizationId: String(item.organizationId || ''),
