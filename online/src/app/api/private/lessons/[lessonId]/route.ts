@@ -105,6 +105,9 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).limit(1);
     if (!current) return { missing: true as const };
+    if (paymentChange !== undefined && !["scheduled", "completed"].includes(current.status)) {
+      return { conflict: "Оплату можна змінювати лише для запланованого або проведеного заняття." };
+    }
     if (paymentChange !== undefined) {
       const paidRows = await tx.select({ id: payments.id }).from(payments).where(and(
         eq(payments.organizationId, auth.context.organizationId),
