@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, lessons, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments } from "@/lib/db/schema";
+import { instructorCalendarProposals, lessons, payments, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -84,7 +84,9 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     if (body.notes !== null && typeof body.notes !== "string") return error("Invalid notes", 400);
     patch.notes = typeof body.notes === "string" ? body.notes.slice(0, 4000) : null;
   }
-  if (Object.keys(patch).length === 1) return error("No supported changes provided", 400);
+  if (body.paymentReceived !== undefined && typeof body.paymentReceived !== "boolean") return error("Invalid payment status", 400);
+  const paymentChange = typeof body.paymentReceived === "boolean" ? body.paymentReceived : undefined;
+  if (Object.keys(patch).length === 1 && paymentChange === undefined) return error("No supported changes provided", 400);
 
   const db = getDb();
   const result = await db.transaction(async (tx) => {
@@ -92,13 +94,34 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     const [current] = await tx.select({
       id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
       status: lessons.status, durationMinutes: lessons.durationMinutes, studentCourseId: lessons.studentCourseId,
-      schoolId: lessons.schoolId,
+      studentId: lessons.studentId, schoolId: lessons.schoolId,
     }).from(lessons).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).limit(1);
     if (!current) return { missing: true as const };
-    if (!current.schoolId && patch.schoolId === undefined) {
+    if (paymentChange !== undefined && !["scheduled", "completed"].includes(current.status)) {
+      return { conflict: "Оплату можна змінювати лише для запланованого або проведеного заняття." };
+    }
+    if (paymentChange !== undefined) {
+      const paidRows = await tx.select({ id: payments.id }).from(payments).where(and(
+        eq(payments.organizationId, auth.context.organizationId),
+        eq(payments.lessonId, lessonId),
+        eq(payments.status, "paid"),
+      ));
+      if (paymentChange && paidRows.length === 0) {
+        await tx.insert(payments).values({
+          organizationId: auth.context.organizationId, studentId: current.studentId,
+          lessonId, status: "paid", paidAt: new Date(),
+        });
+      } else if (!paymentChange && paidRows.length > 0) {
+        await tx.update(payments).set({ status: "cancelled" }).where(and(
+          eq(payments.organizationId, auth.context.organizationId),
+          eq(payments.lessonId, lessonId), eq(payments.status, "paid"),
+        ));
+      }
+    }
+    if (!current.schoolId && patch.schoolId === undefined && Object.keys(patch).length > 1) {
       return { conflict: "Для цього legacy-заняття потрібно вибрати школу/філію перед збереженням." };
     }
     const targetSchoolId = typeof patch.schoolId === "string" ? patch.schoolId : current.schoolId;
@@ -323,12 +346,16 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
         ));
       }
     }
-    return lesson ? { lesson, warnings } : { missing: true as const };
+    const paymentRows = await tx.select({ id: payments.id }).from(payments).where(and(
+      eq(payments.organizationId, auth.context.organizationId),
+      eq(payments.lessonId, lessonId), eq(payments.status, "paid"),
+    ));
+    return lesson ? { lesson, warnings, paymentReceived: paymentRows.length > 0 } : { missing: true as const };
   });
   if ("missing" in result) return error("Lesson not found", 404);
   if ("forbidden" in result && typeof result.forbidden === "string") return error(result.forbidden, 403);
   if ("conflict" in result && typeof result.conflict === "string") return error(result.conflict, 409);
-  return NextResponse.json({ lesson: result.lesson, warnings: result.warnings }, { headers });
+  return NextResponse.json({ lesson: result.lesson, warnings: result.warnings, paymentReceived: result.paymentReceived }, { headers });
 }
 
 export async function DELETE(request: Request, routeContext: RouteContext) {
