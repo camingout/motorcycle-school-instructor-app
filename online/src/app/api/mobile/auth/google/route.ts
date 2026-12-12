@@ -8,7 +8,6 @@ import {
   getGoogleTokenInfoErrorCode,
   getGoogleTokenRemainingSeconds,
   isGoogleUpstreamTemporaryFailure,
-  hasInstructorMobileOrganization,
   isAllowedGoogleTokenAudience,
   parseAllowedGoogleClientIds,
 } from "@/lib/mobile-auth-policy";
@@ -152,12 +151,11 @@ export async function POST(request: Request) {
     console.error("Failed to load mobile user organizations", cause);
     return error("Instructor Pro account service is temporarily unavailable", 503);
   }
-  if (organizations.length === 0) {
-    return error("Active organization membership is required", 403);
-  }
-  if (!hasInstructorMobileOrganization(organizations)) {
-    return error("At least one active instructor profile is required for mobile access", 403);
-  }
+  // A verified Google identity may use Android in local-only mode without a
+  // connected school. Only school organizations are advertised as cloud contexts.
+  const mobileOrganizations = organizations.filter(
+    (organization) => organization.organizationType === "school" && organization.instructorId,
+  );
 
   let access;
   try {
@@ -171,6 +169,6 @@ export async function POST(request: Request) {
     tokenType: "Bearer",
     expiresAt: access.expiresAt,
     user: { id: identity.userId, email },
-    organizations,
+    organizations: mobileOrganizations,
   }, { headers });
 }
