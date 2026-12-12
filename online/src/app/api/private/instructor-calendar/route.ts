@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, schools, studentCourses, students } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, payments, schools, studentCourses, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
@@ -89,6 +89,7 @@ export async function GET(request: Request) {
       startsAt: lessons.startsAt,
       endsAt: lessons.endsAt,
       status: lessons.status,
+      paymentReceived: sql<boolean>`exists (select 1 from payments where payments.organization_id = ${lessons.organizationId} and payments.lesson_id = ${lessons.id} and payments.status = 'paid')`,
       priceAmount: lessons.priceAmount,
       currency: lessons.currency,
       notes: lessons.notes,
