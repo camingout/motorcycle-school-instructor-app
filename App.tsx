@@ -1531,9 +1531,12 @@ export default function App() {
         const completed = first.serverCourseCompleted ?? validLessons.filter(item => item.status === 'completed').length;
         const paidLessons = Math.min(length, Math.max(0, first.serverCoursePaid ?? 0));
         const closed = first.serverCourseClosed === true || ['completed', 'cancelled'].includes(first.serverCourseStatus || '');
+        const rawCourseName = first.courseNameSnapshot || first.type;
+        const courseName = /\\d\\s*$/.test(rawCourseName) ? rawCourseName : `${rawCourseName} ${length}`;
         return {
-          id, type: first.courseNameSnapshot || first.type, length, completed,
-          planned: validLessons.length, paidLessons, closed, active: !closed,
+          id, type: courseName, length, completed,
+          planned: new Set(validLessons.map(item => item.courseLessonNumber || item.id)).size,
+          paidLessons, closed, active: !closed,
           lessons: group, validLessons, isServer: true,
         };
       });
