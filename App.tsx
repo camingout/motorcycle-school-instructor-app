@@ -1560,7 +1560,7 @@ export default function App() {
   const selectedCourseTypeId = selectedCourseTemplate?.lessonTypeId || (selectedCourseTemplate ? `course-template:${selectedCourseTemplate.id}` : '');
   const selectedCourseLessonType = selectedCourseTypeId ? lessonTypes.find(item => item.id === selectedCourseTypeId) : undefined;
   const selectedFormLessonType = selectedCourseLessonType || lessonTypes.find(item => item.name === form.type);
-  const selectedCourseLength = selectedCourseTemplate?.totalLessons || selectedFormLessonType?.courseLength;
+  const selectedCourseLength = selectedCourseTemplate?.totalLessons || selectedFormLessonType?.courseLength || editing?.courseLengthSnapshot;
   const getStudentCoursePrefill = (studentName: string) => {
     const activeCourses = getCourseCycles(lessons, lessonTypes, studentName).filter(course => course.active && coursePayments[course.id]?.closed !== true);
     const activeCourse = activeCourses.length === 1 ? activeCourses[0] : undefined;
@@ -1960,7 +1960,7 @@ export default function App() {
     const selectedCourseTemplate = courseTemplates.find(item => item.id === form.courseTemplateId && item.active);
     const selectedTypeId = selectedCourseTemplate?.lessonTypeId || (selectedCourseTemplate ? `course-template:${selectedCourseTemplate.id}` : '');
     const selectedType = (selectedTypeId ? lessonTypes.find(item => item.id === selectedTypeId) : undefined) || lessonTypes.find(item => item.name === form.type);
-    const courseLength = selectedCourseTemplate?.totalLessons || selectedType?.courseLength;
+    const courseLength = selectedCourseTemplate?.totalLessons || selectedType?.courseLength || editing?.courseLengthSnapshot;
     const editingTypeId = editing?.typeId || lessonTypes.find(item => item.name === editing?.type)?.id;
     const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editingTypeId === selectedType?.id);
     const allStudentCycles = getCourseCycles(lessons, lessonTypes, studentName);
@@ -2181,7 +2181,7 @@ export default function App() {
   const availableLessonTypes = lessonTypes.filter(item => item.active && (
     !item.organizationId || (item.organizationId === selectedSchool?.organizationId && Boolean(selectedOrganizationSchoolId && item.schoolIds?.includes(selectedOrganizationSchoolId)))
   ));
-  const availableCourseTemplates = courseTemplates.filter(item => item.active && item.organizationId === selectedSchool?.organizationId && Boolean(selectedOrganizationSchoolId && item.schoolIds.includes(selectedOrganizationSchoolId)));
+  const availableCourseTemplates = courseTemplates.filter(item => (item.active || item.id === form.courseTemplateId) && item.organizationId === selectedSchool?.organizationId && Boolean(selectedOrganizationSchoolId && item.schoolIds.includes(selectedOrganizationSchoolId)));
   const templateLessonTypeIds = new Set(availableCourseTemplates.map(item => item.lessonTypeId || `course-template:${item.id}`));
   const availableCourseTypes = availableLessonTypes.filter(item => Boolean(item.courseLength) && !templateLessonTypeIds.has(item.id));
   const availableOneOffTypes = availableLessonTypes.filter(item => !item.courseLength);
