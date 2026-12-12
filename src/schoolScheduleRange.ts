@@ -1,6 +1,7 @@
 export type SchoolScheduleRangeSource = {
   intervals: readonly {
-    intervalType: "work" | "break" | string;
+    dayOfWeek?: number;
+    intervalType: string;
     startsAt: string;
     endsAt: string;
   }[];
@@ -8,7 +9,7 @@ export type SchoolScheduleRangeSource = {
 
 function parseTimeMinutes(value: string): number | null {
   if (value === "24:00") return 24 * 60;
-  const match = /^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.exec(value);
+  const match = /^(?:([01]\d|2[0-3])):([0-5]\d)$/.exec(value);
   if (!match) return null;
   return Number(match[1]) * 60 + Number(match[2]);
 }
