@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 import { getDb } from "@/lib/db";
+import { verifyMobileAccessToken } from "@/lib/mobile-auth";
 import { courseTemplateSchoolAvailability, courseTemplates, instructorSchoolAssignments, lessonTypeSchoolAvailability, lessonTypes, schools } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
   const authorization = request.headers.get("authorization");
   const isMobile = Boolean(authorization?.startsWith("Bearer "));
   const mobileContexts = isMobile ? await getMobileOrganizationContexts(authorization) : [];
-  if (isMobile && mobileContexts.length === 0) return error("Unauthorized", 401);
+  if (isMobile && !verifyMobileAccessToken(authorization!.slice("Bearer ".length).trim())) return error("Unauthorized", 401);
   // Android receives catalogs only from connected motorcycle-school organizations.
   // Personal lesson types and courses remain in local Android storage.
   const contexts = mobileContexts;
