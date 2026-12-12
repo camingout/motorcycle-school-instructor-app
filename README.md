@@ -375,5 +375,5 @@
 
 - Read-only investigation found that the mobile sign-in backend was sending an OAuth access token as a form-encoded POST body to the legacy `www.googleapis.com/oauth2/v2/tokeninfo` endpoint. The regression test asserted this same request shape.
 - Google's current Cloud documentation describes access-token introspection using `GET https://oauth2.googleapis.com/tokeninfo?access_token=...`. The helper and regression test now follow that documented endpoint/method. The token is sent only to Google's HTTPS endpoint; application logs must not include the resulting URL or token.
-- The backend still verifies the bearer token through Google's userinfo endpoint and checks scopes, expiry, and configured client audience before issuing an Instructor Pro session.
+- The backend still verifies the bearer token through Google's userinfo endpoint and checks scopes, expiry, and configured client audience before issuing an Instructor Pro session. The expiry check accepts both `expires_in` (remaining seconds) and `exp` (absolute Unix timestamp), as returned by Google token introspection.
 - This is a server-only change with no database migration. It is not deployed to Production until separately approved. Google Calendar's independent authorization flow and its generic error message remain a separate follow-up.
