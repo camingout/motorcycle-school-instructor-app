@@ -1,6 +1,7 @@
 import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles } from './src/courseProgress';
 import { findOverlappingLessons } from './src/schedulingConflicts';
 import { snapCalendarTapTime } from './src/calendarTime';
+import { getSchoolScheduleBounds } from './src/schoolScheduleRange';
 import { canCreatePersonalLessons } from './src/personalContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -15,7 +16,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, InstructorDirectorySchool, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -512,7 +513,8 @@ export default function App() {
   const [personalSlotStep, setPersonalSlotStep] = useState(0);
   const [personalSlotStepReady, setPersonalSlotStepReady] = useState(false);
   const [personalDisplayStartHour, setPersonalDisplayStartHour] = useState(7);
-  const [personalDisplayEndHour, setPersonalDisplayEndHour] = useState(22);
+  const [personalDisplayEndHour, setPersonalDisplayEndHour] = useState(20);
+  const [connectedSchoolSchedules, setConnectedSchoolSchedules] = useState<InstructorDirectorySchool[]>([]);
   const [personalDisplayRangeReady, setPersonalDisplayRangeReady] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', schoolId: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
   const [studentSuggestionDismissed, setStudentSuggestionDismissed] = useState(false);
@@ -535,8 +537,8 @@ export default function App() {
       try {
         const parsed = JSON.parse(saved) as { start?: number; end?: number };
         if (Number.isInteger(parsed.start) && parsed.start! >= 0 && parsed.start! <= 7) setPersonalDisplayStartHour(parsed.start!);
-        if (Number.isInteger(parsed.end) && parsed.end! >= 22 && parsed.end! <= 24) setPersonalDisplayEndHour(parsed.end!);
-      } catch { /* Keep the default 07:00–22:00 range for invalid local settings. */ }
+        if (Number.isInteger(parsed.end) && parsed.end! >= 20 && parsed.end! <= 24) setPersonalDisplayEndHour(parsed.end!);
+      } catch { /* Keep the default 07:00–20:00 range for invalid local settings. */ }
     }).catch(() => {}).finally(() => { if (active) setPersonalDisplayRangeReady(true); });
     return () => { active = false; };
   }, []);
@@ -1051,6 +1053,7 @@ export default function App() {
       if (!active) return;
       const connectedSchoolOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'school').map(item => item.organizationId));
       const personalSchools = remoteSchools.filter(item => connectedSchoolOrganizationIds.has(item.organizationId));
+      setConnectedSchoolSchedules(personalSchools);
       const activeSchoolIds = new Set(personalSchools
         .filter(item => typeof item.organizationId === 'string' && typeof item.schoolId === 'string')
         .map(item => item.organizationId + ':' + item.schoolId));
@@ -1469,8 +1472,9 @@ export default function App() {
   );
   const dayLessons = useMemo(() => calendarLessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [calendarLessons, selectedDate]);
   // Preserve the configured display range and expand it automatically for any lesson outside it.
-  const timelineStartHour = Math.max(0, Math.min(personalDisplayStartHour, ...dayLessons.map(item => Math.floor(minutesOf(item.time) / 60))));
-  const timelineEndHour = Math.min(24, Math.max(personalDisplayEndHour, ...dayLessons.map(item => Math.ceil((minutesOf(item.time) + item.duration) / 60))));
+  const schoolScheduleBounds = getSchoolScheduleBounds(connectedSchoolSchedules.map(item => item.weeklySchedule).filter((schedule): schedule is NonNullable<InstructorDirectorySchool['weeklySchedule']> => schedule !== null));
+  const timelineStartHour = Math.max(0, Math.min(personalDisplayStartHour, schoolScheduleBounds.startHour, ...dayLessons.map(item => Math.floor(minutesOf(item.time) / 60))));
+  const timelineEndHour = Math.min(24, Math.max(personalDisplayEndHour, schoolScheduleBounds.endHour, ...dayLessons.map(item => Math.ceil((minutesOf(item.time) + item.duration) / 60))));
   const dayLessonLanes = useMemo(() => {
     const ordered = dayLessons.slice().sort((a,b) => minutesOf(a.time)-minutesOf(b.time) || a.id.localeCompare(b.id));
     const result: Record<string,{ lane:number; count:number }> = {};
@@ -2754,7 +2758,7 @@ export default function App() {
               {([{value:'uk',flag:'🇺🇦',code:'UA'},{value:'en',flag:'🇬🇧',code:'EN'},{value:'ru',flag:'🇷🇺',code:'RU'}] as const).map(option => <Pressable key={option.value} onPress={() => setUiLanguage(option.value)} style={[styles.directoryChoice,{flex:1,justifyContent:'center',paddingHorizontal:8,borderColor:uiLanguage===option.value?'#176B55':palette.border,borderWidth:uiLanguage===option.value?2:1,backgroundColor:uiLanguage===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800',textAlign:'center'}}>{option.flag}  {option.code}</Text></Pressable>)}
             </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Робоче поле календаря</Text>
-            <Text style={{fontSize:11,color:palette.muted,lineHeight:17,marginBottom:9}}>За замовчуванням 07:00–22:00. Діапазон можна лише розширювати; усі заняття поза ним автоматично додають потрібні години до календаря.</Text>
+            <Text style={{fontSize:11,color:palette.muted,lineHeight:17,marginBottom:9}}>Мінімум 07:00–20:00. Графіки підключених шкіл можуть автоматично розширити календар; власний діапазон можна лише додатково розширювати. Усі заняття поза ним залишаються видимими.</Text>
             <View style={{flexDirection:'row',gap:10,marginBottom:12}}>
               <View style={{flex:1,borderWidth:1,borderColor:palette.border,borderRadius:10,padding:10,backgroundColor:palette.input}}>
                 <Text style={{fontSize:10,color:palette.muted,fontWeight:'800'}}>ПОЧАТОК</Text>
@@ -2767,7 +2771,7 @@ export default function App() {
               <View style={{flex:1,borderWidth:1,borderColor:palette.border,borderRadius:10,padding:10,backgroundColor:palette.input}}>
                 <Text style={{fontSize:10,color:palette.muted,fontWeight:'800'}}>ЗАВЕРШЕННЯ</Text>
                 <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:5}}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={t('Повернути завершення раніше')} disabled={personalDisplayEndHour===22} onPress={() => setPersonalDisplayEndHour(value => Math.max(22,value-1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayEndHour===22?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>−</Text></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Повернути завершення раніше')} disabled={personalDisplayEndHour===20} onPress={() => setPersonalDisplayEndHour(value => Math.max(20,value-1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayEndHour===20?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>−</Text></Pressable>
                   <Text style={{fontSize:18,fontWeight:'900',color:palette.text}}>{personalDisplayEndHour===24?'24:00':`${pad(personalDisplayEndHour)}:00`}</Text>
                   <Pressable accessibilityRole="button" accessibilityLabel={t('Розширити завершення пізніше')} disabled={personalDisplayEndHour===24} onPress={() => setPersonalDisplayEndHour(value => Math.min(24,value+1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayEndHour===24?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>+</Text></Pressable>
                 </View>
