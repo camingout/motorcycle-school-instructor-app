@@ -27,7 +27,8 @@ type Lesson = {
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string; schoolId?: string; schoolSource?: 'manual' | 'organization';
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
-  isServer?: boolean; serverLessonId?: string; organizationId?: string;
+  isServer?: boolean; serverLessonId?: string; serverStudentId?: string; organizationId?: string; courseNameSnapshot?: string;
+  serverCourseTotal?: number; serverCourseCompleted?: number; serverCoursePaid?: number; serverCourseClosed?: boolean; serverCourseStatus?: string;
 };
 
 type Student = { id: string; name: string; phone: string; telegram?: string };
@@ -276,7 +277,7 @@ function localDateTimeIso(date: string, time: string) {
 
 type LessonCardProps = {
   lesson: Lesson; lessonTypes: LessonType[]; numberLabel?: string; top: number; height: number; laneIndex?: number; laneCount?: number; textColor: string; mutedColor: string;
-  onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (student: string) => void; onDragStateChange: (active: boolean) => void;
+  onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (lesson: Lesson) => void; onDragStateChange: (active: boolean) => void;
 };
 
 function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, laneIndex = 0, laneCount = 1, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
@@ -334,7 +335,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, la
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Картка учня: ${lesson.student}`}
-              onPress={() => onStudentPress(lesson.student)}
+              onPress={() => onStudentPress(lesson)}
               hitSlop={4}
               style={{borderWidth:1,borderColor:'#176B55',borderRadius:5,paddingHorizontal:8,paddingVertical:2,marginTop:1}}
             >
@@ -495,6 +496,7 @@ export default function App() {
   const [studentPhoneDraft, setStudentPhoneDraft] = useState('');
   const [studentTelegramDraft, setStudentTelegramDraft] = useState('');
   const [selectedStudentName, setSelectedStudentName] = useState('');
+  const [selectedServerStudentContext, setSelectedServerStudentContext] = useState<{ organizationId: string; studentId: string } | null>(null);
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [remoteEditing, setRemoteEditing] = useState<Lesson | null>(null);
   const [remoteEditDate, setRemoteEditDate] = useState('');
@@ -1411,14 +1413,20 @@ export default function App() {
     const status: LessonStatus = ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status as LessonStatus : 'scheduled';
     return {
       id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, isServer: true,
-      date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
+      date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined, serverStudentId: remote.studentId,
       school: remote.schoolName || remote.organizationName,
       schoolId: remote.schoolId || undefined,
       schoolSource: remote.schoolId ? "organization" : undefined,
       organizationId: remote.organizationId,
       color: remote.schoolColor || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
-      status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
+      status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.studentCourseTotal || remote.courseTotal || undefined,
+      courseNameSnapshot: remote.studentCourseName || remote.courseName || undefined,
+      serverCourseTotal: remote.studentCourseTotal ?? remote.courseTotal ?? undefined,
+      serverCourseCompleted: remote.studentCourseCompleted ?? undefined,
+      serverCoursePaid: remote.studentCoursePaid ?? undefined,
+      serverCourseClosed: remote.studentCourseClosed ?? undefined,
+      serverCourseStatus: remote.studentCourseStatus ?? undefined,
     };
   }), [serverCalendarLessons, schools]);
   // A server lesson can represent a local Android lesson imported earlier.
@@ -1494,20 +1502,51 @@ export default function App() {
     });
     return labels;
   },[lessons,lessonTypes]);
-  const selectedStudentLessons = useMemo(() => lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName)).sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)), [lessons, selectedStudentName]);
+  const selectedStudentLessons = useMemo(() => {
+    const source = selectedServerStudentContext
+      ? calendarLessons.filter(item => item.isServer && item.organizationId === selectedServerStudentContext.organizationId && item.serverStudentId === selectedServerStudentContext.studentId)
+      : lessons.filter(item => !item.isServer && normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName));
+    return source.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
+  }, [calendarLessons, lessons, selectedStudentName, selectedServerStudentContext]);
   const selectedStudentOneOffLessons = useMemo(() => selectedStudentLessons
-    .filter(item => !getLessonTypeForLesson(item, lessonTypes)?.courseLength
-      && getLessonTypeForLesson(item, lessonTypes)?.id !== 'trial'
-      && item.type !== 'Пробне заняття'
-      && !['cancelled', 'no_show'].includes(item.status || 'scheduled')),
-  [selectedStudentLessons, lessonTypes]);
-  const studentCourses = useMemo(() => getCourseCycles(lessons, lessonTypes, selectedStudentName).map(course => ({
-    ...course,
-    paidLessons: Math.min(course.length, Math.max(0, coursePayments[course.id]?.paidLessons ?? 0)),
-    closed: coursePayments[course.id]?.closed === true || course.completed >= course.length,
-    active: !(coursePayments[course.id]?.closed === true || course.completed >= course.length),
-  })), [lessons, lessonTypes, selectedStudentName, coursePayments]);
-  const selectedStudent = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName));
+    .filter(item => selectedServerStudentContext
+      ? !item.courseCycleId && !item.courseLengthSnapshot
+      : !getLessonTypeForLesson(item, lessonTypes)?.courseLength
+        && getLessonTypeForLesson(item, lessonTypes)?.id !== 'trial'
+        && item.type !== 'Пробне заняття')
+    .filter(item => !['cancelled', 'no_show'].includes(item.status || 'scheduled')),
+  [selectedStudentLessons, lessonTypes, selectedServerStudentContext]);
+  const studentCourses = useMemo(() => {
+    if (selectedServerStudentContext) {
+      const groups = new Map<string, Lesson[]>();
+      selectedStudentLessons.filter(item => item.courseCycleId).forEach(item => {
+        const key = item.courseCycleId!;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(item);
+      });
+      return Array.from(groups.entries()).map(([id, group]) => {
+        const first = group[0];
+        const validLessons = group.filter(item => !['cancelled', 'no_show'].includes(item.status || 'scheduled'));
+        const length = first.serverCourseTotal || first.courseLengthSnapshot || group.length;
+        const completed = first.serverCourseCompleted ?? validLessons.filter(item => item.status === 'completed').length;
+        const paidLessons = Math.min(length, Math.max(0, first.serverCoursePaid ?? 0));
+        const closed = first.serverCourseClosed === true || ['completed', 'cancelled'].includes(first.serverCourseStatus || '');
+        return {
+          id, type: first.courseNameSnapshot || first.type, length, completed,
+          planned: validLessons.length, paidLessons, closed, active: !closed,
+          lessons: group, validLessons, isServer: true,
+        };
+      });
+    }
+    return getCourseCycles(lessons, lessonTypes, selectedStudentName).map(course => ({
+      ...course,
+      paidLessons: Math.min(course.length, Math.max(0, coursePayments[course.id]?.paidLessons ?? 0)),
+      closed: coursePayments[course.id]?.closed === true || course.completed >= course.length,
+      active: !(coursePayments[course.id]?.closed === true || course.completed >= course.length),
+      isServer: false,
+    }));
+  }, [lessons, lessonTypes, selectedStudentName, coursePayments, selectedServerStudentContext, selectedStudentLessons]);
+  const selectedStudent = selectedServerStudentContext ? undefined : students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName));
   const selectedStudentPhone = selectedStudent?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const selectedStudentTelegram = selectedStudent?.telegram || '';
   const startingNewCourse = useMemo(() => {
@@ -1539,7 +1578,13 @@ export default function App() {
       }}));
     }
   };
-  const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
+  const openStudentCard = (lesson: Lesson) => {
+    setSelectedStudentName(lesson.student);
+    setSelectedServerStudentContext(lesson.isServer && lesson.organizationId && lesson.serverStudentId
+      ? { organizationId: lesson.organizationId, studentId: lesson.serverStudentId }
+      : null);
+    setStudentCardVisible(true);
+  };
   const openStudentLessonForm = (student: Student) => {
     if (!canCreateLocalLessons) return;
     const activeCourse = getCourseCycles(lessons, lessonTypes, student.name).find(course => course.active && coursePayments[course.id]?.closed !== true);
@@ -2514,7 +2559,7 @@ export default function App() {
           <View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
             <View style={styles.modalHeader}>
               <View style={{flex:1}}><Text style={styles.modalEyebrow}>КАРТКА УЧНЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{selectedStudentName}</Text><Text style={{fontSize:13,color:palette.muted,marginTop:4}}>{selectedStudentPhone || "Телефон не вказано"}</Text></View>
-              <Pressable onPress={() => setStudentCardVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+              <Pressable onPress={() => { setStudentCardVisible(false); setSelectedServerStudentContext(null); }}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
             <View style={{flexDirection:'row',alignItems:'center',gap:10,marginBottom:12}}>
               {([
