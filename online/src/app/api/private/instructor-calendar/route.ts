@@ -3,6 +3,7 @@ import { and, asc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, payments, schools, studentCourses, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
+import { verifyMobileAccessToken } from "@/lib/mobile-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,8 +24,18 @@ function error(message: string, status: number) {
  * the instructor's calendar client is responsible for displaying conflicts.
  */
 export async function GET(request: Request) {
-  const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
-  if (contexts.length === 0) return error("Unauthorized or no active instructor memberships", 401);
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ") ||
+      !verifyMobileAccessToken(authorization.slice("Bearer ".length).trim())) {
+    return error("Unauthorized", 401);
+  }
+  const contexts = await getMobileOrganizationContexts(authorization);
+  // A valid mobile identity without a connected school is a supported local-only mode.
+  if (contexts.length === 0) {
+    return NextResponse.json({
+      lessons: [], deletedLessonIds: [], proposals: [], serverTime: new Date().toISOString(),
+    }, { headers });
+  }
 
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
