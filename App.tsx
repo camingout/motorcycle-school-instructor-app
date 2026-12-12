@@ -13,7 +13,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor, uploadLocalDataToCloud } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -27,7 +27,8 @@ type Lesson = {
   school: string; color: string; type: string; price: string; rent: string; comment: string; studentPhone?: string; schoolId?: string; schoolSource?: 'manual' | 'organization';
   status?: LessonStatus; typeId?: string; courseCycleId?: string; courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
-  isServer?: boolean; serverLessonId?: string; organizationId?: string;
+  isServer?: boolean; serverLessonId?: string; serverStudentId?: string; organizationId?: string; courseNameSnapshot?: string;
+  serverCourseTotal?: number; serverCourseCompleted?: number; serverCoursePaid?: number; serverCourseClosed?: boolean; serverCourseStatus?: string;
 };
 
 type Student = { id: string; name: string; phone: string; telegram?: string };
@@ -276,7 +277,7 @@ function localDateTimeIso(date: string, time: string) {
 
 type LessonCardProps = {
   lesson: Lesson; lessonTypes: LessonType[]; numberLabel?: string; top: number; height: number; laneIndex?: number; laneCount?: number; textColor: string; mutedColor: string;
-  onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (student: string) => void; onDragStateChange: (active: boolean) => void;
+  onOpen: () => void; onMove: (newTime: string) => void; onStudentPress: (lesson: Lesson) => void; onDragStateChange: (active: boolean) => void;
 };
 
 function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, laneIndex = 0, laneCount = 1, textColor, mutedColor, onOpen, onMove, onStudentPress, onDragStateChange }: LessonCardProps) {
@@ -334,7 +335,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, la
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Картка учня: ${lesson.student}`}
-              onPress={() => onStudentPress(lesson.student)}
+              onPress={() => onStudentPress(lesson)}
               hitSlop={4}
               style={{borderWidth:1,borderColor:'#176B55',borderRadius:5,paddingHorizontal:8,paddingVertical:2,marginTop:1}}
             >
@@ -356,9 +357,6 @@ export default function App() {
   const [mobileAuthReady, setMobileAuthReady] = useState(Platform.OS === 'web');
   const [mobileAuthBusy, setMobileAuthBusy] = useState(false);
   const [mobileAuthError, setMobileAuthError] = useState('');
-  const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
-  const [cloudSyncMessage, setCloudSyncMessage] = useState('');
-  const [cloudSyncOrganizationPickerVisible, setCloudSyncOrganizationPickerVisible] = useState(false);
   const [serverCalendarLessons, setServerCalendarLessons] = useState<InstructorCalendarLesson[]>([]);
   const [serverCalendarError, setServerCalendarError] = useState('');
   const [serverCalendarCacheReady, setServerCalendarCacheReady] = useState(false);
@@ -368,6 +366,8 @@ export default function App() {
   const serverCalendarProposalVersionsRef = useRef<Record<string, number>>({});
   const serverCalendarLessonsRef = useRef<InstructorCalendarLesson[]>([]);
   const serverCalendarSyncRunning = useRef(false);
+  const serverCalendarSyncPending = useRef(false);
+  const serverCalendarLastSyncAt = useRef(0);
   const [serverGoogleEventMap, setServerGoogleEventMap] = useState<Record<string, string>>({});
   const [serverGoogleQueue, setServerGoogleQueue] = useState<ServerGoogleQueueItem[]>([]);
   const [serverGoogleStorageReady, setServerGoogleStorageReady] = useState(false);
@@ -429,62 +429,6 @@ export default function App() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [lessonDragging, setLessonDragging] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
-
-  const runInitialCloudSyncForOrganization = async (organizationId: string) => {
-    if (!mobileSession || cloudSyncBusy) return;
-    if (!storageReady || !studentsReady || !directoriesReady || !coursePaymentsReady) {
-      localizedAlert('Дані ще завантажуються', 'Зачекайте, поки локальні дані будуть готові до синхронізації.');
-      return;
-    }
-    setCloudSyncBusy(true);
-    setCloudSyncMessage('');
-    try {
-      const preview = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, true, organizationId);
-      const summary = preview.summary;
-      const organizationName = mobileSession.organizations.find(item => item.organizationId === organizationId)?.organizationName || 'мотошкола';
-      const previewMessage = `Місце призначення: ${organizationName}. Буде створено: учнів ${summary.studentsCreated}, мотошкіл ${summary.schoolsCreated}, типів занять ${summary.lessonTypesCreated}, курсів ${summary.studentCoursesCreated}, занять ${summary.lessonsCreated}, оплат ${summary.paymentsCreated}. Уже зіставлено або синхронізовано: ${summary.alreadySynced}.`;
-      setCloudSyncMessage(previewMessage);
-      Alert.alert('Перевірка перед імпортом', previewMessage + '\\n\\nДані буде передано лише до вибраної мотошколи. Це лише попередній перегляд.', [
-        { text: 'Скасувати', style: 'cancel' },
-        { text: 'Підтвердити імпорт', onPress: () => {
-          void (async () => {
-            setCloudSyncBusy(true);
-            try {
-              const result = await uploadLocalDataToCloud(mobileSession, schools, students, lessonTypes, lessons, coursePayments, false, organizationId);
-              const done = result.summary;
-              const message = `Учнів: ${done.studentsCreated}; мотошкіл: ${done.schoolsCreated}; типів занять: ${done.lessonTypesCreated}; курсів: ${done.studentCoursesCreated}; занять: ${done.lessonsCreated}; оплат: ${done.paymentsCreated}. Повторно розпізнано: ${done.alreadySynced}.`;
-              setCloudSyncMessage(message);
-              localizedAlert('Передавання в хмару завершено', message);
-            } catch (error) {
-              const message = error instanceof Error ? error.message : 'Не вдалося передати дані в хмару.';
-              setCloudSyncMessage(message);
-              localizedAlert('Помилка синхронізації', message);
-            } finally { setCloudSyncBusy(false); }
-          })();
-        }},
-      ]);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не вдалося перевірити дані перед імпортом.';
-      setCloudSyncMessage(message);
-      localizedAlert('Помилка перевірки', message);
-    } finally {
-      setCloudSyncBusy(false);
-    }
-  };
-
-  const runInitialCloudSync = async () => {
-    if (!mobileSession || cloudSyncBusy) return;
-    const instructorOrganizations = mobileSession.organizations.filter(item => Boolean(item.instructorId));
-    if (instructorOrganizations.length === 0) {
-      localizedAlert('Немає профілю інструктора', 'Для передавання даних потрібен активний профіль інструктора в мотошколі.');
-      return;
-    }
-    if (instructorOrganizations.length === 1) {
-      void runInitialCloudSyncForOrganization(instructorOrganizations[0].organizationId);
-      return;
-    }
-    setCloudSyncOrganizationPickerVisible(true);
-  };
 
   const [coursePayments, setCoursePayments] = useState<Record<string, CoursePayment>>({});
   const [coursePaymentsReady, setCoursePaymentsReady] = useState(false);
@@ -552,6 +496,7 @@ export default function App() {
   const [studentPhoneDraft, setStudentPhoneDraft] = useState('');
   const [studentTelegramDraft, setStudentTelegramDraft] = useState('');
   const [selectedStudentName, setSelectedStudentName] = useState('');
+  const [selectedServerStudentContext, setSelectedServerStudentContext] = useState<{ organizationId: string; studentId: string; schoolName: string } | null>(null);
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [remoteEditing, setRemoteEditing] = useState<Lesson | null>(null);
   const [remoteEditDate, setRemoteEditDate] = useState('');
@@ -783,13 +728,14 @@ export default function App() {
   }, [coursePayments, coursePaymentsReady]);
 
   useEffect(() => {
-    if (!storageReady) return;
+    if (!storageReady || !mobileAuthReady) return;
     let active = true;
+    const privateInstructorOrganizationIds = new Set((mobileSession?.organizations ?? []).filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
     Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY), AsyncStorage.getItem(COURSE_TEMPLATES_KEY)]).then(async ([savedSchools, savedTypes, savedCourses]) => {
       if (!active) return;
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
-        if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string').map((item, index) => ({
+        if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string' && (item.source !== 'organization' || (typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)))).map((item, index) => ({
           id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? 'organization' : 'manual', ...(item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? { organizationId: item.organizationId, schoolId: item.schoolId } : {}),
         })));
       } else {
@@ -803,13 +749,13 @@ export default function App() {
       }
       if (savedTypes) {
         const parsed = JSON.parse(savedTypes);
-        if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
+        if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string' && (!item.organizationId || (typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)))).map(item => ({
           id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true, ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId, organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола', isServer: true } : {}), ...(Array.isArray(item.schoolIds) ? { schoolIds: item.schoolIds.filter((id: unknown) => typeof id === 'string') } : {}), ...(Number.isInteger(item.defaultDurationMinutes) ? { defaultDurationMinutes: item.defaultDurationMinutes } : {}), ...(typeof item.priceAmount === 'string' ? { priceAmount: item.priceAmount } : {}), ...(typeof item.currency === 'string' ? { currency: item.currency } : {}),
         })));
       }
       if (savedCourses) {
         const parsed = JSON.parse(savedCourses);
-        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
+        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string' && typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
           id: String(item.id), name: item.name, totalLessons: Number.isInteger(item.totalLessons) ? item.totalLessons : 0,
           lessonTypeId: typeof item.lessonTypeId === 'string' ? item.lessonTypeId : null,
           active: item.active !== false, organizationId: String(item.organizationId || ''),
@@ -820,7 +766,7 @@ export default function App() {
       setDirectoriesReady(true);
     }).catch(() => { if (active) setDirectoriesReady(true); });
     return () => { active = false; };
-  }, [storageReady]);
+  }, [storageReady, mobileAuthReady, mobileSession?.user.id]);
 
   useEffect(() => {
     if (directoriesReady) {
@@ -861,7 +807,8 @@ export default function App() {
     fetchRemoteLearningCatalog(mobileSession).then(remoteCatalog => {
       if (!active) return;
       const clearedSet = new Set(clearedSchoolCatalogs);
-      const imported: LessonType[] = remoteCatalog.lessonTypes.map(item => ({
+      const privateInstructorOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
+      const imported: LessonType[] = remoteCatalog.lessonTypes.filter(item => privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
         id: item.id,
         name: item.name,
         ...(item.courseLength ? { courseLength: item.courseLength } : {}),
@@ -875,7 +822,7 @@ export default function App() {
         schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
         isServer: true,
       }));
-      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.map(item => ({
+      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.filter(item => privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
         id: item.id,
         name: item.name,
         totalLessons: item.totalLessons,
@@ -990,9 +937,22 @@ export default function App() {
   }, [mobileSession?.user.id, Platform.OS]);
 
   useEffect(() => {
-    if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id || serverCalendarSyncRunning.current) return;
+    if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id) return;
+    if (serverCalendarSyncRunning.current) {
+      serverCalendarSyncPending.current = true;
+      return;
+    }
     let active = true;
+    const elapsedSinceLastSync = Date.now() - serverCalendarLastSyncAt.current;
+    if (serverCalendarLastSyncAt.current > 0 && elapsedSinceLastSync < 60000) {
+      const retryTimer = setTimeout(() => {
+        if (active) setSyncTrigger(value => value + 1);
+      }, 60000 - elapsedSinceLastSync);
+      return () => { active = false; clearTimeout(retryTimer); };
+    }
     serverCalendarSyncRunning.current = true;
+    serverCalendarSyncPending.current = false;
+    serverCalendarLastSyncAt.current = Date.now();
     const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${mobileSession.user.id}`;
     const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${mobileSession.user.id}`;
     const sync = async () => {
@@ -1047,7 +1007,11 @@ export default function App() {
         if (active) setServerCalendarError(error instanceof Error ? error.message : 'Не вдалося оновити календар зі шкіл.');
       } finally {
         serverCalendarSyncRunning.current = false;
-        if (!active) setSyncTrigger(value => value + 1);
+        if (serverCalendarSyncPending.current) {
+          serverCalendarSyncPending.current = false;
+          const remaining = Math.max(0, 60000 - (Date.now() - serverCalendarLastSyncAt.current));
+          setTimeout(() => setSyncTrigger(value => value + 1), remaining);
+        }
       }
     };
     void sync();
@@ -1059,13 +1023,15 @@ export default function App() {
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
       if (!active) return;
-      const activeSchoolIds = new Set(remoteSchools
+      const privateInstructorOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
+      const personalSchools = remoteSchools.filter(item => privateInstructorOrganizationIds.has(item.organizationId));
+      const activeSchoolIds = new Set(personalSchools
         .filter(item => typeof item.organizationId === 'string' && typeof item.schoolId === 'string')
         .map(item => item.organizationId + ':' + item.schoolId));
       setSchools(previous => {
         const previousById = new Map(previous.filter(isOrganizationSchool).map(item => [item.id, item]));
         const manualSchools = previous.filter(item => !isOrganizationSchool(item));
-        const importedSchools: School[] = remoteSchools
+        const importedSchools: School[] = personalSchools
           .filter(item => typeof item.organizationId === 'string' && item.organizationId.length > 0 &&
             typeof item.schoolId === 'string' && item.schoolId.length > 0 &&
             item.id === item.organizationId + ':' + item.schoolId)
@@ -1131,7 +1097,7 @@ export default function App() {
 
   useEffect(() => {
     if (Platform.OS === 'web' || (!syncQueue.length && !serverGoogleQueue.length) || googleState !== 'connected' || !selectedCalendarId) return;
-    const retry = setInterval(() => setSyncTrigger(value => value + 1), 30000);
+    const retry = setInterval(() => setSyncTrigger(value => value + 1), 60000);
     return () => clearInterval(retry);
   }, [syncQueue.length, serverGoogleQueue.length, googleState, selectedCalendarId]);
 
@@ -1315,7 +1281,6 @@ export default function App() {
           : 'Не вдалося синхронізувати серверні заняття з Google Calendar. Спробу буде повторено.');
       } finally {
         serverGoogleSyncRunning.current = false;
-        if (!active) setSyncTrigger(value => value + 1);
       }
     };
     void flushRemoteQueue();
@@ -1448,14 +1413,20 @@ export default function App() {
     const status: LessonStatus = ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(remote.status) ? remote.status as LessonStatus : 'scheduled';
     return {
       id: `server:${remote.organizationId}:${remote.id}`, serverLessonId: remote.id, organizationId: remote.organizationId, isServer: true,
-      date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined,
+      date, time, duration: remote.durationMinutes, student: remote.studentName, studentPhone: remote.studentPhone || undefined, serverStudentId: remote.studentId,
       school: remote.schoolName || remote.organizationName,
       schoolId: remote.schoolId || undefined,
       schoolSource: remote.schoolId ? "organization" : undefined,
       organizationId: remote.organizationId,
-      color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
+      color: remote.schoolColor || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
-      status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
+      status, paymentReceived: remote.paymentReceived === true, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.studentCourseTotal || remote.courseTotal || undefined,
+      courseNameSnapshot: remote.studentCourseName || remote.courseName || undefined,
+      serverCourseTotal: remote.studentCourseTotal ?? remote.courseTotal ?? undefined,
+      serverCourseCompleted: remote.studentCourseCompleted ?? undefined,
+      serverCoursePaid: remote.studentCoursePaid ?? undefined,
+      serverCourseClosed: remote.studentCourseClosed ?? undefined,
+      serverCourseStatus: remote.studentCourseStatus ?? undefined,
     };
   }), [serverCalendarLessons, schools]);
   // A server lesson can represent a local Android lesson imported earlier.
@@ -1530,23 +1501,58 @@ export default function App() {
       });
     });
     return labels;
-  },[lessons,lessonTypes]);
-  const selectedStudentLessons = useMemo(() => lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName)).sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)), [lessons, selectedStudentName]);
+  },[calendarLessons,lessonTypes]);
+  const selectedStudentLessons = useMemo(() => {
+    const source = selectedServerStudentContext
+      ? calendarLessons.filter(item => item.isServer && item.organizationId === selectedServerStudentContext.organizationId && item.serverStudentId === selectedServerStudentContext.studentId)
+      : lessons.filter(item => !item.isServer && normalizeStudentName(item.student) === normalizeStudentName(selectedStudentName));
+    return source.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
+  }, [calendarLessons, lessons, selectedStudentName, selectedServerStudentContext]);
   const selectedStudentOneOffLessons = useMemo(() => selectedStudentLessons
-    .filter(item => !getLessonTypeForLesson(item, lessonTypes)?.courseLength
-      && getLessonTypeForLesson(item, lessonTypes)?.id !== 'trial'
-      && item.type !== 'Пробне заняття'
-      && !['cancelled', 'no_show'].includes(item.status || 'scheduled')),
-  [selectedStudentLessons, lessonTypes]);
-  const studentCourses = useMemo(() => getCourseCycles(lessons, lessonTypes, selectedStudentName).map(course => ({
-    ...course,
-    paidLessons: Math.min(course.length, Math.max(0, coursePayments[course.id]?.paidLessons ?? 0)),
-    closed: coursePayments[course.id]?.closed === true || course.completed >= course.length,
-    active: !(coursePayments[course.id]?.closed === true || course.completed >= course.length),
-  })), [lessons, lessonTypes, selectedStudentName, coursePayments]);
-  const selectedStudent = students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName));
+    .filter(item => selectedServerStudentContext
+      ? !item.courseCycleId && !item.courseLengthSnapshot && item.type !== 'Пробне заняття'
+      : !getLessonTypeForLesson(item, lessonTypes)?.courseLength
+        && getLessonTypeForLesson(item, lessonTypes)?.id !== 'trial'
+        && item.type !== 'Пробне заняття')
+    .filter(item => !['cancelled', 'no_show'].includes(item.status || 'scheduled')),
+  [selectedStudentLessons, lessonTypes, selectedServerStudentContext]);
+  const studentCourses = useMemo(() => {
+    if (selectedServerStudentContext) {
+      const groups = new Map<string, Lesson[]>();
+      selectedStudentLessons.filter(item => item.courseCycleId).forEach(item => {
+        const key = item.courseCycleId!;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(item);
+      });
+      return Array.from(groups.entries()).map(([id, group]) => {
+        const first = group[0];
+        const validLessons = group.filter(item => !['cancelled', 'no_show'].includes(item.status || 'scheduled'));
+        const length = first.serverCourseTotal || first.courseLengthSnapshot || group.length;
+        const completed = first.serverCourseCompleted ?? validLessons.filter(item => item.status === 'completed').length;
+        const paidLessons = Math.min(length, Math.max(0, first.serverCoursePaid ?? 0));
+        const closed = first.serverCourseClosed === true || ['completed', 'cancelled'].includes(first.serverCourseStatus || '');
+        const rawCourseName = first.courseNameSnapshot || first.type;
+        const courseName = /\d\s*$/.test(rawCourseName) ? rawCourseName : `${rawCourseName} ${length}`;
+        return {
+          id, type: courseName, length, completed,
+          planned: new Set(validLessons.map(item => item.courseLessonNumber || item.id)).size,
+          paidLessons, closed, active: !closed,
+          lessons: group, validLessons, isServer: true,
+        };
+      });
+    }
+    return getCourseCycles(lessons, lessonTypes, selectedStudentName).map(course => ({
+      ...course,
+      paidLessons: Math.min(course.length, Math.max(0, coursePayments[course.id]?.paidLessons ?? 0)),
+      closed: coursePayments[course.id]?.closed === true || course.completed >= course.length,
+      active: !(coursePayments[course.id]?.closed === true || course.completed >= course.length),
+      isServer: false,
+    }));
+  }, [lessons, lessonTypes, selectedStudentName, coursePayments, selectedServerStudentContext, selectedStudentLessons]);
+  const selectedStudent = selectedServerStudentContext ? undefined : students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName));
   const selectedStudentPhone = selectedStudent?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const selectedStudentTelegram = selectedStudent?.telegram || '';
+  const selectedStudentSchool = selectedServerStudentContext?.schoolName || '';
   const startingNewCourse = useMemo(() => {
     const type = lessonTypes.find(item => item.name === form.type);
     if (!type?.courseLength || !form.student.trim() || editing?.courseCycleId) return false;
@@ -1576,8 +1582,15 @@ export default function App() {
       }}));
     }
   };
-  const openStudentCard = (student: string) => { setSelectedStudentName(student); setStudentCardVisible(true); };
+  const openStudentCard = (lesson: Lesson) => {
+    setSelectedStudentName(lesson.student);
+    setSelectedServerStudentContext(lesson.isServer && lesson.organizationId && lesson.serverStudentId
+      ? { organizationId: lesson.organizationId, studentId: lesson.serverStudentId, schoolName: lesson.school }
+      : null);
+    setStudentCardVisible(true);
+  };
   const openStudentLessonForm = (student: Student) => {
+    if (!canCreateLocalLessons) return;
     const activeCourse = getCourseCycles(lessons, lessonTypes, student.name).find(course => course.active && coursePayments[course.id]?.closed !== true);
     setStudentsListVisible(false);
     openNew();
@@ -1701,6 +1714,7 @@ export default function App() {
   const monthPlanned = monthLessons.filter(item => ['scheduled', 'needs_confirmation'].includes(item.status || 'scheduled')).length;
 
   const openNextAvailableLesson = () => {
+    if (!canCreateLocalLessons) return;
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     for (let dayOffset = 0; dayOffset < 366; dayOffset++) {
@@ -1731,23 +1745,28 @@ export default function App() {
     localizedAlert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
   };
 
+  const canCreateLocalLessons = !mobileSession || mobileSession.organizations.some(item => item.organizationType === 'private_instructor');
+  const creatableSchools = schools.filter(item => item.active && (!mobileSession || item.source === 'manual' || mobileSession.organizations.some(organization => organization.organizationId === item.organizationId && organization.organizationType === 'private_instructor')));
   const openNew = (time?: string) => {
+    if (!canCreateLocalLessons) {
+      localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі. В Android можна переглядати призначені заняття та змінювати їхній час.');
+      return;
+    }
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
     setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
-    const activeSchools = schools.filter(item => item.active);
+    const activeSchools = creatableSchools;
     const activeTypes = lessonTypes.filter(item => item.active);
     setPhoneCountry(PHONE_COUNTRIES[0]);
     setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: activeSchools.length === 1 ? activeSchools[0].name : '', schoolId: activeSchools.length === 1 ? activeSchools[0].id : '', type: activeTypes.length === 1 ? activeTypes[0].name : '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
     setModalVisible(true);
   };
   const getSchoolDirectoryId = (lesson: Lesson) => {
-    const linked = lesson.schoolSource === 'organization'
-      ? schools.find(item => item.source === 'organization' && item.schoolId === lesson.schoolId && item.organizationId === lesson.organizationId)
-      : lesson.schoolId ? schools.find(item => item.id === lesson.schoolId) : undefined;
+    if (lesson.schoolSource === 'organization') return '';
+    const linked = lesson.schoolId ? schools.find(item => item.id === lesson.schoolId) : undefined;
     if (linked) return linked.id;
-    const matches = schools.filter(item => item.name === lesson.school);
+    const matches = schools.filter(item => item.name === lesson.school && item.source === 'manual');
     return matches.length === 1 ? matches[0].id : '';
   };
   const openRemoteEdit = (lesson: Lesson) => {
@@ -1755,6 +1774,39 @@ export default function App() {
     setRemoteEditDate(lesson.date);
     setRemoteEditTime(lesson.time);
     setRemoteEditDuration(String(lesson.duration));
+  };
+  const saveRemoteStatus = async (status: LessonStatus) => {
+    if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy || remoteEditing.status === status) return;
+    const labels: Record<string,string> = { scheduled: 'Заплановано', completed: 'Проведено', no_show: 'Неявка' };
+    const currentLabel = labels[remoteEditing.status || 'scheduled'] || 'Заплановано';
+    const nextLabel = labels[status] || status;
+    localizedAlert('Змінити статус заняття?', `Статус зміниться з «${currentLabel}» на «${nextLabel}». Зміна буде збережена в мотошколі.`, [
+      { text: 'Не змінювати', style: 'cancel' },
+      { text: 'Підтвердити', onPress: () => { void (async () => {
+        setRemoteEditBusy(true);
+        try {
+          const updated = await updateRemoteLesson(mobileSession, remoteEditing.organizationId || '', remoteEditing.serverLessonId!, { status });
+          setServerCalendarLessons(previous => previous.map(item => item.id === updated.id ? { ...item, status: updated.status } : item));
+          setRemoteEditing(previous => previous && previous.serverLessonId === updated.id ? { ...previous, status: updated.status as LessonStatus } : previous);
+          localizedAlert('Статус оновлено', `Заняття тепер має статус «${nextLabel}».`);
+          setSyncTrigger(value => value + 1);
+        } catch (error) {
+          localizedAlert('Не вдалося змінити статус', error instanceof Error ? error.message : 'Перевірте з’єднання та права доступу.');
+        } finally { setRemoteEditBusy(false); }
+      })(); } },
+    ]);
+  };
+  const saveRemotePayment = async (paymentReceived: boolean) => {
+    if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy || remoteEditing.paymentReceived === paymentReceived) return;
+    setRemoteEditBusy(true);
+    try {
+      const updated = await updateRemoteLesson(mobileSession, remoteEditing.organizationId || '', remoteEditing.serverLessonId, { paymentReceived });
+      setServerCalendarLessons(previous => previous.map(item => item.id === updated.id ? { ...item, paymentReceived } : item));
+      setRemoteEditing(previous => previous && previous.serverLessonId === updated.id ? { ...previous, paymentReceived } : previous);
+      setSyncTrigger(value => value + 1);
+    } catch (error) {
+      localizedAlert('Не вдалося змінити оплату', error instanceof Error ? error.message : 'Перевірте з’єднання та права доступу.');
+    } finally { setRemoteEditBusy(false); }
   };
   const saveRemoteEdit = async () => {
     if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy) return;
@@ -1793,6 +1845,7 @@ export default function App() {
     setModalVisible(true);
   };
   const copyLesson = (lesson: Lesson) => {
+    if (!canCreateLocalLessons) return;
     const nextDate = new Date(`${lesson.date}T12:00:00`);
     nextDate.setDate(nextDate.getDate() + 1);
     setSelectedDate(nextDate);
@@ -1804,6 +1857,7 @@ export default function App() {
     setModalVisible(true);
   };
   const selectedSchool = schools.find(item => item.id === form.schoolId);
+  const selectedSchoolAllowedForLocalCreation = !selectedSchool || selectedSchool.source !== 'organization' || !mobileSession || mobileSession.organizations.some(organization => organization.organizationId === selectedSchool.organizationId && organization.organizationType === 'private_instructor');
   const selectedOrganizationId = selectedSchool?.source === 'organization' ? selectedSchool.organizationId : undefined;
   const selectedSchoolIdentityUnavailable = selectedSchool?.source === 'organization' && (!selectedSchool.organizationId || !selectedSchool.schoolId);
   const schoolSelectionAmbiguous = Boolean(form.school.trim() && !form.schoolId);
@@ -1814,6 +1868,10 @@ export default function App() {
   const effectiveSlotStep = selectedOrganizationId ? Math.max(schoolSlotStep, instructorSlotStep) : personalSlotStep;
   const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
   const saveLesson = () => {
+    if (!editing && (!canCreateLocalLessons || !selectedSchoolAllowedForLocalCreation)) {
+      localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі. В Android можна створювати лише приватні заняття.');
+      return;
+    }
     if (schoolSelectionAmbiguous) { localizedAlert('Потрібно уточнити мотошколу', 'Не вдалося однозначно визначити мотошколу. Обери конкретний запис із позначкою «ПРИЄДНАНА» або «ЛОКАЛЬНА».'); return; }
     if (selectedSchoolIdentityUnavailable) { localizedAlert('Школа ще не синхронізована', 'Дочекайся, поки Android отримає підтверджену назву та ідентифікатор мотошколи із сервера.'); return; }
     if (organizationRulesUnavailable) { localizedAlert('Налаштування мотошколи недоступні', 'Підключись до мережі та повтори спробу. Приватні заняття можна створювати автономно.'); return; }
@@ -2021,6 +2079,7 @@ export default function App() {
     },
   }), []);
   const startVoiceRecognition = async () => {
+    if (!canCreateLocalLessons) return;
     if (voiceStarting || voiceRecognizing) return;
     setVoiceStarting(true);
     setVoiceError('');
@@ -2272,10 +2331,9 @@ export default function App() {
             </Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t('Налаштування довідників')} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
-            {/* Keep voice lesson entry available directly from the home screen. */}
-            <Pressable accessibilityRole="button" accessibilityLabel={t(voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом')} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable>
+            {canCreateLocalLessons ? <Pressable accessibilityRole="button" accessibilityLabel={t(voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом')} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t('Відкрити список учнів')} style={{width:36,height:36,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}} onPress={() => setStudentsListVisible(true)}><Text style={{fontSize:19}}>📖</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Додати заняття')} style={{width:42,height:42,borderRadius:11,backgroundColor:'#176B55',alignItems:'center',justifyContent:'center'}} onPress={openNextAvailableLesson}><Text style={{color:'#fff',fontSize:30,fontWeight:'900',lineHeight:34}}>+</Text></Pressable>
+            {canCreateLocalLessons ? <Pressable accessibilityRole="button" accessibilityLabel={t('Додати заняття')} style={{width:42,height:42,borderRadius:11,backgroundColor:'#176B55',alignItems:'center',justifyContent:'center'}} onPress={openNextAvailableLesson}><Text style={{color:'#fff',fontSize:30,fontWeight:'900',lineHeight:34}}>+</Text></Pressable> : null}
           </View>
         </View>
         {(voiceStarting || voiceRecognizing || voiceError) ? <View accessibilityLiveRegion="polite" style={[styles.homeVoiceStatus,{backgroundColor:voiceError?(isDark?'#3A2022':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:voiceError?'#D98B8B':'#9CCDB8'}]}>
@@ -2533,12 +2591,12 @@ export default function App() {
         </View>
       </Modal>
 
-      <Modal visible={studentCardVisible} transparent animationType="fade" onRequestClose={() => setStudentCardVisible(false)}>
+      <Modal visible={studentCardVisible} transparent animationType="fade" onRequestClose={() => { setStudentCardVisible(false); setSelectedServerStudentContext(null); }}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
             <View style={styles.modalHeader}>
-              <View style={{flex:1}}><Text style={styles.modalEyebrow}>КАРТКА УЧНЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{selectedStudentName}</Text><Text style={{fontSize:13,color:palette.muted,marginTop:4}}>{selectedStudentPhone || "Телефон не вказано"}</Text></View>
-              <Pressable onPress={() => setStudentCardVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+              <View style={{flex:1}}><Text style={styles.modalEyebrow}>КАРТКА УЧНЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{selectedStudentName}</Text><Text style={{fontSize:13,color:palette.muted,marginTop:4}}>{selectedStudentPhone || "Телефон не вказано"}</Text>{selectedStudentSchool ? <Text style={{fontSize:12,color:palette.muted,marginTop:3}}>{selectedStudentSchool}</Text> : null}</View>
+              <Pressable onPress={() => { setStudentCardVisible(false); setSelectedServerStudentContext(null); }}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
             <View style={{flexDirection:'row',alignItems:'center',gap:10,marginBottom:12}}>
               {([
@@ -2553,7 +2611,11 @@ export default function App() {
               <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Навчання</Text>
               {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
                 <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{t(course.type)}</Text>
-                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>
+                {course.isServer
+                  ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)}/{course.length} навчальних одиниць</Text>
+                  : <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>}
+                {course.isServer ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>Заплановано та проведено: {course.planned}/{course.length} одиниць</Text> : null}
+                {course.isServer ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>Оплачено: {course.paidLessons}/{course.length} · залишилось оплатити: {Math.max(0,course.length-course.paidLessons)}{course.closed ? ' · Курс закрито' : ''}</Text> : null}
                 <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
                     let cursor = 0;
@@ -2575,7 +2637,7 @@ export default function App() {
                   <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#2563EB'}}/><Text style={{fontSize:10,color:palette.muted}}>Оплачено наперед</Text></View>
                   <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#D97706'}}/><Text style={{fontSize:10,color:palette.muted}}>Заплановано без оплати</Text></View>
                 </View>
-                {!course.closed ? <View style={{marginTop:10,gap:8}}>
+                {!course.closed && !course.isServer ? <View style={{marginTop:10,gap:8}}>
                   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
                     <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,false)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ {t('Додати 1 заняття')}</Text></Pressable>
                     <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,true)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ {t('Додати й оплатити')}</Text></Pressable>
@@ -2604,7 +2666,7 @@ export default function App() {
                     const paid=item.paymentReceived===true;
                     const color=completed?(paid?'#16A36A':'#B42318'):(paid?'#2563EB':'#D97706');
                     const statusLabel=completed?(paid?'Проведено й оплачено':'Проведено без оплати'):(paid?'Оплачено наперед':'Заплановано без оплати');
-                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Разове заняття')}, ${t(statusLabel)}`} onPress={()=>openEdit(item)} style={{width:13,height:13,borderRadius:7,backgroundColor:color}} />;
+                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Разове заняття')}, ${t(statusLabel)}`} onPress={()=>item.isServer?openRemoteEdit(item):openEdit(item)} style={{width:13,height:13,borderRadius:7,backgroundColor:color}} />;
                   })}
                 </View>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:9}}>
@@ -2622,11 +2684,13 @@ export default function App() {
                   <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {getLessonTypeLabel(item, lessonTypes)}</Text>
                   <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
                   <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
-                  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
+                  {item.isServer
+                    ? <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,alignSelf:'flex-start',marginTop:9}]} onPress={() => openRemoteEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Змінити час</Text></Pressable>
+                    : <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>{t('Копіювати')}</Text></Pressable>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Редагувати')}</Text></Pressable>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
-                  </View>
+                  </View>}
                 </View>
                 <View accessibilityLabel={t(statusLabel)} style={{alignItems:'flex-end',marginTop:2,marginLeft:9,minWidth:92}}>
                   <View style={{width:22,height:22,borderRadius:4,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
@@ -2660,7 +2724,7 @@ export default function App() {
                   <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
                   {editingSchoolId === item.id ? <View style={{flex:1,gap:8}}>{item.source === 'manual' ? <TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border,backgroundColor:palette.panel,minHeight:42}]} value={schoolDraft} onChangeText={setSchoolDraft} /> : <Text style={[styles.settingsItemName,{color:palette.text}]}>{item.name}</Text>}<View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={`${t('Колір')} ${color}`} onPress={() => setSchoolColorDraft(color)} style={{width:27,height:27,borderRadius:14,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:schoolColorDraft===color?palette.text:palette.border,alignItems:'center',justifyContent:'center'}}>{schoolColorDraft===color?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</Pressable>)}</View></View> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>}
                 </View>
-                  <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>{item.active ? 'Активна' : 'Неактивна'} · {item.source === 'organization' ? 'Підключена · назва зі школи' : 'Додана вручну'}</Text></View>
+                  <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>{item.active ? 'Активна' : 'Неактивна'} · {item.source === 'organization' ? 'Особистий простір' : 'Додана вручну'}</Text></View>
                 </View>
               </View>
               <View style={styles.settingsItemDivider} />
@@ -2704,37 +2768,6 @@ export default function App() {
         </View></View>
       </Modal>
 
-      <Modal visible={cloudSyncOrganizationPickerVisible} transparent animationType="fade" onRequestClose={() => setCloudSyncOrganizationPickerVisible(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.settingsModalCard,{backgroundColor:palette.panel,maxHeight:'75%'}]}>
-            <View style={styles.modalHeader}>
-              <View style={{flex:1}}>
-                <Text style={styles.modalEyebrow}>ХМАРНА СИНХРОНІЗАЦІЯ</Text>
-                <Text style={[styles.modalTitle,{color:palette.text}]}>Оберіть мотошколу</Text>
-              </View>
-              <Pressable onPress={() => setCloudSyncOrganizationPickerVisible(false)}>
-                <Text style={[styles.closeButton,{color:palette.muted}]}>×</Text>
-              </Pressable>
-            </View>
-            <Text style={{color:palette.muted,fontSize:13,marginBottom:12}}>Локальні дані будуть імпортовані лише до вибраної організації. Календар усіх шкіл залишається спільним.</Text>
-            <ScrollView>
-              {(mobileSession?.organizations ?? []).filter(item => Boolean(item.instructorId)).map(organization => (
-                <Pressable
-                  key={organization.organizationId}
-                  onPress={() => {
-                    setCloudSyncOrganizationPickerVisible(false);
-                    void runInitialCloudSyncForOrganization(organization.organizationId);
-                  }}
-                  style={{padding:14,borderWidth:1,borderColor:palette.border,borderRadius:10,marginBottom:8}}
-                >
-                  <Text style={{color:palette.text,fontSize:15,fontWeight:'800'}}>{organization.organizationName}</Text>
-                  <Text style={{color:palette.muted,fontSize:12,marginTop:3}}>{organization.role}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
 
       <Modal visible={schoolEditorVisible} transparent animationType="fade" onRequestClose={() => setSchoolEditorVisible(false)}>
         <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
@@ -2777,8 +2810,6 @@ export default function App() {
                 <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border,marginTop:10,alignSelf:'flex-start'}]} onPress={signOutMobile}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>Вийти з Instructor Pro</Text></Pressable> :
                 <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void signInMobile()} disabled={mobileAuthBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{mobileAuthBusy ? 'Підключення…' : 'Увійти через Google'}</Text></Pressable>}
               {mobileAuthError ? <Text style={{color:'#C2413B',fontSize:12,marginTop:8}}>{mobileAuthError}</Text> : null}
-              {mobileSession ? <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center',opacity:cloudSyncBusy?0.65:1}} onPress={() => void runInitialCloudSync()} disabled={cloudSyncBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{cloudSyncBusy ? 'Передавання даних…' : 'Передати локальні дані в хмару'}</Text></Pressable> : null}
-              {cloudSyncMessage ? <Text style={{color:palette.muted,fontSize:12,marginTop:8}}>{cloudSyncMessage}</Text> : null}
             </View>
             <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12}}>
               <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Google Calendar</Text>
@@ -2811,13 +2842,33 @@ export default function App() {
       <Modal visible={Boolean(remoteEditing)} transparent animationType="fade" onRequestClose={() => setRemoteEditing(null)}>
         <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
           <View style={styles.modalHeader}>
-            <View style={{flex:1}}><Text style={styles.modalEyebrow}>СЕРВЕРНЕ ЗАНЯТТЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Редагування часу</Text></View>
+            <View style={{flex:1}}><Text style={styles.modalEyebrow}>СЕРВЕРНЕ ЗАНЯТТЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Редагування заняття</Text></View>
             <Pressable onPress={() => setRemoteEditing(null)} disabled={remoteEditBusy}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
           </View>
           {remoteEditing ? <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень і мотошкола</Text>
             <Text style={{color:palette.text,fontWeight:'800',marginBottom:4}}>{remoteEditing.student}</Text>
             <Text style={{color:palette.muted,marginBottom:12}}>{remoteEditing.school} · {remoteEditing.type}</Text>
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Статус заняття</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:14}}>
+              {([
+                ['completed','Проведено'],
+                ['no_show','Неявка'],
+              ] as [LessonStatus,string][]).map(([status,label]) => {
+                const active = remoteEditing.status === status;
+                const tint = status === 'completed' ? '#16845B' : '#B42318';
+                return <Pressable key={status} accessibilityRole="button" accessibilityState={{selected:active}} disabled={remoteEditBusy || active} onPress={() => saveRemoteStatus(status)} style={{flexGrow:1,minWidth:120,paddingVertical:11,paddingHorizontal:10,borderRadius:10,borderWidth:1,borderColor:active?tint:palette.border,backgroundColor:active?(isDark?tint+'33':tint+'18'):palette.button,opacity:remoteEditBusy?0.55:1,alignItems:'center'}}>
+                  <Text style={{fontSize:12,fontWeight:'900',color:active?tint:palette.text}}>{active?'✓ ':''}{label}</Text>
+                </Pressable>;
+              })}
+            </View>
+            {['scheduled','completed'].includes(remoteEditing.status || 'scheduled') ? <>
+              <Text style={[styles.fieldLabel,{color:palette.muted}]}>Оплата заняття</Text>
+              <Pressable accessibilityRole="button" disabled={remoteEditBusy} onPress={() => saveRemotePayment(remoteEditing.paymentReceived !== true)} style={{flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.button,marginBottom:14,opacity:remoteEditBusy?0.55:1}}>
+                <View style={{width:13,height:13,borderRadius:7,backgroundColor:remoteEditing.status==='completed'?(remoteEditing.paymentReceived?'#16A36A':'#B42318'):(remoteEditing.paymentReceived?'#2563EB':'#D97706')}} />
+                <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{remoteEditing.paymentReceived ? 'Оплачено · натисніть, щоб скасувати оплату' : 'Не оплачено · натисніть, щоб позначити оплату'}</Text>
+              </Pressable>
+            </> : null}
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Дата (РРРР-ММ-ДД)</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={remoteEditDate} onChangeText={setRemoteEditDate} placeholder="2026-12-11" />
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Початок (ГГ:ХХ)</Text>
@@ -2887,7 +2938,7 @@ export default function App() {
                 </Text>
               </Pressable>
 
-              {schools.filter(item => item.active).map(item => {
+              {(editing ? schools.filter(item => item.active) : creatableSchools).map(item => {
                 const selected = form.schoolId === item.id;
 
                 return (
@@ -2981,7 +3032,7 @@ export default function App() {
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
           {editing ? <View style={{marginTop:12}}><Text style={styles.fieldLabel}>Статус заняття</Text><View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>{([['scheduled','Заплановано'],['completed','Проведено'],['no_show','Не відбулося'],['cancelled','Скасовано'],['needs_confirmation','Потребує підтвердження']] as [LessonStatus,string][]).map(([status,label])=><Pressable key={status} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:(editing.status||'scheduled')===status?palette.button:'transparent'}]} onPress={()=>updateLessonStatus(editing,status)}><Text style={{color:palette.text,fontSize:11}}>{t(label)}</Text></Pressable>)}</View></View>:null}
-          <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>{t('Видалити')}</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>{t('Копіювати')}</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>{t('Зберегти заняття')}</Text></Pressable></View>
+          <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>{t('Видалити')}</Text></Pressable>{canCreateLocalLessons ? <Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>{t('Копіювати')}</Text></Pressable> : null}</View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>{t('Зберегти заняття')}</Text></Pressable></View>
         </View></View>
       </Modal>
     </SafeAreaView>
