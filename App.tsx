@@ -2647,11 +2647,13 @@ export default function App() {
                   <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{item.date} · {item.time} · {getLessonTypeLabel(item, lessonTypes)}</Text>
                   <Text style={{fontSize:11,fontWeight:'900',color:'#176B55',marginTop:3}}>{numberedLessons[item.id] || 'Разове заняття'}</Text>
                   <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.status==='completed'?'Проведено':item.status==='cancelled'?'Скасовано':item.status==='no_show'?'Не відбулося':item.status==='needs_confirmation'?'Потребує підтвердження':'Заплановано'} · {item.school || 'Без мотошколи'}</Text>
-                  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
+                  {item.isServer
+                    ? <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button,alignSelf:'flex-start',marginTop:9}]} onPress={() => openRemoteEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Змінити час</Text></Pressable>
+                    : <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>{t('Копіювати')}</Text></Pressable>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Редагувати')}</Text></Pressable>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
-                  </View>
+                  </View>}
                 </View>
                 <View accessibilityLabel={t(statusLabel)} style={{alignItems:'flex-end',marginTop:2,marginLeft:9,minWidth:92}}>
                   <View style={{width:22,height:22,borderRadius:4,backgroundColor:statusColor,borderWidth:1,borderColor:'rgba(0,0,0,0.16)'}} />
