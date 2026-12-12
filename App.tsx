@@ -1751,7 +1751,8 @@ export default function App() {
     localizedAlert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
   };
 
-  const canCreateLocalLessons = !mobileSession || !mobileSession.organizations.some(item => item.organizationType === 'school');
+  // Personal Android workspace is independent of school memberships. School membership only governs server-side school actions.
+  const canCreateLocalLessons = canCreatePersonalLessons(mobileSession?.organizations || []);
   const creatableSchools = schools.filter(item => item.active && (!mobileSession || item.source === 'manual' || mobileSession.organizations.some(organization => organization.organizationId === item.organizationId && organization.organizationType === 'school')));
   const openNew = (time?: string) => {
     if (!canCreateLocalLessons) {
