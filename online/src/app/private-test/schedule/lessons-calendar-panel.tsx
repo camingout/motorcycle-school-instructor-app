@@ -33,7 +33,15 @@ function formatDate(value: string, language: "uk" | "en" = "uk") {
   return new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 const statusLabels: Record<string, string> = {
-  scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано", no_show: "Не прийшов",
+  scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано",
+  no_show: "Неявка", needs_confirmation: "Потребує підтвердження",
+};
+const statusBadgeColors: Record<string, { color: string; background: string; border: string }> = {
+  scheduled: { color: "#1D4ED8", background: "#EFF6FF", border: "#BFDBFE" },
+  completed: { color: "#067647", background: "#ECFDF3", border: "#ABEFC6" },
+  cancelled: { color: "#667085", background: "#F2F4F7", border: "#D0D5DD" },
+  no_show: { color: "#B42318", background: "#FEF3F2", border: "#FECDCA" },
+  needs_confirmation: { color: "#B54708", background: "#FFFAEB", border: "#FEDF89" },
 };
 
 export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: string }) {
@@ -302,7 +310,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
     return { offset, days };
   }, [month, lessons]);
   const weekdayLabels = language === "en" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
-  const statusBarColors: Record<string, string> = { scheduled: "#E6A23C", completed: "#16A36A", cancelled: "#98A2B3", no_show: "#D92D20" };
+  const statusBarColors: Record<string, string> = { scheduled: "#2563EB", completed: "#16A36A", cancelled: "#98A2B3", no_show: "#B42318", needs_confirmation: "#D97706" };
 
   return <section className="schedule-card lessons-calendar-panel" aria-labelledby="lessons-calendar-title">
     <div className="schedule-card-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
@@ -464,13 +472,8 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <strong>{lesson.studentName}</strong>
           <span style={(() => {
-            const isPaid = payments.some(payment => payment.status === "paid" && payment.lessonId === lesson.id);
-            const colors = lesson.status === "completed"
-              ? (isPaid ? { color: "#067647", background: "#ECFDF3", border: "1px solid #ABEFC6" } : { color: "#B42318", background: "#FEF3F2", border: "1px solid #FECDCA" })
-              : lesson.status === "scheduled"
-                ? (isPaid ? { color: "#175CD3", background: "#EFF8FF", border: "1px solid #B2DDFF" } : { color: "#B54708", background: "#FFFAEB", border: "1px solid #FEDF89" })
-                : { color: "var(--muted, #667085)", background: "var(--surface-muted, #F2F4F7)", border: "1px solid var(--border, #D0D5DD)" };
-            return { ...colors, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const };
+            const colors = statusBadgeColors[lesson.status] ?? statusBadgeColors.scheduled;
+            return { color: colors.color, background: colors.background, border: `1px solid ${colors.border}`, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const };
           })()}>{t(statusLabels[lesson.status] ?? lesson.status)}</span>
           {["scheduled", "completed"].includes(lesson.status) && (() => {
             const paid = payments.some(payment => payment.lessonId === lesson.id && payment.status === "paid");
