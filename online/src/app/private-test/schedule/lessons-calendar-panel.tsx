@@ -468,7 +468,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         </div>
         <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-          <button className="button secondary" type="button" onClick={() => setStudentCardId(lesson.studentId)}>{t("Картка учня")}</button>
+          <button className="button" type="button" onClick={() => setStudentCardId(lesson.studentId)} style={{ background: "#2563EB", borderColor: "#1D4ED8", color: "#FFFFFF", fontWeight: 700, boxShadow: "0 2px 6px rgba(37,99,235,.28)" }}>{t("Картка учня")}</button>
         </div>
         {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
           <label>{t("Початок")}<input type="datetime-local" value={editStart} onChange={event => setEditStart(event.target.value)} required /></label>
@@ -499,8 +499,8 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
       const studentLessons = progressLessons.filter(item => item.studentId === studentCardId).sort((a, b) => b.startsAt.localeCompare(a.startsAt));
       const recent = studentLessons.slice(0, 5);
       const oneOff = studentLessons.filter(item => !item.studentCourseId && !["cancelled", "no_show"].includes(item.status));
-      return <div role="presentation" onClick={() => setStudentCardId("")} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,.55)", display: "grid", placeItems: "center", padding: 16 }}>
-        <section role="dialog" aria-modal="true" aria-label={t("Картка учня")} onClick={event => event.stopPropagation()} style={{ width: "min(760px, 100%)", maxHeight: "85vh", overflowY: "auto", background: "var(--surface, #fff)", color: "var(--foreground, inherit)", border: "1px solid var(--border, #ddd)", borderRadius: 14, padding: 18, display: "grid", gap: 12, boxShadow: "0 20px 60px rgba(0,0,0,.25)" }}>
+      return <div role="presentation" onClick={() => setStudentCardId("")} style={{ position: "fixed", inset: 0, zIndex: 99999, background: "rgba(15,23,42,.72)", display: "grid", placeItems: "center", padding: 16, backdropFilter: "blur(2px)" }}>
+        <section role="dialog" aria-modal="true" aria-label={t("Картка учня")} onClick={event => event.stopPropagation()} style={{ width: "min(760px, 100%)", maxHeight: "calc(100dvh - 32px)", overflowY: "auto", background: "var(--surface, #fff)", color: "var(--foreground, #111827)", border: "2px solid rgba(15,23,42,.22)", borderRadius: 16, padding: 20, display: "grid", gap: 14, boxShadow: "0 28px 90px rgba(0,0,0,.48), 0 0 0 1px rgba(255,255,255,.18)", isolation: "isolate" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <div><h2 style={{ margin: 0 }}>{student?.fullName ?? t("Учень")}</h2><p className="schedule-help" style={{ margin: "4px 0 0" }}>{student?.phone ? `Телефон: ${student.phone}` : t("Контактні дані не вказані")}</p></div>
             <button className="button secondary" type="button" onClick={() => setStudentCardId("")}>{t("Закрити")}</button>
