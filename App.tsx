@@ -1772,6 +1772,7 @@ export default function App() {
     setModalVisible(true);
   };
   const selectedSchool = schools.find(item => item.id === form.schoolId);
+  const selectedSchoolAllowedForLocalCreation = !selectedSchool || selectedSchool.source !== 'organization' || !mobileSession || mobileSession.organizations.some(organization => organization.organizationId === selectedSchool.organizationId && organization.organizationType === 'private_instructor');
   const selectedOrganizationId = selectedSchool?.source === 'organization' ? selectedSchool.organizationId : undefined;
   const selectedSchoolIdentityUnavailable = selectedSchool?.source === 'organization' && (!selectedSchool.organizationId || !selectedSchool.schoolId);
   const schoolSelectionAmbiguous = Boolean(form.school.trim() && !form.schoolId);
@@ -1782,8 +1783,8 @@ export default function App() {
   const effectiveSlotStep = selectedOrganizationId ? Math.max(schoolSlotStep, instructorSlotStep) : personalSlotStep;
   const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
   const saveLesson = () => {
-    if (!editing && !canCreateLocalLessons) {
-      localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі.');
+    if (!editing && (!canCreateLocalLessons || !selectedSchoolAllowedForLocalCreation)) {
+      localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі. В Android можна створювати лише приватні заняття.');
       return;
     }
     if (schoolSelectionAmbiguous) { localizedAlert('Потрібно уточнити мотошколу', 'Не вдалося однозначно визначити мотошколу. Обери конкретний запис із позначкою «ПРИЄДНАНА» або «ЛОКАЛЬНА».'); return; }
@@ -2920,7 +2921,7 @@ export default function App() {
             <Text style={styles.fieldLabel}>Коментар</Text><TextInput style={[styles.input,{height:76,textAlignVertical:'top',backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.comment} onChangeText={v=>setField('comment',v)} multiline placeholder="Додаткова інформація" />
           </ScrollView>
           {editing ? <View style={{marginTop:12}}><Text style={styles.fieldLabel}>Статус заняття</Text><View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>{([['scheduled','Заплановано'],['completed','Проведено'],['no_show','Не відбулося'],['cancelled','Скасовано'],['needs_confirmation','Потребує підтвердження']] as [LessonStatus,string][]).map(([status,label])=><Pressable key={status} style={[styles.directoryChoice,{borderColor:palette.border,backgroundColor:(editing.status||'scheduled')===status?palette.button:'transparent'}]} onPress={()=>updateLessonStatus(editing,status)}><Text style={{color:palette.text,fontSize:11}}>{t(label)}</Text></Pressable>)}</View></View>:null}
-          <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>{t('Видалити')}</Text></Pressable><Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>{t('Копіювати')}</Text></Pressable></View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>{t('Зберегти заняття')}</Text></Pressable></View>
+          <View style={styles.modalActions}>{editing ? <View style={styles.editActions}><Pressable style={styles.deleteButton} onPress={deleteLesson}><Text style={styles.deleteText}>{t('Видалити')}</Text></Pressable>{canCreateLocalLessons ? <Pressable style={styles.copyButton} onPress={() => copyLesson(editing)}><Text style={styles.copyButtonText}>{t('Копіювати')}</Text></Pressable> : null}</View> : <View/>}<Pressable style={styles.saveButton} onPress={saveLesson}><Text style={styles.saveText}>{t('Зберегти заняття')}</Text></Pressable></View>
         </View></View>
       </Modal>
     </SafeAreaView>
