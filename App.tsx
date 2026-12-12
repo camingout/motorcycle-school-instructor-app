@@ -883,6 +883,9 @@ export default function App() {
             const value = JSON.parse(cache);
             if (!Array.isArray(value)) throw new Error('invalid_cache');
             parsedLessons = value.filter((item: InstructorCalendarLesson) => connectedSchoolOrganizationIds.has(item.organizationId));
+            // If access filtering removed any formerly cached organization data, discard
+            // the old incremental cursor so the newly connected schools receive a full pull.
+            if (parsedLessons.length !== value.length) validCache = false;
           }
         } catch { validCache = false; }
         try {
