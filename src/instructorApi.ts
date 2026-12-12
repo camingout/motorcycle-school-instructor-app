@@ -9,6 +9,16 @@ export type InstructorDirectorySchool = {
   color: string;
   active: boolean;
   source: "organization";
+  weeklySchedule: {
+    timezone: string;
+    effectiveFrom: string;
+    intervals: Array<{
+      dayOfWeek: number;
+      intervalType: "work" | "break";
+      startsAt: string;
+      endsAt: string;
+    }>;
+  } | null;
 };
 export type InstructorCalendarDeletedLesson = {
   id: string;
