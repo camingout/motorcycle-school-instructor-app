@@ -7,11 +7,15 @@ import {
   hasInstructorMobileOrganization,
 } from "../src/lib/mobile-auth-policy.ts";
 
-test("Google token info request uses the tokeninfo endpoint and POST body", () => {
-  const request = createGoogleTokenInfoRequest("access-token");
-  assert.equal(request.url, "https://www.googleapis.com/oauth2/v2/tokeninfo");
-  assert.equal(request.init.method, "POST");
-  assert.equal(String(request.init.body), "access_token=access-token");
+test("Google access-token introspection uses Google's documented GET endpoint", () => {
+  const request = createGoogleTokenInfoRequest("access-token with symbols");
+  const url = new URL(request.url);
+  assert.equal(url.origin, "https://oauth2.googleapis.com");
+  assert.equal(url.pathname, "/tokeninfo");
+  assert.equal(url.searchParams.get("access_token"), "access-token with symbols");
+  assert.equal(request.init.method, "GET");
+  assert.equal(request.init.body, undefined);
+  assert.equal(request.init.cache, "no-store");
 });
 
 test("allowed Google client IDs are parsed and normalized", () => {
