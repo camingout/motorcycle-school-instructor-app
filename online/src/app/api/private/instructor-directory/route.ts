@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorSchoolAssignments, instructorSchoolPreferences, schools } from "@/lib/db/schema";
+import { instructorSchoolAssignments, instructorSchoolPreferences, organizationScheduleIntervals, organizationWeeklySchedules, schools } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 import { verifyMobileAccessToken } from "@/lib/mobile-auth";
 
@@ -145,15 +145,48 @@ export async function GET(request: Request) {
       eq(schools.isActive, true),
     )).orderBy(asc(schools.createdAt), asc(schools.name));
 
-    return rows.map(school => ({
-      id: `${context.organizationId}:${school.id}`,
-      schoolId: school.id,
-      organizationId: context.organizationId,
-      organizationName: context.organizationName,
-      name: school.name,
-      color: school.color,
-      active: true,
-      source: "organization" as const,
+    return Promise.all(rows.map(async school => {
+      // Only return the operational schedule for this exact assigned branch.
+      // The organization showcase schedule (school_id IS NULL) is not a branch schedule.
+      const [weeklySchedule] = await db.select({
+        id: organizationWeeklySchedules.id,
+        timezone: organizationWeeklySchedules.timezone,
+        effectiveFrom: organizationWeeklySchedules.effectiveFrom,
+      }).from(organizationWeeklySchedules).where(and(
+        eq(organizationWeeklySchedules.organizationId, context.organizationId),
+        eq(organizationWeeklySchedules.schoolId, school.id),
+        eq(organizationWeeklySchedules.isActive, true),
+      )).orderBy(desc(organizationWeeklySchedules.effectiveFrom), desc(organizationWeeklySchedules.updatedAt)).limit(1);
+
+      const intervals = weeklySchedule ? await db.select({
+        dayOfWeek: organizationScheduleIntervals.dayOfWeek,
+        intervalType: organizationScheduleIntervals.intervalType,
+        startsAt: organizationScheduleIntervals.startsAt,
+        endsAt: organizationScheduleIntervals.endsAt,
+      }).from(organizationScheduleIntervals).where(and(
+        eq(organizationScheduleIntervals.organizationId, context.organizationId),
+        eq(organizationScheduleIntervals.weeklyScheduleId, weeklySchedule.id),
+      )).orderBy(asc(organizationScheduleIntervals.dayOfWeek), asc(organizationScheduleIntervals.startsAt)) : [];
+
+      return {
+        id: context.organizationId + ":" + school.id,
+        schoolId: school.id,
+        organizationId: context.organizationId,
+        organizationName: context.organizationName,
+        name: school.name,
+        color: school.color,
+        active: true,
+        source: "organization" as const,
+        weeklySchedule: weeklySchedule ? {
+          timezone: weeklySchedule.timezone,
+          effectiveFrom: weeklySchedule.effectiveFrom,
+          intervals: intervals.map(item => ({
+            ...item,
+            startsAt: item.startsAt.slice(0, 5),
+            endsAt: item.endsAt.slice(0, 5),
+          })),
+        } : null,
+      };
     }));
   }));
 
