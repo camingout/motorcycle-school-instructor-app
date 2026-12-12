@@ -120,33 +120,6 @@ async function request<T>(
   return body as T;
 }
 
-export async function fetchRemoteStudents(session: MobileSignInResult) {
-  const result = await request<{ students: RemoteStudent[] }>(session, "/api/private/students");
-  return result.students;
-}
-
-export async function createRemoteStudent(
-  session: MobileSignInResult,
-  student: { fullName: string; phone?: string; telegram?: string },
-) {
-  const result = await request<{ student: RemoteStudent }>(session, "/api/private/students", {
-    method: "POST",
-    body: JSON.stringify(student),
-  });
-  return result.student;
-}
-
-export async function updateRemoteStudent(
-  session: MobileSignInResult,
-  student: { id: string; fullName: string; phone?: string; telegram?: string },
-) {
-  const result = await request<{ student: RemoteStudent }>(session, "/api/private/students", {
-    method: "PUT",
-    body: JSON.stringify(student),
-  });
-  return result.student;
-}
-
 export async function fetchInstructorDirectory(session: MobileSignInResult) {
   const result = await request<{ schools: InstructorDirectorySchool[] }>(
     session,
