@@ -84,7 +84,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
-  if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
+  if (isMobileBearer) return error("Students in connected schools are managed by school administrators", 403);
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const auth = await authorizedContext(request);
   if ("response" in auth) return auth.response;
   let body: Record<string, unknown>;
@@ -141,7 +142,8 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
-  if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
+  if (isMobileBearer) return error("Students in connected schools are managed by school administrators", 403);
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const auth = await authorizedContext(request);
   if ("response" in auth) return auth.response;
   let body: Record<string, unknown>;
