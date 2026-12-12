@@ -2773,6 +2773,16 @@ export default function App() {
             <View style={{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12,marginBottom:14}}>
               <Text style={[styles.calendarOptionTitle,{color:palette.text}]}>Обліковий запис Instructor Pro</Text>
               <Text style={[styles.calendarOptionMeta,{color:palette.muted,marginTop:5}]}>{mobileSession ? `Підключено: ${mobileSession.user.email}` : 'Не підключено. Вхід потрібен для синхронізації між пристроями.'}</Text>
+              {mobileSession ? <View style={{marginTop:10,paddingTop:10,borderTopWidth:1,borderTopColor:palette.border}}>
+                <Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>Доступні організації · {mobileSession.organizations.length}</Text>
+                {mobileSession.organizations.length > 0 ? mobileSession.organizations.map(organization => <View key={organization.organizationId} style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}>
+                  <View style={{width:7,height:7,borderRadius:4,backgroundColor:'#176B55'}} />
+                  <View style={{flex:1}}>
+                    <Text style={{fontSize:12,fontWeight:'700',color:palette.text}}>{organization.organizationName}</Text>
+                    <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{organization.role === 'owner' ? 'Власник' : organization.role === 'admin' ? 'Адміністратор' : 'Інструктор'}{organization.instructorId ? ' · профіль інструктора активний' : ''}</Text>
+                  </View>
+                </View>) : <Text style={{fontSize:11,color:palette.muted,marginTop:6}}>Немає доступних організацій.</Text>}
+              </View> : null}
               {!mobileAuthReady ? <ActivityIndicator color="#176B55" style={{marginTop:10}} /> : mobileSession ?
                 <Pressable style={[styles.calendarRefreshButton,{borderColor:palette.border,marginTop:10,alignSelf:'flex-start'}]} onPress={signOutMobile}><Text style={[styles.calendarRefreshText,{color:palette.text}]}>Вийти з Instructor Pro</Text></Pressable> :
                 <Pressable style={{backgroundColor:'#176B55',borderRadius:9,padding:11,marginTop:10,alignItems:'center'}} onPress={() => void signInMobile()} disabled={mobileAuthBusy}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{mobileAuthBusy ? 'Підключення…' : 'Увійти через Google'}</Text></Pressable>}
