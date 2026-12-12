@@ -730,12 +730,12 @@ export default function App() {
   useEffect(() => {
     if (!storageReady || !mobileAuthReady) return;
     let active = true;
-    const privateInstructorOrganizationIds = new Set((mobileSession?.organizations ?? []).filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
+    const connectedSchoolOrganizationIds = new Set((mobileSession?.organizations ?? []).filter(item => item.organizationType === 'school').map(item => item.organizationId));
     Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY), AsyncStorage.getItem(COURSE_TEMPLATES_KEY)]).then(async ([savedSchools, savedTypes, savedCourses]) => {
       if (!active) return;
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
-        if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string' && (item.source !== 'organization' || (typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)))).map((item, index) => ({
+        if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string' && (item.source !== 'organization' || (typeof item.organizationId === 'string' && connectedSchoolOrganizationIds.has(item.organizationId)))).map((item, index) => ({
           id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? 'organization' : 'manual', ...(item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? { organizationId: item.organizationId, schoolId: item.schoolId } : {}),
         })));
       } else {
@@ -749,7 +749,7 @@ export default function App() {
       }
       if (savedTypes) {
         const parsed = JSON.parse(savedTypes);
-        if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string' && (!item.organizationId || (typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)))).map(item => ({
+        if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string' && (!item.organizationId || (typeof item.organizationId === 'string' && connectedSchoolOrganizationIds.has(item.organizationId)))).map(item => ({
           id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true, ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId, organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола', isServer: true } : {}), ...(Array.isArray(item.schoolIds) ? { schoolIds: item.schoolIds.filter((id: unknown) => typeof id === 'string') } : {}), ...(Number.isInteger(item.defaultDurationMinutes) ? { defaultDurationMinutes: item.defaultDurationMinutes } : {}), ...(typeof item.priceAmount === 'string' ? { priceAmount: item.priceAmount } : {}), ...(typeof item.currency === 'string' ? { currency: item.currency } : {}),
         })));
       }
@@ -807,8 +807,8 @@ export default function App() {
     fetchRemoteLearningCatalog(mobileSession).then(remoteCatalog => {
       if (!active) return;
       const clearedSet = new Set(clearedSchoolCatalogs);
-      const privateInstructorOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
-      const imported: LessonType[] = remoteCatalog.lessonTypes.filter(item => privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
+      const connectedSchoolOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'school').map(item => item.organizationId));
+      const imported: LessonType[] = remoteCatalog.lessonTypes.filter(item => connectedSchoolOrganizationIds.has(item.organizationId)).map(item => ({
         id: item.id,
         name: item.name,
         ...(item.courseLength ? { courseLength: item.courseLength } : {}),
@@ -822,7 +822,7 @@ export default function App() {
         schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
         isServer: true,
       }));
-      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.filter(item => privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
+      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.filter(item => connectedSchoolOrganizationIds.has(item.organizationId)).map(item => ({
         id: item.id,
         name: item.name,
         totalLessons: item.totalLessons,
@@ -1023,8 +1023,8 @@ export default function App() {
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
       if (!active) return;
-      const privateInstructorOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
-      const personalSchools = remoteSchools.filter(item => privateInstructorOrganizationIds.has(item.organizationId));
+      const connectedSchoolOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'school').map(item => item.organizationId));
+      const personalSchools = remoteSchools.filter(item => connectedSchoolOrganizationIds.has(item.organizationId));
       const activeSchoolIds = new Set(personalSchools
         .filter(item => typeof item.organizationId === 'string' && typeof item.schoolId === 'string')
         .map(item => item.organizationId + ':' + item.schoolId));
@@ -1745,8 +1745,8 @@ export default function App() {
     localizedAlert('Не знайдено вільного часу', 'Не вдалося знайти вільний годинний слот у найближчі 365 днів.');
   };
 
-  const canCreateLocalLessons = !mobileSession || mobileSession.organizations.some(item => item.organizationType === 'private_instructor');
-  const creatableSchools = schools.filter(item => item.active && (!mobileSession || item.source === 'manual' || mobileSession.organizations.some(organization => organization.organizationId === item.organizationId && organization.organizationType === 'private_instructor')));
+  const canCreateLocalLessons = !mobileSession || !mobileSession.organizations.some(item => item.organizationType === 'school');
+  const creatableSchools = schools.filter(item => item.active && (!mobileSession || item.source === 'manual' || mobileSession.organizations.some(organization => organization.organizationId === item.organizationId && organization.organizationType === 'school')));
   const openNew = (time?: string) => {
     if (!canCreateLocalLessons) {
       localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі. В Android можна переглядати призначені заняття та змінювати їхній час.');
@@ -1857,7 +1857,7 @@ export default function App() {
     setModalVisible(true);
   };
   const selectedSchool = schools.find(item => item.id === form.schoolId);
-  const selectedSchoolAllowedForLocalCreation = !selectedSchool || selectedSchool.source !== 'organization' || !mobileSession || mobileSession.organizations.some(organization => organization.organizationId === selectedSchool.organizationId && organization.organizationType === 'private_instructor');
+  const selectedSchoolAllowedForLocalCreation = !selectedSchool || selectedSchool.source !== 'organization' || !mobileSession || mobileSession.organizations.some(organization => organization.organizationId === selectedSchool.organizationId && organization.organizationType === 'school');
   const selectedOrganizationId = selectedSchool?.source === 'organization' ? selectedSchool.organizationId : undefined;
   const selectedSchoolIdentityUnavailable = selectedSchool?.source === 'organization' && (!selectedSchool.organizationId || !selectedSchool.schoolId);
   const schoolSelectionAmbiguous = Boolean(form.school.trim() && !form.schoolId);
