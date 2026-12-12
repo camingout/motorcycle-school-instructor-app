@@ -14,7 +14,7 @@ test("Google access-token introspection uses Google's documented GET endpoint", 
   assert.equal(url.pathname, "/tokeninfo");
   assert.equal(url.searchParams.get("access_token"), "access-token with symbols");
   assert.equal(request.init.method, "GET");
-  assert.equal(request.init.body, undefined);
+  assert.equal((request.init as RequestInit).body, undefined);
   assert.equal(request.init.cache, "no-store");
 });
 
