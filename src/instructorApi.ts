@@ -351,7 +351,7 @@ export async function uploadLocalDataToCloud(
 
   return request<{
     success: boolean;
-    summary?: {
+    summary: {
       schoolsCreated: number; studentsCreated: number; lessonTypesCreated: number;
       courseTemplatesCreated: number; studentCoursesCreated: number; lessonsCreated: number;
       paymentsCreated: number; alreadySynced: number;
