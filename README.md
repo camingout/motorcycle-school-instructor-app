@@ -406,3 +406,10 @@
 - Ручний запуск через GitHub Actions `workflow_dispatch` залишається доступним незалежно від переліку змінених файлів.
 - Серіалізація APK-збірок збережена: одночасно виконується не більше однієї збірки.
 - Workflow-зміни перевіряються окремо; сам файл workflow не входить до path-фільтра, щоб редагування CI не запускало зайву APK-збірку.
+
+## Android Instructor Pro sign-in diagnostics (12.12.2026)
+
+- The mobile Google sign-in endpoint now records only the Google token-introspection HTTP status and a validated, short error code when Google rejects a token. It never logs the access token, the token-bearing URL, or Google's full response.
+- Temporary upstream failures (HTTP 408, 425, 429, and 5xx) from both token introspection and the UserInfo endpoint are reported as service unavailable rather than incorrectly labelling the token invalid. A rejected token response includes the upstream HTTP status and safe error code for device-side diagnosis.
+- If introspection succeeds but token claims fail validation, the server logs only the failed policy checks (for example, missing scope, expired token, or audience mismatch); it does not log token claims or personal data.
+- The policy helper has unit coverage for safe error-code extraction and classification of throttling/transient HTTP statuses. This is a server-only diagnostic change with no database migration. It remains on `fix/google-access-token-diagnostics` until CI, review, and explicit release approval.

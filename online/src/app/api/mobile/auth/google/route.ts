@@ -5,7 +5,9 @@ import { listAvailableOrganizationsForUser } from "@/lib/organization-repository
 import { issueMobileAccessToken } from "@/lib/mobile-auth";
 import {
   createGoogleTokenInfoRequest,
+  getGoogleTokenInfoErrorCode,
   getGoogleTokenRemainingSeconds,
+  isGoogleUpstreamTemporaryFailure,
   hasInstructorMobileOrganization,
   isAllowedGoogleTokenAudience,
   parseAllowedGoogleClientIds,
@@ -54,11 +56,24 @@ export async function POST(request: Request) {
   };
 
   try {
-    // Send the bearer credential in the request body, never in a URL that
-    // could be copied into proxy, platform, or upstream access logs.
+    // Never log the token or the token-introspection URL: both contain a credential.
     const tokenInfoRequest = createGoogleTokenInfoRequest(googleAccessToken);
     const tokenResponse = await fetch(tokenInfoRequest.url, tokenInfoRequest.init);
-    if (!tokenResponse.ok) return error("Google access token is invalid or expired", 401);
+    if (!tokenResponse.ok) {
+      const failurePayload: unknown = await tokenResponse.json().catch(() => null);
+      const upstreamError = getGoogleTokenInfoErrorCode(failurePayload);
+      console.error("Mobile Google token introspection rejected", {
+        upstreamStatus: tokenResponse.status,
+        upstreamError,
+      });
+      if (isGoogleUpstreamTemporaryFailure(tokenResponse.status)) {
+        return error("Google token verification is temporarily unavailable", 503);
+      }
+      return error(
+        `Google rejected the access token (HTTP ${tokenResponse.status}, ${upstreamError})`,
+        401,
+      );
+    }
     tokenInfo = await tokenResponse.json();
 
     const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
@@ -67,9 +82,20 @@ export async function POST(request: Request) {
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
     });
-    if (!profileResponse.ok) return error("Google identity verification failed", 401);
+    if (!profileResponse.ok) {
+      console.error("Mobile Google userinfo verification rejected", {
+        upstreamStatus: profileResponse.status,
+      });
+      if (isGoogleUpstreamTemporaryFailure(profileResponse.status)) {
+        return error("Google identity verification is temporarily unavailable", 503);
+      }
+      return error("Google identity verification failed", 401);
+    }
     profile = await profileResponse.json();
-  } catch {
+  } catch (cause) {
+    console.error("Mobile Google identity verification request failed", {
+      error: cause instanceof Error ? cause.name : "unknown",
+    });
     return error("Google identity verification is temporarily unavailable", 503);
   }
 
@@ -88,9 +114,20 @@ export async function POST(request: Request) {
     !(scopes.has("email") || scopes.has("https://www.googleapis.com/auth/userinfo.email")) ||
     !isAllowedGoogleTokenAudience(tokenInfo, allowedClientIds)
   ) {
-    return error("Google account verification failed", 401);
+    const failedChecks = [
+      !profile.sub ? "missing_subject" : null,
+      !email ? "missing_email" : null,
+      profile.email_verified !== true ? "email_not_verified" : null,
+      !Number.isFinite(expiresIn) ? "missing_expiry" : expiresIn <= 0 ? "expired" : null,
+      !scopes.has("openid") ? "missing_openid_scope" : null,
+      !(scopes.has("email") || scopes.has("https://www.googleapis.com/auth/userinfo.email"))
+        ? "missing_email_scope"
+        : null,
+      !isAllowedGoogleTokenAudience(tokenInfo, allowedClientIds) ? "audience_mismatch" : null,
+    ].filter((item): item is string => Boolean(item));
+    console.error("Mobile Google account verification failed", { failedChecks });
+    return error(`Google account verification failed (${failedChecks.join(", ") || "unknown"})`, 401);
   }
-
 
   let identity: Awaited<ReturnType<typeof bootstrapGoogleIdentity>>;
   try {
