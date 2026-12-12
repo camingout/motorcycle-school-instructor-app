@@ -413,3 +413,7 @@
 - Temporary upstream failures (HTTP 408, 425, 429, and 5xx) from both token introspection and the UserInfo endpoint are reported as service unavailable rather than incorrectly labelling the token invalid. A rejected token response includes the upstream HTTP status and safe error code for device-side diagnosis.
 - If introspection succeeds but token claims fail validation, the server logs only the failed policy checks (for example, missing scope, expired token, or audience mismatch); it does not log token claims or personal data.
 - The policy helper has unit coverage for safe error-code extraction and classification of throttling/transient HTTP statuses. This is a server-only diagnostic change with no database migration. It remains on `fix/google-access-token-diagnostics` until CI, review, and explicit release approval.
+
+## Android — список доступних організацій Instructor Pro (12.12.2026)
+
+У налаштуваннях «Обліковий запис і сервіси» після входу в Instructor Pro відображається кількість доступних організацій і перелік організацій із роллю користувача. Для записів із instructorId додатково показується наявність активного профілю інструктора. Дані беруться з організацій, повернутих сервером у mobile sign-in session; окремі запити або зміни бази даних для цього UI не потрібні. Перелік відображає доступи поточної сесії й не змінює призначення користувача.
