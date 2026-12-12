@@ -7,6 +7,7 @@ import {
   createGoogleTokenInfoRequest,
   getGoogleTokenInfoErrorCode,
   getGoogleTokenRemainingSeconds,
+  isGoogleUpstreamTemporaryFailure,
   hasInstructorMobileOrganization,
   isAllowedGoogleTokenAudience,
   parseAllowedGoogleClientIds,
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
         upstreamStatus: tokenResponse.status,
         upstreamError,
       });
-      if (tokenResponse.status >= 500) {
+      if (isGoogleUpstreamTemporaryFailure(tokenResponse.status)) {
         return error("Google token verification is temporarily unavailable", 503);
       }
       return error(
@@ -85,6 +86,9 @@ export async function POST(request: Request) {
       console.error("Mobile Google userinfo verification rejected", {
         upstreamStatus: profileResponse.status,
       });
+      if (isGoogleUpstreamTemporaryFailure(profileResponse.status)) {
+        return error("Google identity verification is temporarily unavailable", 503);
+      }
       return error("Google identity verification failed", 401);
     }
     profile = await profileResponse.json();
