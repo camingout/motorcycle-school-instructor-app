@@ -37,7 +37,7 @@ export async function PATCH(request: Request) {
   }
 
   const context = contexts.find(item => item.organizationId === organizationId);
-  if (!context || context.organizationType !== "private_instructor") return NextResponse.json({ error: "Only private instructor schools are available in the mobile directory" }, { status: 403, headers });
+  if (!context || context.organizationType !== "school") return NextResponse.json({ error: "Connected school context required" }, { status: 403, headers });
 
   const db = getDb();
   const [school] = await db.select({ id: schools.id }).from(schools).innerJoin(instructorSchoolAssignments, and(
@@ -73,9 +73,9 @@ export async function GET(request: Request) {
   if (allContexts.length === 0) {
     return NextResponse.json({ error: "Unauthorized or no active instructor memberships" }, { status: 401, headers });
   }
-  // The mobile directory contains only schools owned by the private instructor's own workspace.
-  // Linked school organizations remain visible through calendar lesson snapshots, not as directory records.
-  const contexts = allContexts.filter(context => context.organizationType === "private_instructor");
+  // Only assigned branches from connected motorcycle-school organizations are exposed.
+  // Personal schools remain local Android records and are never pulled from Neon.
+  const contexts = allContexts;
   if (contexts.length === 0) return NextResponse.json({ schools: [] }, { headers });
 
   const db = getDb();
