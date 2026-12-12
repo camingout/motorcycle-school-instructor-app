@@ -11,6 +11,10 @@ export function createGoogleTokenInfoRequest(accessToken: string) {
   };
 }
 
+export function isGoogleUpstreamTemporaryFailure(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
 export function getGoogleTokenInfoErrorCode(payload: unknown): string {
   if (!payload || typeof payload !== "object" || !("error" in payload)) return "unknown";
   const value = (payload as { error?: unknown }).error;
