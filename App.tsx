@@ -2558,7 +2558,7 @@ export default function App() {
         </View>
       </Modal>
 
-      <Modal visible={studentCardVisible} transparent animationType="fade" onRequestClose={() => setStudentCardVisible(false)}>
+      <Modal visible={studentCardVisible} transparent animationType="fade" onRequestClose={() => { setStudentCardVisible(false); setSelectedServerStudentContext(null); }}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
             <View style={styles.modalHeader}>
