@@ -45,3 +45,24 @@ export function hasInstructorMobileOrganization(
     typeof organization.instructorId === "string" && organization.instructorId.length > 0
   );
 }
+
+
+export function describeGoogleTokenRejection(
+  status: number,
+  payload: unknown,
+): { errorCode: string | null; errorDescription: string | null; message: string } {
+  const record = payload && typeof payload === "object"
+    ? payload as Record<string, unknown>
+    : {};
+  const clean = (value: unknown) => typeof value === "string"
+    ? value.replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 120) || null
+    : null;
+  const errorCode = clean(record.error);
+  const errorDescription = clean(record.error_description);
+  const details = [errorCode, errorDescription].filter(Boolean).join(": ");
+  return {
+    errorCode,
+    errorDescription,
+    message: `Google rejected the access token (HTTP ${status}${details ? `: ${details}` : ""}). Sign in again and retry.`,
+  };
+}
