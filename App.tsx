@@ -1807,7 +1807,7 @@ export default function App() {
   };
   const saveRemoteStatus = async (status: LessonStatus) => {
     if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy || remoteEditing.status === status) return;
-    const labels: Record<string,string> = { scheduled: 'Заплановано', completed: 'Проведено', cancelled: 'Скасовано' };
+    const labels: Record<string,string> = { scheduled: 'Заплановано', completed: 'Проведено', no_show: 'Неявка' };
     const currentLabel = labels[remoteEditing.status || 'scheduled'] || 'Заплановано';
     const nextLabel = labels[status] || status;
     localizedAlert('Змінити статус заняття?', `Статус зміниться з «${currentLabel}» на «${nextLabel}». Зміна буде збережена в мотошколі.`, [
@@ -2873,13 +2873,12 @@ export default function App() {
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Статус заняття</Text>
             <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:14}}>
               {([
-                ['scheduled','Заплановано'],
                 ['completed','Проведено'],
-                ['cancelled','Скасовано'],
+                ['no_show','Неявка'],
               ] as [LessonStatus,string][]).map(([status,label]) => {
-                const active = (remoteEditing.status || 'scheduled') === status;
-                const tint = status === 'completed' ? '#16845B' : status === 'cancelled' ? '#B42318' : '#64748B';
-                return <Pressable key={status} accessibilityRole="button" accessibilityState={{selected:active}} disabled={remoteEditBusy || active} onPress={() => saveRemoteStatus(status)} style={{flexGrow:1,minWidth:92,paddingVertical:11,paddingHorizontal:10,borderRadius:10,borderWidth:1,borderColor:active?tint:palette.border,backgroundColor:active?(isDark?tint+'33':tint+'18'):palette.button,opacity:remoteEditBusy?0.55:1,alignItems:'center'}}>
+                const active = remoteEditing.status === status;
+                const tint = status === 'completed' ? '#16845B' : '#B42318';
+                return <Pressable key={status} accessibilityRole="button" accessibilityState={{selected:active}} disabled={remoteEditBusy || active} onPress={() => saveRemoteStatus(status)} style={{flexGrow:1,minWidth:120,paddingVertical:11,paddingHorizontal:10,borderRadius:10,borderWidth:1,borderColor:active?tint:palette.border,backgroundColor:active?(isDark?tint+'33':tint+'18'):palette.button,opacity:remoteEditBusy?0.55:1,alignItems:'center'}}>
                   <Text style={{fontSize:12,fontWeight:'900',color:active?tint:palette.text}}>{active?'✓ ':''}{label}</Text>
                 </Pressable>;
               })}
