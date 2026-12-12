@@ -463,3 +463,12 @@
 - Cancelled lessons are omitted from the instructor calendar and returned as incremental tombstones, allowing Android to remove cached lessons and corresponding Google Calendar events.
 - Per-lesson payment state uses the existing payments table. Marking paid is idempotent; unmarking changes active paid rows to cancelled and preserves history. Course prepayment counters are not modified.
 - No database schema migration is required by this integration. The existing web lesson-card payment status and explicit payment action from PR #145 must be preserved.
+
+
+## Android — розширення робочого поля та вільний час особистих занять (12.12.2026)
+
+- У налаштуваннях довідника є єдиний для всіх днів тижня діапазон відображення календаря. За замовчуванням залишається 07:00–22:00; інструктор може розширити початок до 00:00 і завершення до 24:00. Налаштування зберігається локально в AsyncStorage.
+- Календар автоматично розширює видиму сітку, якщо на вибрану дату є особисте або шкільне заняття поза налаштованим діапазоном, тому картка заняття не губиться.
+- Особисте заняття можна створити та перемістити в будь-який час доби; воно має завершуватися до 24:00. Час початку у формі приймає будь-яку годину від 00 до 23, а хвилини й далі підпорядковуються вибраному кроку.
+- Натискання на будь-яку з чотирьох 15-хвилинних ділянок години округлює час до нижньої межі відповідного кроку: без обмежень або при кроці 60 хв — до цілої години; 30 хв — до :00 або :30; 15 хв — до найближчої попередньої чверті.
+- **Технічне обмеження:** поточний мобільний API каталогу мотошкіл не повертає налаштовані години роботи філій. Тому базовий мінімум поки що відповідає чинній сітці 07:00–22:00; фактичний мінімум графіків підключених шкіл не можна коректно обчислити до додавання цих даних у API. Це не змінює серверні правила шкільних занять.
