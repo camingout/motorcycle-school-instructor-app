@@ -8,6 +8,7 @@
   typeId?: string;
   courseCycleId?: string;
   courseLengthSnapshot?: number;
+  courseNameSnapshot?: string;
   status?: 'scheduled' | 'completed' | 'no_show' | 'cancelled' | 'needs_confirmation';
 };
 
@@ -58,7 +59,7 @@ export function getCourseCycles(
       if (!groups.has(id)) {
         groups.set(id, {
           id,
-          type: type.name,
+          type: item.courseNameSnapshot || type.name,
           typeId: type.id,
           length,
           lessons: []
