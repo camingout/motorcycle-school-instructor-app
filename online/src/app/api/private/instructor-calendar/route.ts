@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, schools, studentCourses, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
@@ -57,7 +57,10 @@ export async function GET(request: Request) {
       eq(lessons.instructorId, context.instructorId),
       isNull(lessons.deletedAt),
     ];
-    if (sinceDate) conditions.push(gte(lessons.updatedAt, sinceDate) as never);
+    if (sinceDate) conditions.push(or(
+      gte(lessons.updatedAt, sinceDate),
+      gte(studentCourses.updatedAt, sinceDate),
+    ) as never);
     if (from) conditions.push(gte(lessons.startsAt, new Date(from)) as never);
     if (to) conditions.push(lte(lessons.startsAt, new Date(to)) as never);
 
