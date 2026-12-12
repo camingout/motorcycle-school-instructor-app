@@ -864,6 +864,9 @@ export default function App() {
     setServerCalendarCacheReady(false);
     setServerGoogleStorageReady(false);
     const userId = mobileSession.user.id;
+    const connectedSchoolOrganizationIds = new Set(mobileSession.organizations
+      .filter(item => item.organizationType === 'school' && item.instructorId)
+      .map(item => item.organizationId));
     const cacheKey = `${SERVER_CALENDAR_CACHE_KEY}:${userId}`;
     const cursorKey = `${SERVER_CALENDAR_CURSOR_KEY}:${userId}`;
     const mapKey = `${SERVER_GOOGLE_MAP_KEY}:${userId}`;
@@ -879,7 +882,7 @@ export default function App() {
           if (cache) {
             const value = JSON.parse(cache);
             if (!Array.isArray(value)) throw new Error('invalid_cache');
-            parsedLessons = value;
+            parsedLessons = value.filter((item: InstructorCalendarLesson) => connectedSchoolOrganizationIds.has(item.organizationId));
           }
         } catch { validCache = false; }
         try {
@@ -893,7 +896,7 @@ export default function App() {
           if (savedQueue) {
             const value = JSON.parse(savedQueue);
             if (!Array.isArray(value)) throw new Error('invalid_queue');
-            parsedQueue = value;
+            parsedQueue = value.filter((item: ServerGoogleQueueItem) => connectedSchoolOrganizationIds.has(item.organizationId));
           }
         } catch { parsedQueue = []; }
         if (!validCache) {
@@ -934,7 +937,7 @@ export default function App() {
         }
       });
     return () => { active = false; };
-  }, [mobileSession?.user.id, Platform.OS]);
+  }, [mobileSession?.user.id, mobileSession?.organizations.map(item => item.organizationId).join(','), Platform.OS]);
 
   useEffect(() => {
     if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id) return;
