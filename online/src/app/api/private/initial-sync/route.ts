@@ -112,6 +112,28 @@ export async function POST(request: Request) {
   const lessonsInput = lessonsValue as LessonInput[];
   const paymentsInput = body.coursePayments as Record<string, CoursePaymentInput>;
   const previewOnly = body.preview === true;
+  // Preview is intentionally a lightweight, read-only payload check. The previous
+  // implementation ran the complete import transaction and rolled it back, which
+  // made large Android datasets appear to hang before the confirmation dialog.
+  if (previewOnly) {
+    const lessonsMissingSchool = lessonsValue.filter(item =>
+      !isRecord(item) || typeof item.schoolId !== "string" || !UUID.test(item.schoolId)
+    ).length;
+    if (lessonsMissingSchool > 0) {
+      return error("Кожне заняття має бути прив’язане до школи/філії організації. Оновіть довідник і повторіть перевірку.", 400);
+    }
+    return NextResponse.json({
+      success: true,
+      preview: true,
+      previewCounts: {
+        schools: schoolsValue.length,
+        students: studentsValue.length,
+        lessonTypes: lessonTypesValue.length,
+        lessons: lessonsValue.length,
+        coursePayments: Object.keys(body.coursePayments as Record<string, unknown>).length,
+      },
+    }, { status: 200, headers });
+  }
   const isRecord = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === "object" && !Array.isArray(value);
   const uniqueIds = (items: unknown[]) => items.every(item =>
