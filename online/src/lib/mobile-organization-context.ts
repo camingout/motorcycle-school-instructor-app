@@ -9,6 +9,7 @@ export type MobileInstructorOrganizationContext = {
   email: string;
   organizationId: string;
   organizationName: string;
+  organizationType: string;
   role: "owner" | "admin" | "instructor";
   instructorId: string;
 };
@@ -41,6 +42,7 @@ export async function getMobileOrganizationContexts(
       email: claims.email,
       organizationId: membership.organizationId,
       organizationName: membership.organizationName,
+      organizationType: organization.organizationType,
       role: membership.role,
       instructorId: membership.instructorId,
     } satisfies MobileInstructorOrganizationContext;
