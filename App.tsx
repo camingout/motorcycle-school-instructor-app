@@ -1532,7 +1532,7 @@ export default function App() {
         const paidLessons = Math.min(length, Math.max(0, first.serverCoursePaid ?? 0));
         const closed = first.serverCourseClosed === true || ['completed', 'cancelled'].includes(first.serverCourseStatus || '');
         const rawCourseName = first.courseNameSnapshot || first.type;
-        const courseName = /\\d\\s*$/.test(rawCourseName) ? rawCourseName : `${rawCourseName} ${length}`;
+        const courseName = /\d\s*$/.test(rawCourseName) ? rawCourseName : `${rawCourseName} ${length}`;
         return {
           id, type: courseName, length, completed,
           planned: new Set(validLessons.map(item => item.courseLessonNumber || item.id)).size,
