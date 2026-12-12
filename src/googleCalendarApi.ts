@@ -311,7 +311,7 @@ export async function getGoogleAccountEmail(accessToken: string): Promise<string
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!response.ok) {
-    throw new Error('Unable to read the connected Google account');
+    throw new Error(`Google profile request failed (HTTP ${response.status})`);
   }
   const profile = await response.json() as { email?: string; email_verified?: boolean };
   return typeof profile.email === 'string' && profile.email_verified !== false ? profile.email : '';
