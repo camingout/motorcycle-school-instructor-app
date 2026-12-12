@@ -64,6 +64,19 @@ export type InstructorCalendarLesson = {
   schoolColor: string | null;
   rentAmount: string | null;
 };
+export type RemoteLessonType = {
+  id: string; organizationId: string; organizationName: string; name: string;
+  description: string | null; defaultDurationMinutes: number | null;
+  priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean;
+  /** Explicit branch IDs where this shared organization catalog item is available. */
+  schoolIds: string[];
+};
+export type RemoteCourseTemplate = {
+  id: string; organizationId: string; organizationName: string; lessonTypeId: string | null;
+  name: string; totalLessons: number; description: string | null;
+  priceAmount: string | null; currency: string; isActive: boolean; schoolIds: string[];
+};
+
 type ApiError = { error?: string };
 
 const API_BASE_URL = (
@@ -124,6 +137,13 @@ async function request<T>(
     throw error;
   }
   return body as T;
+}
+
+export async function fetchRemoteLearningCatalog(session: MobileSignInResult) {
+  return request<{ lessonTypes: RemoteLessonType[]; courseTemplates: RemoteCourseTemplate[] }>(
+    session,
+    "/api/private/learning-catalog",
+  );
 }
 
 export async function fetchInstructorDirectory(session: MobileSignInResult) {

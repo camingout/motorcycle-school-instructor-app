@@ -40,6 +40,7 @@
 
 
 - **12.12.2026 — Android startup crash investigation:** APK #290 reproducibly падає на чистому встановленні з `TypeError: undefined is not a function` у passive `useEffect` після старту запитів календаря. Тимчасові `[App effect trace]` мітки додаються лише для локалізації конкретного ефекту; це діагностична збірка, не Production-реліз.
+- **12.12.2026 — виправлення Android startup crash:** у гілці `fix/android-calendar-polling-60s` відновлено відсутні типи та `fetchRemoteLearningCatalog()` у `src/instructorApi.ts`. API `/api/private/learning-catalog` у цій гілці повертає мобільному клієнту каталоги лише організацій `private_instructor`; каталоги підключених мотошкіл не потрапляють у персональний довідник. Причина відповідала `TypeError: undefined is not a function` у `effect-18`: імпортована функція була відсутня в модулі. Потрібні TypeScript/Android CI перевірки та тест на пристрої; Production не змінювався.
 
 ## 2. Реалізовано та перевірено
 
