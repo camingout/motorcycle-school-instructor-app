@@ -377,3 +377,9 @@
 - Google's current Cloud documentation describes access-token introspection using `GET https://oauth2.googleapis.com/tokeninfo?access_token=...`. The helper and regression test now follow that documented endpoint/method. The token is sent only to Google's HTTPS endpoint; application logs must not include the resulting URL or token.
 - The backend still verifies the bearer token through Google's userinfo endpoint and checks scopes, expiry, and configured client audience before issuing an Instructor Pro session. The expiry check accepts both `expires_in` (remaining seconds) and `exp` (absolute Unix timestamp), as returned by Google token introspection.
 - This is a server-only change with no database migration. It is not deployed to Production until separately approved. Google Calendar's independent authorization flow and its generic error message remain a separate follow-up.
+
+
+## 12.12.2026 — діагностика відхилення Google access token
+- Додано безпечне журналювання відповіді Google tokeninfo: HTTP-статус, код/опис помилки та довжина токена; сам токен і URL із токеном не журналюються.
+- API повертає обмежену діагностичну причину відмови замість загального повідомлення «invalid or expired».
+- Зміна діагностична: не змінює авторизаційну політику, базу даних або Production. Після перевірки на Preview можна буде встановити точну причину відхилення.
