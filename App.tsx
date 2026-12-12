@@ -2574,7 +2574,11 @@ export default function App() {
               <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Навчання</Text>
               {studentCourses.length ? studentCourses.map((course,index) => <View key={index} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:palette.border}}>
                 <Text style={{fontSize:13,fontWeight:'800',color:palette.text}}>{t(course.type)}</Text>
-                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>
+                {course.isServer
+                  ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)}/{course.length} навчальних одиниць</Text>
+                  : <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>}
+                {course.isServer ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>Заплановано та проведено: {course.planned}/{course.length} одиниць</Text> : null}
+                {course.isServer ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>Оплачено: {course.paidLessons}/{course.length} · залишилось оплатити: {Math.max(0,course.length-course.paidLessons)}</Text> : null}
                 <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
                     let cursor = 0;
@@ -2596,7 +2600,7 @@ export default function App() {
                   <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#2563EB'}}/><Text style={{fontSize:10,color:palette.muted}}>Оплачено наперед</Text></View>
                   <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:'#D97706'}}/><Text style={{fontSize:10,color:palette.muted}}>Заплановано без оплати</Text></View>
                 </View>
-                {!course.closed ? <View style={{marginTop:10,gap:8}}>
+                {!course.closed && !course.isServer ? <View style={{marginTop:10,gap:8}}>
                   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
                     <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,false)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ {t('Додати 1 заняття')}</Text></Pressable>
                     <Pressable style={[styles.historyActionButton,{borderColor:'#176B55',backgroundColor:isDark?'#18372F':'#EAF5F0'}]} onPress={() => extendCourse(course.id,true)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>＋ {t('Додати й оплатити')}</Text></Pressable>
@@ -2625,7 +2629,7 @@ export default function App() {
                     const paid=item.paymentReceived===true;
                     const color=completed?(paid?'#16A36A':'#B42318'):(paid?'#2563EB':'#D97706');
                     const statusLabel=completed?(paid?'Проведено й оплачено':'Проведено без оплати'):(paid?'Оплачено наперед':'Заплановано без оплати');
-                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Разове заняття')}, ${t(statusLabel)}`} onPress={()=>openEdit(item)} style={{width:13,height:13,borderRadius:7,backgroundColor:color}} />;
+                    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Разове заняття')}, ${t(statusLabel)}`} onPress={()=>item.isServer?openRemoteEdit(item):openEdit(item)} style={{width:13,height:13,borderRadius:7,backgroundColor:color}} />;
                   })}
                 </View>
                 <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:9}}>
