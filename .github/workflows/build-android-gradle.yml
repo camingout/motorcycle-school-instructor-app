@@ -96,42 +96,42 @@ jobs:
                           return brace, index
               raise SystemExit("Unbalanced Gradle braces")
 
-          signing_match = re.search(r"\\bsigningConfigs\\s*\\{", source)
-          release_signing = \'\'\'
+          signing_match = re.search(r"\bsigningConfigs\s*\{", source)
+          release_signing = '''
               release {
                   storeFile file("instructor-pro-release.jks")
                   storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                   keyAlias System.getenv("ANDROID_KEY_ALIAS")
                   keyPassword System.getenv("ANDROID_KEY_PASSWORD")
               }
-          \'\'\'
+          '''
           if signing_match:
               brace, close = block_bounds(source, signing_match.start())
-              source = source[:close] + release_signing + "\\n" + source[close:]
+              source = source[:close] + release_signing + "\n" + source[close:]
           else:
-              build_types = re.search(r"\\bbuildTypes\\s*\\{", source)
+              build_types = re.search(r"\bbuildTypes\s*\{", source)
               if not build_types:
                   raise SystemExit("Could not find buildTypes block")
-              source = source[:build_types.start()] + "signingConfigs {\\n" + release_signing + "\\n}\\n\\n" + source[build_types.start():]
+              source = source[:build_types.start()] + "signingConfigs {\n" + release_signing + "\n}\n\n" + source[build_types.start():]
 
-          build_types = re.search(r"\\bbuildTypes\\s*\\{", source)
+          build_types = re.search(r"\bbuildTypes\s*\{", source)
           _, build_types_close = block_bounds(source, build_types.start())
-          release_match = re.search(r"\\brelease\\s*\\{", source[build_types.start():build_types_close])
+          release_match = re.search(r"\brelease\s*\{", source[build_types.start():build_types_close])
           if not release_match:
               raise SystemExit("Could not find release buildType")
           release_start = build_types.start() + release_match.start()
           _, release_close = block_bounds(source, release_start)
           release_block = source[release_start:release_close]
           release_block, count = re.subn(
-              r"signingConfig\\s+signingConfigs\\.\\w+",
+              r"signingConfig\s+signingConfigs\.\w+",
               "signingConfig signingConfigs.release",
               release_block,
               count=1
           )
           if count == 0:
               release_block = re.sub(
-                  r"(release\\s*\\{)",
-                  r"\\1\\n            signingConfig signingConfigs.release",
+                  r"(release\s*\{)",
+                  r"\1\n            signingConfig signingConfigs.release",
                   release_block,
                   count=1
               )
