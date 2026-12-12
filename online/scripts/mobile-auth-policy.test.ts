@@ -4,6 +4,7 @@ import {
   createGoogleTokenInfoRequest,
   getGoogleTokenInfoErrorCode,
   getGoogleTokenRemainingSeconds,
+  isGoogleUpstreamTemporaryFailure,
   parseAllowedGoogleClientIds,
   isAllowedGoogleTokenAudience,
   hasInstructorMobileOrganization,
@@ -18,6 +19,15 @@ test("Google access-token introspection uses Google's documented GET endpoint", 
   assert.equal(request.init.method, "GET");
   assert.equal((request.init as RequestInit).body, undefined);
   assert.equal(request.init.cache, "no-store");
+});
+
+test("Google upstream throttling and transient failures are treated as temporary", () => {
+  for (const status of [408, 425, 429, 500, 502, 503, 599]) {
+    assert.equal(isGoogleUpstreamTemporaryFailure(status), true, `status ${status}`);
+  }
+  for (const status of [200, 400, 401, 403, 404]) {
+    assert.equal(isGoogleUpstreamTemporaryFailure(status), false, `status ${status}`);
+  }
 });
 
 test("Google token introspection errors expose only a safe error code", () => {
