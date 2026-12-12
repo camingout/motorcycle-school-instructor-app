@@ -726,13 +726,14 @@ export default function App() {
   }, [coursePayments, coursePaymentsReady]);
 
   useEffect(() => {
-    if (!storageReady) return;
+    if (!storageReady || !mobileAuthReady) return;
     let active = true;
+    const privateInstructorOrganizationIds = new Set((mobileSession?.organizations ?? []).filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
     Promise.all([AsyncStorage.getItem(SCHOOLS_KEY), AsyncStorage.getItem(LESSON_TYPES_KEY), AsyncStorage.getItem(COURSE_TEMPLATES_KEY)]).then(async ([savedSchools, savedTypes, savedCourses]) => {
       if (!active) return;
       if (savedSchools) {
         const parsed = JSON.parse(savedSchools);
-        if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string').map((item, index) => ({
+        if (Array.isArray(parsed)) setSchools(parsed.filter(item => item && typeof item.name === 'string' && (item.source !== 'organization' || (typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)))).map((item, index) => ({
           id: String(item.id || item.name), name: item.name, color: typeof item.color === 'string' ? item.color : COLORS[index % COLORS.length], active: item.active !== false, source: item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? 'organization' : 'manual', ...(item.source === 'organization' && typeof item.organizationId === 'string' && typeof item.schoolId === 'string' && String(item.id) === item.organizationId + ':' + item.schoolId ? { organizationId: item.organizationId, schoolId: item.schoolId } : {}),
         })));
       } else {
@@ -746,13 +747,13 @@ export default function App() {
       }
       if (savedTypes) {
         const parsed = JSON.parse(savedTypes);
-        if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
+        if (Array.isArray(parsed)) setLessonTypes(parsed.filter(item => item && typeof item.name === 'string' && (!item.organizationId || (typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)))).map(item => ({
           id: String(item.id || item.name), name: item.name, ...(Number.isInteger(item.courseLength) ? { courseLength: item.courseLength } : {}), active: item.active !== false, archived: item.archived === true, ...(typeof item.organizationId === 'string' ? { organizationId: item.organizationId, organizationName: typeof item.organizationName === 'string' ? item.organizationName : 'Мотошкола', isServer: true } : {}), ...(Array.isArray(item.schoolIds) ? { schoolIds: item.schoolIds.filter((id: unknown) => typeof id === 'string') } : {}), ...(Number.isInteger(item.defaultDurationMinutes) ? { defaultDurationMinutes: item.defaultDurationMinutes } : {}), ...(typeof item.priceAmount === 'string' ? { priceAmount: item.priceAmount } : {}), ...(typeof item.currency === 'string' ? { currency: item.currency } : {}),
         })));
       }
       if (savedCourses) {
         const parsed = JSON.parse(savedCourses);
-        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string').map(item => ({
+        if (Array.isArray(parsed)) setCourseTemplates(parsed.filter(item => item && typeof item.name === 'string' && typeof item.organizationId === 'string' && privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
           id: String(item.id), name: item.name, totalLessons: Number.isInteger(item.totalLessons) ? item.totalLessons : 0,
           lessonTypeId: typeof item.lessonTypeId === 'string' ? item.lessonTypeId : null,
           active: item.active !== false, organizationId: String(item.organizationId || ''),
@@ -763,7 +764,7 @@ export default function App() {
       setDirectoriesReady(true);
     }).catch(() => { if (active) setDirectoriesReady(true); });
     return () => { active = false; };
-  }, [storageReady]);
+  }, [storageReady, mobileAuthReady, mobileSession?.user.id]);
 
   useEffect(() => {
     if (directoriesReady) {
@@ -804,7 +805,8 @@ export default function App() {
     fetchRemoteLearningCatalog(mobileSession).then(remoteCatalog => {
       if (!active) return;
       const clearedSet = new Set(clearedSchoolCatalogs);
-      const imported: LessonType[] = remoteCatalog.lessonTypes.map(item => ({
+      const privateInstructorOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
+      const imported: LessonType[] = remoteCatalog.lessonTypes.filter(item => privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
         id: item.id,
         name: item.name,
         ...(item.courseLength ? { courseLength: item.courseLength } : {}),
@@ -818,7 +820,7 @@ export default function App() {
         schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
         isServer: true,
       }));
-      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.map(item => ({
+      const importedCourses: CourseTemplateCache[] = remoteCatalog.courseTemplates.filter(item => privateInstructorOrganizationIds.has(item.organizationId)).map(item => ({
         id: item.id,
         name: item.name,
         totalLessons: item.totalLessons,
@@ -1019,13 +1021,15 @@ export default function App() {
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
       if (!active) return;
-      const activeSchoolIds = new Set(remoteSchools
+      const privateInstructorOrganizationIds = new Set(mobileSession.organizations.filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
+      const personalSchools = remoteSchools.filter(item => privateInstructorOrganizationIds.has(item.organizationId));
+      const activeSchoolIds = new Set(personalSchools
         .filter(item => typeof item.organizationId === 'string' && typeof item.schoolId === 'string')
         .map(item => item.organizationId + ':' + item.schoolId));
       setSchools(previous => {
         const previousById = new Map(previous.filter(isOrganizationSchool).map(item => [item.id, item]));
         const manualSchools = previous.filter(item => !isOrganizationSchool(item));
-        const importedSchools: School[] = remoteSchools
+        const importedSchools: School[] = personalSchools
           .filter(item => typeof item.organizationId === 'string' && item.organizationId.length > 0 &&
             typeof item.schoolId === 'string' && item.schoolId.length > 0 &&
             item.id === item.organizationId + ':' + item.schoolId)
@@ -1412,7 +1416,7 @@ export default function App() {
       schoolId: remote.schoolId || undefined,
       schoolSource: remote.schoolId ? "organization" : undefined,
       organizationId: remote.organizationId,
-      color: remote.schoolColor || schools.find(item => item.organizationId === remote.organizationId)?.color || DEFAULT_LESSON_COLOR,
+      color: remote.schoolColor || DEFAULT_LESSON_COLOR,
       type: remote.lessonTypeName, typeId: remote.lessonTypeId || undefined, price: remote.priceAmount || '', rent: remote.rentAmount || '', comment: remote.notes || '',
       status, courseCycleId: remote.studentCourseId || undefined, courseLessonNumber: remote.lessonNumber || undefined, courseLengthSnapshot: remote.courseTotal || undefined,
     };
@@ -1710,11 +1714,10 @@ export default function App() {
     setModalVisible(true);
   };
   const getSchoolDirectoryId = (lesson: Lesson) => {
-    const linked = lesson.schoolSource === 'organization'
-      ? schools.find(item => item.source === 'organization' && item.schoolId === lesson.schoolId && item.organizationId === lesson.organizationId)
-      : lesson.schoolId ? schools.find(item => item.id === lesson.schoolId) : undefined;
+    if (lesson.schoolSource === 'organization') return '';
+    const linked = lesson.schoolId ? schools.find(item => item.id === lesson.schoolId) : undefined;
     if (linked) return linked.id;
-    const matches = schools.filter(item => item.name === lesson.school);
+    const matches = schools.filter(item => item.name === lesson.school && item.source === 'manual');
     return matches.length === 1 ? matches[0].id : '';
   };
   const openRemoteEdit = (lesson: Lesson) => {
@@ -2633,7 +2636,7 @@ export default function App() {
                   <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
                   {editingSchoolId === item.id ? <View style={{flex:1,gap:8}}>{item.source === 'manual' ? <TextInput style={[styles.settingsEditInput,{color:palette.text,borderColor:palette.border,backgroundColor:palette.panel,minHeight:42}]} value={schoolDraft} onChangeText={setSchoolDraft} /> : <Text style={[styles.settingsItemName,{color:palette.text}]}>{item.name}</Text>}<View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={`${t('Колір')} ${color}`} onPress={() => setSchoolColorDraft(color)} style={{width:27,height:27,borderRadius:14,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:schoolColorDraft===color?palette.text:palette.border,alignItems:'center',justifyContent:'center'}}>{schoolColorDraft===color?<Text style={{color:'#fff',fontSize:13,fontWeight:'900'}}>✓</Text>:null}</Pressable>)}</View></View> : <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>}
                 </View>
-                  <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>{item.active ? 'Активна' : 'Неактивна'} · {item.source === 'organization' ? 'Підключена · назва зі школи' : 'Додана вручну'}</Text></View>
+                  <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>{item.active ? 'Активна' : 'Неактивна'} · {item.source === 'organization' ? 'Особистий простір' : 'Додана вручну'}</Text></View>
                 </View>
               </View>
               <View style={styles.settingsItemDivider} />
