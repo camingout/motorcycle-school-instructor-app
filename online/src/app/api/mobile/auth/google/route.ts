@@ -96,7 +96,7 @@ export async function POST(request: Request) {
   }
 
   const email = profile.email?.trim().toLowerCase();
-  const scopes = new Set((tokenInfo.scope ?? "").split(/\\s+/).filter(Boolean));
+  const scopes = new Set((tokenInfo.scope ?? "").split(/\s+/).filter(Boolean));
   const expiresIn = getGoogleTokenRemainingSeconds(tokenInfo);
   const allowedClientIds = parseAllowedGoogleClientIds(process.env.GOOGLE_ANDROID_CLIENT_ID);
 
