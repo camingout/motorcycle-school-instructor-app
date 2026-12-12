@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createGoogleTokenInfoRequest,
+  getGoogleTokenRemainingSeconds,
   parseAllowedGoogleClientIds,
   isAllowedGoogleTokenAudience,
   hasInstructorMobileOrganization,
@@ -44,4 +45,10 @@ test("mobile access requires at least one active instructor profile and supports
     { instructorId: null },
     { instructorId: "instructor-2" },
   ]), true);
+});
+
+test("Google token expiry accepts expires_in and absolute exp claims", () => {
+  assert.equal(getGoogleTokenRemainingSeconds({ expires_in: "120" }, 1000), 120);
+  assert.equal(getGoogleTokenRemainingSeconds({ exp: "1120" }, 1000), 120);
+  assert.equal(Number.isNaN(getGoogleTokenRemainingSeconds({}, 1000)), true);
 });
