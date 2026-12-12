@@ -1501,7 +1501,7 @@ export default function App() {
       });
     });
     return labels;
-  },[lessons,lessonTypes]);
+  },[calendarLessons,lessonTypes]);
   const selectedStudentLessons = useMemo(() => {
     const source = selectedServerStudentContext
       ? calendarLessons.filter(item => item.isServer && item.organizationId === selectedServerStudentContext.organizationId && item.serverStudentId === selectedServerStudentContext.studentId)
@@ -1549,6 +1549,7 @@ export default function App() {
   const selectedStudent = selectedServerStudentContext ? undefined : students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName));
   const selectedStudentPhone = selectedStudent?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const selectedStudentTelegram = selectedStudent?.telegram || '';
+  const selectedStudentSchool = selectedServerStudentContext ? selectedStudentLessons.find(item => item.school)?.school || '' : '';
   const startingNewCourse = useMemo(() => {
     const type = lessonTypes.find(item => item.name === form.type);
     if (!type?.courseLength || !form.student.trim() || editing?.courseCycleId) return false;
@@ -2558,7 +2559,7 @@ export default function App() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
             <View style={styles.modalHeader}>
-              <View style={{flex:1}}><Text style={styles.modalEyebrow}>КАРТКА УЧНЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{selectedStudentName}</Text><Text style={{fontSize:13,color:palette.muted,marginTop:4}}>{selectedStudentPhone || "Телефон не вказано"}</Text></View>
+              <View style={{flex:1}}><Text style={styles.modalEyebrow}>КАРТКА УЧНЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{selectedStudentName}</Text><Text style={{fontSize:13,color:palette.muted,marginTop:4}}>{selectedStudentPhone || "Телефон не вказано"}</Text>{selectedStudentSchool ? <Text style={{fontSize:12,color:palette.muted,marginTop:3}}>{selectedStudentSchool}</Text> : null}</View>
               <Pressable onPress={() => { setStudentCardVisible(false); setSelectedServerStudentContext(null); }}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
             <View style={{flexDirection:'row',alignItems:'center',gap:10,marginBottom:12}}>
