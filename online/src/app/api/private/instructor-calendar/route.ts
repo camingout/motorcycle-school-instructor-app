@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, schools, studentCourses, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
@@ -56,6 +56,7 @@ export async function GET(request: Request) {
       eq(lessons.organizationId, context.organizationId),
       eq(lessons.instructorId, context.instructorId),
       isNull(lessons.deletedAt),
+      ne(lessons.status, "cancelled"),
     ];
     if (sinceDate) conditions.push(or(
       gte(lessons.updatedAt, sinceDate),
@@ -161,7 +162,10 @@ export async function GET(request: Request) {
           eq(lessons.instructorId, context.instructorId),
           gte(lessons.updatedAt, sinceDate),
           // A tombstone is a retained row; it is never exposed as a lesson card.
-          sql`${lessons.deletedAt} is not null`,
+          or(
+            sql`${lessons.deletedAt} is not null`,
+            eq(lessons.status, "cancelled"),
+          ),
         ))
       : [];
 
