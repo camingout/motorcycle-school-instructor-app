@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instructorSchoolAssignments, instructorSchoolPreferences, schools } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
+import { verifyMobileAccessToken } from "@/lib/mobile-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,10 +70,12 @@ export async function PATCH(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const allContexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
-  if (allContexts.length === 0) {
-    return NextResponse.json({ error: "Unauthorized or no active instructor memberships" }, { status: 401, headers });
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ") ||
+      !verifyMobileAccessToken(authorization.slice("Bearer ".length).trim())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
   }
+  const allContexts = await getMobileOrganizationContexts(authorization);
   // Only assigned branches from connected motorcycle-school organizations are exposed.
   // Personal schools remain local Android records and are never pulled from Neon.
   const contexts = allContexts;
