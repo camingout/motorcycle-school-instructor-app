@@ -15,9 +15,10 @@ export type MobileInstructorOrganizationContext = {
 };
 
 /**
- * Resolves every active organization membership for the authenticated mobile user.
- * The organization list is always derived from the verified token subject; client
- * supplied organization IDs are never treated as authorization.
+ * Resolves only active motorcycle-school memberships for the authenticated mobile user.
+ * Personal private_instructor workspaces are deliberately excluded from Android cloud
+ * sync. Memberships are derived from the verified token subject; client supplied IDs
+ * are never treated as authorization.
  */
 export async function getMobileOrganizationContexts(
   authorization: string | null,
@@ -36,7 +37,10 @@ export async function getMobileOrganizationContexts(
       claims.sub,
       organization.organizationId,
     );
-    if (!membership?.instructorId) return null;
+    // Android's cloud context is exclusively for connected motorcycle schools.
+    // A private_instructor workspace remains an identity/profile record; its CRM
+    // data belongs to local Android storage and must never be pulled from Neon.
+    if (organization.organizationType !== "school" || !membership?.instructorId) return null;
     return {
       userId: claims.sub,
       email: claims.email,
