@@ -117,7 +117,7 @@ export async function POST(request: Request) {
   // made large Android datasets appear to hang before the confirmation dialog.
   if (previewOnly) {
     const lessonsMissingSchool = lessonsValue.filter(item =>
-      !isRecord(item) || typeof item.schoolId !== "string" || !UUID.test(item.schoolId)
+      !item || typeof item !== "object" || Array.isArray(item) || typeof (item as Record<string, unknown>).schoolId !== "string" || !UUID.test((item as Record<string, unknown>).schoolId as string)
     ).length;
     if (lessonsMissingSchool > 0) {
       return error("Кожне заняття має бути прив’язане до школи/філії організації. Оновіть довідник і повторіть перевірку.", 400);
