@@ -1805,6 +1805,27 @@ export default function App() {
     setRemoteEditTime(lesson.time);
     setRemoteEditDuration(String(lesson.duration));
   };
+  const saveRemoteStatus = async (status: LessonStatus) => {
+    if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy || remoteEditing.status === status) return;
+    const labels: Record<string,string> = { scheduled: 'Заплановано', completed: 'Проведено', cancelled: 'Скасовано' };
+    const currentLabel = labels[remoteEditing.status || 'scheduled'] || 'Заплановано';
+    const nextLabel = labels[status] || status;
+    localizedAlert('Змінити статус заняття?', `Статус зміниться з «${currentLabel}» на «${nextLabel}». Зміна буде збережена в мотошколі.`, [
+      { text: 'Не змінювати', style: 'cancel' },
+      { text: 'Підтвердити', onPress: () => { void (async () => {
+        setRemoteEditBusy(true);
+        try {
+          const updated = await updateRemoteLesson(mobileSession, remoteEditing.organizationId || '', remoteEditing.serverLessonId!, { status });
+          setServerCalendarLessons(previous => previous.map(item => item.id === updated.id ? { ...item, status: updated.status } : item));
+          setRemoteEditing(previous => previous && previous.serverLessonId === updated.id ? { ...previous, status: updated.status as LessonStatus } : previous);
+          localizedAlert('Статус оновлено', `Заняття тепер має статус «${nextLabel}».`);
+          setSyncTrigger(value => value + 1);
+        } catch (error) {
+          localizedAlert('Не вдалося змінити статус', error instanceof Error ? error.message : 'Перевірте з’єднання та права доступу.');
+        } finally { setRemoteEditBusy(false); }
+      })(); } },
+    ]);
+  };
   const saveRemoteEdit = async () => {
     if (!remoteEditing || !mobileSession || !remoteEditing.serverLessonId || remoteEditBusy) return;
     const duration = Number(remoteEditDuration);
@@ -2842,13 +2863,27 @@ export default function App() {
       <Modal visible={Boolean(remoteEditing)} transparent animationType="fade" onRequestClose={() => setRemoteEditing(null)}>
         <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
           <View style={styles.modalHeader}>
-            <View style={{flex:1}}><Text style={styles.modalEyebrow}>СЕРВЕРНЕ ЗАНЯТТЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Редагування часу</Text></View>
+            <View style={{flex:1}}><Text style={styles.modalEyebrow}>СЕРВЕРНЕ ЗАНЯТТЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Редагування заняття</Text></View>
             <Pressable onPress={() => setRemoteEditing(null)} disabled={remoteEditBusy}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
           </View>
           {remoteEditing ? <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень і мотошкола</Text>
             <Text style={{color:palette.text,fontWeight:'800',marginBottom:4}}>{remoteEditing.student}</Text>
             <Text style={{color:palette.muted,marginBottom:12}}>{remoteEditing.school} · {remoteEditing.type}</Text>
+            <Text style={[styles.fieldLabel,{color:palette.muted}]}>Статус заняття</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:14}}>
+              {([
+                ['scheduled','Заплановано'],
+                ['completed','Проведено'],
+                ['cancelled','Скасовано'],
+              ] as [LessonStatus,string][]).map(([status,label]) => {
+                const active = (remoteEditing.status || 'scheduled') === status;
+                const tint = status === 'completed' ? '#16845B' : status === 'cancelled' ? '#B42318' : '#64748B';
+                return <Pressable key={status} accessibilityRole="button" accessibilityState={{selected:active}} disabled={remoteEditBusy || active} onPress={() => saveRemoteStatus(status)} style={{flexGrow:1,minWidth:92,paddingVertical:11,paddingHorizontal:10,borderRadius:10,borderWidth:1,borderColor:active?tint:palette.border,backgroundColor:active?(isDark?tint+'33':tint+'18'):palette.button,opacity:remoteEditBusy?0.55:1,alignItems:'center'}}>
+                  <Text style={{fontSize:12,fontWeight:'900',color:active?tint:palette.text}}>{active?'✓ ':''}{label}</Text>
+                </Pressable>;
+              })}
+            </View>
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Дата (РРРР-ММ-ДД)</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={remoteEditDate} onChangeText={setRemoteEditDate} placeholder="2026-12-11" />
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Початок (ГГ:ХХ)</Text>
