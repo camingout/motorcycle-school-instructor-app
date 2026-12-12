@@ -509,6 +509,13 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
             <button className="button secondary" type="button" onClick={() => setEditingId("")}>{t("Скасувати")}</button>
           </div>
         </div> : <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {["scheduled", "completed"].includes(lesson.status) && (() => {
+            const paid = payments.some(payment => payment.lessonId === lesson.id && payment.status === "paid");
+            return <button className="button secondary" type="button" disabled={busy}
+              onClick={() => void changePayment(lesson, !paid)}>
+              {paid ? t("Позначити як не сплачено") : t("Сплачено")}
+            </button>;
+          })()}
           <button className="button secondary" type="button" disabled={busy || lesson.status === "cancelled"} onClick={() => beginEdit(lesson)}>{t("Перенести")}</button>
           {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "completed")}>{t("Проведено")}</button>}
           {lesson.status === "scheduled" && <button className="button secondary" type="button" disabled={busy} onClick={() => void changeStatus(lesson, "no_show")}>{t("Не прийшов")}</button>}
