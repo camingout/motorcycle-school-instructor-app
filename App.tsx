@@ -506,7 +506,6 @@ export default function App() {
   const [remoteEditBusy, setRemoteEditBusy] = useState(false);
   const [timeSuggestions, setTimeSuggestions] = useState<string[]>([]);
   const [timeConflictDetected, setTimeConflictDetected] = useState(false);
-  const [minutePickerOpen, setMinutePickerOpen] = useState(false);
   const [organizationSlotStepsByOrganization, setOrganizationSlotStepsByOrganization] = useState<Record<string, { school: number; instructor: number }>>({});
   const [personalSlotStep, setPersonalSlotStep] = useState(0);
   const [personalSlotStepReady, setPersonalSlotStepReady] = useState(false);
@@ -1875,6 +1874,18 @@ export default function App() {
   const organizationRulesUnavailable = Boolean(selectedOrganizationId && (!organizationSlotSettings || schoolSlotStep < 0 || instructorSlotStep < 0));
   const effectiveSlotStep = selectedOrganizationId ? Math.max(schoolSlotStep, instructorSlotStep) : personalSlotStep;
   const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
+  const adjustStartHour = (delta: number) => {
+    const [hour, minute] = form.time.split(':');
+    const nextHour = Math.min(21, Math.max(7, Number(hour) + delta));
+    setField('time', `${pad(nextHour)}:${minute || '00'}`);
+  };
+  const adjustStartMinute = (delta: number) => {
+    const currentMinute = form.time.slice(3, 5);
+    const currentIndex = allowedMinutes.indexOf(currentMinute);
+    const baseIndex = currentIndex >= 0 ? currentIndex : 0;
+    const nextIndex = (baseIndex + delta + allowedMinutes.length) % allowedMinutes.length;
+    setField('time', `${form.time.slice(0, 2)}:${allowedMinutes[nextIndex]}`);
+  };
   const saveLesson = () => {
     if (!editing && (!canCreateLocalLessons || !selectedSchoolAllowedForLocalCreation)) {
       localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі. В Android можна створювати лише приватні заняття.');
@@ -2989,28 +3000,29 @@ export default function App() {
             <View style={[styles.fieldRow,{alignItems:'flex-start'}]}>
   <View style={{flex:1,minWidth:0}}>
     <Text style={styles.fieldLabel}>Час початку</Text>
-    <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
-      <TextInput style={[styles.input,{width:58,textAlign:'center',paddingHorizontal:6,flexGrow:0}]} value={form.time.slice(0,2)} keyboardType="number-pad" maxLength={2} onChangeText={hour=>setField('time',hour.replace(/[^0-9]/g,'').slice(0,2)+':'+form.time.slice(3,5))} placeholder="09" />
-      <Text style={{color:palette.text,fontWeight:'800'}}>:</Text>
-      <Pressable onPress={()=>setMinutePickerOpen(value=>!value)} style={[styles.input,{minWidth:66,alignItems:'center',justifyContent:'center',paddingVertical:10,backgroundColor:minutePickerOpen?palette.button:palette.input,borderColor:minutePickerOpen?'#176B55':palette.border}]}>
-        <Text style={{color:palette.text,fontSize:14,fontWeight:'800'}}>{form.time.slice(3,5)}  {minutePickerOpen?'▴':'▾'}</Text>
-      </Pressable>
+    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+      {[
+        { label: 'ГОД', value: form.time.slice(0,2), onUp: () => adjustStartHour(1), onDown: () => adjustStartHour(-1), min: Number(form.time.slice(0,2)) <= 7, max: Number(form.time.slice(0,2)) >= 21 },
+        { label: 'ХВ', value: form.time.slice(3,5), onUp: () => adjustStartMinute(1), onDown: () => adjustStartMinute(-1), min: false, max: false },
+      ].map((part,index)=><View key={part.label} style={{width: index===0 ? 66 : 76,alignItems:'center',borderWidth:1,borderColor:palette.border,borderRadius:11,backgroundColor:palette.input,paddingVertical:4}}>
+        <Pressable accessibilityRole="button" accessibilityLabel={index===0?'Збільшити години':'Збільшити хвилини'} disabled={part.max} onPress={part.onUp} style={{width:'100%',alignItems:'center',paddingVertical:3,opacity:part.max?0.3:1}}>
+          <Text style={{fontSize:17,fontWeight:'900',color:palette.text}}>⌃</Text>
+        </Pressable>
+        <Text style={{fontSize:9,fontWeight:'800',letterSpacing:0.8,color:palette.muted}}>{part.label}</Text>
+        <Text style={{fontSize:23,fontWeight:'900',fontVariant:['tabular-nums'],color:palette.text,paddingVertical:1}}>{part.value}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={index===0?'Зменшити години':'Зменшити хвилини'} disabled={part.min} onPress={part.onDown} style={{width:'100%',alignItems:'center',paddingVertical:3,opacity:part.min?0.3:1}}>
+          <Text style={{fontSize:17,fontWeight:'900',color:palette.text}}>⌄</Text>
+        </Pressable>
+      </View>)}
+      <Text style={{fontSize:10,color:palette.muted,marginLeft:2}}>крок {effectiveSlotStep > 0 ? effectiveSlotStep + ' хв' : '1 хв'}</Text>
     </View>
-    <Text style={{fontSize:10,color:palette.muted,marginTop:4}}>{effectiveSlotStep > 0 ? 'Крок ' + effectiveSlotStep + ' хв' : 'Без обмежень'}{selectedOrganizationId && (schoolSlotStep > 0 || instructorSlotStep > 0) ? ' · правила мотошколи та інструктора' : ''}</Text>
+    <Text style={{fontSize:10,color:palette.muted,marginTop:4}}>{effectiveSlotStep > 0 ? 'Доступні хвилини відповідають налаштованому кроку' : 'Можна вибрати будь-яку хвилину'}{selectedOrganizationId && (schoolSlotStep > 0 || instructorSlotStep > 0) ? ' · правила мотошколи та інструктора' : ''}</Text>
   </View>
   <View style={{width:92,flexGrow:0}}>
     <Text style={styles.fieldLabel}>Тривалість, хв</Text>
     <TextInput style={[styles.input,{width:'100%',textAlign:'center',paddingHorizontal:6}]} value={form.duration} onChangeText={v=>setField('duration',v)} keyboardType="numeric" placeholder="60" />
   </View>
 </View>
-{minutePickerOpen ? <View style={{marginTop:8,padding:10,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.panel}}>
-  <Text style={{fontSize:11,fontWeight:'700',color:palette.muted,marginBottom:8}}>Оберіть хвилини</Text>
-  <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
-    {allowedMinutes.map(minute=><Pressable key={minute} onPress={()=>{setField('time',form.time.slice(0,2)+':'+minute);setMinutePickerOpen(false);}} style={{width:46,paddingVertical:9,alignItems:'center',borderRadius:8,borderWidth:1,borderColor:form.time.slice(3,5)===minute?'#176B55':palette.border,backgroundColor:form.time.slice(3,5)===minute?(isDark?'#176B5540':'#DDF3E9'):palette.input}}>
-      <Text style={{color:palette.text,fontWeight:'700'}}>{minute}</Text>
-    </Pressable>)}
-  </View>
-</View> : null}
             {timeConflictDetected ? <View style={styles.suggestionsPanel}>
               <Text style={styles.suggestionsTitle}>Цей час зайнятий. {timeSuggestions.length > 0 ? 'Найближчі вільні початки:' : 'На цей день немає вільного вікна такої тривалості.'}</Text>
               {timeSuggestions.length > 0 ? <View style={styles.suggestionsRow}>{timeSuggestions.map(time => <Pressable key={time} style={styles.suggestionButton} onPress={() => { setField('time',time); setTimeSuggestions([]); setTimeConflictDetected(false); }}><Text style={styles.suggestionText}>{time}</Text></Pressable>)}</View> : null}
