@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { StudentContactFields } from "./student-contact-fields";
 import { SlotDateTimeInput } from "./slot-date-time-input";
 import { SelectedDayAvailabilityPanel } from "./selected-day-availability-panel";
@@ -500,7 +499,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
       const studentLessons = progressLessons.filter(item => item.studentId === studentCardId).sort((a, b) => b.startsAt.localeCompare(a.startsAt));
       const recent = studentLessons.slice(0, 5);
       const oneOff = studentLessons.filter(item => !item.studentCourseId && !["cancelled", "no_show"].includes(item.status));
-      return createPortal(<div role="presentation" onClick={() => setStudentCardId("")} style={{ position: "fixed", inset: 0, zIndex: 99999, background: "rgba(15,23,42,.72)", display: "grid", placeItems: "center", padding: 16, backdropFilter: "blur(2px)" }}>
+      return <div role="presentation" onClick={() => setStudentCardId("")} style={{ position: "fixed", inset: 0, zIndex: 99999, background: "rgba(15,23,42,.72)", display: "grid", placeItems: "center", padding: 16, backdropFilter: "blur(2px)" }}>
         <section role="dialog" aria-modal="true" aria-label={t("Картка учня")} onClick={event => event.stopPropagation()} style={{ width: "min(760px, 100%)", maxHeight: "calc(100dvh - 32px)", overflowY: "auto", background: "var(--surface, #fff)", color: "var(--foreground, #111827)", border: "2px solid rgba(15,23,42,.22)", borderRadius: 16, padding: 20, display: "grid", gap: 14, boxShadow: "0 28px 90px rgba(0,0,0,.48), 0 0 0 1px rgba(255,255,255,.18)", isolation: "isolate" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <div><h2 style={{ margin: 0 }}>{student?.fullName ?? t("Учень")}</h2><p className="schedule-help" style={{ margin: "4px 0 0" }}>{student?.phone ? `Телефон: ${student.phone}` : t("Контактні дані не вказані")}</p></div>
@@ -530,7 +529,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
           {oneOff.length > 0 && <div style={{display:"grid",gap:6}}><strong>{t("Разові заняття")} · {oneOff.length}</strong><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{oneOff.map(item => {const paid=payments.some(payment=>payment.lessonId===item.id&&payment.status==="paid");const color=item.status==="completed"?(paid?"#16A36A":"#B42318"):paid?"#2563EB":"#D97706";return <span key={item.id} title={`${item.lessonTypeName}: ${statusLabels[item.status]??item.status}`} style={{width:13,height:13,borderRadius:9,background:color}}/>;})}</div></div>}
           <div style={{display:"grid",gap:6}}><strong>{t("Останні заняття")}</strong>{recent.length ? recent.map(item=><div key={item.id} style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap",fontSize:13,borderTop:"1px solid var(--border, #ddd)",paddingTop:6}}><span>{formatDate(item.startsAt,language)} · {item.lessonTypeName} · {item.durationMinutes} хв</span><span className="schedule-help">{t(statusLabels[item.status]??item.status)}</span></div>) : <span className="schedule-help">{t("Занять ще немає")}</span>}</div>
         </section>
-      </div>, document.body);
+      </div>;
     })()}
   </section>;
 }
