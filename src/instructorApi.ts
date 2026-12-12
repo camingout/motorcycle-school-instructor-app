@@ -1,8 +1,5 @@
 import type { MobileSignInResult } from "./mobileAuth";
 
-export type LocalSchoolForSync = {
-  id: string; name: string; color?: string; active?: boolean;
-};
 export type InstructorDirectorySchool = {
   id: string;
   schoolId: string;
@@ -61,42 +58,6 @@ export type InstructorCalendarLesson = {
   schoolColor: string | null;
   rentAmount: string | null;
 };
-export type LocalStudentForSync = {
-  id: string; name: string; phone?: string; telegram?: string;
-};
-export type LocalLessonTypeForSync = {
-  id: string; name: string; courseLength?: number; active?: boolean; archived?: boolean;
-};
-export type RemoteLessonType = {
-  id: string; organizationId: string; organizationName: string; name: string;
-  description: string | null; defaultDurationMinutes: number | null;
-  priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean;
-  /** Explicit branch IDs where this shared organization catalog item is available. */
-  schoolIds: string[];
-};
-export type RemoteCourseTemplate = {
-  id: string; organizationId: string; organizationName: string; lessonTypeId: string | null;
-  name: string; totalLessons: number; description: string | null;
-  priceAmount: string | null; currency: string; isActive: boolean; schoolIds: string[];
-};
-export async function fetchRemoteLearningCatalog(session: MobileSignInResult) {
-  return request<{ lessonTypes: RemoteLessonType[]; courseTemplates: RemoteCourseTemplate[] }>(
-    session,
-    "/api/private/learning-catalog",
-  );
-}
-
-export type LocalLessonForSync = {
-  id: string; date: string; time: string; duration: number; student: string;
-  school?: string; schoolId?: string; color?: string; type: string; typeId?: string; price?: string;
-  rent?: string; comment?: string; studentPhone?: string; status?: string; courseCycleId?: string;
-  courseLessonNumber?: number; courseLengthSnapshot?: number;
-  paymentReceived?: boolean; receivedAmount?: string;
-};
-export type LocalCoursePaymentForSync = {
-  paidLessons: number; closed?: boolean;
-};
-
 type ApiError = { error?: string };
 
 const API_BASE_URL = (
@@ -313,54 +274,6 @@ export async function deleteRemoteLesson(session: MobileSignInResult, lessonId: 
     `/api/private/lessons/${encodeURIComponent(lessonId)}`,
     { method: "DELETE" },
   );
-}
-
-const normalizeName = (value: string) =>
-  value.trim().normalize("NFKC").replace(/\\s+/g, " ").toLocaleLowerCase();
-
-function localDateTime(date: string, time: string) {
-  const [year, month, day] = date.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-  return new Date(year, month - 1, day, hour, minute, 0, 0);
-}
-
-export async function uploadLocalDataToCloud(
-  session: MobileSignInResult,
-  localSchools: LocalSchoolForSync[],
-  localStudents: LocalStudentForSync[],
-  localTypes: LocalLessonTypeForSync[],
-  localLessons: LocalLessonForSync[],
-  coursePayments: Record<string, LocalCoursePaymentForSync>,
-  preview = false,
-  organizationId?: string,
-) {
-  const lessons = localLessons.map(lesson => {
-    const start = localDateTime(lesson.date, lesson.time);
-    const end = new Date(start.getTime() + lesson.duration * 60_000);
-    return { ...lesson, startsAt: start.toISOString(), endsAt: end.toISOString() };
-  });
-  const stage = preview ? "initial-sync-preview" : "initial-sync-import";
-  console.info("[Instructor Pro sync]", "sync payload prepared", { stage });
-
-  return request<{
-    success: boolean;
-    summary: {
-      schoolsCreated: number; studentsCreated: number; lessonTypesCreated: number;
-      courseTemplatesCreated: number; studentCoursesCreated: number; lessonsCreated: number;
-      paymentsCreated: number; alreadySynced: number;
-    };
-  }>(session, "/api/private/initial-sync", {
-    method: "POST",
-    ...(organizationId ? { headers: { "X-Organization-ID": organizationId } } : {}),
-    body: JSON.stringify({
-      schools: localSchools,
-      students: localStudents,
-      lessonTypes: localTypes,
-      lessons,
-      coursePayments,
-      ...(preview ? { preview: true } : {}),
-    }),
-  }, stage);
 }
 
 export type LessonSlotSettings = {
