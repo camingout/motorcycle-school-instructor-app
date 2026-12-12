@@ -13,7 +13,7 @@ type Instructor = { id: string; displayName: string };
 type School = { id: string; name: string; color: string; isActive: boolean; kind: "main" | "branch" };
 type Payment = { lessonId: string | null; studentCourseId: string | null; status: string };
 type ProgressCourse = { id: string; studentId: string; instructorId: string; name: string; lessonTypeId: string | null; totalLessons: number; completedLessons: number; plannedLessons: number; paidLessons: number; status: string; isClosed: boolean };
-type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; status: string; startsAt: string; courseProgressEnd: number | null; courseTotal: number | null };
+type ProgressLesson = { id: string; studentId: string; studentCourseId: string | null; lessonTypeName: string; lessonNumber: number | null; durationMinutes: number; status: string; startsAt: string; courseProgressEnd: number | null; courseTotal: number | null };
 type Lesson = {
   id: string; studentId: string; studentName: string; lessonTypeName: string;
   durationMinutes: number; startsAt: string; endsAt: string; status: string; notes: string | null;
@@ -52,6 +52,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
   const [payments, setPayments] = useState<Payment[]>([]);
   const [progressCourses, setProgressCourses] = useState<ProgressCourse[]>([]);
   const [progressLessons, setProgressLessons] = useState<ProgressLesson[]>([]);
+  const [studentCardId, setStudentCardId] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -444,7 +445,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         })}
       </div>
       <p className="schedule-help" style={{ margin: 0 }}>{t("Сіра шкала показує зайнятість відносно 8 годин на день. Кольорова смужка поділена між заняттями пропорційно їх тривалості; скасовані заняття не враховуються в годинах.")}</p>
-    </div> : lessons.length === 0 ? <p className="schedule-help">{t("На цей місяць занять немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
+    </div> : lessons.length === 0 ? <p className="schedule-help">{t("На цей місяць занять немає.")}</p> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 10, alignItems: "start" }}>
       {lessons.map(lesson => <article className="lesson-entry-card" key={lesson.id} style={{ padding: 14, border: "1px solid var(--border, #ddd)", borderRadius: 12, display: "grid", gap: 8 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <strong>{lesson.studentName}</strong>
@@ -465,45 +466,10 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
           </span>}
           <span>{formatDate(lesson.startsAt, language)} · {lesson.durationMinutes} хв</span>
         </div>
-        <div className="schedule-help">{lesson.lessonTypeName}{(() => {
-          const coursePosition = progressLessons.find(item => item.id === lesson.id);
-          return coursePosition?.courseProgressEnd != null && coursePosition.courseTotal
-            ? ` · ${coursePosition.courseProgressEnd.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}/${coursePosition.courseTotal} год`
-            : "";
-        })()}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
-        {(() => {
-          const activeCourses = progressCourses.filter(course => course.studentId === lesson.studentId && course.status === "active" && !course.isClosed);
-          const courseDots = activeCourses.map(course => {
-            const completed = Math.min(course.totalLessons, Math.max(0, course.completedLessons));
-            const planned = Math.min(course.totalLessons, Math.max(0, course.plannedLessons));
-            const percent = course.totalLessons > 0 ? Math.min(100, completed / course.totalLessons * 100) : 0;
-            return <div key={course.id} style={{ display: "grid", gap: 4 }}>
-              <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>
-                {course.name} · {completed.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}/{course.totalLessons} год проведено
-              </span>
-              <div aria-label={`Прогрес курсу ${course.name}`} style={{ height: 7, borderRadius: 8, background: "var(--border, #dfe3eb)", overflow: "hidden" }}>
-                <div style={{ width: `${percent}%`, height: "100%", background: "#16A36A", borderRadius: 8 }} />
-              </div>
-              <span style={{ color: "var(--muted, #667085)", fontSize: 10 }}>
-                Заплановано: {planned.toLocaleString("uk-UA", { maximumFractionDigits: 1 })} год · Оплачено занять: {course.paidLessons}
-              </span>
-            </div>;
-          });
-          const oneOff = progressLessons.filter(item => item.studentId === lesson.studentId && !item.studentCourseId && !["cancelled", "no_show"].includes(item.status));
-          return activeCourses.length || oneOff.length ? <div className="lesson-progress-summary">
-            {courseDots}
-            {oneOff.length > 0 && <div style={{ display: "grid", gap: 4 }}>
-              <span style={{ color: "var(--muted, #667085)", fontSize: 11 }}>Разові заняття · {oneOff.length}</span>
-              <div aria-label="Статуси разових занять" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                {oneOff.map(item => {
-                  const paid = payments.some(payment => payment.lessonId === item.id && payment.status === "paid");
-                  const color = item.status === "completed" ? (paid ? "#16A36A" : "#B42318") : paid ? "#2563EB" : "#D97706";
-                  return <span key={item.id} title={`${item.lessonTypeName}: ${statusLabels[item.status] ?? item.status}`} style={{ width: 12, height: 12, borderRadius: 7, background: color, display: "inline-block" }} />;
-                })}
-              </div>
-            </div>}
-          </div> : null;
-        })()}
+        <div className="schedule-help">{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</div>
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+          <button className="button secondary" type="button" onClick={() => setStudentCardId(lesson.studentId)}>{t("Картка учня")}</button>
+        </div>
         {editingId === lesson.id ? <div style={{ display: "grid", gap: 8 }}>
           <label>{t("Початок")}<input type="datetime-local" value={editStart} onChange={event => setEditStart(event.target.value)} required /></label>
           <label>{t("Тривалість, хв")}<input type="number" min="15" max="1440" step="15" value={editDuration} onChange={e => setEditDuration(e.target.value)} required /></label>
@@ -526,5 +492,44 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         </div>}
       </article>)}
     </div>}
+
+    {studentCardId && (() => {
+      const student = students.find(item => item.id === studentCardId);
+      const studentCourses = progressCourses.filter(course => course.studentId === studentCardId && course.status !== "cancelled");
+      const studentLessons = progressLessons.filter(item => item.studentId === studentCardId).sort((a, b) => b.startsAt.localeCompare(a.startsAt));
+      const recent = studentLessons.slice(0, 5);
+      const oneOff = studentLessons.filter(item => !item.studentCourseId && !["cancelled", "no_show"].includes(item.status));
+      return <div role="presentation" onClick={() => setStudentCardId("")} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,.55)", display: "grid", placeItems: "center", padding: 16 }}>
+        <section role="dialog" aria-modal="true" aria-label={t("Картка учня")} onClick={event => event.stopPropagation()} style={{ width: "min(760px, 100%)", maxHeight: "85vh", overflowY: "auto", background: "var(--surface, #fff)", color: "var(--foreground, inherit)", border: "1px solid var(--border, #ddd)", borderRadius: 14, padding: 18, display: "grid", gap: 12, boxShadow: "0 20px 60px rgba(0,0,0,.25)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <div><h2 style={{ margin: 0 }}>{student?.fullName ?? t("Учень")}</h2><p className="schedule-help" style={{ margin: "4px 0 0" }}>{student?.phone ? `Телефон: ${student.phone}` : t("Контактні дані не вказані")}</p></div>
+            <button className="button secondary" type="button" onClick={() => setStudentCardId("")}>{t("Закрити")}</button>
+          </div>
+          {studentCourses.map(course => {
+            const courseLessons = studentLessons.filter(item => item.studentCourseId === course.id);
+            return <div key={course.id} style={{ display: "grid", gap: 6, padding: 10, border: "1px solid var(--border, #ddd)", borderRadius: 10 }}>
+              <strong>{course.name} · {course.completedLessons}/{course.totalLessons} {t("навчальних одиниць")}</strong>
+              <div aria-label={`Прогрес курсу ${course.name}`} style={{ display: "flex", gap: 4 }}>
+                {Array.from({length: course.totalLessons}, (_, index) => {
+                  const occupying = courseLessons.map(item => {
+                    const units = Math.round(item.durationMinutes / 60 * 10) / 10;
+                    const end = item.courseProgressEnd ?? 0;
+                    return {...item, unitStart: Math.round((end-units)*10)/10, unitEnd:end};
+                  }).filter(item => item.courseProgressEnd !== null && item.unitEnd > index && item.unitStart < index+1).sort((a,b)=>a.unitEnd-b.unitEnd);
+                  const item = occupying[occupying.length-1];
+                  const fill = item ? Math.max(0,Math.min(1,item.unitEnd-index)) : 0;
+                  const paid = index < course.paidLessons;
+                  const color = item?.status === "completed" ? (paid ? "#16A36A" : "#B42318") : paid ? "#2563EB" : item ? "#D97706" : "var(--border, #dfe3eb)";
+                  return <span key={index} title={`${t("Одиниця")} ${index+1}/${course.totalLessons}`} style={{flex:1,minWidth:6,height:13,borderRadius:7,background:"var(--border, #dfe3eb)",overflow:"hidden"}}><span style={{display:"block",width:`${fill*100}%`,height:"100%",background:color}} /></span>;
+                })}
+              </div>
+              <span className="schedule-help">{t("Заплановано та проведено")}: {course.plannedLessons}/{course.totalLessons} · {t("Оплачено")}: {course.paidLessons}/{course.totalLessons}</span>
+            </div>;
+          })}
+          {oneOff.length > 0 && <div style={{display:"grid",gap:6}}><strong>{t("Разові заняття")} · {oneOff.length}</strong><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{oneOff.map(item => {const paid=payments.some(payment=>payment.lessonId===item.id&&payment.status==="paid");const color=item.status==="completed"?(paid?"#16A36A":"#B42318"):paid?"#2563EB":"#D97706";return <span key={item.id} title={`${item.lessonTypeName}: ${statusLabels[item.status]??item.status}`} style={{width:13,height:13,borderRadius:9,background:color}}/>;})}</div></div>}
+          <div style={{display:"grid",gap:6}}><strong>{t("Останні заняття")}</strong>{recent.length ? recent.map(item=><div key={item.id} style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap",fontSize:13,borderTop:"1px solid var(--border, #ddd)",paddingTop:6}}><span>{formatDate(item.startsAt,language)} · {item.lessonTypeName} · {item.durationMinutes} хв</span><span className="schedule-help">{t(statusLabels[item.status]??item.status)}</span></div>) : <span className="schedule-help">{t("Занять ще немає")}</span>}</div>
+        </section>
+      </div>;
+    })()}
   </section>;
 }

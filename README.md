@@ -377,3 +377,11 @@
 - Google's current Cloud documentation describes access-token introspection using `GET https://oauth2.googleapis.com/tokeninfo?access_token=...`. The helper and regression test now follow that documented endpoint/method. The token is sent only to Google's HTTPS endpoint; application logs must not include the resulting URL or token.
 - The backend still verifies the bearer token through Google's userinfo endpoint and checks scopes, expiry, and configured client audience before issuing an Instructor Pro session. The expiry check accepts both `expires_in` (remaining seconds) and `exp` (absolute Unix timestamp), as returned by Google token introspection.
 - This is a server-only change with no database migration. It is not deployed to Production until separately approved. Google Calendar's independent authorization flow and its generic error message remain a separate follow-up.
+
+
+### 12.12.2026 — компактний місячний список занять (у роботі)
+
+- У місячному списку прибирається розширена статистика курсів і разових занять, яка дублювалася під кожним календарним записом.
+- Заняття відображаються компактними адаптивними плитками з учнем, датою/часом, філією, типом, тривалістю та статусом.
+- Додано кнопку «Картка учня», яка відкриває модальне вікно з прогресом курсів, оплатою, разовими заняттями та останніми заняттями.
+- Зміни виконуються в окремій гілці `feat/monthly-lesson-tiles-student-card`; Production не змінюється. Перевірка збірки та поведінки ще попереду.
