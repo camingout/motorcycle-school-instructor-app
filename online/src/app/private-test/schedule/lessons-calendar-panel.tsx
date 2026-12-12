@@ -259,6 +259,20 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка зміни статусу.")); }
     finally { setBusy(false); }
   }
+  async function changePayment(lesson: Lesson, paid: boolean) {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/private/lessons/${lesson.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentReceived: paid }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? t("Не вдалося змінити оплату."));
+      setMessage(paid ? t("Заняття позначено як оплачене.") : t("Оплату заняття скасовано."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Помилка зміни оплати.")); }
+    finally { setBusy(false); }
+  }
   async function deleteLesson(lesson: Lesson) {
     if (!window.confirm(`${t("Скасувати заняття")} з учнем «${lesson.studentName}»?`)) return;
     setBusy(true); setError("");
@@ -458,6 +472,16 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
                 : { color: "var(--muted, #667085)", background: "var(--surface-muted, #F2F4F7)", border: "1px solid var(--border, #D0D5DD)" };
             return { ...colors, display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "4px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const };
           })()}>{t(statusLabels[lesson.status] ?? lesson.status)}</span>
+          {["scheduled", "completed"].includes(lesson.status) && (() => {
+            const paid = payments.some(payment => payment.lessonId === lesson.id && payment.status === "paid");
+            const dotColor = lesson.status === "completed" ? (paid ? "#16A36A" : "#B42318") : (paid ? "#2563EB" : "#D97706");
+            return <button type="button" disabled={busy} onClick={() => void changePayment(lesson, !paid)}
+              aria-label={paid ? t("Скасувати оплату") : t("Позначити як оплачене")}
+              title={paid ? t("Оплачено — натисніть, щоб скасувати") : t("Не оплачено — натисніть, щоб позначити оплату")}
+              style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid var(--border, #D0D5DD)", borderRadius: 999, background: "transparent", cursor: busy ? "wait" : "pointer" }}>
+              <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 99, background: dotColor, display: "block" }} />
+            </button>;
+          })()}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
           {lesson.schoolName && <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--muted, #667085)", fontSize: 12 }}>
