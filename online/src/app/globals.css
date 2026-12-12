@@ -1194,3 +1194,14 @@ html[data-theme="dark"] .lessons-create-form .lesson-student-select{border-color
 html[data-theme="dark"] .instructor-app-branch-switcher{color:#aebdb6}
 html[data-theme="dark"] .instructor-app-branch-switcher select{background:#13283d;border-color:#30465b;color:#e1eaf1}
 @media(max-width:480px){.instructor-app-branch-switcher{min-width:110px;max-width:150px}.instructor-app-branch-switcher select{height:38px;font-size:11px}}
+
+
+/* Monthly lesson student progress modal follows the active app theme. */
+.student-progress-modal-backdrop{background:rgba(15,23,42,.68)}
+.student-progress-modal{background:#fff;color:#202633;border:2px solid #d8dee8}
+.student-progress-modal .schedule-help{color:#667085}
+.student-progress-modal .button.secondary{background:#f0f2f6;color:#354052;border-color:#d8dee8}
+html[data-theme="dark"] .student-progress-modal-backdrop{background:rgba(0,0,0,.76)}
+html[data-theme="dark"] .student-progress-modal{background:#20242c;color:#edf0f5;border-color:#454c59}
+html[data-theme="dark"] .student-progress-modal .schedule-help{color:#a4aab6}
+html[data-theme="dark"] .student-progress-modal .button.secondary{background:#303640;color:#e3e7ee;border-color:#4a5260}
