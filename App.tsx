@@ -1753,10 +1753,10 @@ export default function App() {
       const dayLessonsForSearch = lessons.filter(item =>
         item.date === key && !['cancelled', 'no_show'].includes(item.status || 'scheduled')
       );
-      for (let hour = 0; hour < 23; hour++) {
+      for (let hour = 9; hour <= 19; hour++) {
         const start = new Date(candidateDate.getFullYear(), candidateDate.getMonth(), candidateDate.getDate(), hour, 0, 0, 0);
         const end = new Date(start.getTime() + 60 * 60 * 1000);
-        if (start.getTime() <= now.getTime()) continue;
+        if (start.getTime() <= now.getTime() || end.getHours() > 20 || (end.getHours() === 20 && end.getMinutes() > 0)) continue;
         const startMinutes = hour * 60;
         const endMinutes = startMinutes + 60;
         const isFree = dayLessonsForSearch.every(item => {
