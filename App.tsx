@@ -377,6 +377,7 @@ export default function App() {
   const serverGoogleSyncRunning = useRef(false);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-1 entered');
     if (Platform.OS === 'web') return;
     let active = true;
     SecureStore.getItemAsync(MOBILE_SESSION_KEY).then(saved => {
@@ -446,12 +447,14 @@ export default function App() {
   const [uiLanguageReady, setUiLanguageReady] = useState(false);
   setLocale(uiLanguage);
   useEffect(() => {
+    console.log('[App effect trace] effect-2 entered');
     loadUiLanguage().then(saved => {
       if (saved) setUiLanguage(saved);
       setUiLanguageReady(true);
     });
   }, []);
   useEffect(() => {
+    console.log('[App effect trace] effect-3 entered');
     if (uiLanguageReady) saveUiLanguage(uiLanguage);
   }, [uiLanguage, uiLanguageReady]);
   const [settingsVisible, setSettingsVisible] = useState(false);
@@ -512,6 +515,7 @@ export default function App() {
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', schoolId: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
   const [studentSuggestionDismissed, setStudentSuggestionDismissed] = useState(false);
   useEffect(() => {
+    console.log('[App effect trace] effect-4 entered');
     let active = true;
     AsyncStorage.getItem(PERSONAL_SLOT_STEP_KEY).then(saved => {
       if (!active) return;
@@ -521,9 +525,11 @@ export default function App() {
     return () => { active = false; };
   }, []);
   useEffect(() => {
+    console.log('[App effect trace] effect-5 entered');
     if (personalSlotStepReady) AsyncStorage.setItem(PERSONAL_SLOT_STEP_KEY, String(personalSlotStep)).catch(() => {});
   }, [personalSlotStep, personalSlotStepReady]);
   useEffect(() => {
+    console.log('[App effect trace] effect-6 entered');
     let cancelled = false;
     async function loadSchoolSlotSteps() {
       if (!mobileSession) { setOrganizationSlotStepsByOrganization({}); return; }
@@ -577,6 +583,7 @@ export default function App() {
   const notificationPermissionNoticeShown = useRef(false);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-7 entered');
     let active = true;
     AsyncStorage.getItem(THEME_KEY).then(saved => {
       if (active && (saved === 'light' || saved === 'dark' || saved === 'system')) setThemeMode(saved);
@@ -631,6 +638,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-8 entered');
     if (Platform.OS !== 'android') return;
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
@@ -653,6 +661,7 @@ export default function App() {
   }, [uiLanguage]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-9 entered');
     if (Platform.OS !== 'android' || !storageReady) return;
     let active = true;
     const reconcile = async () => {
@@ -712,22 +721,27 @@ export default function App() {
   }, [lessons, storageReady, uiLanguage]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-10 entered');
     AsyncStorage.setItem(THEME_KEY, themeMode).catch(() => {});
   }, [themeMode]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-11 entered');
     if (storageReady) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(lessons)).catch(() => {});
   }, [lessons, storageReady]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-12 entered');
     if (studentsReady) AsyncStorage.setItem(STUDENTS_KEY, JSON.stringify(students)).catch(() => {});
   }, [students, studentsReady]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-13 entered');
     if (coursePaymentsReady) AsyncStorage.setItem(COURSE_PAYMENTS_KEY, JSON.stringify(coursePayments)).catch(() => {});
   }, [coursePayments, coursePaymentsReady]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-14 entered');
     if (!storageReady || !mobileAuthReady) return;
     let active = true;
     const privateInstructorOrganizationIds = new Set((mobileSession?.organizations ?? []).filter(item => item.organizationType === 'private_instructor').map(item => item.organizationId));
@@ -769,6 +783,7 @@ export default function App() {
   }, [storageReady, mobileAuthReady, mobileSession?.user.id]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-15 entered');
     if (directoriesReady) {
       AsyncStorage.setItem(SCHOOLS_KEY, JSON.stringify(schools)).catch(() => {});
       AsyncStorage.setItem(LESSON_TYPES_KEY, JSON.stringify(lessonTypes)).catch(() => {});
@@ -777,6 +792,7 @@ export default function App() {
   }, [schools, lessonTypes, courseTemplates, directoriesReady]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-16 entered');
     let active = true;
     AsyncStorage.getItem(CLEARED_SCHOOL_CATALOGS_KEY).then(raw => {
       if (!active || !raw) return;
@@ -791,12 +807,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-17 entered');
     if (clearedCatalogsReady) {
       AsyncStorage.setItem(CLEARED_SCHOOL_CATALOGS_KEY, JSON.stringify(clearedSchoolCatalogs)).catch(() => {});
     }
   }, [clearedSchoolCatalogs, clearedCatalogsReady]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-18 entered');
     if (!directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
     if (!mobileSession) {
       setLessonTypes(previous => previous.filter(item => !item.organizationId));
@@ -844,6 +862,7 @@ export default function App() {
   }, [mobileSession?.user.id, directoriesReady, clearedCatalogsReady, clearedSchoolCatalogs, catalogRefreshKey, Platform.OS]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-19 entered');
     if (!mobileSession || Platform.OS === 'web') {
       setServerCalendarLessons([]);
       serverCalendarLessonsRef.current = [];
@@ -937,6 +956,7 @@ export default function App() {
   }, [mobileSession?.user.id, Platform.OS]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-20 entered');
     if (!mobileSession || Platform.OS === 'web' || !serverCalendarCacheReady || serverCalendarCacheUserId !== mobileSession.user.id) return;
     if (serverCalendarSyncRunning.current) {
       serverCalendarSyncPending.current = true;
@@ -1019,6 +1039,7 @@ export default function App() {
   }, [mobileSession, syncTrigger, serverCalendarCacheReady, serverCalendarCacheUserId]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-21 entered');
     if (!mobileSession || !directoriesReady || !clearedCatalogsReady || Platform.OS === 'web') return;
     let active = true;
     fetchInstructorDirectory(mobileSession).then(remoteSchools => {
@@ -1076,19 +1097,23 @@ export default function App() {
   }, [mobileSession, directoriesReady]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-22 entered');
     if (!storageReady || !directoriesReady) return;
     setLessons(prev => migrateLegacyCourseCycles(prev, lessonTypes));
   }, [storageReady, directoriesReady, lessonTypes]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-23 entered');
     if (syncQueueReady) AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)).catch(() => {});
   }, [syncQueue, syncQueueReady]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-24 entered');
     if (syncQueueReady) AsyncStorage.setItem(EVENT_IDS_KEY, JSON.stringify(googleEventIds)).catch(() => {});
   }, [googleEventIds, syncQueueReady]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-25 entered');
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') setSyncTrigger(value => value + 1);
     });
@@ -1096,12 +1121,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-26 entered');
     if (Platform.OS === 'web' || (!syncQueue.length && !serverGoogleQueue.length) || googleState !== 'connected' || !selectedCalendarId) return;
     const retry = setInterval(() => setSyncTrigger(value => value + 1), 60000);
     return () => clearInterval(retry);
   }, [syncQueue.length, serverGoogleQueue.length, googleState, selectedCalendarId]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-27 entered');
     if (Platform.OS === 'web') {
       setGoogleState('disconnected');
       return;
@@ -1141,6 +1168,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-28 entered');
     if (Platform.OS === 'web' || googleState !== 'connected') return;
     let active = true;
     const loadCalendars = async () => {
@@ -1178,6 +1206,7 @@ export default function App() {
 
 
   useEffect(() => {
+    console.log('[App effect trace] effect-29 entered');
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId ||
         !mobileSession || !serverCalendarCacheReady || !serverGoogleStorageReady ||
         serverGoogleStorageUserId !== mobileSession.user.id || serverGoogleSyncRunning.current ||
@@ -1289,6 +1318,7 @@ export default function App() {
     serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, googleEventIds, syncQueue, syncTrigger]);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-30 entered');
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
     let active = true;
     syncRunning.current = true;
@@ -1984,6 +2014,7 @@ export default function App() {
     if(status==='completed'||lesson.status==='completed') localizedAlert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
   };
   useEffect(() => {
+    console.log('[App effect trace] effect-31 entered');
     if (Platform.OS !== 'android') return;
     const acceptResponse = (response: Notifications.NotificationResponse | null) => {
       if (!response) return;
@@ -2000,6 +2031,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    console.log('[App effect trace] effect-32 entered');
     if (!pendingNotificationAction || !storageReady) return;
     const { lessonId, action } = pendingNotificationAction;
     setPendingNotificationAction(null);
@@ -2075,6 +2107,7 @@ export default function App() {
     }
   };
   useEffect(() => {
+    console.log('[App effect trace] effect-33 entered');
     if (!voiceFinal || !voiceTranscript.trim()) return;
     const parsed = parseVoiceLessonTranscript(voiceTranscript, students, schools, lessonTypes);
     if (parsed.date) setSelectedDate(new Date(parsed.date + 'T12:00:00'));
