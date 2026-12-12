@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, schools, students } from "@/lib/db/schema";
+import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, payments, schools, studentCourses, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 
 export const runtime = "nodejs";
@@ -56,8 +56,12 @@ export async function GET(request: Request) {
       eq(lessons.organizationId, context.organizationId),
       eq(lessons.instructorId, context.instructorId),
       isNull(lessons.deletedAt),
+      ne(lessons.status, "cancelled"),
     ];
-    if (sinceDate) conditions.push(gte(lessons.updatedAt, sinceDate) as never);
+    if (sinceDate) conditions.push(or(
+      gte(lessons.updatedAt, sinceDate),
+      gte(studentCourses.updatedAt, sinceDate),
+    ) as never);
     if (from) conditions.push(gte(lessons.startsAt, new Date(from)) as never);
     if (to) conditions.push(lte(lessons.startsAt, new Date(to)) as never);
 
@@ -70,6 +74,12 @@ export async function GET(request: Request) {
       studentName: students.fullName,
       studentPhone: students.phone,
       studentCourseId: lessons.studentCourseId,
+      studentCourseName: studentCourses.nameSnapshot,
+      studentCourseTotal: studentCourses.totalLessons,
+      studentCourseCompleted: studentCourses.completedLessons,
+      studentCoursePaid: studentCourses.paidLessons,
+      studentCourseClosed: studentCourses.isClosed,
+      studentCourseStatus: studentCourses.status,
       lessonTypeId: lessons.lessonTypeId,
       lessonTypeName: lessons.lessonTypeNameSnapshot,
       courseName: lessons.courseNameSnapshot,
@@ -79,6 +89,7 @@ export async function GET(request: Request) {
       startsAt: lessons.startsAt,
       endsAt: lessons.endsAt,
       status: lessons.status,
+      paymentReceived: sql<boolean>`exists (select 1 from payments where payments.organization_id = ${lessons.organizationId} and payments.lesson_id = ${lessons.id} and payments.status = 'paid')`,
       priceAmount: lessons.priceAmount,
       currency: lessons.currency,
       notes: lessons.notes,
@@ -92,6 +103,12 @@ export async function GET(request: Request) {
       .innerJoin(students, and(
         eq(students.id, lessons.studentId),
         eq(students.organizationId, lessons.organizationId),
+      ))
+      .leftJoin(studentCourses, and(
+        eq(studentCourses.id, lessons.studentCourseId),
+        eq(studentCourses.organizationId, lessons.organizationId),
+        eq(studentCourses.studentId, lessons.studentId),
+        eq(studentCourses.instructorId, lessons.instructorId),
       ))
       .leftJoin(mobileSyncMappings, and(
         eq(mobileSyncMappings.organizationId, lessons.organizationId),
@@ -146,7 +163,10 @@ export async function GET(request: Request) {
           eq(lessons.instructorId, context.instructorId),
           gte(lessons.updatedAt, sinceDate),
           // A tombstone is a retained row; it is never exposed as a lesson card.
-          sql`${lessons.deletedAt} is not null`,
+          or(
+            sql`${lessons.deletedAt} is not null`,
+            eq(lessons.status, "cancelled"),
+          ),
         ))
       : [];
 

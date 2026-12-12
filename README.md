@@ -427,3 +427,16 @@
 - У картці заняття показується повний текстовий стан із врахуванням оплати: «Проведено й оплачено» — зелений (#16A36A); «Проведено, але не оплачено» — червоний (#B42318); «Заплановано й оплачено» — синій (#2563EB); «Заплановано, але не оплачено» — помаранчевий (#D97706).
 - Інші стани не залежать від оплати: «Скасовано» — сірий (#98A2B3); «Не відбулося» — червоний (#B42318); «Потребує підтвердження» — помаранчевий (#D97706).
 - Кольорова цяточка в заголовку картки замінена повною кольоровою текстовою міткою. Керування оплатою залишається доступним через кнопку дії в картці; окремий стан оплати й статус заняття зберігаються незалежно.
+
+
+## Android calendar synchronization — safe integration (12.12.2026)
+
+- Android server-calendar polling is limited to one request per 60 seconds after the immediate initial load. Concurrent triggers are coalesced; returning to foreground does not bypass the limit.
+- The retry interval for the Google Calendar synchronization queue is 60 seconds. Failed attempts retain the local cache and sync cursor.
+- Connected-school lessons are assigned by the school administrator. Android does not create or upload lessons, students, schools, or course catalogs into connected-school organizations.
+- The Android personal directory is restricted to private_instructor organization data. School organization students, branches, and programs remain separate from the personal directory.
+- The instructor calendar payload includes course progress and lesson payment state. Student-course data is joined only by matching organization, student, and instructor.
+- In the mobile client, instructors can record only completed or no_show. The shared lesson PATCH endpoint enforces the same rule for instructor web sessions and mobile bearer sessions; owner/admin web sessions retain the full status controls. Administrator cancellation continues through the web schedule.
+- Cancelled lessons are omitted from the instructor calendar and returned as incremental tombstones, allowing Android to remove cached lessons and corresponding Google Calendar events.
+- Per-lesson payment state uses the existing payments table. Marking paid is idempotent; unmarking changes active paid rows to cancelled and preserves history. Course prepayment counters are not modified.
+- No database schema migration is required by this integration. The existing web lesson-card payment status and explicit payment action from PR #145 must be preserved.

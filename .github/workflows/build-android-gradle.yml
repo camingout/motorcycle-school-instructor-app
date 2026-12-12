@@ -6,6 +6,7 @@ on:
       - main
       - feat/web-calendar-and-day-swipe
       - feat/organization-scheduling-cluster
+      - safe/android-calendar-polling-60s-rebased
     paths:
       - 'App.tsx'
       - 'app.json'
@@ -20,6 +21,7 @@ on:
       - 'src/**'
       - 'assets/**'
       - 'android/**'
+      - '.github/workflows/build-android-gradle.yml'
   workflow_dispatch:
 
 permissions:

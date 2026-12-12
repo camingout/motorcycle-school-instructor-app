@@ -42,13 +42,16 @@ export async function GET(request: Request) {
   const db = getDb();
   const authorization = request.headers.get("authorization");
   const isMobile = Boolean(authorization?.startsWith("Bearer "));
-  const contexts = isMobile ? await getMobileOrganizationContexts(authorization) : [];
-  if (isMobile && contexts.length === 0) return error("Unauthorized", 401);
+  const mobileContexts = isMobile ? await getMobileOrganizationContexts(authorization) : [];
+  if (isMobile && mobileContexts.length === 0) return error("Unauthorized", 401);
+  // Only catalogs created in the private instructor's own workspace belong in the Android directory.
+  // Programs owned by linked motorcycle-school organizations stay in the web admin workspace.
+  const contexts = mobileContexts.filter(context => context.organizationType === "private_instructor");
 
   const webContext = isMobile ? null : await getRequestOrganizationContext(request);
   if (!isMobile && !webContext) return error("Unauthorized", 401);
 
-  const organizations = contexts.length ? contexts : webContext ? [webContext] : [];
+  const organizations = isMobile ? contexts : webContext ? [webContext] : [];
   const catalogs = await Promise.all(organizations.map(async (context) => {
     const [types, templates, activeSchools] = await Promise.all([
       db.select({

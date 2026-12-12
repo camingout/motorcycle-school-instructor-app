@@ -78,6 +78,12 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   }
   if (body.status !== undefined) {
     if (typeof body.status !== "string" || !statuses.includes(body.status as typeof statuses[number])) return error("Invalid status", 400);
+    // Mobile instructors and web instructors may record attendance outcomes only.
+    // Owners/admins retain the full status controls in the web schedule.
+    if ((isMobileBearer || auth.context.role === "instructor") &&
+        body.status !== "completed" && body.status !== "no_show") {
+      return error("Інструктор може встановити лише статус «Проведено» або «Неявка».", 403);
+    }
     patch.status = body.status;
   }
   if (body.notes !== undefined) {

@@ -37,7 +37,7 @@ export async function PATCH(request: Request) {
   }
 
   const context = contexts.find(item => item.organizationId === organizationId);
-  if (!context) return NextResponse.json({ error: "Organization access denied" }, { status: 403, headers });
+  if (!context || context.organizationType !== "private_instructor") return NextResponse.json({ error: "Only private instructor schools are available in the mobile directory" }, { status: 403, headers });
 
   const db = getDb();
   const [school] = await db.select({ id: schools.id }).from(schools).innerJoin(instructorSchoolAssignments, and(
@@ -69,10 +69,14 @@ export async function PATCH(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const contexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
-  if (contexts.length === 0) {
+  const allContexts = await getMobileOrganizationContexts(request.headers.get("authorization"));
+  if (allContexts.length === 0) {
     return NextResponse.json({ error: "Unauthorized or no active instructor memberships" }, { status: 401, headers });
   }
+  // The mobile directory contains only schools owned by the private instructor's own workspace.
+  // Linked school organizations remain visible through calendar lesson snapshots, not as directory records.
+  const contexts = allContexts.filter(context => context.organizationType === "private_instructor");
+  if (contexts.length === 0) return NextResponse.json({ schools: [] }, { headers });
 
   const db = getDb();
   const schoolGroups = await Promise.all(contexts.map(async (context) => {
