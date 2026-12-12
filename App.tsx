@@ -2582,7 +2582,7 @@ export default function App() {
                   ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)}/{course.length} навчальних одиниць</Text>
                   : <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{formatCourseUnits(course.completed)} проведено · {formatCourseUnits(course.planned)} заплановано · {course.paidLessons} оплачено з {course.length}{course.closed ? ' · Курс закрито' : ' · Активний курс'}</Text>}
                 {course.isServer ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>Заплановано та проведено: {course.planned}/{course.length} одиниць</Text> : null}
-                {course.isServer ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>Оплачено: {course.paidLessons}/{course.length} · залишилось оплатити: {Math.max(0,course.length-course.paidLessons)}</Text> : null}
+                {course.isServer ? <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>Оплачено: {course.paidLessons}/{course.length} · залишилось оплатити: {Math.max(0,course.length-course.paidLessons)}{course.closed ? ' · Курс закрито' : ''}</Text> : null}
                 <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:7,marginTop:10}}>
                   {Array.from({length:course.length},(_,dotIndex) => {
                     let cursor = 0;
