@@ -496,7 +496,7 @@ export default function App() {
   const [studentPhoneDraft, setStudentPhoneDraft] = useState('');
   const [studentTelegramDraft, setStudentTelegramDraft] = useState('');
   const [selectedStudentName, setSelectedStudentName] = useState('');
-  const [selectedServerStudentContext, setSelectedServerStudentContext] = useState<{ organizationId: string; studentId: string } | null>(null);
+  const [selectedServerStudentContext, setSelectedServerStudentContext] = useState<{ organizationId: string; studentId: string; schoolName: string } | null>(null);
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [remoteEditing, setRemoteEditing] = useState<Lesson | null>(null);
   const [remoteEditDate, setRemoteEditDate] = useState('');
@@ -1510,7 +1510,7 @@ export default function App() {
   }, [calendarLessons, lessons, selectedStudentName, selectedServerStudentContext]);
   const selectedStudentOneOffLessons = useMemo(() => selectedStudentLessons
     .filter(item => selectedServerStudentContext
-      ? !item.courseCycleId && !item.courseLengthSnapshot
+      ? !item.courseCycleId && !item.courseLengthSnapshot && item.type !== 'Пробне заняття'
       : !getLessonTypeForLesson(item, lessonTypes)?.courseLength
         && getLessonTypeForLesson(item, lessonTypes)?.id !== 'trial'
         && item.type !== 'Пробне заняття')
@@ -1552,7 +1552,7 @@ export default function App() {
   const selectedStudent = selectedServerStudentContext ? undefined : students.find(item => normalizeStudentName(item.name) === normalizeStudentName(selectedStudentName));
   const selectedStudentPhone = selectedStudent?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const selectedStudentTelegram = selectedStudent?.telegram || '';
-  const selectedStudentSchool = selectedServerStudentContext ? selectedStudentLessons.find(item => item.school)?.school || '' : '';
+  const selectedStudentSchool = selectedServerStudentContext?.schoolName || '';
   const startingNewCourse = useMemo(() => {
     const type = lessonTypes.find(item => item.name === form.type);
     if (!type?.courseLength || !form.student.trim() || editing?.courseCycleId) return false;
@@ -1585,7 +1585,7 @@ export default function App() {
   const openStudentCard = (lesson: Lesson) => {
     setSelectedStudentName(lesson.student);
     setSelectedServerStudentContext(lesson.isServer && lesson.organizationId && lesson.serverStudentId
-      ? { organizationId: lesson.organizationId, studentId: lesson.serverStudentId }
+      ? { organizationId: lesson.organizationId, studentId: lesson.serverStudentId, schoolName: lesson.school }
       : null);
     setStudentCardVisible(true);
   };
