@@ -1130,8 +1130,11 @@ export default function App() {
             AsyncStorage.removeItem(GOOGLE_CALENDAR_SUMMARY_KEY),
           ]);
         }
-      } catch {
-        if (active) setGoogleMessage('Не вдалося завантажити список календарів. Перевірте інтернет і повторіть.');
+      } catch (error) {
+        if (active) {
+          const detail = error instanceof Error ? error.message : 'невідома помилка';
+          setGoogleMessage(`Не вдалося завантажити список календарів. Причина: ${detail.slice(0, 180)}`);
+        }
       } finally {
         if (active) setCalendarLoading(false);
       }
@@ -1337,9 +1340,12 @@ export default function App() {
       setCalendarReloadKey(value => value + 1);
       setGoogleMessage('Google Calendar успішно підключено');
     } catch (error) {
-      setGoogleMessage(error instanceof Error && error.message.toLowerCase().includes('cancelled')
-        ? 'Підключення Google Calendar скасовано.'
-        : 'Не вдалося підключити Google Calendar. Перевірте інтернет і повторіть.');
+      if (error instanceof Error && error.message.toLowerCase().includes('cancelled')) {
+        setGoogleMessage('Підключення Google Calendar скасовано.');
+      } else {
+        const detail = error instanceof Error ? error.message : 'невідома помилка';
+        setGoogleMessage(`Не вдалося підключити Google Calendar. Причина: ${detail.slice(0, 180)}`);
+      }
       setGoogleState('disconnected');
     } finally {
       setGoogleBusy(false);
