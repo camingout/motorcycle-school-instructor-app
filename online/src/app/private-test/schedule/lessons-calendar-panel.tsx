@@ -32,6 +32,10 @@ function monthRange(date: Date) {
 function formatDate(value: string, language: "uk" | "en" = "uk") {
   return new Intl.DateTimeFormat(language === "en" ? "en-GB" : "uk-UA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
+const statusLabels: Record<string, string> = {
+  scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано",
+  no_show: "Не відбулося", needs_confirmation: "Потребує підтвердження",
+};
 const statusBadgeColors = {
   paidCompleted: { color: "#16A36A", background: "#ECFDF3", border: "#ABEFC6" },
   unpaidCompleted: { color: "#B42318", background: "#FEF3F2", border: "#FECDCA" },
