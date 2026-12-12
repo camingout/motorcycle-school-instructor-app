@@ -37,7 +37,7 @@ const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
 type School = { id: string; name: string; color: string; active: boolean; source: 'manual' | 'organization'; organizationId?: string; schoolId?: string };
 const isOrganizationSchool = (school: Partial<School>) => school.source === 'organization' && typeof school.organizationId === 'string' && school.organizationId.length > 0 && typeof school.schoolId === 'string' && school.schoolId.length > 0 && school.id === school.organizationId + ':' + school.schoolId;
 type LessonType = { id: string; name: string; courseLength?: number; active: boolean; archived?: boolean; organizationId?: string; organizationName?: string; defaultDurationMinutes?: number | null; priceAmount?: string | null; currency?: string; schoolIds?: string[]; isServer?: boolean };
-type CourseTemplateCache = { id: string; name: string; totalLessons: number; lessonTypeId: string | null; active: boolean; organizationId: string; organizationName: string; schoolIds: string[] };
+type CourseTemplateCache = { id: string; name: string; totalLessons: number; lessonTypeId: string | null; active: boolean; organizationId: string; organizationName: string; schoolIds: string[]; priceAmount?: string | null };
 const SCHOOLS_KEY = 'moto-instructor-schools-v1';
 const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const COURSE_TEMPLATES_KEY = 'moto-instructor-course-templates-v1';
@@ -509,7 +509,7 @@ export default function App() {
   const [organizationSlotStepsByOrganization, setOrganizationSlotStepsByOrganization] = useState<Record<string, { school: number; instructor: number }>>({});
   const [personalSlotStep, setPersonalSlotStep] = useState(0);
   const [personalSlotStepReady, setPersonalSlotStepReady] = useState(false);
-  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', schoolId: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
+  const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', schoolId: '', type: '', courseTemplateId: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
   const [studentSuggestionDismissed, setStudentSuggestionDismissed] = useState(false);
   useEffect(() => {
     let active = true;
@@ -831,11 +831,14 @@ export default function App() {
         organizationId: item.organizationId,
         organizationName: item.organizationName,
         schoolIds: item.schoolIds.filter(schoolId => !clearedSet.has(item.organizationId + ':' + schoolId)),
+        priceAmount: item.priceAmount,
       }));
-      setLessonTypes(previous => [
-        ...previous.filter(item => !item.organizationId),
-        ...imported,
-      ]);
+      const standaloneCourseTypes: LessonType[] = importedCourses.filter(item => !item.lessonTypeId).map(item => ({
+        id: `course-template:${item.id}`, name: item.name, courseLength: item.totalLessons,
+        active: item.active, archived: !item.active, organizationId: item.organizationId,
+        organizationName: item.organizationName, schoolIds: item.schoolIds, isServer: true,
+      }));
+      setLessonTypes(previous => [ ...previous.filter(item => !item.organizationId), ...imported, ...standaloneCourseTypes ]);
       setCourseTemplates(importedCourses);
     }).catch(error => {
       console.warn('[Instructor Pro sync] learning catalog refresh failed', error instanceof Error ? error.message : 'unknown');
@@ -1553,21 +1556,38 @@ export default function App() {
   const selectedStudentPhone = selectedStudent?.phone || [...selectedStudentLessons].reverse().find(item => item.studentPhone)?.studentPhone || '';
   const selectedStudentTelegram = selectedStudent?.telegram || '';
   const selectedStudentSchool = selectedServerStudentContext?.schoolName || '';
+  const selectedCourseTemplate = courseTemplates.find(item => item.id === form.courseTemplateId && item.active);
+  const selectedCourseTypeId = selectedCourseTemplate?.lessonTypeId || (selectedCourseTemplate ? `course-template:${selectedCourseTemplate.id}` : '');
+  const selectedCourseLessonType = selectedCourseTypeId ? lessonTypes.find(item => item.id === selectedCourseTypeId) : undefined;
+  const selectedFormLessonType = selectedCourseLessonType || lessonTypes.find(item => item.name === form.type);
+  const selectedCourseLength = selectedCourseTemplate?.totalLessons || selectedFormLessonType?.courseLength;
+  const getStudentCoursePrefill = (studentName: string) => {
+    const activeCourses = getCourseCycles(lessons, lessonTypes, studentName).filter(course => course.active && coursePayments[course.id]?.closed !== true);
+    const activeCourse = activeCourses.length === 1 ? activeCourses[0] : undefined;
+    const studentLessons = lessons.filter(item => normalizeStudentName(item.student) === normalizeStudentName(studentName) && !['cancelled', 'no_show'].includes(item.status || 'scheduled')).sort((x,y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time));
+    const courseLesson = activeCourse?.validLessons.slice().sort((x,y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time)).at(-1);
+    const referenceLesson = courseLesson || studentLessons.at(-1);
+    if (!referenceLesson) return {};
+    const matchingSchool = referenceLesson.schoolSource === 'organization'
+      ? schools.find(item => item.source === 'organization' && item.organizationId === referenceLesson.organizationId && item.schoolId === referenceLesson.schoolId)
+      : (schools.find(item => item.id === referenceLesson.schoolId && item.source === 'manual') || (schools.filter(item => item.source === 'manual' && item.name === referenceLesson.school).length === 1 ? schools.find(item => item.source === 'manual' && item.name === referenceLesson.school) : undefined));
+    const matchingTemplate = activeCourse ? courseTemplates.find(item => item.lessonTypeId === activeCourse.typeId && (item.name === courseLesson?.courseNameSnapshot || item.totalLessons === activeCourse.length)) : undefined;
+    const activeType = activeCourse ? lessonTypes.find(item => item.id === activeCourse.typeId) : undefined;
+    return { school: referenceLesson.school || '', schoolId: matchingSchool?.id || '', ...(activeCourse ? { type: activeType?.name || activeCourse.type, courseTemplateId: matchingTemplate?.id || '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}) };
+  };
   const startingNewCourse = useMemo(() => {
-    const type = lessonTypes.find(item => item.name === form.type);
-    if (!type?.courseLength || !form.student.trim() || editing?.courseCycleId) return false;
+    if (!selectedCourseLength || !form.student.trim() || editing?.courseCycleId) return false;
     const cycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, form.student);
     return !cycles.some(cycle => cycle.active && coursePayments[cycle.id]?.closed !== true);
-  }, [form.type, form.student, lessons, lessonTypes, coursePayments, editing, startingNewCourse]);
+  }, [selectedCourseLength, form.student, lessons, lessonTypes, coursePayments, editing]);
   const pendingCoursePaymentWarning = useMemo(() => {
-    const type = lessonTypes.find(item => item.name === form.type);
-    if (!type?.courseLength || !form.student.trim() || editing?.courseCycleId || startingNewCourse) return '';
+    if (!selectedCourseLength || !form.student.trim() || editing?.courseCycleId || startingNewCourse) return '';
     const cycles = getCourseCycles(lessons.filter(item => item.id !== editing?.id), lessonTypes, form.student);
     const active = cycles.find(item => item.active && coursePayments[item.id]?.closed !== true);
     const paid = active ? Math.min(active.length, coursePayments[active.id]?.paidLessons || 0) : 0;
     const nextNumber = Math.round(((active ? active.planned : 0) + Number(form.duration || 60) / 60) * 10) / 10;
-    return nextNumber > paid ? `Це заняття доведе прогрес до ${formatCourseUnits(nextNumber)}, але оплачено лише ${paid} із ${type.courseLength}.` : '';
-  }, [form.type, form.student, form.duration, lessons, lessonTypes, coursePayments, editing]);
+    return nextNumber > paid ? `Це заняття доведе прогрес до ${formatCourseUnits(nextNumber)}, але оплачено лише ${paid} із ${selectedCourseLength}.` : '';
+  }, [selectedCourseLength, form.student, form.duration, lessons, lessonTypes, coursePayments, editing]);
   const extendCourse = (courseId: string, alsoPay: boolean) => {
     const course = studentCourses.find(item => item.id === courseId);
     if (!course || course.closed) return;
@@ -1591,11 +1611,11 @@ export default function App() {
   };
   const openStudentLessonForm = (student: Student) => {
     if (!canCreateLocalLessons) return;
-    const activeCourse = getCourseCycles(lessons, lessonTypes, student.name).find(course => course.active && coursePayments[course.id]?.closed !== true);
+    const defaults = getStudentCoursePrefill(student.name);
     setStudentsListVisible(false);
     openNew();
     setPhoneCountry(findPhoneCountry(student.phone));
-    setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone, ...(activeCourse ? { type: activeCourse.type } : {}) }));
+    setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone, ...defaults }));
   };
   const closeStudentEditor = () => {
     setStudentEditorVisible(false);
@@ -1759,7 +1779,7 @@ export default function App() {
     const activeSchools = creatableSchools;
     const activeTypes = lessonTypes.filter(item => item.active);
     setPhoneCountry(PHONE_COUNTRIES[0]);
-    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: activeSchools.length === 1 ? activeSchools[0].name : '', schoolId: activeSchools.length === 1 ? activeSchools[0].id : '', type: activeTypes.length === 1 ? activeTypes[0].name : '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
+    setForm({ time: time || '09:00', duration: '60', student: '', studentPhone: '', school: activeSchools.length === 1 ? activeSchools[0].name : '', schoolId: activeSchools.length === 1 ? activeSchools[0].id : '', type: activeTypes.length === 1 ? activeTypes[0].name : '', courseTemplateId: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
     setModalVisible(true);
   };
   const getSchoolDirectoryId = (lesson: Lesson) => {
@@ -1841,7 +1861,7 @@ export default function App() {
     setSelectedDate(new Date(`${lesson.date}T12:00:00`));
     setEditing(lesson);
     setPhoneCountry(findPhoneCountry(lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || ''));
-    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, schoolId: getSchoolDirectoryId(lesson), type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '', paidLessons: '0' });
+    setForm({ time: lesson.time, duration: String(lesson.duration), student: lesson.student, studentPhone: lesson.studentPhone || students.find(item => normalizeStudentName(item.name) === normalizeStudentName(lesson.student))?.phone || '', school: lesson.school, schoolId: getSchoolDirectoryId(lesson), type: getLessonTypeForLesson(lesson, lessonTypes)?.name || lesson.type, courseTemplateId: courseTemplates.find(item => item.name === lesson.courseNameSnapshot && item.lessonTypeId === lesson.typeId)?.id || '', price: lesson.price, rent: lesson.rent, comment: lesson.comment, paymentReceived: lesson.paymentReceived === true, receivedAmount: lesson.receivedAmount || lesson.price || '', paidLessons: '0' });
     setModalVisible(true);
   };
   const copyLesson = (lesson: Lesson) => {
@@ -1936,8 +1956,10 @@ export default function App() {
     const normalizedName = normalizeStudentName(studentName);
     const existingStudent = students.find(item => normalizeStudentName(item.name) === normalizedName);
     const studentPhone = form.studentPhone.trim() || existingStudent?.phone || '';
-    const selectedType = lessonTypes.find(item => item.name === form.type);
-    const courseLength = selectedType?.courseLength;
+    const selectedCourseTemplate = courseTemplates.find(item => item.id === form.courseTemplateId && item.active);
+    const selectedTypeId = selectedCourseTemplate?.lessonTypeId || (selectedCourseTemplate ? `course-template:${selectedCourseTemplate.id}` : '');
+    const selectedType = (selectedTypeId ? lessonTypes.find(item => item.id === selectedTypeId) : undefined) || lessonTypes.find(item => item.name === form.type);
+    const courseLength = selectedCourseTemplate?.totalLessons || selectedType?.courseLength;
     const editingTypeId = editing?.typeId || lessonTypes.find(item => item.name === editing?.type)?.id;
     const editingKeepsCycle = Boolean(courseLength && editing?.courseCycleId && normalizeStudentName(editing.student) === normalizedName && editingTypeId === selectedType?.id);
     const allStudentCycles = getCourseCycles(lessons, lessonTypes, studentName);
@@ -1973,7 +1995,7 @@ export default function App() {
       localizedAlert('Некоректна кількість', `Вкажіть кількість оплачених занять від 0 до ${courseLength}.`);
       return;
     }
-    const effectiveType = lockedCycle?.type || selectedType?.name || form.type;
+    const effectiveType = lockedCycle?.type || selectedType?.name || selectedCourseTemplate?.name || form.type;
     const effectiveSchool = lockedCycle?.lessons[0]?.school || form.school.trim() || 'Без мотошколи';
     const courseCycleId = courseLength
       ? (editingKeepsCycle ? editing!.courseCycleId : activeCycle?.id || `course-${Date.now()}-${Math.random().toString(36).slice(2)}`)
@@ -1992,7 +2014,7 @@ export default function App() {
       student: studentName, studentPhone, school: effectiveSchool,
       ...(selectedSchool ? { schoolId: selectedSchool.source === 'organization' ? selectedSchool.schoolId : selectedSchool.id, schoolSource: selectedSchool.source, ...(selectedSchool.source === 'organization' && selectedSchool.organizationId ? { organizationId: selectedSchool.organizationId } : {}) } : {}),
       color: selectedSchool?.color || getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
-      type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
+      type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), ...(selectedCourseTemplate ? { courseNameSnapshot: selectedCourseTemplate.name } : {}), price: form.price, rent: form.rent, comment: form.comment,
       status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
@@ -2137,25 +2159,33 @@ export default function App() {
   };
   const selectExistingStudent = (student: Student) => {
     setStudentSuggestionDismissed(true);
+    const defaults = getStudentCoursePrefill(student.name);
     const activeCourses = getCourseCycles(lessons, lessonTypes, student.name).filter(course => course.active && coursePayments[course.id]?.closed !== true);
     setPhoneCountry(findPhoneCountry(student.phone));
-    setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone,
-      ...(activeCourses.length === 1 ? { type: activeCourses[0].type, school: activeCourses[0].lessons[0]?.school || prev.school, schoolId: schools.filter(item => item.name === (activeCourses[0].lessons[0]?.school || prev.school)).length === 1 ? schools.find(item => item.name === (activeCourses[0].lessons[0]?.school || prev.school))?.id || '' : '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : activeCourses.length > 1 ? { type: '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}),
+    setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone, ...defaults,
+      ...(activeCourses.length > 1 ? { type: '', courseTemplateId: '', price: '', rent: '', paymentReceived: false, receivedAmount: '' } : {}),
     }));
   };
   const handleLessonTypeSelect = (type: LessonType) => {
-    setForm(prev => ({ ...prev, type: type.name, ...(type.defaultDurationMinutes ? { duration: String(type.defaultDurationMinutes) } : {}), ...(type.courseLength ? { price: '', rent: '', paymentReceived: false, receivedAmount: '' } : type.priceAmount ? { price: type.priceAmount, receivedAmount: type.priceAmount } : {}) }));
+    setForm(prev => ({ ...prev, type: type.name, courseTemplateId: '', ...(type.defaultDurationMinutes ? { duration: String(type.defaultDurationMinutes) } : {}), ...(type.courseLength ? { price: '', rent: '', paymentReceived: false, receivedAmount: '' } : type.priceAmount ? { price: type.priceAmount, receivedAmount: type.priceAmount } : {}) }));
+  };
+  const handleCourseTemplateSelect = (item: CourseTemplateCache) => {
+    const typeId = item.lessonTypeId || `course-template:${item.id}`;
+    const type = lessonTypes.find(value => value.id === typeId);
+    setForm(prev => ({ ...prev, type: type?.name || item.name, courseTemplateId: item.id,
+      ...(type?.defaultDurationMinutes ? { duration: String(type.defaultDurationMinutes) } : {}),
+      price: item.priceAmount || type?.priceAmount || '', rent: '', paymentReceived: false, receivedAmount: '' }));
   };
   const selectedOrganizationSchoolId = selectedSchool && isOrganizationSchool(selectedSchool) ? selectedSchool.schoolId : undefined;
   const availableLessonTypes = lessonTypes.filter(item => item.active && (
-    !item.organizationId ||
-    (item.organizationId === selectedSchool?.organizationId &&
-      Boolean(selectedOrganizationSchoolId && item.schoolIds?.includes(selectedOrganizationSchoolId)))
+    !item.organizationId || (item.organizationId === selectedSchool?.organizationId && Boolean(selectedOrganizationSchoolId && item.schoolIds?.includes(selectedOrganizationSchoolId)))
   ));
-  const selectedLessonType = lessonTypes.find(item => item.name === form.type && (
-    !item.organizationId ||
-    (item.organizationId === selectedSchool?.organizationId &&
-      Boolean(selectedOrganizationSchoolId && item.schoolIds?.includes(selectedOrganizationSchoolId)))
+  const availableCourseTemplates = courseTemplates.filter(item => item.active && item.organizationId === selectedSchool?.organizationId && Boolean(selectedOrganizationSchoolId && item.schoolIds.includes(selectedOrganizationSchoolId)));
+  const templateLessonTypeIds = new Set(availableCourseTemplates.map(item => item.lessonTypeId || `course-template:${item.id}`));
+  const availableCourseTypes = availableLessonTypes.filter(item => Boolean(item.courseLength) && !templateLessonTypeIds.has(item.id));
+  const availableOneOffTypes = availableLessonTypes.filter(item => !item.courseLength);
+  const selectedLessonType = selectedCourseLessonType || lessonTypes.find(item => item.name === form.type && (
+    !item.organizationId || (item.organizationId === selectedSchool?.organizationId && Boolean(selectedOrganizationSchoolId && item.schoolIds?.includes(selectedOrganizationSchoolId)))
   ));
   const refreshSchoolCatalogCache = (school: School) => {
     if (!isOrganizationSchool(school)) return;
@@ -3010,10 +3040,15 @@ export default function App() {
             </View> : null}
             <Text style={styles.fieldLabel}>Тип заняття</Text>
             <View style={[styles.directoryChoices,{flexWrap:'wrap'}]}>
-              {availableLessonTypes.length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Оберіть створений тип — спочатку додайте його в налаштуваннях довідників.</Text> : availableLessonTypes.map(item => <Pressable key={item.id} style={[styles.directoryChoice,{maxWidth:'100%',flexShrink:1,borderColor:palette.border,backgroundColor:form.type === item.name ? palette.button : 'transparent'}]} onPress={() => handleLessonTypeSelect(item)}><Text style={{color:palette.text,fontSize:12,flexShrink:1}}>{t(item.name)}</Text></Pressable>)}
+              {availableCourseTemplates.map(item => <Pressable key={'course-template:' + item.id} style={[styles.directoryChoice,{maxWidth:'100%',flexShrink:1,borderColor:palette.border,backgroundColor:form.courseTemplateId === item.id ? palette.button : 'transparent'}]} onPress={() => handleCourseTemplateSelect(item)}>
+                <Text style={{color:palette.text,fontSize:12,flexShrink:1}}>{item.name} · {item.totalLessons} занять</Text>
+              </Pressable>)}
+              {availableCourseTypes.map(item => <Pressable key={'course-type:' + item.id} style={[styles.directoryChoice,{maxWidth:'100%',flexShrink:1,borderColor:palette.border,backgroundColor:!form.courseTemplateId && form.type === item.name ? palette.button : 'transparent'}]} onPress={() => handleLessonTypeSelect(item)}><Text style={{color:palette.text,fontSize:12,flexShrink:1}}>{t(item.name)} · {item.courseLength} занять</Text></Pressable>)}
+              {availableOneOffTypes.map(item => <Pressable key={'one-off:' + item.id} style={[styles.directoryChoice,{maxWidth:'100%',flexShrink:1,borderColor:palette.border,backgroundColor:!form.courseTemplateId && form.type === item.name ? palette.button : 'transparent'}]} onPress={() => handleLessonTypeSelect(item)}><Text style={{color:palette.text,fontSize:12,flexShrink:1}}>{t(item.name)}</Text></Pressable>)}
+              {availableCourseTemplates.length + availableCourseTypes.length + availableOneOffTypes.length === 0 ? <Text style={{color:palette.muted,fontSize:12,paddingVertical:8}}>Для цієї школи поки немає доступних курсів або разових занять.</Text> : null}
             </View>
             {startingNewCourse ? <View style={{marginTop:12}}>
-              <Text style={styles.fieldLabel}>Оплачено занять (із {lessonTypes.find(item => item.name === form.type)?.courseLength || 0})</Text>
+              <Text style={styles.fieldLabel}>Оплачено занять (із {selectedCourseLength || 0})</Text>
               <TextInput style={styles.input} value={form.paidLessons} onChangeText={v=>setForm(prev=>({...prev,paidLessons:v.replace(/[^0-9]/g,'')}))} keyboardType="numeric" placeholder="0" />
               <Text style={{fontSize:10,color:palette.muted,marginTop:5}}>Вкажіть фактично оплачену кількість. Якщо учень лише записався — залиште 0.</Text>
             </View> : null}
