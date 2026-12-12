@@ -344,7 +344,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
     <section className="schedule-card">
       <h2>{t("Крок початку заняття")}</h2>
       <p className="schedule-help">{t("Визначає допустимі хвилини початку занять для цього інструктора. Якщо крок школи більший, застосовується крок школи.")}</p>
-      <label>{t("Крок початку заняття (інструктор)")}<select value={slotStepMinutes} onChange={e => { setSlotStepMinutes(e.target.value); setSaved(false); }}><option value="0">{t("Без обмежень")}</option><option value="15">{t("15 хвилин")}</option><option value="30">{t("30 хвилин")}</option><option value="60">{t("60 хвилин")}</option></select></label>
+      <label className="google-calendar-label" htmlFor="schedule-instructor-slot-step">{t("Крок початку заняття (інструктор)")}<select id="schedule-instructor-slot-step" className="google-calendar-select" value={slotStepMinutes} onChange={e => { setSlotStepMinutes(e.target.value); setSaved(false); }}><option value="0">{t("Без обмежень")}</option><option value="15">{t("15 хвилин")}</option><option value="30">{t("30 хвилин")}</option><option value="60">{t("60 хвилин")}</option></select></label>
     </section>
 
     <section className="schedule-card">
