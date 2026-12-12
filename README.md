@@ -413,3 +413,10 @@
 - Temporary upstream failures (HTTP 408, 425, 429, and 5xx) from both token introspection and the UserInfo endpoint are reported as service unavailable rather than incorrectly labelling the token invalid. A rejected token response includes the upstream HTTP status and safe error code for device-side diagnosis.
 - If introspection succeeds but token claims fail validation, the server logs only the failed policy checks (for example, missing scope, expired token, or audience mismatch); it does not log token claims or personal data.
 - The policy helper has unit coverage for safe error-code extraction and classification of throttling/transient HTTP statuses. This is a server-only diagnostic change with no database migration. It remains on `fix/google-access-token-diagnostics` until CI, review, and explicit release approval.
+
+
+## Оплата окремого заняття у вебкалендарі (12.12.2026)
+
+- У картці запланованого або проведеного заняття адміністратор/інструктор може перемкнути стан оплати натисканням на кольорову цяточку. Використовується чинна палітра: заплановане оплачене — синє, заплановане неоплачене — помаранчеве, проведене оплачене — зелене, проведене неоплачене — червоне.
+- Стан зберігається у наявній таблиці `payments` з прив'язкою до `lessonId`. Повторне позначення не створює дублікати; зняття позначки переводить активний платіж у `cancelled`, зберігаючи історію.
+- Окремий лічильник передоплачених одиниць курсу не змінюється. Нових таблиць і міграцій немає.
