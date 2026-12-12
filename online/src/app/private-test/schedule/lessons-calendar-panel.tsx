@@ -34,14 +34,14 @@ function formatDate(value: string, language: "uk" | "en" = "uk") {
 }
 const statusLabels: Record<string, string> = {
   scheduled: "Заплановано", completed: "Проведено", cancelled: "Скасовано",
-  no_show: "Неявка", needs_confirmation: "Потребує підтвердження",
+  no_show: "Не прийшов", needs_confirmation: "Потребує підтвердження",
 };
 const statusBadgeColors: Record<string, { color: string; background: string; border: string }> = {
-  scheduled: { color: "#1D4ED8", background: "#EFF6FF", border: "#BFDBFE" },
-  completed: { color: "#067647", background: "#ECFDF3", border: "#ABEFC6" },
-  cancelled: { color: "#667085", background: "#F2F4F7", border: "#D0D5DD" },
+  scheduled: { color: "#2563EB", background: "#EFF6FF", border: "#BFDBFE" },
+  completed: { color: "#16A36A", background: "#ECFDF3", border: "#ABEFC6" },
+  cancelled: { color: "#98A2B3", background: "#F2F4F7", border: "#D0D5DD" },
   no_show: { color: "#B42318", background: "#FEF3F2", border: "#FECDCA" },
-  needs_confirmation: { color: "#B54708", background: "#FFFAEB", border: "#FEDF89" },
+  needs_confirmation: { color: "#D97706", background: "#FFFAEB", border: "#FEDF89" },
 };
 
 export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: string }) {
