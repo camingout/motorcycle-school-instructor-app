@@ -5,6 +5,7 @@ import { listAvailableOrganizationsForUser } from "@/lib/organization-repository
 import { issueMobileAccessToken } from "@/lib/mobile-auth";
 import {
   createGoogleTokenInfoRequest,
+  getGoogleTokenRemainingSeconds,
   hasInstructorMobileOrganization,
   isAllowedGoogleTokenAudience,
   parseAllowedGoogleClientIds,
@@ -39,6 +40,7 @@ export async function POST(request: Request) {
 
   let tokenInfo: {
     expires_in?: string | number;
+    exp?: string | number;
     scope?: string;
     issued_to?: string;
     audience?: string;
@@ -73,7 +75,7 @@ export async function POST(request: Request) {
 
   const email = profile.email?.trim().toLowerCase();
   const scopes = new Set((tokenInfo.scope ?? "").split(/\s+/).filter(Boolean));
-  const expiresIn = Number(tokenInfo.expires_in);
+  const expiresIn = getGoogleTokenRemainingSeconds(tokenInfo);
   const allowedClientIds = parseAllowedGoogleClientIds(process.env.GOOGLE_ANDROID_CLIENT_ID);
 
   if (

@@ -370,3 +370,10 @@
 - Pure mapping decision tests cover existing mappings, remote-side duplicates, local-side conflicts, and new inserts.
 - This change requires no database migration. It is a server-only hotfix; Android APK changes are not required.
 - Validation and real-device retry remain pending until the PR checks pass and the change is explicitly approved for Production release.
+
+## Android Google sign-in — access-token validation hotfix (12.12.2026)
+
+- Read-only investigation found that the mobile sign-in backend was sending an OAuth access token as a form-encoded POST body to the legacy `www.googleapis.com/oauth2/v2/tokeninfo` endpoint. The regression test asserted this same request shape.
+- Google's current Cloud documentation describes access-token introspection using `GET https://oauth2.googleapis.com/tokeninfo?access_token=...`. The helper and regression test now follow that documented endpoint/method. The token is sent only to Google's HTTPS endpoint; application logs must not include the resulting URL or token.
+- The backend still verifies the bearer token through Google's userinfo endpoint and checks scopes, expiry, and configured client audience before issuing an Instructor Pro session. The expiry check accepts both `expires_in` (remaining seconds) and `exp` (absolute Unix timestamp), as returned by Google token introspection.
+- This is a server-only change with no database migration. It is not deployed to Production until separately approved. Google Calendar's independent authorization flow and its generic error message remain a separate follow-up.

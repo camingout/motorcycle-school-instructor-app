@@ -2,16 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createGoogleTokenInfoRequest,
+  getGoogleTokenRemainingSeconds,
   parseAllowedGoogleClientIds,
   isAllowedGoogleTokenAudience,
   hasInstructorMobileOrganization,
 } from "../src/lib/mobile-auth-policy.ts";
 
-test("Google token info request uses the tokeninfo endpoint and POST body", () => {
-  const request = createGoogleTokenInfoRequest("access-token");
-  assert.equal(request.url, "https://www.googleapis.com/oauth2/v2/tokeninfo");
-  assert.equal(request.init.method, "POST");
-  assert.equal(String(request.init.body), "access_token=access-token");
+test("Google access-token introspection uses Google's documented GET endpoint", () => {
+  const request = createGoogleTokenInfoRequest("access-token with symbols");
+  const url = new URL(request.url);
+  assert.equal(url.origin, "https://oauth2.googleapis.com");
+  assert.equal(url.pathname, "/tokeninfo");
+  assert.equal(url.searchParams.get("access_token"), "access-token with symbols");
+  assert.equal(request.init.method, "GET");
+  assert.equal((request.init as RequestInit).body, undefined);
+  assert.equal(request.init.cache, "no-store");
 });
 
 test("allowed Google client IDs are parsed and normalized", () => {
@@ -40,4 +45,10 @@ test("mobile access requires at least one active instructor profile and supports
     { instructorId: null },
     { instructorId: "instructor-2" },
   ]), true);
+});
+
+test("Google token expiry accepts expires_in and absolute exp claims", () => {
+  assert.equal(getGoogleTokenRemainingSeconds({ expires_in: "120" }, 1000), 120);
+  assert.equal(getGoogleTokenRemainingSeconds({ exp: "1120" }, 1000), 120);
+  assert.equal(Number.isNaN(getGoogleTokenRemainingSeconds({}, 1000)), true);
 });

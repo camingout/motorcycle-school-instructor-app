@@ -1,14 +1,24 @@
 export function createGoogleTokenInfoRequest(accessToken: string) {
   return {
-    url: "https://www.googleapis.com/oauth2/v2/tokeninfo",
+    // Google documents access-token introspection as GET with access_token.
+    // The credential is sent only to Google's HTTPS endpoint; never log this URL.
+    url: `https://oauth2.googleapis.com/tokeninfo?${new URLSearchParams({ access_token: accessToken })}`,
     init: {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ access_token: accessToken }),
+      method: "GET",
       cache: "no-store" as const,
       signal: AbortSignal.timeout(8000),
     } satisfies RequestInit,
   };
+}
+
+export function getGoogleTokenRemainingSeconds(
+  tokenInfo: { expires_in?: string | number; exp?: string | number },
+  nowSeconds = Math.floor(Date.now() / 1000),
+): number {
+  const expiresIn = Number(tokenInfo.expires_in);
+  if (tokenInfo.expires_in !== undefined && Number.isFinite(expiresIn)) return expiresIn;
+  const expiresAt = Number(tokenInfo.exp);
+  return Number.isFinite(expiresAt) ? expiresAt - nowSeconds : Number.NaN;
 }
 
 export function parseAllowedGoogleClientIds(rawClientIds?: string | null): string[] {
