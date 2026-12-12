@@ -1,5 +1,6 @@
 import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles } from './src/courseProgress';
 import { findOverlappingLessons } from './src/schedulingConflicts';
+import { snapCalendarTapTime } from './src/calendarTime';
 import { canCreatePersonalLessons } from './src/personalContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -254,6 +255,7 @@ const DEFAULT_LESSON_COLOR = '#64748B';
 const STORAGE_KEY = 'moto-instructor-lessons-v1';
 const THEME_KEY = 'moto-instructor-theme-v1';
 const PERSONAL_SLOT_STEP_KEY = 'moto-instructor-personal-slot-step-v1';
+const PERSONAL_DISPLAY_RANGE_KEY = 'moto-instructor-personal-display-range-v1';
 const MOBILE_SESSION_KEY = 'instructor-pro-mobile-session-v1';
 const GOOGLE_CONNECTED_KEY = 'instructor-pro-google-calendar-connected-v1';
 const GOOGLE_CALENDAR_ID_KEY = 'instructor-pro-google-calendar-id-v1';
@@ -300,7 +302,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, la
       const delta = Math.round((event.translationY / HOUR_HEIGHT * 60) / 15) * 15;
       if (delta !== 0) {
         const next = minutesOf(lesson.time) + delta;
-        if (next >= HOUR_START * 60 && next < HOUR_END * 60) {
+        if (next >= 0 && next + lesson.duration <= 24 * 60) {
           onMove(`${pad(Math.floor(next / 60))}:${pad(next % 60)}`);
         }
       }
@@ -509,6 +511,9 @@ export default function App() {
   const [organizationSlotStepsByOrganization, setOrganizationSlotStepsByOrganization] = useState<Record<string, { school: number; instructor: number }>>({});
   const [personalSlotStep, setPersonalSlotStep] = useState(0);
   const [personalSlotStepReady, setPersonalSlotStepReady] = useState(false);
+  const [personalDisplayStartHour, setPersonalDisplayStartHour] = useState(7);
+  const [personalDisplayEndHour, setPersonalDisplayEndHour] = useState(22);
+  const [personalDisplayRangeReady, setPersonalDisplayRangeReady] = useState(false);
   const [form, setForm] = useState({ time: '09:00', duration: '60', student: '', studentPhone: '', school: '', schoolId: '', type: '', price: '', rent: '', comment: '', paymentReceived: false, receivedAmount: '', paidLessons: '0' });
   const [studentSuggestionDismissed, setStudentSuggestionDismissed] = useState(false);
   useEffect(() => {
@@ -523,6 +528,21 @@ export default function App() {
   useEffect(() => {
     if (personalSlotStepReady) AsyncStorage.setItem(PERSONAL_SLOT_STEP_KEY, String(personalSlotStep)).catch(() => {});
   }, [personalSlotStep, personalSlotStepReady]);
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(PERSONAL_DISPLAY_RANGE_KEY).then(saved => {
+      if (!active || !saved) return;
+      try {
+        const parsed = JSON.parse(saved) as { start?: number; end?: number };
+        if (Number.isInteger(parsed.start) && parsed.start! >= 0 && parsed.start! <= 7) setPersonalDisplayStartHour(parsed.start!);
+        if (Number.isInteger(parsed.end) && parsed.end! >= 22 && parsed.end! <= 24) setPersonalDisplayEndHour(parsed.end!);
+      } catch { /* Keep the default 07:00–22:00 range for invalid local settings. */ }
+    }).catch(() => {}).finally(() => { if (active) setPersonalDisplayRangeReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (personalDisplayRangeReady) AsyncStorage.setItem(PERSONAL_DISPLAY_RANGE_KEY, JSON.stringify({ start: personalDisplayStartHour, end: personalDisplayEndHour })).catch(() => {});
+  }, [personalDisplayStartHour, personalDisplayEndHour, personalDisplayRangeReady]);
   useEffect(() => {
     let cancelled = false;
     async function loadSchoolSlotSteps() {
@@ -1448,6 +1468,9 @@ export default function App() {
     [lessons, serverCalendarAsLessons, syncedLocalLessonIds]
   );
   const dayLessons = useMemo(() => calendarLessons.filter(x => x.date === dateKey(selectedDate)).sort((a,b) => a.time.localeCompare(b.time)), [calendarLessons, selectedDate]);
+  // Preserve the configured display range and expand it automatically for any lesson outside it.
+  const timelineStartHour = Math.max(0, Math.min(personalDisplayStartHour, ...dayLessons.map(item => Math.floor(minutesOf(item.time) / 60))));
+  const timelineEndHour = Math.min(24, Math.max(personalDisplayEndHour, ...dayLessons.map(item => Math.ceil((minutesOf(item.time) + item.duration) / 60))));
   const dayLessonLanes = useMemo(() => {
     const ordered = dayLessons.slice().sort((a,b) => minutesOf(a.time)-minutesOf(b.time) || a.id.localeCompare(b.id));
     const result: Record<string,{ lane:number; count:number }> = {};
@@ -1730,10 +1753,10 @@ export default function App() {
       const dayLessonsForSearch = lessons.filter(item =>
         item.date === key && !['cancelled', 'no_show'].includes(item.status || 'scheduled')
       );
-      for (let hour = 9; hour <= 19; hour++) {
+      for (let hour = 0; hour < 23; hour++) {
         const start = new Date(candidateDate.getFullYear(), candidateDate.getMonth(), candidateDate.getDate(), hour, 0, 0, 0);
         const end = new Date(start.getTime() + 60 * 60 * 1000);
-        if (start.getTime() <= now.getTime() || end.getHours() > 20 || (end.getHours() === 20 && end.getMinutes() > 0)) continue;
+        if (start.getTime() <= now.getTime()) continue;
         const startMinutes = hour * 60;
         const endMinutes = startMinutes + 60;
         const isFree = dayLessonsForSearch.every(item => {
@@ -1876,7 +1899,7 @@ export default function App() {
   const allowedMinutes = effectiveSlotStep === 60 ? ['00'] : effectiveSlotStep === 30 ? ['00','30'] : effectiveSlotStep === 15 ? ['00','15','30','45'] : Array.from({length:60},(_,i)=>pad(i));
   const adjustStartHour = (delta: number) => {
     const [hour, minute] = form.time.split(':');
-    const nextHour = Math.min(21, Math.max(7, Number(hour) + delta));
+    const nextHour = Math.min(23, Math.max(0, Number(hour) + delta));
     setField('time', `${pad(nextHour)}:${minute || '00'}`);
   };
   const adjustStartMinute = (delta: number) => {
@@ -1894,7 +1917,7 @@ export default function App() {
     if (schoolSelectionAmbiguous) { localizedAlert('Потрібно уточнити мотошколу', 'Не вдалося однозначно визначити мотошколу. Обери конкретний запис із позначкою «ПРИЄДНАНА» або «ЛОКАЛЬНА».'); return; }
     if (selectedSchoolIdentityUnavailable) { localizedAlert('Школа ще не синхронізована', 'Дочекайся, поки Android отримає підтверджену назву та ідентифікатор мотошколи із сервера.'); return; }
     if (organizationRulesUnavailable) { localizedAlert('Налаштування мотошколи недоступні', 'Підключись до мережі та повтори спробу. Приватні заняття можна створювати автономно.'); return; }
-    const timePattern = new RegExp('^(0[7-9]|1\\d|2[01]):(' + allowedMinutes.join('|') + ')$');
+    const timePattern = new RegExp('^([01]\\d|2[0-3]):(' + allowedMinutes.join('|') + ')$');
     const duration = Number(form.duration);
     if (!form.student.trim()) {
       localizedAlert('Потрібно вказати учня', 'Заповніть ім’я учня перед збереженням.');
@@ -1914,16 +1937,16 @@ export default function App() {
     }
     const start = minutesOf(form.time);
     const end = start + duration;
-    if (end > HOUR_END * 60) {
-      localizedAlert('Заняття поза графіком', 'Заняття має завершитися не пізніше 22:00.');
+    if (end > 24 * 60) {
+      localizedAlert('Заняття поза межами доби', 'Особисте заняття має завершитися до 24:00.');
       return;
     }
     const sameDayLessons = calendarLessons.filter(item => item.date === dateKey(selectedDate) && item.id !== editing?.id);
     const conflicts = findOverlappingLessons(sameDayLessons, form.time, duration);
     if (conflicts.local.length > 0) {
-      const latestStart = HOUR_END * 60 - duration;
+      const latestStart = 24 * 60 - duration;
       const candidates: number[] = [];
-      for (let candidate = HOUR_START * 60; candidate <= latestStart; candidate += 15) {
+      for (let candidate = 0; candidate <= latestStart; candidate += 15) {
         const candidateEnd = candidate + duration;
         const isFree = sameDayLessons.every(item => {
           const otherStart = minutesOf(item.time);
@@ -2459,26 +2482,26 @@ export default function App() {
 
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття для деталей</Text></View>
         <Animated.View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border,transform:[{translateX:swipeX}]}]}>
-          <ScrollView style={styles.timelineScroll} scrollEnabled={!lessonDragging} contentContainerStyle={{height:(HOUR_END-HOUR_START)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
-            {Array.from({length:(HOUR_END-HOUR_START)*4}, (_,i) => {
-              const hour=HOUR_START+Math.floor(i/4);
+          <ScrollView style={styles.timelineScroll} scrollEnabled={!lessonDragging} contentContainerStyle={{height:(timelineEndHour-timelineStartHour)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
+            {Array.from({length:(timelineEndHour-timelineStartHour)*4}, (_,i) => {
+              const hour=timelineStartHour+Math.floor(i/4);
               const minute=(i%4)*15;
               const slotTime=`${pad(hour)}:${pad(minute)}`;
-              return <Pressable key={slotTime} style={[styles.hourRow,{top:i*(HOUR_HEIGHT/4),height:HOUR_HEIGHT/4}]} onPress={() => openNew(slotTime)}>
+              return <Pressable key={slotTime} style={[styles.hourRow,{top:i*(HOUR_HEIGHT/4),height:HOUR_HEIGHT/4}]} onPress={() => openNew(snapCalendarTapTime(slotTime, personalSlotStep))}>
                 <Text style={[styles.hourLabel,{color:palette.muted}]}>{minute===0 ? `${pad(hour)}:00` : ''}</Text><View style={[styles.hourLine,{borderTopColor:minute!==0 ? palette.slot : palette.line}]} />
               </Pressable>;
             })}
             {dayLessons.map(lesson => {
-              const offset=minutesOf(lesson.time)-HOUR_START*60;
+              const offset=minutesOf(lesson.time)-timelineStartHour*60;
               const top=offset/60*HOUR_HEIGHT;
               const height=Math.max(42, lesson.duration/60*HOUR_HEIGHT-5);
               // Keep legacy lessons outside working hours visible at the nearest timeline edge so they can be edited.
-              const displayTop=Math.max(0, Math.min(top, (HOUR_END-HOUR_START)*HOUR_HEIGHT-height));
+              const displayTop=Math.max(0, Math.min(top, (timelineEndHour-timelineStartHour)*HOUR_HEIGHT-height));
               return <DraggableLessonCard key={lesson.id} lesson={{...lesson,color:lesson.isServer ? lesson.color : getSchoolColor(lesson.school, lesson.color)}} lessonTypes={lessonTypes} numberLabel={numberedLessons[lesson.id]} onStudentPress={openStudentCard} top={displayTop} height={height} textColor={palette.text} mutedColor={palette.muted} laneIndex={dayLessonLanes[lesson.id]?.lane || 0} laneCount={dayLessonLanes[lesson.id]?.count || 1} onOpen={() => lesson.isServer ? openRemoteEdit(lesson) : openEdit(lesson)} onDragStateChange={setLessonDragging} onMove={newTime => {
                 const newStart = minutesOf(newTime);
                 const newEnd = newStart + lesson.duration;
-                if (newStart < HOUR_START*60 || newEnd > HOUR_END*60) {
-                  localizedAlert('Поза робочим графіком', 'Перемістити заняття можна лише в межах 07:00–22:00.');
+                if (lesson.isServer ? (newStart < HOUR_START*60 || newEnd > HOUR_END*60) : (newStart < 0 || newEnd > 24*60)) {
+                  localizedAlert('Поза доступним часом', lesson.isServer ? 'Шкільне заняття можна переміщувати лише в межах 07:00–22:00.' : 'Особисте заняття має повністю розміщуватися в межах однієї доби.');
                   return;
                 }
                 if (lesson.isServer) {
@@ -2729,6 +2752,26 @@ export default function App() {
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мова інтерфейсу</Text>
             <View style={styles.directoryChoices}>
               {([{value:'uk',flag:'🇺🇦',code:'UA'},{value:'en',flag:'🇬🇧',code:'EN'},{value:'ru',flag:'🇷🇺',code:'RU'}] as const).map(option => <Pressable key={option.value} onPress={() => setUiLanguage(option.value)} style={[styles.directoryChoice,{flex:1,justifyContent:'center',paddingHorizontal:8,borderColor:uiLanguage===option.value?'#176B55':palette.border,borderWidth:uiLanguage===option.value?2:1,backgroundColor:uiLanguage===option.value?(isDark?'#176B5540':'#DDF3E9'):'transparent'}]}><Text style={{color:palette.text,fontWeight:'800',textAlign:'center'}}>{option.flag}  {option.code}</Text></Pressable>)}
+            </View>
+            <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Робоче поле календаря</Text>
+            <Text style={{fontSize:11,color:palette.muted,lineHeight:17,marginBottom:9}}>За замовчуванням 07:00–22:00. Діапазон можна лише розширювати; усі заняття поза ним автоматично додають потрібні години до календаря.</Text>
+            <View style={{flexDirection:'row',gap:10,marginBottom:12}}>
+              <View style={{flex:1,borderWidth:1,borderColor:palette.border,borderRadius:10,padding:10,backgroundColor:palette.input}}>
+                <Text style={{fontSize:10,color:palette.muted,fontWeight:'800'}}>ПОЧАТОК</Text>
+                <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:5}}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Розширити початок раніше')} disabled={personalDisplayStartHour===0} onPress={() => setPersonalDisplayStartHour(value => Math.max(0,value-1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayStartHour===0?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>−</Text></Pressable>
+                  <Text style={{fontSize:18,fontWeight:'900',color:palette.text}}>{pad(personalDisplayStartHour)}:00</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Повернути початок пізніше')} disabled={personalDisplayStartHour===7} onPress={() => setPersonalDisplayStartHour(value => Math.min(7,value+1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayStartHour===7?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>+</Text></Pressable>
+                </View>
+              </View>
+              <View style={{flex:1,borderWidth:1,borderColor:palette.border,borderRadius:10,padding:10,backgroundColor:palette.input}}>
+                <Text style={{fontSize:10,color:palette.muted,fontWeight:'800'}}>ЗАВЕРШЕННЯ</Text>
+                <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:5}}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Повернути завершення раніше')} disabled={personalDisplayEndHour===22} onPress={() => setPersonalDisplayEndHour(value => Math.max(22,value-1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayEndHour===22?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>−</Text></Pressable>
+                  <Text style={{fontSize:18,fontWeight:'900',color:palette.text}}>{personalDisplayEndHour===24?'24:00':`${pad(personalDisplayEndHour)}:00`}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Розширити завершення пізніше')} disabled={personalDisplayEndHour===24} onPress={() => setPersonalDisplayEndHour(value => Math.min(24,value+1))} style={{paddingHorizontal:12,paddingVertical:5,opacity:personalDisplayEndHour===24?0.35:1}}><Text style={{fontSize:22,color:palette.text}}>+</Text></Pressable>
+                </View>
+              </View>
             </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Створення занять</Text>
             <Text style={{fontSize:11,color:palette.muted,lineHeight:17,marginBottom:9}}>Застосовується лише до приватних занять. Для занять мотошколи діють погоджені правила школи та інструктора з вебкабінету.</Text>
