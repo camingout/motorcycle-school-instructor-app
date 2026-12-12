@@ -1333,12 +1333,23 @@ export default function App() {
     setGoogleMessage('');
     try {
       const token = await authorizeGoogleCalendar();
-      const email = await getGoogleAccountEmail(token);
+      // Calendar authorization and Google profile lookup are separate permissions.
+      // A profile endpoint failure must not block calendar access; the calendar-list
+      // request below is the authoritative check for the requested Calendar scopes.
+      let email = '';
+      try {
+        email = await getGoogleAccountEmail(token);
+      } catch (error) {
+        const status = (error as Error & { status?: number }).status;
+        console.warn('[Google Calendar] profile lookup unavailable', {
+          status: typeof status === 'number' ? status : 'unknown',
+        });
+      }
       await AsyncStorage.setItem(GOOGLE_CONNECTED_KEY, 'true');
       setGoogleEmail(email);
       setGoogleState('connected');
       setCalendarReloadKey(value => value + 1);
-      setGoogleMessage('Google Calendar успішно підключено');
+      setGoogleMessage('Доступ до Google Calendar перевіряється…');
     } catch (error) {
       if (error instanceof Error && error.message.toLowerCase().includes('cancelled')) {
         setGoogleMessage('Підключення Google Calendar скасовано.');
