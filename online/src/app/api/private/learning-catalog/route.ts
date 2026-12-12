@@ -44,9 +44,9 @@ export async function GET(request: Request) {
   const isMobile = Boolean(authorization?.startsWith("Bearer "));
   const mobileContexts = isMobile ? await getMobileOrganizationContexts(authorization) : [];
   if (isMobile && mobileContexts.length === 0) return error("Unauthorized", 401);
-  // Only catalogs created in the private instructor's own workspace belong in the Android directory.
-  // Programs owned by linked motorcycle-school organizations stay in the web admin workspace.
-  const contexts = mobileContexts.filter(context => context.organizationType === "private_instructor");
+  // Android receives catalogs only from connected motorcycle-school organizations.
+  // Personal lesson types and courses remain in local Android storage.
+  const contexts = mobileContexts;
 
   const webContext = isMobile ? null : await getRequestOrganizationContext(request);
   if (!isMobile && !webContext) return error("Unauthorized", 401);
