@@ -1781,7 +1781,8 @@ export default function App() {
 
   // Personal Android workspace is independent of school memberships. School membership only governs server-side school actions.
   const canCreateLocalLessons = canCreatePersonalLessons(mobileSession?.organizations || []);
-  const creatableSchools = schools.filter(item => item.active && (!mobileSession || item.source === 'manual' || mobileSession.organizations.some(organization => organization.organizationId === item.organizationId && organization.organizationType === 'school')));
+  // Android-created lessons are personal/local; connected school lessons are created by school admins on the web.
+  const creatableSchools = schools.filter(item => item.active && (!mobileSession || item.source === 'manual'));
   const openNew = (time?: string) => {
     if (!canCreateLocalLessons) {
       localizedAlert('Створення через Android недоступне', 'Для підключеної мотошколи заняття створює адміністратор на вебі. В Android можна переглядати призначені заняття та змінювати їхній час.');
