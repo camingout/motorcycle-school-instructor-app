@@ -338,8 +338,10 @@ export async function uploadLocalDataToCloud(
   coursePayments: Record<string, LocalCoursePaymentForSync>,
   preview = false,
 ) {
+  const organizationId = session.activeOrganizationId;
+  if (!organizationId) throw new Error("Оберіть організацію для синхронізації.");
   const lessons = localLessons.map(lesson => {
-    const schoolId = resolveLocalLessonSchoolId(lesson, localSchools, session.activeOrganizationId);
+    const schoolId = resolveLocalLessonSchoolId(lesson, localSchools, organizationId);
     if (!schoolId) {
       throw new Error("Не вдалося визначити школу/філію для заняття " + lesson.id +
         ". Оновіть довідник шкіл і перевірте, чи назва школи в занятті відповідає філії організації.");
