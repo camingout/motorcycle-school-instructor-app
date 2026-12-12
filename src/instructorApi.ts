@@ -2,6 +2,7 @@ import type { MobileSignInResult } from "./mobileAuth";
 
 export type LocalSchoolForSync = {
   id: string; name: string; color?: string; active?: boolean;
+  source?: "manual" | "organization"; organizationId?: string; schoolId?: string;
 };
 export type InstructorDirectorySchool = {
   id: string;
@@ -69,7 +70,7 @@ export type LocalLessonTypeForSync = {
 };
 export type LocalLessonForSync = {
   id: string; date: string; time: string; duration: number; student: string;
-  school?: string; color?: string; type: string; typeId?: string; price?: string;
+  school?: string; schoolId?: string; color?: string; type: string; typeId?: string; price?: string;
   rent?: string; comment?: string; studentPhone?: string; status?: string; courseCycleId?: string;
   courseLessonNumber?: number; courseLengthSnapshot?: number;
   paymentReceived?: boolean; receivedAmount?: string;
@@ -315,13 +316,30 @@ export async function uploadLocalDataToCloud(
   coursePayments: Record<string, LocalCoursePaymentForSync>,
   preview = false,
 ) {
+  const organizationSchools = localSchools.filter(school =>
+    school.source === "organization" &&
+    school.active !== false &&
+    school.organizationId === session.activeOrganizationId &&
+    typeof school.schoolId === "string" &&
+    school.schoolId.length > 0
+  );
   const lessons = localLessons.map(lesson => {
     const start = localDateTime(lesson.date, lesson.time);
     const end = new Date(start.getTime() + lesson.duration * 60_000);
-    // Organization/branch ownership is enforced by the authenticated request context, not copied from client metadata.
+    const matchingSchools = organizationSchools.filter(school =>
+      normalizeName(school.name) === normalizeName(lesson.school || "")
+    );
+    const selectedSchool = lesson.schoolId
+      ? matchingSchools.find(school => school.schoolId === lesson.schoolId)
+      : matchingSchools.length === 1 ? matchingSchools[0] : undefined;
+    if (!selectedSchool?.schoolId) {
+      throw new Error(
+        `Для заняття ${lesson.id} не вдалося визначити школу/філію «${lesson.school || "не вибрано"}» в активній організації. Оновіть довідник шкіл, виберіть філію для заняття та повторіть перевірку.`
+      );
+    }
     return {
       id: lesson.id, date: lesson.date, time: lesson.time, duration: lesson.duration, student: lesson.student,
-      school: lesson.school, color: lesson.color, type: lesson.type, typeId: lesson.typeId, price: lesson.price,
+      school: lesson.school, schoolId: selectedSchool.schoolId, color: lesson.color, type: lesson.type, typeId: lesson.typeId, price: lesson.price,
       rent: lesson.rent, comment: lesson.comment, studentPhone: lesson.studentPhone, status: lesson.status,
       courseCycleId: lesson.courseCycleId, courseLessonNumber: lesson.courseLessonNumber,
       courseLengthSnapshot: lesson.courseLengthSnapshot, paymentReceived: lesson.paymentReceived,
