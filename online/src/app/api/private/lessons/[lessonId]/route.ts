@@ -338,7 +338,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
         ));
       const numbers = getChronologicalCourseLessonNumbers(courseSessions);
       for (const item of numbers) {
-        await tx.update(lessons).set({ lessonNumber: item.lessonNumber }).where(and(
+        await tx.update(lessons).set({ lessonNumber: item.lessonNumber, updatedAt: new Date() }).where(and(
           eq(lessons.id, item.id),
           eq(lessons.organizationId, auth.context.organizationId),
         ));
@@ -349,6 +349,15 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
           eq(lessons.organizationId, auth.context.organizationId),
         )).limit(1);
       responseLesson = { ...lesson, lessonNumber: renumbered?.lessonNumber ?? null };
+    }
+    if (lesson && !current.studentCourseId && (changesTime || patch.status !== undefined)) {
+      await tx.update(lessons).set({ updatedAt: new Date() }).where(and(
+        eq(lessons.organizationId, auth.context.organizationId),
+        eq(lessons.instructorId, instructorId),
+        eq(lessons.studentId, current.studentId),
+        isNull(lessons.studentCourseId),
+        isNull(lessons.deletedAt),
+      ));
     }
     if (lesson && current.studentCourseId) {
       const [course] = await tx.select({
@@ -434,7 +443,7 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
     }).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
-    )).returning({ id: lessons.id, studentCourseId: lessons.studentCourseId });
+    )).returning({ id: lessons.id, studentCourseId: lessons.studentCourseId, studentId: lessons.studentId });
     if (!lesson) return null;
     if (lesson.studentCourseId) {
       const courseSessions = await tx.select({ id: lessons.id, startsAt: lessons.startsAt })
@@ -473,6 +482,14 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
           updatedAt: now,
         }).where(and(eq(studentCourses.id, course.id), eq(studentCourses.organizationId, auth.context.organizationId)));
       }
+    } else {
+      await tx.update(lessons).set({ updatedAt: now }).where(and(
+        eq(lessons.organizationId, auth.context.organizationId),
+        eq(lessons.instructorId, instructorId),
+        eq(lessons.studentId, lesson.studentId),
+        isNull(lessons.studentCourseId),
+        isNull(lessons.deletedAt),
+      ));
     }
     return lesson;
   });
