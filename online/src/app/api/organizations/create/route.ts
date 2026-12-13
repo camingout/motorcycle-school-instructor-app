@@ -98,7 +98,9 @@ export async function POST(request: Request) {
         .returning({ id: schoolCreationAccess.id });
       if (!consumed) throw new Error("School creation approval was already consumed");
 
-      await tx.insert(platformAdminAuditLogs).values({ actorUserId: userId, targetUserId: userId, targetEmail: email, action: "school_created", details: { organizationId: organization.organizationId, schoolCreationAccessId: access.id } });\n\n      await tx.insert(organizationMembers).values({
+      await tx.insert(platformAdminAuditLogs).values({ actorUserId: userId, targetUserId: userId, targetEmail: email, action: "school_created", details: { organizationId: organization.organizationId, schoolCreationAccessId: access.id } });
+
+      await tx.insert(organizationMembers).values({
         organizationId: organization.organizationId,
         userId,
         role: "owner",
