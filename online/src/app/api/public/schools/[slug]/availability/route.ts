@@ -80,15 +80,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       .from(lessonTypes).innerJoin(lessonTypeSchoolAvailability, and(eq(lessonTypeSchoolAvailability.organizationId, lessonTypes.organizationId), eq(lessonTypeSchoolAvailability.lessonTypeId, lessonTypes.id), eq(lessonTypeSchoolAvailability.schoolId, schoolId)))
       .where(and(eq(lessonTypes.id, itemId), eq(lessonTypes.organizationId, org.id), eq(lessonTypes.isActive, true), eq(lessonTypes.publicBookingEnabled, true))).limit(1);
     if (!item) return fail("Послуга недоступна.", 404);
-    duration = item.duration ?? 60;
+    duration = item.duration;
   } else {
-    const [item] = await db.select({ id: courseTemplates.id })
-      .from(courseTemplates).innerJoin(courseTemplateSchoolAvailability, and(eq(courseTemplateSchoolAvailability.organizationId, courseTemplates.organizationId), eq(courseTemplateSchoolAvailability.courseTemplateId, courseTemplates.id), eq(courseTemplateSchoolAvailability.schoolId, schoolId)))
+    const [item] = await db.select({ id: courseTemplates.id, duration: lessonTypes.defaultDurationMinutes })
+      .from(courseTemplates)
+      .innerJoin(courseTemplateSchoolAvailability, and(eq(courseTemplateSchoolAvailability.organizationId, courseTemplates.organizationId), eq(courseTemplateSchoolAvailability.courseTemplateId, courseTemplates.id), eq(courseTemplateSchoolAvailability.schoolId, schoolId)))
+      .innerJoin(lessonTypes, and(eq(lessonTypes.organizationId, courseTemplates.organizationId), eq(lessonTypes.id, courseTemplates.lessonTypeId), eq(lessonTypes.isActive, true)))
+      .innerJoin(lessonTypeSchoolAvailability, and(eq(lessonTypeSchoolAvailability.organizationId, lessonTypes.organizationId), eq(lessonTypeSchoolAvailability.lessonTypeId, lessonTypes.id), eq(lessonTypeSchoolAvailability.schoolId, schoolId)))
       .where(and(eq(courseTemplates.id, itemId), eq(courseTemplates.organizationId, org.id), eq(courseTemplates.isActive, true), eq(courseTemplates.publicBookingEnabled, true))).limit(1);
-    if (!item) return fail("Курс недоступний.", 404);
-    duration = 60;
+    if (!item) return fail("Курс недоступний або для нього не налаштовано тип заняття з тривалістю.", 404);
+    duration = item.duration;
   }
-  if (![60, 90, 120].includes(duration)) return fail("Для публічного запису тривалість має бути 60, 90 або 120 хвилин.");
+  if (!Number.isInteger(duration) || duration <= 0) return fail("Для цієї послуги не налаштовано коректну тривалість.");
 
   const assigned = await db.select({ id: instructors.id, name: instructors.displayName })
     .from(instructors).innerJoin(instructorSchoolAssignments, and(eq(instructorSchoolAssignments.organizationId, instructors.organizationId), eq(instructorSchoolAssignments.instructorId, instructors.id), eq(instructorSchoolAssignments.schoolId, schoolId)))
