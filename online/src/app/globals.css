@@ -1393,3 +1393,10 @@ html[data-theme="dark"] .instructor-access-status{background:#173d32;color:#8be8
   outline: 2px solid var(--ip-color-focus, rgba(89, 105, 199, .34));
   outline-offset: 2px;
 }
+
+@media (max-width: 380px) {
+  .instructor-app-tool-label { display: none; }
+  .instructor-app-tool { min-width: 38px; padding-inline: 8px; }
+  .instructor-app-header-inner { gap: 6px; }
+  .instructor-app-mobile-menu-toggle { padding-inline: 9px; }
+}
