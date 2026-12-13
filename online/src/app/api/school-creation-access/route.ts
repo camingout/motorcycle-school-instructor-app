@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { schoolCreationAccess, organizationMembers, organizations } from "@/lib/db/schema";
+import { schoolCreationAccess, organizationMembers, organizations, platformAdminAuditLogs } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
