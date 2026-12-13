@@ -742,3 +742,45 @@ export const schemaMigrations = pgTable("schema_migrations", {
 // CI validation 9
 
 // CI validation: OAuth migration newline check
+
+
+/**
+ * Platform-level administrators are separate from school organization memberships.
+ * The single super_admin is bootstrapped from PLATFORM_SUPER_ADMIN_EMAIL and then
+ * bound to the immutable internal users.id. Admins cannot grant or revoke access.
+ */
+export const platformAdmins = pgTable("platform_admins", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id"),
+  email: text("email").notNull(),
+  role: text("role").notNull(),
+  status: text("status").notNull().default("active"),
+  createdByUserId: uuid("created_by_user_id"),
+  createdAt: createdAt(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, (t) => [
+  foreignKey({ name: "platform_admins_user_id_fkey", columns: [t.userId], foreignColumns: [users.id] }),
+  foreignKey({ name: "platform_admins_created_by_user_id_fkey", columns: [t.createdByUserId], foreignColumns: [users.id] }),
+  uniqueIndex("platform_admins_user_id_key").on(t.userId).where(sql`${t.userId} is not null`),
+  index("idx_platform_admins_status_role").on(t.status, t.role),
+  uniqueIndex("platform_admins_email_key").on(sql`lower(${t.email})`),
+  uniqueIndex("platform_admins_single_super_admin_idx").on(t.role).where(sql`${t.role} = 'super_admin' and ${t.status} = 'active'`),
+  check("platform_admins_role_check", sql`${t.role} in ('super_admin', 'admin', 'support', 'viewer')`),
+  check("platform_admins_status_check", sql`${t.status} in ('active', 'revoked')`),
+  check("platform_admins_super_admin_immutable_check", sql`${t.role} <> 'super_admin' or ${t.status} = 'active'`),
+]);
+
+export const platformAdminAuditLogs = pgTable("platform_admin_audit_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  actorUserId: uuid("actor_user_id").notNull(),
+  targetUserId: uuid("target_user_id"),
+  targetEmail: text("target_email"),
+  action: text("action").notNull(),
+  details: jsonb("details").notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: "platform_admin_audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
+  foreignKey({ name: "platform_admin_audit_logs_target_user_id_fkey", columns: [t.targetUserId], foreignColumns: [users.id] }),
+  index("idx_platform_admin_audit_created").on(t.createdAt.desc().nullsFirst()),
+  check("platform_admin_audit_logs_action_check", sql`${t.action} in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login')`),
+]);

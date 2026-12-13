@@ -203,3 +203,26 @@ Notes:
 6. Provider webhook event mapping, refunds and chargebacks.
 
 Until these are decided, billing tables and provider integration remain proposals. Do not create Production payment tables or process real payments yet.
+
+
+## 9. Platform administration hierarchy
+
+Platform administration is a global security domain, separate from organization memberships and school roles.
+
+| Platform role | Capabilities |
+|---|---|
+| Super Admin | Sole authority to grant, change and revoke platform access; full platform administration |
+| Admin | Platform operational administration; cannot manage platform administrators |
+| Support | Read-only access to approved support/audit views |
+| Viewer | Read-only access to platform overview and audit views |
+
+Rules:
+- There is exactly one active Super Admin. Its initial identity is bootstrapped from the verified Google account matching the server-only `PLATFORM_SUPER_ADMIN_EMAIL` environment variable, then bound to the immutable internal `users.id`.
+- The email setting is only an initial bootstrap selector. Once the Super Admin row exists, a different account matching a changed environment value cannot replace it.
+- The Super Admin cannot be granted, changed, or revoked through the ordinary administration API. The application API never offers a Super Admin role option.
+- Only Super Admin can grant access to an email, change a platform role, or revoke access. Invited email addresses are bound to an internal user ID only after that verified Google account signs in.
+- Platform roles do not grant school ownership, organization membership, or access to tenant records by themselves.
+- Every privileged mutation writes an append-only platform audit event with actor, target, action, timestamp and safe metadata.
+- All platform API endpoints enforce authorization server-side and use private no-store responses. Hiding a page or navigation link is not an authorization control.
+- Staging and Production must have independent `PLATFORM_SUPER_ADMIN_EMAIL` configuration and independent platform-admin records. Never copy platform-admin access records between environments.
+- The initial Super Admin email must be configured as a server environment variable before first access to `/platform-admin`. Do not hardcode the email in source control.

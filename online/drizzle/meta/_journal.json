@@ -162,6 +162,13 @@
       "when": 1797015064407,
       "tag": "0022_school_specific_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797168000000,
+      "tag": "0023_platform_admin_access",
+      "breakpoints": true
     }
   ]
 }
