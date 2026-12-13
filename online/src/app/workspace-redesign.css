@@ -391,3 +391,193 @@ html[data-theme="dark"] .dashboard-schedule-card{background:linear-gradient(110d
  .instructor-workspace-topbar{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
  .instructor-mobile-menu-toggle{flex:0 0 42px;width:42px;height:42px}
 }
+
+
+/* Usable desktop layout: compact spacing without trapping content in fixed panes. */
+@media (min-width: 1100px) {
+  .instructor-app-main:has(.schedule-settings) {
+    height: auto !important;
+    min-height: calc(100dvh - 70px);
+    overflow: visible !important;
+  }
+  .instructor-app-main .schedule-settings-shell {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0;
+    padding: 20px 0 36px !important;
+    overflow: visible !important;
+  }
+  .instructor-app-main .schedule-settings {
+    height: auto !important;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: visible !important;
+  }
+  .instructor-app-main .schedule-settings > .workspace-screen-heading {
+    flex: 0 0 auto;
+    margin: 0 0 4px;
+    padding: 0 0 14px;
+  }
+  .instructor-app-main .schedule-settings > .workspace-screen-heading h1 {
+    margin: 5px 0;
+    font-size: 30px;
+  }
+  .instructor-app-main .schedule-settings > .workspace-screen-heading p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .instructor-app-main .schedule-settings-toolbar {
+    flex: 0 0 auto;
+    margin: 0 0 4px;
+    padding: 9px 12px;
+    gap: 14px;
+  }
+  .instructor-app-main .schedule-tabs .button {
+    min-height: 38px;
+    padding: 0 13px;
+    font-size: 12px;
+  }
+  .instructor-app-main .schedule-branch-switcher select { min-height: 38px; }
+  .instructor-app-main .schedule-settings > section[role="tabpanel"]:not([hidden]) {
+    flex: 0 0 auto;
+    min-height: 0;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .instructor-app-main .lessons-calendar-panel {
+    height: auto !important;
+    min-height: 0;
+    overflow: visible !important;
+    grid-template-rows: auto auto;
+    gap: 14px;
+    padding: 18px;
+  }
+  .instructor-app-main .lessons-workspace-grid {
+    display: grid !important;
+    grid-template-columns: minmax(360px, .9fr) minmax(0, 1.1fr);
+    align-items: start;
+    gap: 16px !important;
+    height: auto !important;
+    min-height: 0;
+    overflow: visible !important;
+  }
+  .instructor-app-main .lessons-create-form {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 3px 4px 0;
+    gap: 11px;
+  }
+  .instructor-app-main .lessons-create-form .lesson-form-section {
+    padding: 12px !important;
+    gap: 9px !important;
+  }
+  .instructor-app-main .lessons-create-form label {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .instructor-app-main .lessons-create-form label input,
+  .instructor-app-main .lessons-create-form label select {
+    min-height: 37px;
+    font-size: 12px;
+  }
+  .instructor-app-main .lessons-calendar-side {
+    min-height: 0;
+    height: auto !important;
+    overflow: visible !important;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .instructor-app-main .lessons-calendar-side .lesson-entry-card {
+    padding: 13px !important;
+    gap: 8px !important;
+  }
+  .instructor-app-main .lessons-calendar-side .lesson-entry-card .button {
+    min-height: 33px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+  .instructor-app-main .organization-weekly-schedule-page {
+    width: 100%;
+    height: auto !important;
+    min-height: 0;
+    grid-template-rows: auto auto;
+    overflow: visible !important;
+    gap: 12px;
+  }
+  .instructor-app-main .organization-weekly-days-card {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 16px;
+  }
+  .instructor-app-main .organization-weekly-days-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px 12px;
+  }
+  .instructor-app-main .organization-weekly-day-row {
+    padding: 10px 12px;
+  }
+  .instructor-app-main .organization-weekly-day-row .day-content {
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .instructor-app-main .organization-weekly-day-row .time-range input {
+    min-height: 34px;
+    font-size: 11px;
+  }
+  .instructor-app-main .organization-weekly-rules-card { padding: 15px; }
+  .instructor-app-main .organization-weekly-save-row {
+    position: static !important;
+    min-height: 44px;
+    padding: 8px 0 0;
+  }
+  .instructor-app-main .organization-management-page {
+    width: min(1280px, calc(100% - 68px));
+    height: auto !important;
+    min-height: calc(100dvh - 70px);
+    overflow: visible !important;
+    padding: 22px 0 40px;
+  }
+  .instructor-app-main #organization-management-panel {
+    flex: 0 0 auto;
+    min-height: 0;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .instructor-app-main #organization-management-panel:has(.organization-weekly-schedule-page) {
+    display: block !important;
+    overflow: visible !important;
+  }
+  .instructor-app-main #organization-management-panel:has(.organization-weekly-schedule-page) > section.panel {
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    margin-bottom: 12px !important;
+  }
+}
+@media (max-width: 1099px) {
+  .instructor-app-main .schedule-settings-shell,
+  .instructor-app-main .schedule-settings,
+  .instructor-app-main .schedule-settings > section[role="tabpanel"]:not([hidden]),
+  .instructor-app-main .lessons-calendar-panel,
+  .instructor-app-main .lessons-workspace-grid,
+  .instructor-app-main .lessons-create-form,
+  .instructor-app-main .lessons-calendar-side {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .instructor-app-main .organization-management-page {
+    height: auto !important;
+    min-height: calc(100dvh - 62px);
+    overflow: visible !important;
+  }
+  .instructor-app-main #organization-management-panel {
+    height: auto !important;
+    overflow: visible !important;
+  }
+}
