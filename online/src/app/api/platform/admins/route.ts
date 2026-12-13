@@ -19,7 +19,7 @@ function sameOrigin(request: Request) {
 }
 
 export async function GET() {
-  const access = await requirePlatformAccess(["super_admin", "admin"]);
+  const access = await requirePlatformAccess(["super_admin", "admin", "support", "viewer"]);
   if (!access) return responseError("Forbidden", 403);
   const rows = await getDb().select({
     email: platformAdmins.email,
