@@ -27,6 +27,7 @@ export default async function InstructorWorkspacePage() {
           ))}
         </ul>
         <p>На сайті немає доступу до шкільного календаря, довідника учнів або керування заняттями. Для перегляду призначених занять і дозволених дій відкрийте Android-застосунок та увійдіть тим самим Google-акаунтом.</p>
+        {organizations.length > 1 ? <p><a className="text-link" href="/private-test/switch-organization">Перемкнути робоче середовище</a></p> : null}
         <SignOutButton />
       </section>
     </main>
