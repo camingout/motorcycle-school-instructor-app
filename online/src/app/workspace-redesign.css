@@ -93,3 +93,35 @@
 }
 html[data-theme="dark"] .dashboard-school-card,html[data-theme="dark"] .dashboard-module-card{background:var(--ip-color-surface);border-color:var(--ip-color-border)}
 html[data-theme="dark"] .dashboard-schedule-card{background:linear-gradient(110deg,var(--ip-color-accent-soft),var(--ip-color-surface) 72%)}
+
+/* Consistent page framing for the operational modules. */
+.instructor-app-main .schedule-page{width:min(1160px,calc(100% - 68px));padding:34px 0 58px}
+.instructor-app-main .schedule-settings-shell{width:min(1160px,calc(100% - 68px));padding-top:32px}
+.workspace-screen-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:8px 0 24px;padding-bottom:22px;border-bottom:1px solid var(--ip-color-border)}
+.workspace-screen-heading h1{margin:9px 0 7px;color:var(--ip-color-text);font-size:clamp(28px,3vw,38px);line-height:1.1;letter-spacing:-.05em}
+.workspace-screen-heading p{max-width:720px;margin:0;color:var(--ip-color-muted);font-size:13px;line-height:1.65}
+.instructor-app-main .schedule-heading{padding:12px 0 25px}
+.instructor-app-main .schedule-heading h1{color:var(--ip-color-text);font-size:clamp(29px,3vw,38px);letter-spacing:-.05em}
+.instructor-app-main .schedule-heading p{color:var(--ip-color-muted);max-width:740px}
+.instructor-app-main .schedule-settings-toolbar{align-items:center;justify-content:space-between;gap:16px;padding:13px;border:1px solid var(--ip-color-border);border-radius:13px;background:var(--ip-color-surface);margin-bottom:18px}
+.instructor-app-main .schedule-tabs{gap:6px}
+.instructor-app-main .schedule-tabs .button{min-height:40px;padding:0 13px;font-size:12px}
+.instructor-app-main .schedule-branch-switcher{min-width:190px}
+.instructor-app-main .schedule-branch-switcher select{width:100%;min-height:40px;border:1px solid var(--ip-color-border);border-radius:8px;background:var(--ip-color-surface-muted);color:var(--ip-color-text);padding:0 10px}
+.instructor-app-main .students-directory-card,.instructor-app-main .lessons-calendar-panel{border-radius:15px}
+@media(max-width:850px){
+ .instructor-app-main .schedule-page,.instructor-app-main .schedule-settings-shell{width:calc(100% - 40px);padding-top:25px}
+ .instructor-app-main .schedule-settings-toolbar{align-items:stretch;flex-direction:column}
+ .instructor-app-main .schedule-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .instructor-app-main .schedule-tabs .button{width:100%;padding-inline:8px}
+ .instructor-app-main .schedule-branch-switcher{width:100%;max-width:none}
+}
+@media(max-width:600px){
+ .instructor-app-main .schedule-page,.instructor-app-main .schedule-settings-shell{width:calc(100% - 32px);padding-top:20px}
+ .workspace-screen-heading{margin-top:3px;padding-bottom:18px}
+ .workspace-screen-heading h1{font-size:29px}
+ .instructor-app-main .schedule-heading{padding:7px 0 20px}
+ .instructor-app-main .schedule-settings-toolbar{padding:10px}
+ .instructor-app-main .schedule-tabs{gap:5px}
+ .instructor-app-main .schedule-tabs .button{min-height:43px;font-size:11px}
+}
