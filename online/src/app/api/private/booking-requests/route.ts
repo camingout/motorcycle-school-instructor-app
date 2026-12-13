@@ -92,8 +92,9 @@ export async function POST(request: Request) {
   const requestId = typeof body.requestId === "string" ? body.requestId : "";
   const action = body.action;
   const selectedStudentId = typeof body.studentId === "string" ? body.studentId : null;
+  const createNewStudent = body.createNewStudent === true;
   if (!UUID.test(requestId) || (action !== "confirm" && action !== "reject") ||
-      (selectedStudentId !== null && !UUID.test(selectedStudentId))) {
+      (selectedStudentId !== null && !UUID.test(selectedStudentId)) || (createNewStudent && selectedStudentId !== null)) {
     return fail("Некоректні дані заявки.");
   }
 
@@ -165,7 +166,9 @@ export async function POST(request: Request) {
       )) : [];
       const matches = candidates.filter(item => phoneKey(item.phone) === phone);
       let studentId: string | null = null;
-      if (selectedStudentId) {
+      if (createNewStudent) {
+        studentId = null;
+      } else if (selectedStudentId) {
         const selected = matches.find(item => item.id === selectedStudentId);
         if (!selected) return { error: "Обрана картка не відповідає номеру телефону заявки.", status: 409 as const };
         studentId = selected.id;
