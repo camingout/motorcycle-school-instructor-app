@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Admin = { email: string; role: string; status: string; createdAt: string; revokedAt: string | null };
-type AuditEvent = { actorUserId: string; targetEmail: string | null; action: string; details: Record<string, unknown>; createdAt: string };\ntype SchoolRequest = { id: string; email: string; status: string; requestedAt: string; approvedAt: string | null };
+type AuditEvent = { actorUserId: string; targetEmail: string | null; action: string; details: Record<string, unknown>; createdAt: string };
+type SchoolRequest = { id: string; email: string; status: string; requestedAt: string; approvedAt: string | null };
 const roleLabels: Record<string, string> = { admin: "Адміністратор", support: "Підтримка", viewer: "Перегляд" };
 
 export function PlatformAdminPanel({ role, email }: { role: string; email: string }) {
   const [admins, setAdmins] = useState<Admin[]>([]);
-  const [events, setEvents] = useState<AuditEvent[]>([]);\n  const [schoolRequests, setSchoolRequests] = useState<SchoolRequest[]>([]);
+  const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [schoolRequests, setSchoolRequests] = useState<SchoolRequest[]>([]);
   const [targetEmail, setTargetEmail] = useState("");
   const [targetRole, setTargetRole] = useState("admin");
   const [message, setMessage] = useState("");
@@ -18,7 +20,8 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
   const refresh = useCallback(async () => {
     const [adminsResponse, auditResponse, requestsResponse] = await Promise.all([
       fetch("/api/platform/admins", { cache: "no-store" }),
-      fetch("/api/platform/audit", { cache: "no-store" }),\n      fetch("/api/platform/school-creation-requests", { cache: "no-store" }),
+      fetch("/api/platform/audit", { cache: "no-store" }),
+      fetch("/api/platform/school-creation-requests", { cache: "no-store" }),
     ]);
     if (adminsResponse.ok) {
       const data = await adminsResponse.json();
@@ -28,11 +31,27 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
       const data = await auditResponse.json();
       setEvents(data.events ?? []);
     }
+    if (requestsResponse.ok) {
+      const data = await requestsResponse.json();
+      setSchoolRequests(data.requests ?? []);
+    }
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function approveSchoolRequest(requestId: string) {\n    setBusy(true); setMessage("");\n    try {\n      const response = await fetch("/api/platform/school-creation-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId }) });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || "Не вдалося підтвердити оплату");\n      setMessage("Оплату підтверджено. Користувач може створити одну школу.");\n      await refresh();\n    } catch (error) { setMessage(error instanceof Error ? error.message : "Помилка"); }\n    finally { setBusy(false); }\n  }\n\n  async function mutate(method: "POST" | "PATCH" | "DELETE", payload: Record<string, string>) {
+  async function approveSchoolRequest(requestId: string) {
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/platform/school-creation-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не вдалося підтвердити оплату");
+      setMessage("Оплату підтверджено. Користувач може створити одну школу.");
+      await refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Помилка"); }
+    finally { setBusy(false); }
+  }
+
+  async function mutate(method: "POST" | "PATCH" | "DELETE", payload: Record<string, string>) {
     setBusy(true);
     setMessage("");
     try {
