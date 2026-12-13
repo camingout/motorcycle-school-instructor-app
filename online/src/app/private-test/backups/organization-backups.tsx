@@ -58,19 +58,19 @@ export function OrganizationBackups({ organizationName }: { organizationName: st
     } finally { setBusy(false); }
   }
 
-  return <div className="schedule-page">
+  return <div className="schedule-page backup-page">
     <a className="back" href="/private-test">← {t("До кабінету")}</a>
     <header className="schedule-heading">
       <span className="eyebrow">INSTRUCTOR PRO</span>
       <h1>{t("Резервні копії")}</h1>
       <p>{t("Організація:")} <strong>{organizationName}</strong>. {t("Файл містить лише дані цієї організації та захищений паролем.")}</p>
     </header>
-    <section className="schedule-card" style={{ display: "grid", gap: 16 }}>
-      <div><h2>{t("Створити резервну копію")}</h2><p>{t("Зашифрований файл буде завантажено безпосередньо на цей комп’ютер. Сервер не зберігає копію.")}</p></div>
+    <section className="schedule-card backup-workspace-card" style={{ display: "grid", gap: 16 }}>
+      <div className="backup-create-pane"><h2>{t("Створити резервну копію")}</h2><p>{t("Зашифрований файл буде завантажено безпосередньо на цей комп’ютер. Сервер не зберігає копію.")}</p></div>
       <label>{t("Пароль для шифрування")}<input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <button className="button" type="button" disabled={busy || password.length < 10} onClick={() => void submit("create")}>{busy ? t("Обробляємо…") : t("Створити й завантажити копію")}</button>
       <hr />
-      <div><h2>{t("Відновити з резервної копії")}</h2><p>{t("Відновлення додасть або оновить записи з файлу. Воно не видаляє поточні записи, яких немає у копії.")}</p></div>
+      <div className="backup-restore-pane"><h2>{t("Відновити з резервної копії")}</h2><p>{t("Відновлення додасть або оновить записи з файлу. Воно не видаляє поточні записи, яких немає у копії.")}</p></div>
       <label>{t("Файл резервної копії")}<input type="file" accept=".ipbackup,application/octet-stream" onChange={e => setFile(e.target.files?.[0] ?? null)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <label>{t("Пароль резервної копії")}<input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
       <label>{t("Для підтвердження введіть назву організації:")} <strong>{organizationName}</strong><input value={confirmation} onChange={e => setConfirmation(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
@@ -78,7 +78,7 @@ export function OrganizationBackups({ organizationName }: { organizationName: st
       {message && <p className="google-calendar-message" role="status">{message}</p>}
       {error && <p className="google-calendar-error" role="alert">{error}</p>}
     </section>
-    <section className="schedule-card" style={{ marginTop: 18 }}>
+    <section className="schedule-card backup-history-card">
       <h2>{t("Журнал дій")}</h2>
       <p>{t("Останні операції резервного копіювання та відновлення цієї організації.")}</p>
       {events.length === 0 ? <p className="google-calendar-muted">{t("Операцій ще немає.")}</p> : <div style={{ display: "grid", gap: 10 }}>
