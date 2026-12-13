@@ -1,32 +1,45 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-type Admin = { email: string; role: string; status: string; createdAt: string; revokedAt: string | null };\ntype AuditEvent = { actorUserId: string; targetEmail: string | null; action: string; details: Record<string, unknown>; createdAt: string };
+type Admin = { email: string; role: string; status: string; createdAt: string; revokedAt: string | null };
+type AuditEvent = { actorUserId: string; targetEmail: string | null; action: string; details: Record<string, unknown>; createdAt: string };
 const roleLabels: Record<string, string> = { admin: "Адміністратор", support: "Підтримка", viewer: "Перегляд" };
 
 export function PlatformAdminPanel({ role, email }: { role: string; email: string }) {
-  const [admins, setAdmins] = useState<Admin[]>([]);\n  const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [admins, setAdmins] = useState<Admin[]>([]);
+  const [events, setEvents] = useState<AuditEvent[]>([]);
   const [targetEmail, setTargetEmail] = useState("");
   const [targetRole, setTargetRole] = useState("admin");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const canManage = role === "super_admin";
 
-  async function refresh() {
-    const response = await fetch("/api/platform/admins", { cache: "no-store" });
-    if (response.ok) {
-      const data = await response.json();
+  const refresh = useCallback(async () => {
+    const [adminsResponse, auditResponse] = await Promise.all([
+      fetch("/api/platform/admins", { cache: "no-store" }),
+      fetch("/api/platform/audit", { cache: "no-store" }),
+    ]);
+    if (adminsResponse.ok) {
+      const data = await adminsResponse.json();
       setAdmins(data.administrators ?? []);
     }
-  }
-  useEffect(() => { void refresh(); }, []);
+    if (auditResponse.ok) {
+      const data = await auditResponse.json();
+      setEvents(data.events ?? []);
+    }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
 
   async function mutate(method: "POST" | "PATCH" | "DELETE", payload: Record<string, string>) {
-    setBusy(true); setMessage("");
+    setBusy(true);
+    setMessage("");
     try {
       const response = await fetch("/api/platform/admins", {
-        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Не вдалося виконати операцію");
@@ -35,7 +48,9 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
       await refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Помилка");
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -71,7 +86,11 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
           </div>)}
         </div>}
       </section>
-      <section style={{ border: "1px solid #8885", borderRadius: 12, padding: 20, marginTop: 24 }}>\n        <h2 style={{ fontSize: 20, fontWeight: 650, marginBottom: 16 }}>Журнал адміністративних дій</h2>\n        {events.length === 0 ? <p>Записів поки немає.</p> : <div style={{ display: "grid", gap: 10 }}>{events.map((event, index) => <div key={`${event.createdAt}-${index}`} style={{ borderBottom: "1px solid #8883", paddingBottom: 8 }}><strong>{event.action}</strong> · {event.targetEmail ?? "—"}<div style={{ color: "#64748b", fontSize: 13 }}>{new Date(event.createdAt).toLocaleString("uk-UA")}</div></div>)}</div>}\n      </section>\n      <p style={{ color: "#64748b", fontSize: 13, marginTop: 20 }}>Доступ до цієї панелі не надає прав у школах. Призначення ролей перевіряється сервером.</p>
+      <section style={{ border: "1px solid #8885", borderRadius: 12, padding: 20, marginTop: 24 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 650, marginBottom: 16 }}>Журнал адміністративних дій</h2>
+        {events.length === 0 ? <p>Записів поки немає.</p> : <div style={{ display: "grid", gap: 10 }}>{events.map((event, index) => <div key={`${event.createdAt}-${index}`} style={{ borderBottom: "1px solid #8883", paddingBottom: 8 }}><strong>{event.action}</strong> · {event.targetEmail ?? "—"}<div style={{ color: "#64748b", fontSize: 13 }}>{new Date(event.createdAt).toLocaleString("uk-UA")}</div></div>)}</div>}
+      </section>
+      <p style={{ color: "#64748b", fontSize: 13, marginTop: 20 }}>Доступ до цієї панелі не надає прав у школах. Призначення ролей перевіряється сервером.</p>
     </main>
   );
 }
