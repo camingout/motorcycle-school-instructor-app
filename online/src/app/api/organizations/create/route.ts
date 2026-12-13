@@ -5,7 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { ACTIVE_ORGANIZATION_COOKIE, getActiveOrganizationCookieOptions } from "@/lib/organization-context";
-import { organizationMembers, organizations, schools } from "@/lib/db/schema";
+import { organizationMembers, organizations, schools, schoolCreationAccess } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,6 +68,10 @@ export async function POST(request: Request) {
 
       if (existingOwner) return { kind: "already_exists" as const };
 
+      const [access] = await tx.select().from(schoolCreationAccess)
+        .where(eq(schoolCreationAccess.userId, userId)).limit(1);
+      if (!access || access.status !== "approved") return { kind: "payment_required" as const };
+
       const [organization] = await tx.insert(organizations).values({
         name: name.trim(),
         organizationType: "school",
@@ -88,6 +92,12 @@ export async function POST(request: Request) {
         isMain: true,
       });
 
+      const [consumed] = await tx.update(schoolCreationAccess).set({
+        status: "consumed", consumedAt: new Date(), organizationId: organization.organizationId,
+      }).where(and(eq(schoolCreationAccess.id, access.id), eq(schoolCreationAccess.status, "approved")))
+        .returning({ id: schoolCreationAccess.id });
+      if (!consumed) throw new Error("School creation approval was already consumed");
+
       await tx.insert(organizationMembers).values({
         organizationId: organization.organizationId,
         userId,
@@ -100,6 +110,7 @@ export async function POST(request: Request) {
     });
 
     if (result.kind === "already_exists") return error(ALREADY_OWNS_SCHOOL, 409);
+    if (result.kind === "payment_required") return error("Спочатку надішліть запит і дочекайтеся підтвердження оплати адміністратором.", 403);
 
     const cookieStore = await cookies();
     cookieStore.set(
