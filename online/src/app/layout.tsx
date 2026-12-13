@@ -4,6 +4,7 @@ import { PreferencesProvider } from "./preferences-provider";
 import "./globals.css";
 import "./design-tokens.css";
 import "./workspace-redesign.css";
+import "./booking/booking-widget.css";
 
 export const metadata: Metadata = {
   title: "Instructor Pro — платформа для інструкторів і фахівців",
