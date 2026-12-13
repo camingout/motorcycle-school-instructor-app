@@ -604,7 +604,7 @@ export default function App() {
       if (active && (saved === 'light' || saved === 'dark' || saved === 'system')) setThemeMode(saved);
     }).catch(() => {});
     AsyncStorage.getItem(STORAGE_KEY).then(saved => {
-      if (active && saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) setLessons(renumberLocalCourseLessons(parsed.map(item => ({ ...item, status: ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(item.status) ? item.status : 'scheduled' }))); }
+      if (active && saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) setLessons(renumberLocalCourseLessons(parsed.map(item => ({ ...item, status: ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(item.status) ? item.status : 'scheduled' })))); }
     }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
     AsyncStorage.getItem(COURSE_PAYMENTS_KEY).then(saved => {
       if (!active || !saved) return;
