@@ -454,7 +454,7 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
         ));
       const numbers = getChronologicalCourseLessonNumbers(courseSessions);
       for (const item of numbers) {
-        await tx.update(lessons).set({ lessonNumber: item.lessonNumber }).where(and(
+        await tx.update(lessons).set({ lessonNumber: item.lessonNumber, updatedAt: new Date() }).where(and(
           eq(lessons.id, item.id),
           eq(lessons.organizationId, auth.context.organizationId),
         ));
