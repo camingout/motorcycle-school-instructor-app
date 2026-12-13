@@ -175,11 +175,12 @@ describe('chronological lesson numbering', () => {
       { id: 'school-early', date: '2026-12-03', time: '16:00', student: 'Іван', isServer: true, organizationId: 'org-1' },
       { id: 'personal-late', date: '2026-12-14', time: '16:00', student: 'Іван' },
       { id: 'cancelled', date: '2026-12-07', time: '16:00', student: 'Іван', status: 'cancelled' },
+      { id: 'no-show', date: '2026-12-08', time: '16:00', student: 'Іван', status: 'no_show' },
       { id: 'trial', date: '2026-12-08', time: '16:00', student: 'Іван', isTrial: true },
     ]);
     expect(result).toEqual({
-      'personal-early': 1, 'personal-late': 2,
-      'school-early': 1, 'school-late': 2,
+      'personal-early': 0, 'personal-late': 1,
+      'school-early': 0, 'school-late': 1,
     });
   });
 });
