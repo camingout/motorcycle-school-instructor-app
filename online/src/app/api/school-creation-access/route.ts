@@ -28,7 +28,11 @@ export async function GET() {
   return NextResponse.json({ ...access, status: access?.status ?? "not_requested" }, { headers });
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403, headers });
+  }
   const session = await getServerSession(authOptions);
   const userId = session?.user?.id;
   const email = session?.user?.email?.trim().toLowerCase();
