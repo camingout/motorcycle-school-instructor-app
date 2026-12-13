@@ -637,3 +637,70 @@ html[data-theme="light"] :is(
     width: 100%;
   }
 }
+
+
+/* Instructor working-hours editor follows the same compact visual language
+   and density as the branch weekly schedule editor. */
+@media (min-width: 1100px) {
+  .instructor-app-main .schedule-page:has(.instructor-weekly-days-card) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(290px, .85fr);
+    grid-template-areas:
+      "back back"
+      "heading heading"
+      "days calendar"
+      "days slotstep"
+      "booking booking"
+      "save save"
+      "note note";
+    align-items: start;
+    gap: 10px 12px;
+    width: min(100%, 1440px);
+    padding-top: 10px;
+  }
+  .instructor-app-main .schedule-page:has(.instructor-weekly-days-card) > .back { grid-area: back; margin: 0; }
+  .instructor-app-main .schedule-page:has(.instructor-weekly-days-card) > .schedule-heading { grid-area: heading; padding: 2px 0 8px; }
+  .instructor-app-main .schedule-page:has(.instructor-weekly-days-card) > .schedule-heading h1 { font-size: 25px; }
+  .instructor-app-main .schedule-page:has(.instructor-weekly-days-card) > .schedule-heading p { font-size: 11px; line-height: 1.4; }
+  .instructor-app-main .instructor-weekly-days-card { grid-area: days; min-width: 0; margin: 0; padding: 13px; }
+  .instructor-app-main .instructor-weekly-days-card > .schedule-card-title { margin-bottom: 9px; }
+  .instructor-app-main .instructor-weekly-days-card > .schedule-card-title h2 { margin: 0 0 4px; font-size: 15px; }
+  .instructor-app-main .instructor-weekly-days-card > .schedule-card-title p { font-size: 10px; line-height: 1.35; }
+  .instructor-app-main .instructor-weekly-days-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; border: 0; }
+  .instructor-app-main .instructor-weekly-day-row { min-width: 0; padding: 8px 9px; border: 1px solid var(--ip-color-border); border-radius: 10px; background: var(--ip-color-surface-muted); }
+  .instructor-app-main .instructor-weekly-day-row .day-top { gap: 7px; }
+  .instructor-app-main .instructor-weekly-day-row .day-toggle { gap: 7px; font-size: 11px; }
+  .instructor-app-main .instructor-weekly-day-row .day-toggle input { width: 15px; height: 15px; }
+  .instructor-app-main .instructor-weekly-day-row .day-off-label { font-size: 9px; }
+  .instructor-app-main .instructor-weekly-day-row .day-content { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 7px 0 0 22px; }
+  .instructor-app-main .instructor-weekly-day-row .period-caption { font-size: 9px; }
+  .instructor-app-main .instructor-weekly-day-row .time-range { gap: 5px; }
+  .instructor-app-main .instructor-weekly-day-row .time-range input { width: 100%; min-width: 0; min-height: 29px; padding: 3px 5px; font-size: 10px; }
+  .instructor-app-main .instructor-weekly-day-row .add-time { min-height: 25px; font-size: 9px; }
+  .instructor-app-main .instructor-weekly-calendar-card { grid-area: calendar; min-width: 0; margin: 0; padding: 13px; }
+  .instructor-app-main .instructor-weekly-calendar-card > .schedule-card-title { margin-bottom: 8px; }
+  .instructor-app-main .instructor-weekly-calendar-card > .schedule-card-title h2 { font-size: 14px; }
+  .instructor-app-main .instructor-weekly-calendar-card > .schedule-card-title p,
+  .instructor-app-main .instructor-weekly-calendar-card .calendar-help { font-size: 10px; line-height: 1.4; }
+  .instructor-app-main .instructor-weekly-calendar-card .month-day { min-height: 30px; }
+  .instructor-app-main .instructor-weekly-rules-card { grid-area: slotstep; min-width: 0; margin: 0; padding: 12px; }
+  .instructor-app-main .instructor-weekly-rules-card h2,
+  .instructor-app-main .instructor-weekly-booking-card h2 { font-size: 14px; }
+  .instructor-app-main .instructor-weekly-rules-card .schedule-help,
+  .instructor-app-main .instructor-weekly-booking-card .schedule-help { font-size: 10px; line-height: 1.4; }
+  .instructor-app-main .instructor-weekly-rules-card .google-calendar-label { font-size: 10px; }
+  .instructor-app-main .instructor-weekly-rules-card .google-calendar-select { min-height: 34px; font-size: 11px; }
+  .instructor-app-main .instructor-weekly-booking-card { grid-area: booking; min-width: 0; margin: 0; padding: 12px 13px; }
+  .instructor-app-main .instructor-weekly-booking-card .rules-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .instructor-app-main .instructor-weekly-booking-card .rules-grid label { gap: 5px; font-size: 10px; }
+  .instructor-app-main .instructor-weekly-booking-card .rules-grid select { min-height: 34px; font-size: 11px; }
+  .instructor-app-main .instructor-weekly-save-row { grid-area: save; margin: 0; padding: 7px 0 0; }
+  .instructor-app-main .schedule-page:has(.instructor-weekly-days-card) > .schedule-demo-note { grid-area: note; margin: 0; font-size: 10px; }
+}
+@media (max-width: 1099px) {
+  .instructor-app-main .instructor-weekly-days-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+  .instructor-app-main .instructor-weekly-day-row { min-width: 0; }
+}
+@media (max-width: 640px) {
+  .instructor-app-main .instructor-weekly-days-grid { grid-template-columns: minmax(0, 1fr); }
+}
