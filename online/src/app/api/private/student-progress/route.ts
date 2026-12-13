@@ -71,7 +71,7 @@ export async function GET(request: Request) {
   const oneOffNumberByLessonId = new Map<string, number>();
   Array.from(oneOffGroups.values()).forEach(group => {
     group.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
-    group.forEach((item, index) => oneOffNumberByLessonId.set(item.id, index + 1));
+    group.forEach((item, index) => oneOffNumberByLessonId.set(item.id, index));
   });
 
   const courseSessions = lessonRows.filter(item => item.studentCourseId);
