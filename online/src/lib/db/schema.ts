@@ -762,6 +762,7 @@ export const platformAdmins = pgTable("platform_admins", {
   foreignKey({ name: "platform_admins_user_id_fkey", columns: [t.userId], foreignColumns: [users.id] }),
   foreignKey({ name: "platform_admins_created_by_user_id_fkey", columns: [t.createdByUserId], foreignColumns: [users.id] }),
   uniqueIndex("platform_admins_user_id_key").on(t.userId).where(sql`${t.userId} is not null`),
+  index("idx_platform_admins_status_role").on(t.status, t.role),
   uniqueIndex("platform_admins_email_key").on(sql`lower(${t.email})`),
   uniqueIndex("platform_admins_single_super_admin_idx").on(t.role).where(sql`${t.role} = 'super_admin' and ${t.status} = 'active'`),
   check("platform_admins_role_check", sql`${t.role} in ('super_admin', 'admin', 'support', 'viewer')`),
