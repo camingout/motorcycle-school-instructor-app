@@ -581,3 +581,35 @@ html[data-theme="dark"] .dashboard-schedule-card{background:linear-gradient(110d
     overflow: visible !important;
   }
 }
+
+
+/* Selected controls must remain unmistakable in the light theme. */
+html[data-theme="light"] :is(
+  .button.active,
+  .button[aria-pressed="true"],
+  .button[aria-selected="true"],
+  .schedule-tabs .button[aria-selected="true"],
+  .learning-mode-switch .button[aria-pressed="true"],
+  .choice.active,
+  .slot.active,
+  .month-day.is-working
+) {
+  background: var(--ip-color-accent) !important;
+  border-color: var(--ip-color-accent) !important;
+  color: #fff !important;
+  box-shadow: 0 1px 3px rgba(32, 38, 51, .18);
+}
+html[data-theme="light"] :is(
+  .button.active,
+  .button[aria-pressed="true"],
+  .button[aria-selected="true"],
+  .schedule-tabs .button[aria-selected="true"],
+  .learning-mode-switch .button[aria-pressed="true"],
+  .choice.active,
+  .slot.active,
+  .month-day.is-working
+):hover {
+  background: var(--ip-color-accent-hover) !important;
+  border-color: var(--ip-color-accent-hover) !important;
+  color: #fff !important;
+}
