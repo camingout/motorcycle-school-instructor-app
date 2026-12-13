@@ -199,16 +199,35 @@ export async function POST(request: Request) {
           eq(courseTemplates.isActive, true),
         )).limit(1);
         if (!template || !template.lessonTypeId) return { error: "Шаблон курсу більше недоступний.", status: 409 as const };
-        const [type] = await tx.select({ name: lessonTypes.name }).from(lessonTypes).where(and(
+        const [type] = await tx.select({
+          name: lessonTypes.name, defaultDurationMinutes: lessonTypes.defaultDurationMinutes,
+        }).from(lessonTypes).where(and(
           eq(lessonTypes.id, template.lessonTypeId),
           eq(lessonTypes.organizationId, auth.context.organizationId),
           eq(lessonTypes.isActive, true),
         )).limit(1);
         if (!type) return { error: "Тип заняття курсу більше недоступний.", status: 409 as const };
+        if (type.defaultDurationMinutes !== booking.durationMinutes) {
+          return { error: "Тривалість курсу змінилася після подання заявки. Оновіть заявку та оберіть час повторно.", status: 409 as const };
+        }
         courseData = { ...template, lessonTypeId: template.lessonTypeId };
         lessonTypeId = template.lessonTypeId;
         lessonTypeName = type.name;
         lessonPrice = null;
+      } else {
+        if (!booking.lessonTypeId) return { error: "У заявці не вказано тип заняття.", status: 409 as const };
+        const [type] = await tx.select({
+          name: lessonTypes.name, defaultDurationMinutes: lessonTypes.defaultDurationMinutes,
+        }).from(lessonTypes).where(and(
+          eq(lessonTypes.id, booking.lessonTypeId),
+          eq(lessonTypes.organizationId, auth.context.organizationId),
+          eq(lessonTypes.isActive, true),
+        )).limit(1);
+        if (!type) return { error: "Тип разового заняття більше недоступний.", status: 409 as const };
+        if (type.defaultDurationMinutes !== booking.durationMinutes) {
+          return { error: "Тривалість заняття змінилася після подання заявки. Оновіть заявку та оберіть час повторно.", status: 409 as const };
+        }
+        lessonTypeName = type.name;
       }
 
       if (studentId && booking.itemType === "course") {
