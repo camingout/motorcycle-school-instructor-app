@@ -15,7 +15,7 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => setMobileMenuOpen(false), [pathname]);
   const { language, setLanguage, theme, setTheme } = usePreferences();
-  const roleLinks = canManageLearning ? links : links.filter(link => link.path !== "/private-test/learning");
+  const roleLinks = canManageLearning ? links : [];
   const visibleLinks = showOrganizations ? [...roleLinks, { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" }] : roleLinks;
 
   return (
@@ -32,7 +32,7 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
               {language === "uk" ? link.labelUk : link.labelEn}
             </a>;
           })}
-          {hasMultipleOrganizations ? (
+          {canManageLearning && hasMultipleOrganizations ? (
             <a
               href="/private-test/switch-organization"
               className={pathname === "/private-test/switch-organization" ? "instructor-app-nav-link active" : "instructor-app-nav-link"}
