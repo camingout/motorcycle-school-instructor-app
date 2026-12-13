@@ -96,7 +96,7 @@ export function getChronologicalOneOffLessonNumbers(lessons: OneOffNumberingLess
       a.time.localeCompare(b.time) ||
       a.id.localeCompare(b.id)
     );
-    group.forEach((lesson, index) => { numbers[lesson.id] = index + 1; });
+    group.forEach((lesson, index) => { numbers[lesson.id] = index; });
   }
   return numbers;
 }
