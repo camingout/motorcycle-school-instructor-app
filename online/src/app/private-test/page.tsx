@@ -17,6 +17,8 @@ export default async function PrivateTestPage() {
 
   if (context.role === "instructor") redirect("/workspace/instructor");
   if (context.organizationType === "private_instructor") redirect("/workspace/personal");
+  if (context.role === "owner") redirect("/workspace/owner");
+  if (context.role === "admin") redirect("/workspace/admin");
 
   return <PrivateTestContent email={context.email} organizationName={context.organizationName} role={context.role} organizationsCount={organizations.length} />;
 }
