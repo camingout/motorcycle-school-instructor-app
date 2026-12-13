@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 
 type CatalogItem = {
   id: string;
@@ -77,8 +77,6 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
 
   const lessons = useMemo(() => (catalog?.lessons ?? []).filter((entry) => entry.schoolIds.includes(schoolId)), [catalog, schoolId]);
   const courses = useMemo(() => (catalog?.courses ?? []).filter((entry) => entry.schoolIds.includes(schoolId)), [catalog, schoolId]);
-  const availableInstructors = useMemo(() => (catalog?.instructors ?? []).filter((entry) => entry.schoolIds.includes(schoolId)), [catalog, schoolId]);
-
   async function chooseItem(type: "lesson" | "course", value: CatalogItem) {
     setItem({ type, value });
     setDate("");
@@ -139,7 +137,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
   if (!catalog) return null;
 
   const themeClass = catalog.school.theme === "system" ? "" : `theme-${catalog.school.theme}`;
-  return <section className={`public-booking-widget ${embedded ? "embedded" : ""} ${themeClass}`} style={{ "--booking-accent": catalog.school.accentColor } as React.CSSProperties}>
+  return <section className={`public-booking-widget ${embedded ? "embedded" : ""} ${themeClass}`} style={{ "--booking-accent": catalog.school.accentColor } as CSSProperties}>
     {step < 4 && <header className="public-booking-header">
       <div><span className="public-booking-eyebrow">ОНЛАЙН-ЗАПИС</span><h2>{step === 1 ? "Оберіть заняття" : step === 2 ? "Дата та час" : "Ваші контактні дані"}</h2></div>
       {step > 1 && <button type="button" className="public-booking-back" onClick={() => setStep(step - 1)}>← Назад</button>}
