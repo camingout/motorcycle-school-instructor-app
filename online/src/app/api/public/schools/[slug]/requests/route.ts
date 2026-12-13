@@ -4,7 +4,8 @@ import { getDb } from "@/lib/db";
 import {
   bookingRequests, courseTemplateSchoolAvailability, courseTemplates,
   instructorSchoolAssignments, instructors, lessonTypeSchoolAvailability,
-  lessonTypes, lessons, organizations, schools,
+  lessonTypes, lessons, organizations, schools, scheduleIntervals, scheduleOverrides,
+  scheduleOverrideIntervals, weeklySchedules,
 } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
@@ -16,6 +17,93 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function fail(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+function localDateTime(date: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(date);
+  const get = (key: string) => parts.find((part) => part.type === key)?.value ?? "";
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
+  return {
+    date: `${get("year")}-${get("month")}-${get("day")}`,
+    time: `${get("hour")}:${get("minute")}`,
+    weekday,
+  };
+}
+
+function minutes(value: string) {
+  const [hours, mins] = value.slice(0, 5).split(":").map(Number);
+  return hours * 60 + mins;
+}
+
+async function isWithinInstructorSchedule(
+  tx: Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0],
+  organizationId: string,
+  instructorId: string,
+  startsAt: Date,
+  duration: number,
+  timezone: string,
+) {
+  const local = localDateTime(startsAt, timezone);
+  if (local.weekday < 0) return false;
+  const [schedule] = await tx.select({
+    id: weeklySchedules.id, step: weeklySchedules.slotStepMinutes,
+  }).from(weeklySchedules).where(and(
+    eq(weeklySchedules.organizationId, organizationId),
+    eq(weeklySchedules.instructorId, instructorId),
+    eq(weeklySchedules.isActive, true),
+    lte(weeklySchedules.effectiveFrom, local.date),
+  )).orderBy(sql`${weeklySchedules.effectiveFrom} desc`).limit(1);
+  if (!schedule) return false;
+
+  const [override] = await tx.select({
+    id: scheduleOverrides.id, working: scheduleOverrides.isWorkingDay,
+  }).from(scheduleOverrides).where(and(
+    eq(scheduleOverrides.organizationId, organizationId),
+    eq(scheduleOverrides.instructorId, instructorId),
+    eq(scheduleOverrides.overrideDate, local.date),
+  )).limit(1);
+
+  let intervals: { type: string; start: string; end: string }[];
+  if (override) {
+    if (!override.working) return false;
+    intervals = await tx.select({
+      type: scheduleOverrideIntervals.intervalType,
+      start: scheduleOverrideIntervals.startsAt,
+      end: scheduleOverrideIntervals.endsAt,
+    }).from(scheduleOverrideIntervals).where(and(
+      eq(scheduleOverrideIntervals.organizationId, organizationId),
+      eq(scheduleOverrideIntervals.scheduleOverrideId, override.id),
+    ));
+  } else {
+    intervals = await tx.select({
+      type: scheduleIntervals.intervalType,
+      start: scheduleIntervals.startsAt,
+      end: scheduleIntervals.endsAt,
+    }).from(scheduleIntervals).where(and(
+      eq(scheduleIntervals.organizationId, organizationId),
+      eq(scheduleIntervals.weeklyScheduleId, schedule.id),
+      eq(scheduleIntervals.dayOfWeek, local.weekday),
+    ));
+  }
+
+  const startMinute = minutes(local.time);
+  const endMinute = startMinute + duration;
+  const workInterval = intervals.find((interval) =>
+    interval.type === "work" &&
+    startMinute >= minutes(interval.start) &&
+    endMinute <= minutes(interval.end)
+  );
+  if (!workInterval) return false;
+  const step = schedule.step || 15;
+  if ((startMinute - minutes(workInterval.start)) % step !== 0) return false;
+  return !intervals.some((interval) =>
+    interval.type === "break" &&
+    startMinute < minutes(interval.end) &&
+    endMinute > minutes(interval.start)
+  );
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -45,6 +133,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const db = getDb();
   const [org] = await db.select({
     id: organizations.id, privacyUrl: organizations.publicPrivacyPolicyUrl,
+    timezone: organizations.timezone,
   }).from(organizations).where(and(
     eq(organizations.publicSlug, slug), eq(organizations.publicBookingEnabled, true),
     isNull(organizations.deletedAt),
@@ -113,6 +202,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   try {
     const created = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${org.id + ":" + instructorId}))`);
+      const withinSchedule = await isWithinInstructorSchedule(
+        tx, org.id, instructorId, startsAt, duration, org.timezone,
+      );
+      if (!withinSchedule) throw new Error("OUTSIDE_SCHEDULE");
       const [conflict] = await tx.select({ id: lessons.id }).from(lessons).where(and(
         eq(lessons.organizationId, org.id), eq(lessons.instructorId, instructorId),
         isNull(lessons.deletedAt), lt(lessons.startsAt, endsAt), gte(lessons.endsAt, startsAt),
@@ -141,6 +234,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     });
     return NextResponse.json({ requestId: created.id, status: "pending_confirmation" }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (cause) {
+    if (cause instanceof Error && cause.message === "OUTSIDE_SCHEDULE") return fail("Обраний час не відповідає робочому графіку інструктора. Оновіть доступні години та оберіть інший час.", 409);
     if (cause instanceof Error && cause.message === "SLOT_CONFLICT") return fail("Цей час щойно зайняли. Оновіть доступні години та оберіть інший час.", 409);
     if (cause instanceof Error && cause.message === "RATE_LIMIT") return fail("Забагато заявок з цього номера. Спробуйте пізніше.", 429);
     throw cause;
