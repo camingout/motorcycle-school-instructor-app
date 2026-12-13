@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, instructorSchoolPreferences, lessons, mobileSyncMappings, payments, schools, studentCourses, students } from "@/lib/db/schema";
 import { getMobileOrganizationContexts } from "@/lib/mobile-organization-context";
 import { verifyMobileAccessToken } from "@/lib/mobile-auth";
+import { getChronologicalCourseLessonNumbers } from "@/lib/course-lesson-numbering";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -139,6 +140,28 @@ export async function GET(request: Request) {
       .where(and(...conditions))
       .orderBy(asc(lessons.startsAt));
 
+    // Compute ordinals from the complete course history even for incremental
+    // responses, so cached clients never receive stale creation-order numbers.
+    const courseIds = Array.from(new Set(rows
+      .map(item => item.studentCourseId)
+      .filter((id): id is string => typeof id === "string")));
+    const courseNumbers = new Map<string, number>();
+    if (courseIds.length) {
+      const allCourseSessions = await db.select({ id: lessons.id, startsAt: lessons.startsAt })
+        .from(lessons).where(and(
+          eq(lessons.organizationId, context.organizationId),
+          eq(lessons.instructorId, context.instructorId),
+          inArray(lessons.studentCourseId, courseIds),
+          isNull(lessons.deletedAt),
+        ));
+      getChronologicalCourseLessonNumbers(allCourseSessions)
+        .forEach(item => courseNumbers.set(item.id, item.lessonNumber));
+    }
+    const numberedRows = rows.map(item => ({
+      ...item,
+      lessonNumber: courseNumbers.get(item.id) ?? item.lessonNumber,
+    }));
+
     const proposalConditions = [
       eq(instructorCalendarProposals.organizationId, context.organizationId),
       eq(instructorCalendarProposals.instructorId, context.instructorId),
@@ -181,7 +204,7 @@ export async function GET(request: Request) {
         ))
       : [];
 
-    return { rows, deleted, proposals };
+    return { rows: numberedRows, deleted, proposals };
   }));
 
   return NextResponse.json(
