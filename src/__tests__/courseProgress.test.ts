@@ -3,6 +3,8 @@
   formatCourseUnits,
   normalizeStudentName,
   getCourseCycles,
+  renumberLocalCourseLessons,
+  getChronologicalOneOffLessonNumbers,
   type CourseProgressLesson,
   type CourseProgressLessonType
 } from '../courseProgress';
@@ -141,5 +143,43 @@ describe('getCourseCycles', () => {
 
     expect(cycle.completed).toBe(1);
     expect(cycle.planned).toBe(1);
+  });
+});
+
+describe('chronological lesson numbering', () => {
+  test('renumbers local course sessions when an earlier session is inserted', () => {
+    const lessons = [
+      { id: 'late', date: '2026-12-14', time: '16:00', duration: 60, student: 'Іван', type: 'Курс', courseCycleId: 'course-1', courseLessonNumber: 1 },
+      { id: 'early', date: '2026-12-03', time: '16:00', duration: 60, student: 'Іван', type: 'Курс', courseCycleId: 'course-1', courseLessonNumber: 2 },
+      { id: 'inserted', date: '2026-12-09', time: '16:00', duration: 60, student: 'Іван', type: 'Курс', courseCycleId: 'course-1', courseLessonNumber: 3 },
+    ];
+    const result = renumberLocalCourseLessons(lessons);
+    expect(result.map(item => [item.id, item.courseLessonNumber])).toEqual([
+      ['late', 3], ['early', 1], ['inserted', 2],
+    ]);
+  });
+
+  test('does not renumber server-owned course sessions in local storage', () => {
+    const lessons = [
+      { id: 'remote', date: '2026-12-01', time: '09:00', duration: 60, student: 'Іван', type: 'Курс', courseCycleId: 'remote-course', courseLessonNumber: 8, isServer: true },
+      { id: 'local', date: '2026-12-02', time: '09:00', duration: 60, student: 'Іван', type: 'Курс', courseCycleId: 'local-course', courseLessonNumber: 4 },
+    ];
+    const result = renumberLocalCourseLessons(lessons);
+    expect(result.map(item => item.courseLessonNumber)).toEqual([8, 1]);
+  });
+
+  test('numbers one-off sessions chronologically and keeps personal and school scopes separate', () => {
+    const result = getChronologicalOneOffLessonNumbers([
+      { id: 'school-late', date: '2026-12-14', time: '16:00', student: 'Іван', isServer: true, organizationId: 'org-1' },
+      { id: 'personal-early', date: '2026-12-03', time: '16:00', student: 'Іван' },
+      { id: 'school-early', date: '2026-12-03', time: '16:00', student: 'Іван', isServer: true, organizationId: 'org-1' },
+      { id: 'personal-late', date: '2026-12-14', time: '16:00', student: 'Іван' },
+      { id: 'cancelled', date: '2026-12-07', time: '16:00', student: 'Іван', status: 'cancelled' },
+      { id: 'trial', date: '2026-12-08', time: '16:00', student: 'Іван', isTrial: true },
+    ]);
+    expect(result).toEqual({
+      'personal-early': 1, 'personal-late': 2,
+      'school-early': 1, 'school-late': 2,
+    });
   });
 });

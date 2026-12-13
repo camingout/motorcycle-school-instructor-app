@@ -1,4 +1,4 @@
-import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles } from './src/courseProgress';
+import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles, renumberLocalCourseLessons, getChronologicalOneOffLessonNumbers } from './src/courseProgress';
 import { findOverlappingLessons } from './src/schedulingConflicts';
 import { snapCalendarTapTime } from './src/calendarTime';
 import { getSchoolScheduleBounds } from './src/schoolScheduleRange';
@@ -46,8 +46,8 @@ const LESSON_TYPES_KEY = 'moto-instructor-lesson-types-v1';
 const COURSE_TEMPLATES_KEY = 'moto-instructor-course-templates-v1';
 const CLEARED_SCHOOL_CATALOGS_KEY = 'moto-instructor-cleared-school-catalogs-v1';
 const STUDENTS_KEY = 'moto-instructor-students-v1';
-const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v1';
-const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v1';
+const SERVER_CALENDAR_CACHE_KEY = 'moto-instructor-server-calendar-cache-v2';
+const SERVER_CALENDAR_CURSOR_KEY = 'moto-instructor-server-calendar-cursor-v2';
 const SERVER_GOOGLE_MAP_KEY = 'moto-instructor-server-google-map-v1';
 const SERVER_GOOGLE_QUEUE_KEY = 'moto-instructor-server-google-queue-v1';
 type ServerGoogleQueueItem = { key: string; organizationId: string; lessonId: string; localLessonId?: string; operation: 'upsert' | 'delete' };
@@ -604,7 +604,7 @@ export default function App() {
       if (active && (saved === 'light' || saved === 'dark' || saved === 'system')) setThemeMode(saved);
     }).catch(() => {});
     AsyncStorage.getItem(STORAGE_KEY).then(saved => {
-      if (active && saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) setLessons(parsed.map(item => ({ ...item, status: ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(item.status) ? item.status : 'scheduled' }))); }
+      if (active && saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) setLessons(renumberLocalCourseLessons(parsed.map(item => ({ ...item, status: ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(item.status) ? item.status : 'scheduled' })))); }
     }).catch(() => {}).finally(() => { if (active) setStorageReady(true); });
     AsyncStorage.getItem(COURSE_PAYMENTS_KEY).then(saved => {
       if (!active || !saved) return;
@@ -1107,7 +1107,7 @@ export default function App() {
 
   useEffect(() => {
     if (!storageReady || !directoriesReady) return;
-    setLessons(prev => migrateLegacyCourseCycles(prev, lessonTypes));
+    setLessons(prev => renumberLocalCourseLessons(migrateLegacyCourseCycles(prev, lessonTypes)));
   }, [storageReady, directoriesReady, lessonTypes]);
 
   useEffect(() => {
@@ -1220,6 +1220,17 @@ export default function App() {
     const flushRemoteQueue = async () => {
       try {
         const token = await authorizeGoogleCalendar();
+        const remoteOneOffNumbers = getChronologicalOneOffLessonNumbers(serverCalendarLessons.map(remote => ({
+          id: `server:${remote.organizationId}:${remote.id}`,
+          date: remote.startsAt.slice(0, 10),
+          time: remote.startsAt.slice(11, 16),
+          student: remote.studentName,
+          status: remote.status,
+          isServer: true,
+          organizationId: remote.organizationId,
+          isCourse: Boolean(remote.studentCourseId),
+          isTrial: remote.lessonTypeId === 'trial' || remote.lessonTypeName === 'Пробне заняття',
+        })));
         let pendingLocalQueue = [...syncQueue];
         for (const item of [...serverGoogleQueueRef.current]) {
           if (!active || mobileSession.user.id !== userId) break;
@@ -1275,9 +1286,13 @@ export default function App() {
             if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
               throw new Error('Некоректний час серверного заняття для Google Calendar.');
             }
-            const course = remote.lessonNumber && remote.courseTotal ? ` · ${remote.lessonNumber}/${remote.courseTotal}` : '';
+            const remoteKey = `server:${remote.organizationId}:${remote.id}`;
+            const numberLabel = remote.lessonNumber && remote.courseTotal
+              ? `${remote.lessonNumber}/${remote.courseTotal}`
+              : remoteOneOffNumbers[remoteKey] ? `+${remoteOneOffNumbers[remoteKey]}` : '';
+            const numberSuffix = numberLabel ? ` · ${numberLabel}` : '';
             const school = remote.schoolName || remote.organizationName;
-            const summary = [remote.studentName, remote.lessonTypeName + course, school].filter(Boolean).join(' · ');
+            const summary = [remote.studentName, remote.lessonTypeName + numberSuffix, school].filter(Boolean).join(' · ');
             const description = [
               `Учень: ${remote.studentName}`,
               `Тип: ${remote.lessonTypeName}`,
@@ -1506,24 +1521,30 @@ export default function App() {
   }, [dayLessons]);
   const numberedLessons = useMemo(() => {
     const labels: Record<string,string> = {};
+    const oneOffNumbers = getChronologicalOneOffLessonNumbers(calendarLessons.map(item => ({
+      id: item.id, date: item.date, time: item.time, student: item.student, status: item.status,
+      isServer: item.isServer, organizationId: item.organizationId,
+      isCourse: Boolean(item.courseLengthSnapshot || getLessonTypeForLesson(item, lessonTypes)?.courseLength),
+      isTrial: getLessonTypeForLesson(item, lessonTypes)?.id === 'trial' || item.type === 'Пробне заняття',
+    })));
     const eligible = calendarLessons.filter(x => !['cancelled','no_show'].includes(x.status || 'scheduled'));
     const studentsMap = new Map<string,Lesson[]>();
     eligible.forEach(x => { const key=x.isServer ? `server:${x.organizationId}:${normalizeStudentName(x.student)}` : normalizeStudentName(x.student); if(!studentsMap.has(key)) studentsMap.set(key,[]); studentsMap.get(key)!.push(x); });
     studentsMap.forEach(items => {
       items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
-      let oneOff=0;
       const courseGroups=new Map<string,Lesson[]>();
       items.forEach(item=>{
+        const isTrial = getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття';
         if (item.isServer) {
           if (item.courseLessonNumber && item.courseLengthSnapshot) labels[item.id]=`${item.courseLessonNumber}/${item.courseLengthSnapshot}`;
-          else if (getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття') labels[item.id]='Пробне';
-          else { oneOff++; labels[item.id]=`+${oneOff}`; }
+          else if (isTrial) labels[item.id]='Пробне';
+          else if (oneOffNumbers[item.id]) labels[item.id]=`+${oneOffNumbers[item.id]}`;
           return;
         }
         const course=item.courseLengthSnapshot || getLessonTypeForLesson(item,lessonTypes)?.courseLength;
-        if(getLessonTypeForLesson(item,lessonTypes)?.id==='trial' || item.type==='Пробне заняття'){labels[item.id]='Пробне';return;}
+        if(isTrial){labels[item.id]='Пробне';return;}
         if(course){const key=item.courseCycleId || `legacy-single-${item.id}`; if(!courseGroups.has(key)) courseGroups.set(key,[]); courseGroups.get(key)!.push(item);}
-        else {oneOff++;labels[item.id]=`+${oneOff}`;}
+        else if(oneOffNumbers[item.id]) labels[item.id]=`+${oneOffNumbers[item.id]}`;
       });
       courseGroups.forEach(group=>{
         const length=group[0].courseLengthSnapshot || getLessonTypeForLesson(group[0],lessonTypes)?.courseLength || group.length;
@@ -2026,14 +2047,6 @@ export default function App() {
     const courseCycleId = courseLength
       ? (editingKeepsCycle ? editing!.courseCycleId : activeCycle?.id || `course-${Date.now()}-${Math.random().toString(36).slice(2)}`)
       : undefined;
-    const existingCourseNumber = editingKeepsCycle && editing?.courseLessonNumber
-      ? editing.courseLessonNumber
-      : editingKeepsCycle && editing
-        ? Number((numberedLessons[editing.id] || '').split('/')[0]) || undefined
-        : undefined;
-    const nextCourseNumber = courseLength
-      ? (existingCourseNumber || (lockedCycle ? Math.max(0, ...lockedCycle.validLessons.map(item => item.courseLessonNumber || Number((numberedLessons[item.id] || '').split('/')[0]) || 0)) + 1 : 1))
-      : undefined;
     const lesson: Lesson = {
       id: editing?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       date: dateKey(selectedDate), time: form.time, duration,
@@ -2041,27 +2054,53 @@ export default function App() {
       ...(selectedSchool ? { schoolId: selectedSchool.source === 'organization' ? selectedSchool.schoolId : selectedSchool.id, schoolSource: selectedSchool.source, ...(selectedSchool.source === 'organization' && selectedSchool.organizationId ? { organizationId: selectedSchool.organizationId } : {}) } : {}),
       color: selectedSchool?.color || getSchoolColor(effectiveSchool, editing?.color || DEFAULT_LESSON_COLOR),
       type: effectiveType, ...(selectedType ? { typeId: selectedType.id } : editing?.typeId ? { typeId: editing.typeId } : {}), price: form.price, rent: form.rent, comment: form.comment,
-      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(courseCycleId ? { courseCycleId } : {}), ...(nextCourseNumber ? { courseLessonNumber: nextCourseNumber } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
+      status: editing?.status || 'scheduled', paymentReceived: form.paymentReceived, receivedAmount: form.paymentReceived ? (form.receivedAmount || form.price) : '', ...(courseCycleId ? { courseCycleId, courseLessonNumber: 1 } : {}), ...(courseLength ? { courseLengthSnapshot: editing?.courseLengthSnapshot || courseLength } : {}),
     };
     setStudents(prev => {
       const index = prev.findIndex(item => normalizeStudentName(item.name) === normalizedName);
       const record = { ...(index >= 0 ? prev[index] : {}), id: index >= 0 ? prev[index].id : normalizedName, name: studentName, phone: studentPhone, telegram: index >= 0 ? (prev[index].telegram || '') : '' };
       return index >= 0 ? prev.map((item, i) => i === index ? record : item) : [...prev, record];
     });
-    setLessons(prev => editing ? prev.map(x => x.id === editing.id ? lesson : x) : [...prev, lesson]);
+    const nextLessons = renumberLocalCourseLessons(editing
+      ? lessons.map(item => item.id === editing.id ? lesson : item)
+      : [...lessons, lesson]);
+    setLessons(nextLessons);
     if (courseLength && courseCycleId && paidLessonsForNewCourse !== undefined) {
       setCoursePayments(prev => ({ ...prev, [courseCycleId]: { ...prev[courseCycleId], paidLessons: paidLessonsForNewCourse } }));
     }
     if (Platform.OS !== 'web') {
-      setSyncQueue(prev => [...prev.filter(item => item.lessonId !== lesson.id), {
-        lessonId: lesson.id, operation: 'upsert', lesson, eventId: googleEventIds[lesson.id],
-      }]);
+      const affectedLessons = nextLessons.filter(item =>
+        normalizeStudentName(item.student) === normalizedName && (item.id === lesson.id || googleEventIds[item.id])
+      );
+      const affectedIds = new Set(affectedLessons.map(item => item.id));
+      setSyncQueue(prev => [
+        ...prev.filter(item => !affectedIds.has(item.lessonId)),
+        ...affectedLessons.map(item => ({
+          lessonId: item.id, operation: 'upsert' as const, lesson: item, eventId: googleEventIds[item.id],
+        })),
+      ]);
     }
     setModalVisible(false);
   };
   const updateLessonStatus = (lesson: Lesson, status: LessonStatus) => {
     const names: Record<LessonStatus,string> = {scheduled:t('Заплановано'),completed:t('Проведено'),no_show:t('Не відбулося'),cancelled:t('Скасовано'),needs_confirmation:t('Потребує підтвердження')};
-    const apply=()=>{const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);};
+    const apply=()=>{
+      const updated={...lesson,status};
+      const nextLessons=lessons.map(item=>item.id===lesson.id?updated:item);
+      setLessons(nextLessons);
+      if(Platform.OS!=='web') {
+        const affected=nextLessons.filter(item =>
+          normalizeStudentName(item.student)===normalizeStudentName(lesson.student) &&
+          (item.id===lesson.id || googleEventIds[item.id])
+        );
+        const affectedIds=new Set(affected.map(item=>item.id));
+        setSyncQueue(prev=>[
+          ...prev.filter(item=>!affectedIds.has(item.lessonId)),
+          ...affected.map(item=>({lessonId:item.id,operation:'upsert' as const,lesson:item,eventId:googleEventIds[item.id]})),
+        ]);
+      }
+      setEditing(updated);
+    };
     if(status==='completed'||lesson.status==='completed') localizedAlert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
   };
   useEffect(() => {
@@ -2092,13 +2131,22 @@ export default function App() {
 
   const deleteLesson = () => {
     if (editing) {
-      const lessonId = editing.id;
-      setLessons(prev => prev.filter(x => x.id !== lessonId));
+      const removed = editing;
+      const lessonId = removed.id;
+      const nextLessons = renumberLocalCourseLessons(lessons.filter(item => item.id !== lessonId));
+      setLessons(nextLessons);
       if (Platform.OS !== 'web') {
+        const affected = nextLessons.filter(item =>
+          normalizeStudentName(item.student) === normalizeStudentName(removed.student) && googleEventIds[item.id]
+        );
+        const affectedIds = new Set(affected.map(item => item.id));
         const eventId = googleEventIds[lessonId];
         setSyncQueue(prev => [
-          ...prev.filter(item => item.lessonId !== lessonId),
+          ...prev.filter(item => item.lessonId !== lessonId && !affectedIds.has(item.lessonId)),
           { lessonId, operation: 'delete', ...(eventId ? { eventId } : {}) },
+          ...affected.map(item => ({
+            lessonId: item.id, operation: 'upsert' as const, lesson: item, eventId: googleEventIds[item.id],
+          })),
         ]);
       }
     }
@@ -2544,11 +2592,21 @@ export default function App() {
                   localizedAlert('Перетин із заняттям мотошколи', `Перетин із ${conflict.school || 'мотошколою'} о ${conflict.time}. Переміщення збережено, конфлікт лишається видимим у календарі.`);
                 }
                 const moved = {...lesson, time:newTime};
-                setLessons(prev => prev.map(item => item.id === lesson.id ? moved : item));
-                if (Platform.OS !== 'web') setSyncQueue(prev => [
-                  ...prev.filter(item => item.lessonId !== lesson.id),
-                  { lessonId: lesson.id, operation: 'upsert', lesson: moved, eventId: googleEventIds[lesson.id] },
-                ]);
+                const nextLessons = renumberLocalCourseLessons(lessons.map(item => item.id === lesson.id ? moved : item));
+                setLessons(nextLessons);
+                if (Platform.OS !== 'web') {
+                  const affectedLessons = nextLessons.filter(item =>
+                    normalizeStudentName(item.student) === normalizeStudentName(lesson.student) &&
+                    (item.id === lesson.id || googleEventIds[item.id])
+                  );
+                  const affectedIds = new Set(affectedLessons.map(item => item.id));
+                  setSyncQueue(prev => [
+                    ...prev.filter(item => !affectedIds.has(item.lessonId)),
+                    ...affectedLessons.map(item => ({
+                      lessonId: item.id, operation: 'upsert' as const, lesson: item, eventId: googleEventIds[item.id],
+                    })),
+                  ]);
+                }
               }} />;
             })}
           </ScrollView>
@@ -2737,7 +2795,20 @@ export default function App() {
                     : <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>{t('Копіювати')}</Text></Pressable>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Редагувати')}</Text></Pressable>
-                    <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
+                    <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{
+                      const nextLessons=renumberLocalCourseLessons(lessons.filter(x=>x.id!==item.id));
+                      setLessons(nextLessons);
+                      if(Platform.OS!=='web'){
+                        const affected=nextLessons.filter(x=>normalizeStudentName(x.student)===normalizeStudentName(item.student)&&googleEventIds[x.id]);
+                        const affectedIds=new Set(affected.map(x=>x.id));
+                        const eventId=googleEventIds[item.id];
+                        setSyncQueue(prev=>[
+                          ...prev.filter(x=>x.lessonId!==item.id&&!affectedIds.has(x.lessonId)),
+                          {lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})},
+                          ...affected.map(x=>({lessonId:x.id,operation:'upsert' as const,lesson:x,eventId:googleEventIds[x.id]})),
+                        ]);
+                      }
+                    }}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
                   </View>}
                 </View>
                 <View accessibilityLabel={t(statusLabel)} style={{alignItems:'flex-end',marginTop:2,marginLeft:9,minWidth:92}}>

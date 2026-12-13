@@ -4,6 +4,7 @@ import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { students, studentCourses, courseTemplates, lessons, payments } from "@/lib/db/schema";
 import { calculateCourseHourProgress } from "@/lib/course-hour-progress";
+import { getChronologicalCourseLessonNumbers } from "@/lib/course-lesson-numbering";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
       inArray(studentCourses.status, ["active", "completed"]),
     )).orderBy(asc(studentCourses.createdAt)),
     db.select({
-      id: lessons.id, studentId: lessons.studentId, studentCourseId: lessons.studentCourseId,
+      id: lessons.id, studentId: lessons.studentId, instructorId: lessons.instructorId, studentCourseId: lessons.studentCourseId,
       lessonTypeName: lessons.lessonTypeNameSnapshot, lessonNumber: lessons.lessonNumber,
       status: lessons.status, startsAt: lessons.startsAt, durationMinutes: lessons.durationMinutes,
     }).from(lessons).where(and(
@@ -54,6 +55,37 @@ export async function GET(request: Request) {
       eq(payments.status, "paid"),
     )),
   ]);
+
+  // Number standalone/repeated lessons independently per student and instructor.
+  // Course sessions keep their persisted lessonNumber; cancelled/no-show and trial
+  // lessons do not consume a one-off sequence position.
+  const oneOffGroups = new Map<string, typeof lessonRows>();
+  for (const item of lessonRows) {
+    if (item.studentCourseId || ["cancelled", "no_show"].includes(item.status) ||
+        item.lessonTypeName.trim().toLocaleLowerCase("uk-UA") === "пробне заняття") continue;
+    const key = item.studentId + ":" + item.instructorId;
+    const group = oneOffGroups.get(key) ?? [];
+    group.push(item);
+    oneOffGroups.set(key, group);
+  }
+  const oneOffNumberByLessonId = new Map<string, number>();
+  Array.from(oneOffGroups.values()).forEach(group => {
+    group.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
+    group.forEach((item, index) => oneOffNumberByLessonId.set(item.id, index + 1));
+  });
+
+  const courseSessions = lessonRows.filter(item => item.studentCourseId);
+  const chronologicalCourseNumberByLessonId = new Map<string, number>();
+  const courseSessionsById = new Map<string, typeof courseSessions>();
+  for (const item of courseSessions) {
+    const group = courseSessionsById.get(item.studentCourseId!) ?? [];
+    group.push(item);
+    courseSessionsById.set(item.studentCourseId!, group);
+  }
+  Array.from(courseSessionsById.values()).forEach(group => {
+    getChronologicalCourseLessonNumbers(group)
+      .forEach(item => chronologicalCourseNumberByLessonId.set(item.id, item.lessonNumber));
+  });
 
   const roundUnits = (value: number) => Math.round(value * 10) / 10;
   const coursesWithProgress = courses.map(course => {
@@ -73,8 +105,10 @@ export async function GET(request: Request) {
   const progressByLessonId = calculateCourseHourProgress(lessonRows, totalsByCourseId);
   const lessonsWithProgress = lessonRows.map(item => ({
     ...item,
+    lessonNumber: chronologicalCourseNumberByLessonId.get(item.id) ?? item.lessonNumber,
     courseProgressEnd: progressByLessonId.get(item.id)?.courseProgressEnd ?? null,
     courseTotal: progressByLessonId.get(item.id)?.courseTotal ?? null,
+    oneOffNumber: oneOffNumberByLessonId.get(item.id) ?? null,
   }));
 
   return NextResponse.json({ courses: coursesWithProgress, lessons: lessonsWithProgress, payments: paymentRows }, { headers });
