@@ -1,0 +1,95 @@
+/* Instructor Pro workspace redesign: persistent navigation and clearer screen hierarchy. */
+.instructor-app-shell{min-height:100vh;background:var(--ip-color-page);color:var(--ip-color-text)}
+.instructor-sidebar{position:fixed;inset:0 auto 0 0;z-index:120;width:248px;display:flex;flex-direction:column;padding:25px 16px 18px;background:var(--ip-color-surface);border-right:1px solid var(--ip-color-border)}
+.instructor-sidebar-brand{display:flex;align-items:center;gap:11px;padding:0 9px;color:var(--ip-color-text);font-size:19px;font-weight:750;letter-spacing:-.04em;text-decoration:none}
+.instructor-sidebar-brand b{font-weight:900}
+.instructor-sidebar-caption{margin:42px 10px 12px;color:var(--ip-color-subtle);font-size:9px;font-weight:850;letter-spacing:.16em}
+.instructor-sidebar-nav{display:flex;flex-direction:column;gap:5px}
+.instructor-sidebar-link{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border:1px solid transparent;border-radius:10px;color:var(--ip-color-muted);font-size:13px;font-weight:650;text-decoration:none;transition:background .16s,border-color .16s,color .16s}
+.instructor-sidebar-link:hover{background:var(--ip-color-surface-muted);color:var(--ip-color-text)}
+.instructor-sidebar-link.active{background:var(--ip-color-accent-soft);border-color:color-mix(in srgb,var(--ip-color-accent) 25%,transparent);color:var(--ip-color-accent);font-weight:800}
+.instructor-sidebar-icon{display:grid;flex:0 0 27px;height:27px;place-items:center;border-radius:8px;background:var(--ip-color-surface-muted);font-size:16px}
+.instructor-sidebar-link.active .instructor-sidebar-icon{background:var(--ip-color-surface);color:var(--ip-color-accent)}
+.instructor-sidebar-bottom{display:flex;flex-direction:column;gap:5px;margin-top:auto;padding:16px 4px 0;border-top:1px solid var(--ip-color-border)}
+.instructor-sidebar-bottom>span{padding:0 8px 7px;color:var(--ip-color-subtle);font-size:9px;font-weight:850;letter-spacing:.14em}
+.instructor-sidebar-setting{display:flex;align-items:center;gap:11px;min-height:40px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:var(--ip-color-muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.instructor-sidebar-setting:hover{background:var(--ip-color-surface-muted);color:var(--ip-color-text)}
+.instructor-workspace-topbar{position:sticky;top:0;z-index:100;height:70px;display:flex;align-items:center;gap:16px;margin-left:248px;padding:0 34px;border-bottom:1px solid var(--ip-color-border);background:color-mix(in srgb,var(--ip-color-surface) 92%,transparent);backdrop-filter:blur(16px)}
+.instructor-topbar-context{display:flex;flex-direction:column;gap:3px}
+.instructor-topbar-context>span{color:var(--ip-color-subtle);font-size:8px;font-weight:900;letter-spacing:.16em}
+.instructor-topbar-context>strong{color:var(--ip-color-text);font-size:13px;font-weight:750}
+.instructor-topbar-status{display:flex;align-items:center;gap:8px;margin-left:auto;color:var(--ip-color-muted);font-size:11px}
+.instructor-status-dot{width:7px;height:7px;border-radius:50%;background:var(--ip-color-success);box-shadow:0 0 0 3px color-mix(in srgb,var(--ip-color-success) 15%,transparent)}
+.instructor-app-main{min-width:0;margin-left:248px}
+.instructor-mobile-menu-toggle,.instructor-sidebar-backdrop{display:none}
+.workspace-dashboard{min-height:calc(100vh - 70px);padding:38px 0 55px}
+.workspace-dashboard .workspace-container{width:min(1160px,calc(100% - 68px))}
+.dashboard-heading{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,.62fr);align-items:center;gap:34px;padding:9px 0 32px;border-bottom:1px solid var(--ip-color-border)}
+.dashboard-heading-copy h1{max-width:700px;margin:13px 0 10px;color:var(--ip-color-text);font-size:clamp(30px,3.3vw,43px);line-height:1.08;letter-spacing:-.055em}
+.dashboard-heading-copy>p{max-width:620px;margin:0;color:var(--ip-color-muted);font-size:14px;line-height:1.7}
+.dashboard-school-card{display:flex;align-items:center;gap:13px;min-width:0;padding:16px;border:1px solid var(--ip-color-border);border-radius:14px;background:var(--ip-color-surface)}
+.dashboard-school-symbol{display:grid;flex:0 0 42px;height:42px;place-items:center;border-radius:12px;background:var(--ip-color-accent-soft);color:var(--ip-color-accent);font-size:17px;font-weight:850}
+.dashboard-school-card>div{display:flex;min-width:0;flex:1;flex-direction:column;gap:4px}
+.dashboard-school-card>div strong{overflow:hidden;color:var(--ip-color-text);font-size:13px;text-overflow:ellipsis}
+.dashboard-school-card .workspace-context-label{font-size:8px}
+.dashboard-school-card .workspace-context-user{overflow-wrap:anywhere;font-size:10px}
+.dashboard-school-card .workspace-role-pill{flex:0 0 auto;margin:0;padding:5px 7px;font-size:9px}
+.dashboard-primary-section{margin-top:31px}
+.dashboard-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:14px}
+.dashboard-section-heading h2{margin:6px 0 0;color:var(--ip-color-text);font-size:22px;letter-spacing:-.04em}
+.dashboard-step-label{color:var(--ip-color-subtle);font-size:9px;font-weight:850;letter-spacing:.1em}
+.dashboard-schedule-card{display:flex;align-items:center;gap:19px;min-height:124px;padding:22px 24px;border:1px solid color-mix(in srgb,var(--ip-color-accent) 34%,var(--ip-color-border));border-radius:15px;background:linear-gradient(110deg,var(--ip-color-accent-soft),var(--ip-color-surface) 72%);color:var(--ip-color-text);text-decoration:none;transition:transform .16s,border-color .16s,box-shadow .16s}
+.dashboard-schedule-card:hover{transform:translateY(-2px);border-color:var(--ip-color-accent);box-shadow:0 12px 28px rgba(25,35,55,.08)}
+.dashboard-schedule-icon{display:grid;flex:0 0 52px;height:52px;place-items:center;border-radius:14px;background:var(--ip-color-accent);color:#fff;font-size:25px}
+.dashboard-schedule-copy{display:flex;min-width:0;flex:1;flex-direction:column;gap:6px}
+.dashboard-schedule-copy strong{font-size:17px;font-weight:850}
+.dashboard-schedule-copy>span{max-width:620px;color:var(--ip-color-muted);font-size:12px;line-height:1.55}
+.dashboard-schedule-action{display:flex;align-items:center;gap:10px;flex:0 0 auto;color:var(--ip-color-accent);font-size:12px;font-weight:850}
+.dashboard-modules-section{margin-top:35px}
+.dashboard-module-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.dashboard-module-card{display:flex;min-width:0;min-height:190px;flex-direction:column;padding:17px;border:1px solid var(--ip-color-border);border-radius:13px;background:var(--ip-color-surface);color:var(--ip-color-text);text-decoration:none;transition:transform .16s,border-color .16s,box-shadow .16s}
+.dashboard-module-card:hover{transform:translateY(-2px);border-color:var(--ip-color-accent);box-shadow:0 10px 24px rgba(25,35,55,.07)}
+.dashboard-module-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;color:var(--ip-color-subtle);font-size:9px;font-weight:850;letter-spacing:.12em}
+.dashboard-module-icon{display:grid;width:34px;height:34px;place-items:center;border-radius:10px;background:var(--ip-color-surface-muted);color:var(--ip-color-accent);font-size:18px}
+.dashboard-module-card>strong{font-size:13px;font-weight:850}
+.dashboard-module-card>p{margin:7px 0 14px;color:var(--ip-color-muted);font-size:11px;line-height:1.55}
+.dashboard-module-action{display:flex;align-items:center;gap:7px;margin-top:auto;color:var(--ip-color-accent);font-size:10px;font-weight:850}
+.dashboard-footer{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:30px;padding:17px 2px;border-top:1px solid var(--ip-color-border)}
+.dashboard-footer>div{display:flex;flex-direction:column;gap:5px}
+.dashboard-footer .workspace-context-label{font-size:8px}
+.dashboard-footer strong{color:var(--ip-color-muted);font-size:11px;font-weight:600}
+@media(max-width:1180px){.dashboard-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){
+ .instructor-sidebar{inset:0 auto 0 0;z-index:140;width:280px;transform:translateX(-102%);transition:transform .2s ease;box-shadow:none}
+ .instructor-sidebar.is-open{transform:translateX(0);box-shadow:16px 0 50px rgba(0,0,0,.16)}
+ .instructor-sidebar-backdrop{display:block;position:fixed;inset:0;z-index:130;border:0;background:rgba(8,15,25,.48)}
+ .instructor-workspace-topbar{height:62px;margin-left:0;padding:0 16px}
+ .instructor-app-main{margin-left:0}
+ .instructor-mobile-menu-toggle{display:grid;flex:0 0 38px;width:38px;height:38px;place-items:center;border:1px solid var(--ip-color-border);border-radius:9px;background:var(--ip-color-surface);color:var(--ip-color-text);font-size:19px;cursor:pointer}
+ .dashboard-heading{grid-template-columns:1fr;gap:18px}
+ .dashboard-school-card{max-width:540px}
+}
+@media(max-width:600px){
+ .workspace-dashboard{padding:24px 0 38px}
+ .workspace-dashboard .workspace-container{width:calc(100% - 32px)}
+ .dashboard-heading{gap:15px;padding-bottom:23px}
+ .dashboard-heading-copy h1{font-size:30px}
+ .dashboard-heading-copy>p{font-size:13px}
+ .dashboard-school-card{flex-wrap:wrap;padding:13px}
+ .dashboard-school-card .workspace-role-pill{margin-left:55px}
+ .dashboard-section-heading{align-items:flex-start}
+ .dashboard-section-heading h2{font-size:19px}
+ .dashboard-step-label{max-width:110px;text-align:right;line-height:1.5}
+ .dashboard-schedule-card{align-items:flex-start;gap:12px;flex-wrap:wrap;padding:17px}
+ .dashboard-schedule-icon{flex-basis:42px;height:42px;font-size:21px}
+ .dashboard-schedule-copy{flex-basis:calc(100% - 58px)}
+ .dashboard-schedule-copy strong{font-size:15px}
+ .dashboard-schedule-action{margin-left:54px}
+ .dashboard-module-grid{grid-template-columns:1fr;gap:9px}
+ .dashboard-module-card{min-height:0;padding:14px}
+ .dashboard-module-top{margin-bottom:9px}
+ .dashboard-module-card>p{margin-bottom:9px}
+ .dashboard-footer{align-items:flex-start}
+}
+html[data-theme="dark"] .dashboard-school-card,html[data-theme="dark"] .dashboard-module-card{background:var(--ip-color-surface);border-color:var(--ip-color-border)}
+html[data-theme="dark"] .dashboard-schedule-card{background:linear-gradient(110deg,var(--ip-color-accent-soft),var(--ip-color-surface) 72%)}
