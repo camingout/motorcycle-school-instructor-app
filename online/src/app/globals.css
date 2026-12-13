@@ -1400,3 +1400,12 @@ html[data-theme="dark"] .instructor-access-status{background:#173d32;color:#8be8
   .instructor-app-header-inner { gap: 6px; }
   .instructor-app-mobile-menu-toggle { padding-inline: 9px; }
 }
+
+@media (max-width: 380px) {
+  .instructor-app-header-inner { gap: 4px; }
+  .instructor-app-brand { gap: 8px; font-size: 16px; }
+  .instructor-app-brand-mark { width: 32px; height: 32px; border-radius: 10px; }
+  .instructor-app-header-actions { gap: 4px; }
+  .instructor-app-tool.language { min-width: 40px; padding-inline: 6px; }
+  .instructor-app-mobile-menu-toggle { padding-inline: 7px; }
+}
