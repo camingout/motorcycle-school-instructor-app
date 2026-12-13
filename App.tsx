@@ -2101,7 +2101,7 @@ export default function App() {
   const deleteLesson = () => {
     if (editing) {
       const lessonId = editing.id;
-      setLessons(prev => prev.filter(x => x.id !== lessonId));
+      setLessons(prev => renumberLocalCourseLessons(prev.filter(x => x.id !== lessonId)));
       if (Platform.OS !== 'web') {
         const eventId = googleEventIds[lessonId];
         setSyncQueue(prev => [
@@ -2755,7 +2755,7 @@ export default function App() {
                     : <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>{t('Копіювати')}</Text></Pressable>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Редагувати')}</Text></Pressable>
-                    <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>prev.filter(x=>x.id!==item.id));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
+                    <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>renumberLocalCourseLessons(prev.filter(x=>x.id!==item.id)));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
                   </View>}
                 </View>
                 <View accessibilityLabel={t(statusLabel)} style={{alignItems:'flex-end',marginTop:2,marginLeft:9,minWidth:92}}>
