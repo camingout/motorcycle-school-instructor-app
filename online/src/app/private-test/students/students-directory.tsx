@@ -184,7 +184,7 @@ export function StudentsDirectory() {
   }
 
   return <div className="schedule-page">
-    <a className="back" href="/private-test/schedule">{t("← До графіка занять")}</a>
+    <a className="back" href="/private-test">{t("← До робочого простору")}</a>
     <header className="schedule-heading">
       <span className="eyebrow">INSTRUCTOR PRO</span>
       <h1>{t("Довідник учнів")}</h1>
