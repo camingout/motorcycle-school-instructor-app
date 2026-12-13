@@ -259,12 +259,12 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       {scheduleMessage ? <p className="google-calendar-message" role="status">{t(scheduleMessage)}</p> : null}
     </header>
 
-    <section className="schedule-card">
+    <section className="schedule-card instructor-weekly-days-card">
       <div className="schedule-card-title"><div><h2 id="working-days-hours" style={{ scrollMarginTop: 88 }}>{t("Робочі дні та години")}</h2><p>{t("Для одного дня можна додати кілька робочих проміжків і перерв")}</p></div></div>
-      <div className="day-list">
+      <div className="day-list instructor-weekly-days-grid">
         {days.map(([key, label]) => {
           const day = schedule[key];
-          return <article className={`day-row ${day.enabled ? "" : "day-off"}`} key={key}>
+          return <article className={`day-row instructor-weekly-day-row ${day.enabled ? "" : "day-off"}`} key={key}>
             <div className="day-top">
               <label className="day-toggle"><input type="checkbox" checked={day.enabled} onChange={e => updateDay(key, { enabled: e.target.checked })} /><strong>{t(label)}</strong></label>
               {!day.enabled && <span className="day-off-label">{t("Вихідний")}</span>}
@@ -296,7 +296,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       </div>
     </section>
 
-    <section className="schedule-card">
+    <section className="schedule-card instructor-weekly-calendar-card">
       <div className="schedule-card-title">
         <div><h2>{t("Календар на окремі дати")}</h2><p>{t("Натисніть на дату, щоб увімкнути або вимкнути робочий день")}</p></div>
       </div>
@@ -341,13 +341,13 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       <p className="calendar-help">{t("Зміни окремих дат мають пріоритет над тижневим шаблоном. Кольорова дата означає робочий день, сіра — вихідний, золота крапка — дату, змінену вручну. Щоб повернути всі дати місяця до тижневого шаблону, натисніть «Скинути зміни цього місяця».")}</p>
     </section>
 
-    <section className="schedule-card">
+    <section className="schedule-card instructor-weekly-rules-card">
       <h2>{t("Крок початку заняття")}</h2>
       <p className="schedule-help">{t("Визначає допустимі хвилини початку занять для цього інструктора. Якщо крок школи більший, застосовується крок школи.")}</p>
       <label className="google-calendar-label" htmlFor="schedule-instructor-slot-step">{t("Крок початку заняття (інструктор)")}<select id="schedule-instructor-slot-step" className="google-calendar-select" value={slotStepMinutes} onChange={e => { setSlotStepMinutes(e.target.value); setSaved(false); }}><option value="0">{t("Без обмежень")}</option><option value="15">{t("15 хвилин")}</option><option value="30">{t("30 хвилин")}</option><option value="60">{t("60 хвилин")}</option></select></label>
     </section>
 
-    <section className="schedule-card">
+    <section className="schedule-card instructor-weekly-booking-card">
       <h2>{t("Правила онлайн-запису")}</h2>
       <p className="schedule-help">{t("Ці параметри впливають на те, які вільні години побачить учень")}</p>
       <div className="rules-grid">
@@ -358,7 +358,7 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
       </div>
     </section>
 
-    <div className="schedule-save-row">
+    <div className="schedule-save-row instructor-weekly-save-row">
       <button type="button" className="button" onClick={save}>{t("Зберегти графік")}</button>
       {saved && <span className="saved-note">{t("✓ Збережено на цьому пристрої")}</span>}
     </div>

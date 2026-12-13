@@ -53,6 +53,7 @@ export function SelectedDayAvailabilityPanel({
   onToday: () => void;
 }) {
   const [intervals, setIntervals] = useState<Interval[] | null>(null);
+  const [schoolWorkingIntervals, setSchoolWorkingIntervals] = useState<Interval[] | null>(null);
   const [breaks, setBreaks] = useState<Interval[]>([]);
   const [schoolLessons, setSchoolLessons] = useState<SchoolLesson[]>([]);
   const [instructorLessons, setInstructorLessons] = useState<OccupiedLesson[]>([]);
@@ -62,6 +63,7 @@ export function SelectedDayAvailabilityPanel({
   useEffect(() => {
     if (!date || !instructorId) {
       setIntervals(null);
+      setSchoolWorkingIntervals(null);
       setBreaks([]);
       setSchoolLessons([]);
       setInstructorLessons([]);
@@ -77,6 +79,7 @@ export function SelectedDayAvailabilityPanel({
       .then(data => {
         if (!active) return;
         setIntervals(Array.isArray(data.intervals) ? data.intervals : data.intervals === null ? null : []);
+        setSchoolWorkingIntervals(Array.isArray(data.schoolWorkingIntervals) ? data.schoolWorkingIntervals : data.schoolWorkingIntervals === null ? null : []);
         setBreaks(Array.isArray(data.breaks) ? data.breaks : []);
         setSchoolLessons(Array.isArray(data.schoolLessons) ? data.schoolLessons : []);
         setInstructorLessons(Array.isArray(data.instructorLessons) ? data.instructorLessons : []);
@@ -84,6 +87,7 @@ export function SelectedDayAvailabilityPanel({
       .catch(() => {
         if (!active) return;
         setIntervals([]);
+        setSchoolWorkingIntervals([]);
         setBreaks([]);
         setSchoolLessons([]);
         setInstructorLessons([]);
@@ -127,7 +131,8 @@ export function SelectedDayAvailabilityPanel({
   const selectedMinutes = selectedStartAt.startsWith(date + "T") ? minutes(selectedStartAt.slice(11, 16)) : null;
 
   const slots = useMemo(() => {
-    const scheduleRanges = [...(intervals ?? []), ...breaks].map(item => ({
+    const displayWorkingIntervals = schoolWorkingIntervals ?? intervals ?? [];
+    const scheduleRanges = displayWorkingIntervals.map(item => ({
       start: minutes(item.startsAt),
       end: minutes(item.endsAt),
     }));
@@ -135,13 +140,14 @@ export function SelectedDayAvailabilityPanel({
       start: localMinutes(lesson.startsAt),
       end: localMinutes(lesson.endsAt),
     }));
-    const ranges = [...scheduleRanges, ...lessonRanges];
-    const start = scheduleRanges.length
-      ? Math.floor(Math.min(...ranges.map(item => item.start)) / 60) * 60
-      : 0;
-    const end = scheduleRanges.length
-      ? Math.max(start + 60, Math.ceil(Math.max(...ranges.map(item => item.end)) / 60) * 60)
-      : 1440;
+    // When working hours exist, keep the timeline strictly inside the
+    // effective school/instructor schedule for this date (including overrides).
+    // If there are no working intervals, show only actual lessons rather than
+    // rendering an empty 00:00–24:00 day.
+    const bounds = scheduleRanges.length ? scheduleRanges : lessonRanges;
+    if (!bounds.length) return [];
+    const start = Math.floor(Math.min(...bounds.map(item => item.start)) / 60) * 60;
+    const end = Math.max(start + 60, Math.ceil(Math.max(...bounds.map(item => item.end)) / 60) * 60);
     const result: { start: number; end: number; kind: "free" | "break" | "busy" | "outside"; title: string; schoolStudentCount: number }[] = [];
     for (let at = start; at < end; at += 60) {
       const finish = at + 60;
@@ -164,7 +170,7 @@ export function SelectedDayAvailabilityPanel({
       else result.push({ start: at, end: finish, kind: "outside", title: "Поза робочим графіком", schoolStudentCount });
     }
     return result;
-  }, [intervals, breaks, dayLessons, schoolLessons, date]);
+  }, [intervals, schoolWorkingIntervals, breaks, dayLessons, schoolLessons, date]);
 
   const dateLabel = date ? new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(new Date(date + "T12:00:00")) : "Оберіть дату";
 

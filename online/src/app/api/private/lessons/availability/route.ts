@@ -118,6 +118,7 @@ export async function GET(request: Request) {
   const weekday = new Date(date + "T00:00:00Z").getUTCDay();
   const constraints: Interval[][] = [];
   const breakIntervals: Interval[] = [];
+  let schoolWorkingIntervals: Interval[] | null = null;
 
   if (instructorId) {
     const [schedule] = await db.select({ id: weeklySchedules.id }).from(weeklySchedules).where(and(
@@ -172,15 +173,18 @@ export async function GET(request: Request) {
         eq(organizationScheduleOverrides.overrideDate, date),
       )).limit(1);
     if (override) {
-      if (!override.isWorkingDay) constraints.push([]);
-      else {
+      if (!override.isWorkingDay) {
+        schoolWorkingIntervals = [];
+        constraints.push([]);
+      } else {
         const rows = await db.select({ intervalType: organizationScheduleOverrideIntervals.intervalType, startsAt: organizationScheduleOverrideIntervals.startsAt, endsAt: organizationScheduleOverrideIntervals.endsAt })
           .from(organizationScheduleOverrideIntervals).where(and(
             eq(organizationScheduleOverrideIntervals.organizationId, context.organizationId),
             eq(organizationScheduleOverrideIntervals.scheduleOverrideId, override.id),
           ));
         breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
-        constraints.push(subtractBreaks(rows));
+        schoolWorkingIntervals = subtractBreaks(rows);
+        constraints.push(schoolWorkingIntervals);
       }
     } else {
       const rows = await db.select({ intervalType: organizationScheduleIntervals.intervalType, startsAt: organizationScheduleIntervals.startsAt, endsAt: organizationScheduleIntervals.endsAt })
@@ -190,11 +194,12 @@ export async function GET(request: Request) {
           eq(organizationScheduleIntervals.dayOfWeek, weekday),
         ));
       breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
-      constraints.push(subtractBreaks(rows));
+      schoolWorkingIntervals = subtractBreaks(rows);
+      constraints.push(schoolWorkingIntervals);
     }
   }
 
-  if (!constraints.length) return NextResponse.json({ intervals: null, breaks: breakIntervals, schoolLessons, instructorLessons }, { headers });
+  if (!constraints.length) return NextResponse.json({ intervals: null, schoolWorkingIntervals, breaks: breakIntervals, schoolLessons, instructorLessons }, { headers });
   const intervals = constraints.slice(1).reduce((current, next) => intersect(current, next), constraints[0]);
-  return NextResponse.json({ intervals, breaks: breakIntervals, schoolLessons, instructorLessons }, { headers });
+  return NextResponse.json({ intervals, schoolWorkingIntervals, breaks: breakIntervals, schoolLessons, instructorLessons }, { headers });
 }
