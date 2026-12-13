@@ -66,10 +66,10 @@ export function OrganizationManagement({
   ];
 
   return (
-    <main className="shell narrow">
+    <main className="shell narrow organization-management-page">
       <a className="back" href="/">← Instructor Pro</a>
 
-      <nav aria-label="Розділи керування мотошколою" className="management-tabs">
+      <nav aria-label="Розділи керування мотошколою" className="management-tabs organization-management-tabs">
         {tabs.map((tab) => (
           <button
             key={tab.id}
