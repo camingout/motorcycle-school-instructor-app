@@ -1275,9 +1275,10 @@ export default function App() {
             if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
               throw new Error('Некоректний час серверного заняття для Google Calendar.');
             }
-            const course = remote.lessonNumber && remote.courseTotal ? ` · ${remote.lessonNumber}/${remote.courseTotal}` : '';
+            const numberLabel = numberedLessons[`server:${remote.organizationId}:${remote.id}`];
+            const numberSuffix = numberLabel ? ` · ${numberLabel}` : '';
             const school = remote.schoolName || remote.organizationName;
-            const summary = [remote.studentName, remote.lessonTypeName + course, school].filter(Boolean).join(' · ');
+            const summary = [remote.studentName, remote.lessonTypeName + numberSuffix, school].filter(Boolean).join(' · ');
             const description = [
               `Учень: ${remote.studentName}`,
               `Тип: ${remote.lessonTypeName}`,
@@ -1316,7 +1317,7 @@ export default function App() {
     void flushRemoteQueue();
     return () => { active = false; };
   }, [googleState, selectedCalendarId, mobileSession, serverCalendarCacheReady, serverGoogleStorageReady,
-    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, googleEventIds, syncQueue, syncTrigger]);
+    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, googleEventIds, syncQueue, syncTrigger, numberedLessons]);
 
   useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
