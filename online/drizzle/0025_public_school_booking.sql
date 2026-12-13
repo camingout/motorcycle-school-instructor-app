@@ -55,6 +55,8 @@ COMMENT ON COLUMN booking_requests.price_amount IS 'Published price snapshot cap
 COMMENT ON COLUMN booking_requests.currency IS 'Currency code for the captured public price.';
 COMMENT ON COLUMN booking_requests.privacy_consent_at IS 'Timestamp when the student explicitly consented to personal-data processing.';
 --> statement-breakpoint
+ALTER TABLE booking_requests ALTER COLUMN status SET DEFAULT 'pending_confirmation';
+--> statement-breakpoint
 ALTER TABLE booking_requests DROP CONSTRAINT IF EXISTS booking_requests_status_check;
 --> statement-breakpoint
 UPDATE booking_requests SET status = 'pending_confirmation' WHERE status = 'pending';
