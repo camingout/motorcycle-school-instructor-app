@@ -145,26 +145,17 @@ export async function POST(request: Request) {
     return error("Invalid instructor", 400);
   }
 
-  let instructorId: string;
-  if (isMobileBearer || context.role === "instructor") {
-    if (!context.instructorId) return error("Active instructor profile required", 403);
-    if (requestedInstructorId && requestedInstructorId !== context.instructorId) {
-      return error("Cannot create a lesson for another instructor", 403);
-    }
-    instructorId = context.instructorId;
-  } else {
-    const selectedInstructorId = typeof requestedInstructorId === "string"
-      ? requestedInstructorId
-      : context.instructorId;
-    if (!selectedInstructorId) return error("Select an active instructor for this lesson", 400);
-    const [selectedInstructor] = await getDb().select({ id: instructors.id }).from(instructors).where(and(
-      eq(instructors.id, selectedInstructorId),
-      eq(instructors.organizationId, context.organizationId),
-      eq(instructors.isActive, true),
-    )).limit(1);
-    if (!selectedInstructor) return error("Instructor not found", 404);
-    instructorId = selectedInstructorId;
-  }
+  const selectedInstructorId = typeof requestedInstructorId === "string"
+    ? requestedInstructorId
+    : context.instructorId;
+  if (!selectedInstructorId) return error("Select an active instructor for this lesson", 400);
+  const [selectedInstructor] = await getDb().select({ id: instructors.id }).from(instructors).where(and(
+    eq(instructors.id, selectedInstructorId),
+    eq(instructors.organizationId, context.organizationId),
+    eq(instructors.isActive, true),
+  )).limit(1);
+  if (!selectedInstructor) return error("Instructor not found", 404);
+  const instructorId = selectedInstructorId;
   const [selectedSchool] = await getDb().select({
     id: schools.id, name: schools.name, color: schools.color,
   }).from(schools).where(and(
