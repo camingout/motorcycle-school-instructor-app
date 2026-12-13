@@ -47,7 +47,9 @@ export const organizations = pgTable("organizations", {
   check("organizations_name_check", sql`length(trim(${t.name})) between 1 and 160`),
   check("organizations_organization_type_check", sql`${t.organizationType} in ('school', 'private_instructor', 'training_center', 'other')`),
   uniqueIndex("organizations_public_slug_unique_idx").on(t.publicSlug).where(sql`${t.publicSlug} is not null`),
-  check("organizations_public_accent_color_check", sql`${t.publicAccentColor} ~ '^#[0-9A-Fa-f]{6}
+  check("organizations_public_accent_color_check", sql`${t.publicAccentColor} ~ '^#[0-9A-Fa-f]{6}$'`),
+  check("organizations_public_theme_check", sql`${t.publicTheme} in ('system', 'light', 'dark')`),
+]);
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
