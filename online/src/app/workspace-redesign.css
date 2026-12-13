@@ -613,3 +613,12 @@ html[data-theme="light"] :is(
   border-color: var(--ip-color-accent-hover) !important;
   color: #fff !important;
 }
+
+
+/* Schedule form gets the larger share of the desktop workspace. */
+@media (min-width: 1100px) {
+  .instructor-app-main .lessons-workspace-grid {
+    grid-template-columns: minmax(420px, 1.2fr) minmax(0, .8fr) !important;
+    gap: 18px !important;
+  }
+}
