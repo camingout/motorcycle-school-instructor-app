@@ -378,7 +378,6 @@ export default function App() {
   const [serverGoogleStorageUserId, setServerGoogleStorageUserId] = useState<string | null>(null);
   const serverGoogleEventMapRef = useRef<Record<string, string>>({});
   const serverGoogleQueueRef = useRef<ServerGoogleQueueItem[]>([]);
-  const numberedLessonsRef = useRef<Record<string, string>>({});
   const serverGoogleSyncRunning = useRef(false);
 
   useEffect(() => {
@@ -1221,6 +1220,17 @@ export default function App() {
     const flushRemoteQueue = async () => {
       try {
         const token = await authorizeGoogleCalendar();
+        const remoteOneOffNumbers = getChronologicalOneOffLessonNumbers(serverCalendarLessons.map(remote => ({
+          id: `server:${remote.organizationId}:${remote.id}`,
+          date: remote.startsAt.slice(0, 10),
+          time: remote.startsAt.slice(11, 16),
+          student: remote.studentName,
+          status: remote.status,
+          isServer: true,
+          organizationId: remote.organizationId,
+          isCourse: Boolean(remote.studentCourseId),
+          isTrial: remote.lessonTypeId === 'trial' || remote.lessonTypeName === 'Пробне заняття',
+        })));
         let pendingLocalQueue = [...syncQueue];
         for (const item of [...serverGoogleQueueRef.current]) {
           if (!active || mobileSession.user.id !== userId) break;
@@ -1276,7 +1286,10 @@ export default function App() {
             if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
               throw new Error('Некоректний час серверного заняття для Google Calendar.');
             }
-            const numberLabel = numberedLessonsRef.current[`server:${remote.organizationId}:${remote.id}`];
+            const remoteKey = `server:${remote.organizationId}:${remote.id}`;
+            const numberLabel = remote.lessonNumber && remote.courseTotal
+              ? `${remote.lessonNumber}/${remote.courseTotal}`
+              : remoteOneOffNumbers[remoteKey] ? `+${remoteOneOffNumbers[remoteKey]}` : '';
             const numberSuffix = numberLabel ? ` · ${numberLabel}` : '';
             const school = remote.schoolName || remote.organizationName;
             const summary = [remote.studentName, remote.lessonTypeName + numberSuffix, school].filter(Boolean).join(' · ');
@@ -1544,7 +1557,6 @@ export default function App() {
     });
     return labels;
   },[calendarLessons,lessonTypes]);
-  numberedLessonsRef.current = numberedLessons;
   const selectedStudentLessons = useMemo(() => {
     const source = selectedServerStudentContext
       ? calendarLessons.filter(item => item.isServer && item.organizationId === selectedServerStudentContext.organizationId && item.serverStudentId === selectedServerStudentContext.studentId)
