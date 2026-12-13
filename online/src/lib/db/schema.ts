@@ -792,7 +792,7 @@ export const schoolCreationAccess = pgTable("school_creation_access", {
   userId: uuid("user_id").notNull(),
   email: text("email").notNull(),
   status: text("status").notNull().default("pending"),
-  requestedAt: createdAt(),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
   approvedByUserId: uuid("approved_by_user_id"),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
