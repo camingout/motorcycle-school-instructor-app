@@ -4,6 +4,7 @@ import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { students, studentCourses, courseTemplates, lessons, payments } from "@/lib/db/schema";
 import { calculateCourseHourProgress } from "@/lib/course-hour-progress";
+import { getChronologicalCourseLessonNumbers } from "@/lib/course-lesson-numbering";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,6 +74,19 @@ export async function GET(request: Request) {
     group.forEach((item, index) => oneOffNumberByLessonId.set(item.id, index + 1));
   }
 
+  const courseSessions = lessonRows.filter(item => item.studentCourseId);
+  const chronologicalCourseNumberByLessonId = new Map<string, number>();
+  const courseSessionsById = new Map<string, typeof courseSessions>();
+  for (const item of courseSessions) {
+    const group = courseSessionsById.get(item.studentCourseId!) ?? [];
+    group.push(item);
+    courseSessionsById.set(item.studentCourseId!, group);
+  }
+  for (const group of courseSessionsById.values()) {
+    getChronologicalCourseLessonNumbers(group)
+      .forEach(item => chronologicalCourseNumberByLessonId.set(item.id, item.lessonNumber));
+  }
+
   const roundUnits = (value: number) => Math.round(value * 10) / 10;
   const coursesWithProgress = courses.map(course => {
     const courseLessons = lessonRows.filter(item => item.studentCourseId === course.id);
@@ -91,6 +105,7 @@ export async function GET(request: Request) {
   const progressByLessonId = calculateCourseHourProgress(lessonRows, totalsByCourseId);
   const lessonsWithProgress = lessonRows.map(item => ({
     ...item,
+    lessonNumber: chronologicalCourseNumberByLessonId.get(item.id) ?? item.lessonNumber,
     courseProgressEnd: progressByLessonId.get(item.id)?.courseProgressEnd ?? null,
     courseTotal: progressByLessonId.get(item.id)?.courseTotal ?? null,
     oneOffNumber: oneOffNumberByLessonId.get(item.id) ?? null,
