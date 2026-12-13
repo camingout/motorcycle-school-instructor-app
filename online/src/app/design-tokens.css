@@ -877,3 +877,14 @@ html[data-theme="dark"] .platform-admin-panel section div[style*="color: #64748b
   .platform-admin-panel select[style],
   .platform-admin-panel button[style] { width: 100%; min-width: 0; }
 }
+
+
+/* Destructive platform-admin actions must not look like primary confirmation actions. */
+.platform-admin-panel button.danger {
+  border-color: var(--ip-color-danger) !important;
+  background: color-mix(in srgb, var(--ip-color-danger) 12%, var(--ip-color-surface)) !important;
+  color: var(--ip-color-danger) !important;
+}
+.platform-admin-panel button.danger:hover {
+  background: color-mix(in srgb, var(--ip-color-danger) 20%, var(--ip-color-surface)) !important;
+}
