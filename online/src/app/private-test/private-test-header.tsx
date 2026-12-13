@@ -23,7 +23,7 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
   ] : [{ href: "/workspace/instructor", path: "/workspace/instructor", labelUk: "Мій простір", labelEn: "My workspace", icon: "⌂" }];
   const closeMenu = () => setMobileMenuOpen(false);
   return <>
-    <aside className={`instructor-sidebar${mobileMenuOpen ? " is-open" : ""}`} aria-label={language === "uk" ? "Бічна навігація" : "Sidebar navigation"}>
+    <aside onKeyDown={event => { if (event.key === "Escape") closeMenu(); }} className={`instructor-sidebar${mobileMenuOpen ? " is-open" : ""}`} aria-label={language === "uk" ? "Бічна навігація" : "Sidebar navigation"}>
       <a className="instructor-sidebar-brand" href={canManageLearning ? "/private-test" : "/workspace/instructor"} aria-label="Instructor Pro">
         <span className="instructor-app-brand-mark" aria-hidden="true">IP</span><span>Instructor <b>Pro</b></span>
       </a>
@@ -43,10 +43,10 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
       </div>
     </aside>
     {mobileMenuOpen ? <button type="button" className="instructor-sidebar-backdrop" aria-label={language === "uk" ? "Закрити меню" : "Close menu"} onClick={closeMenu} /> : null}
-    <header className="instructor-workspace-topbar">
+    <header className="instructor-workspace-topbar" onKeyDown={event => { if (event.key === "Escape") closeMenu(); }}>
       <button type="button" className="instructor-mobile-menu-toggle" aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "Закрити меню" : "Відкрити меню"} onClick={() => setMobileMenuOpen(value => !value)}><span aria-hidden="true">{mobileMenuOpen ? "×" : "☰"}</span></button>
       <div className="instructor-topbar-context"><span>INSTRUCTOR PRO</span><strong>{canManageLearning ? (language === "uk" ? "Керування мотошколою" : "School workspace") : (language === "uk" ? "Простір інструктора" : "Instructor workspace")}</strong></div>
-      <div className="instructor-topbar-status"><span className="instructor-status-dot" />{language === "uk" ? "Робочий простір" : "Workspace"}</div>
+      <div className="instructor-topbar-status">{language === "uk" ? "ВЕБВЕРСІЯ" : "WEB APP"}</div>
     </header>
   </>;
 }
