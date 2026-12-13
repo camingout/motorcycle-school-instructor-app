@@ -897,3 +897,14 @@ html[data-theme="dark"] .platform-admin-panel section div[style*="color: #64748b
 .platform-admin-panel button.danger:hover {
   background: color-mix(in srgb, var(--ip-color-danger) 20%, var(--ip-color-surface)) !important;
 }
+
+
+/* Organization management is a multi-panel workspace, not a narrow onboarding form. */
+.shell.narrow.organization-management-page {
+  width: min(960px, calc(100% - 32px));
+}
+@media (max-width: 600px) {
+  .shell.narrow.organization-management-page {
+    width: calc(100% - 24px);
+  }
+}
