@@ -782,7 +782,7 @@ export const platformAdminAuditLogs = pgTable("platform_admin_audit_logs", {
   foreignKey({ name: "platform_admin_audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
   foreignKey({ name: "platform_admin_audit_logs_target_user_id_fkey", columns: [t.targetUserId], foreignColumns: [users.id] }),
   index("idx_platform_admin_audit_created").on(t.createdAt.desc().nullsFirst()),
-  check("platform_admin_audit_logs_action_check", sql`${t.action} in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login')`),
+  check("platform_admin_audit_logs_action_check", sql`${t.action} in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login', 'school_creation_access_requested', 'school_creation_access_approved', 'school_created')`),
 ]);
 
 
