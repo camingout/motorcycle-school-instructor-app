@@ -1250,3 +1250,70 @@ body:has(.workspace-page){background:#f4f7f5;color:#17221d}
 .workspace-instructor-footer p{max-width:720px;margin:0;color:#7b887f;font-size:11px;line-height:1.6}
 @media(max-width:850px){.workspace-container{width:calc(100% - 40px)}.workspace-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-welcome{grid-template-columns:1fr minmax(220px,.75fr);gap:20px}.workspace-bottom-row{grid-template-columns:1fr}}
 @media(max-width:600px){.workspace-page{padding:24px 0 48px}.workspace-container{width:calc(100% - 32px)}.workspace-welcome{grid-template-columns:1fr;padding:17px 0 25px}.workspace-context{padding:16px}.workspace-section-heading{align-items:flex-start;flex-direction:column;margin-top:27px}.workspace-action-grid{grid-template-columns:1fr;gap:10px}.workspace-action-card{min-height:174px;padding:18px}.workspace-action-icon{margin-bottom:13px}.workspace-bottom-row{gap:10px}.workspace-tip{align-items:flex-start;flex-wrap:wrap;padding:16px}.workspace-tip>div{flex-basis:calc(100% - 52px)}.workspace-tip>a{margin-left:50px}.workspace-account{gap:10px}.instructor-welcome{grid-template-columns:1fr auto}.instructor-app-mark{width:54px;height:54px;border-radius:16px;font-size:18px}.instructor-mobile-card{gap:13px;padding:18px 15px}.instructor-mobile-icon{flex-basis:38px;height:38px}.instructor-mobile-card h2{font-size:18px}.instructor-school-item{padding:14px}.instructor-access-status{font-size:9px}.workspace-instructor-footer{align-items:flex-start;flex-direction:column}}
+
+
+/* Role workspaces: complete dark-theme palette. The shared header already
+   persists the user's choice; these overrides make every workspace surface
+   follow that choice as well. */
+html[data-theme="dark"] body:has(.workspace-page){
+  background:#11151b;
+  color:#edf1f5;
+}
+html[data-theme="dark"] .workspace-page{
+  background:#11151b;
+  color:#edf1f5;
+}
+html[data-theme="dark"] .workspace-welcome{border-bottom-color:#303844}
+html[data-theme="dark"] .workspace-eyebrow{color:#70dcb3}
+html[data-theme="dark"] .workspace-welcome h1,
+html[data-theme="dark"] .workspace-section-heading h2{color:#f0f3f7}
+html[data-theme="dark"] .workspace-welcome>div:first-child>p{color:#aab5c2}
+html[data-theme="dark"] .workspace-context,
+html[data-theme="dark"] .workspace-action-card,
+html[data-theme="dark"] .workspace-tip,
+html[data-theme="dark"] .workspace-account,
+html[data-theme="dark"] .instructor-school-list{
+  background:#1b222c;
+  border-color:#35404d;
+  color:#edf1f5;
+  box-shadow:0 8px 24px #0002;
+}
+html[data-theme="dark"] .workspace-context-label,
+html[data-theme="dark"] .workspace-account>span{color:#9aa8b7}
+html[data-theme="dark"] .workspace-context>strong,
+html[data-theme="dark"] .workspace-tip strong,
+html[data-theme="dark"] .workspace-account strong,
+html[data-theme="dark"] .instructor-school-item strong{color:#edf1f5}
+html[data-theme="dark"] .workspace-context-user,
+html[data-theme="dark"] .workspace-welcome>div:first-child>p,
+html[data-theme="dark"] .workspace-action-description,
+html[data-theme="dark"] .workspace-tip p,
+html[data-theme="dark"] .instructor-school-item>div span,
+html[data-theme="dark"] .workspace-instructor-footer p{color:#aab5c2}
+html[data-theme="dark"] .workspace-role-pill,
+html[data-theme="dark"] .workspace-action-icon,
+html[data-theme="dark"] .workspace-tip-icon,
+html[data-theme="dark"] .instructor-school-avatar{
+  background:#173d32;
+  color:#8be8c4;
+}
+html[data-theme="dark"] .workspace-action-primary,
+html[data-theme="dark"] .instructor-mobile-card{
+  background:linear-gradient(145deg,#1a342c,#1b222c);
+  border-color:#32634f;
+}
+html[data-theme="dark"] .workspace-action-card:hover{border-color:#4a8e76}
+html[data-theme="dark"] .workspace-action-link,
+html[data-theme="dark"] .workspace-text-link,
+html[data-theme="dark"] .workspace-tip>a{color:#8be8c4}
+html[data-theme="dark"] .workspace-account button,
+html[data-theme="dark"] .workspace-instructor-footer button{
+  background:#252e39;
+  border-color:#3c4857;
+  color:#dce5ed;
+}
+html[data-theme="dark"] .instructor-mobile-card h2{color:#f0f3f7}
+html[data-theme="dark"] .instructor-mobile-card p{color:#b4c0cb}
+html[data-theme="dark"] .instructor-mobile-icon{background:#173d32;color:#8be8c4}
+html[data-theme="dark"] .instructor-school-item+.instructor-school-item{border-top-color:#303a46}
+html[data-theme="dark"] .instructor-access-status{background:#173d32;color:#8be8c4}
