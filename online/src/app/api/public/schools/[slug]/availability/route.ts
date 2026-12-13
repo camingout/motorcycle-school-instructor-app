@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gte, isNull, lt, lte } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   bookingRequests, courseTemplateSchoolAvailability, courseTemplates,
@@ -127,7 +127,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     const work = intervals.filter((i) => i.type === "work");
     const breaks = intervals.filter((i) => i.type === "break");
     const occupiedLessons = await db.select({ start: lessons.startsAt, end: lessons.endsAt }).from(lessons)
-      .where(and(eq(lessons.organizationId, org.id), eq(lessons.instructorId, instructor.id), isNull(lessons.deletedAt), lte(lessons.startsAt, dayEnd), gte(lessons.endsAt, dayStart)));
+      .where(and(eq(lessons.organizationId, org.id), eq(lessons.instructorId, instructor.id), isNull(lessons.deletedAt), sql`${lessons.status} not in ('cancelled', 'no_show')`, lte(lessons.startsAt, dayEnd), gte(lessons.endsAt, dayStart)));
     const pending = await db.select({ start: bookingRequests.startsAt, duration: bookingRequests.durationMinutes }).from(bookingRequests)
       .where(and(eq(bookingRequests.organizationId, org.id), eq(bookingRequests.instructorId, instructor.id), eq(bookingRequests.status, "confirmed"), lte(bookingRequests.startsAt, dayEnd), gte(bookingRequests.startsAt, dayStart)));
 
