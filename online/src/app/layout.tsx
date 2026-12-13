@@ -3,6 +3,7 @@ import { SessionProvider } from "./session-provider";
 import { PreferencesProvider } from "./preferences-provider";
 import "./globals.css";
 import "./design-tokens.css";
+import "./workspace-redesign.css";
 
 export const metadata: Metadata = {
   title: "Instructor Pro — платформа для інструкторів і фахівців",
