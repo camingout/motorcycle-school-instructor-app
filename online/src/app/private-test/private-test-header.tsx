@@ -8,6 +8,7 @@ const managementLinks = [
   { href: "/private-test/schedule#lessons-calendar-title", path: "/private-test/schedule", labelUk: "Розклад занять", labelEn: "Schedule", icon: "▦" },
   { href: "/private-test/students", path: "/private-test/students", labelUk: "Учні", labelEn: "Students", icon: "♙" },
   { href: "/private-test/learning", path: "/private-test/learning", labelUk: "Навчальні програми", labelEn: "Programs", icon: "▤" },
+  { href: "/private-test/booking-settings", path: "/private-test/booking-settings", labelUk: "Онлайн-запис", labelEn: "Online booking", icon: "↗" },
 ];
 
 export function PrivateTestHeader({ showOrganizations = false, canManageLearning = false, hasMultipleOrganizations = false }: { showOrganizations?: boolean; canManageLearning?: boolean; hasMultipleOrganizations?: boolean }) {
@@ -17,6 +18,7 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
       { path: "/private-test/schedule", uk: "Розклад занять", en: "Lesson schedule", descriptionUk: "Календар занять і робочий час філій та інструкторів", descriptionEn: "Lessons calendar and branch and instructor working hours" },
       { path: "/private-test/students", uk: "Учні", en: "Students", descriptionUk: "Контакти, курси, оплата та історія занять", descriptionEn: "Contacts, courses, payments and lesson history" },
       { path: "/private-test/learning", uk: "Навчальні програми", en: "Learning programs", descriptionUk: "Формати занять і навчальні курси", descriptionEn: "Lesson formats and training courses" },
+      { path: "/private-test/booking-settings", uk: "Онлайн-запис", en: "Online booking", descriptionUk: "Публічна сторінка школи та доступні послуги", descriptionEn: "Public school page and available services" },
       { path: "/private-test/organizations", uk: "Керування школою", en: "School management", descriptionUk: "Філії, команда та налаштування мотошколи", descriptionEn: "Branches, team and motorcycle school settings" },
       { path: "/private-test/backups", uk: "Резервні копії", en: "Backups", descriptionUk: "Створення та відновлення копій даних школи", descriptionEn: "Create and restore school data backups" },
       { path: "/private-test/switch-organization", uk: "Робочий простір", en: "Workspace", descriptionUk: "Вибір активної організації", descriptionEn: "Choose the active organization" },
