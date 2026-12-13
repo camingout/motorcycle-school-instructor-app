@@ -24,7 +24,7 @@
 .instructor-mobile-menu-toggle,.instructor-sidebar-backdrop{display:none}
 .workspace-dashboard{min-height:calc(100vh - 70px);padding:38px 0 55px}
 .workspace-dashboard .workspace-container{width:min(1160px,calc(100% - 68px))}
-.dashboard-heading{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,.62fr);align-items:center;gap:34px;padding:9px 0 32px;border-bottom:1px solid var(--ip-color-border)}
+.dashboard-heading{display:grid;grid-template-columns:1fr;align-items:center;gap:18px;padding:9px 0 26px;border-bottom:1px solid var(--ip-color-border)}
 .dashboard-heading-copy h1{max-width:700px;margin:13px 0 10px;color:var(--ip-color-text);font-size:clamp(30px,3.3vw,43px);line-height:1.08;letter-spacing:-.055em}
 .dashboard-heading-copy>p{max-width:620px;margin:0;color:var(--ip-color-muted);font-size:14px;line-height:1.7}
 .dashboard-school-card{display:flex;align-items:center;gap:13px;min-width:0;padding:16px;border:1px solid var(--ip-color-border);border-radius:14px;background:var(--ip-color-surface)}
@@ -719,3 +719,7 @@ html[data-theme="light"] :is(
  .instructor-topbar-context>small{max-width:55vw}
  .instructor-topbar-status{font-size:9px}
 }
+
+.students-screen-count-compact{width:max-content;margin:0 0 14px}
+.learning-screen-counts-compact{margin:0 0 16px}
+.backup-organization-context{margin:0 0 16px;color:var(--ip-color-muted);font-size:12px;line-height:1.5}
