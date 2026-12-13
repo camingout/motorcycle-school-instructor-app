@@ -125,3 +125,57 @@ html[data-theme="dark"] .dashboard-schedule-card{background:linear-gradient(110d
  .instructor-app-main .schedule-tabs{gap:5px}
  .instructor-app-main .schedule-tabs .button{min-height:43px;font-size:11px}
 }
+
+
+/* Detailed operational screen refinements. */
+.students-screen-heading,.learning-screen-heading{align-items:center}
+.students-screen-count,.learning-screen-counts>div{display:flex;align-items:center;gap:10px;padding:13px 16px;border:1px solid var(--ip-color-border);border-radius:12px;background:var(--ip-color-surface)}
+.students-screen-count strong,.learning-screen-counts strong{color:var(--ip-color-text);font-size:24px;font-weight:850;letter-spacing:-.05em}
+.students-screen-count span,.learning-screen-counts span{color:var(--ip-color-muted);font-size:11px;font-weight:650}
+.students-toolbar{align-items:center}
+.students-toolbar>div:first-child h2{margin:0 0 4px}
+.students-toolbar>div:first-child p{margin:0;color:var(--ip-color-muted);font-size:12px}
+.students-directory-card>input[type=search]{min-height:46px;padding:0 14px;border:1px solid var(--ip-color-border);border-radius:10px;background:var(--ip-color-surface-muted);color:var(--ip-color-text);font:inherit;font-size:13px;outline:none}
+.students-directory-card>input[type=search]:focus{border-color:var(--ip-color-accent);box-shadow:0 0 0 3px var(--ip-color-accent-soft)}
+.students-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.student-profile-card{min-width:0;padding:17px;border:1px solid var(--ip-color-border);border-radius:13px;background:var(--ip-color-surface);box-shadow:0 2px 8px rgba(20,30,50,.025)}
+.student-profile-card>div>div:first-child strong{color:var(--ip-color-text);font-size:15px;font-weight:850}
+.student-profile-card>div>div:first-child>div:nth-child(2){font-size:12px!important;line-height:1.55}
+.student-profile-card button{min-height:34px;font-size:11px}
+.student-profile-card .student-edit-form{display:grid;gap:12px}
+.students-page .students-directory-card{padding:20px}
+.learning-screen-counts{display:flex;gap:9px;flex-wrap:wrap}
+.learning-screen-counts>div{gap:8px;padding:10px 13px}
+.learning-screen-counts strong{font-size:21px}
+.learning-screen-counts span{max-width:105px;line-height:1.35}
+.learning-mode-tabs{display:flex;gap:7px;padding:7px;border:1px solid var(--ip-color-border);border-radius:12px;background:var(--ip-color-surface)}
+.learning-mode-tabs .button{min-width:120px;min-height:40px}
+.learning-catalog-section{margin-top:15px;padding:22px}
+.learning-catalog-section>.schedule-card-title{margin-bottom:18px}
+.learning-catalog-section .learning-form{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;align-items:end;gap:13px;padding:16px;border:1px solid var(--ip-color-border);border-radius:12px;background:var(--ip-color-surface-muted)}
+.learning-catalog-section .learning-form>label,.learning-catalog-section .learning-form-grid{min-width:0}
+.learning-catalog-section .learning-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.learning-catalog-section .learning-form input,.learning-catalog-section .learning-form select{width:100%;min-height:40px}
+.learning-catalog-list{display:grid;gap:10px;margin-top:17px}
+.learning-program-card{padding:17px;border:1px solid var(--ip-color-border);border-radius:12px;background:var(--ip-color-surface)}
+.learning-program-card>div:first-child strong{color:var(--ip-color-text);font-size:14px;font-weight:850}
+.learning-program-card .learning-entry-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.learning-program-card .learning-entry-actions .button{min-height:34px;font-size:11px}
+.learning-program-card.is-archived{opacity:.72;background:var(--ip-color-surface-muted)}
+@media(max-width:850px){
+ .students-card-grid{grid-template-columns:1fr}
+ .learning-screen-heading{align-items:flex-start;flex-direction:column}
+ .learning-catalog-section .learning-form{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+ .students-page .students-directory-card,.learning-catalog-section{padding:14px}
+ .students-toolbar{align-items:flex-start;flex-direction:column}
+ .students-toolbar>div:last-child{width:100%}
+ .students-toolbar button{flex:1}
+ .students-screen-heading{align-items:flex-start;flex-direction:column}
+ .students-screen-count{align-self:flex-start}
+ .learning-mode-tabs .button{flex:1;min-width:0}
+ .learning-catalog-section .learning-form-grid{grid-template-columns:1fr}
+ .learning-program-card .learning-entry-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .learning-program-card .learning-entry-actions .button{padding-inline:8px}
+}
