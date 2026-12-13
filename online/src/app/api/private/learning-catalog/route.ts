@@ -200,13 +200,12 @@ export async function POST(request: Request) {
 
   if (kind === "course_template") {
     const totalLessons = parseOptionalInteger(body.totalLessons, 1, 100);
-    const lessonTypeId = body.lessonTypeId === "" || body.lessonTypeId === null || body.lessonTypeId === undefined
-      ? null : body.lessonTypeId;
+    const lessonTypeId = body.lessonTypeId;
     if (totalLessons === null || totalLessons === undefined ||
-        (lessonTypeId !== null && (typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)))) {
-      return error("Перевірте кількість занять і тип заняття.", 400);
+        typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)) {
+      return error("Оберіть тип заняття та перевірте кількість занять.", 400);
     }
-    if (lessonTypeId) {
+    {
       const [type] = await db.select({ id: lessonTypes.id }).from(lessonTypes).where(and(
         eq(lessonTypes.id, lessonTypeId), eq(lessonTypes.organizationId, auth.context.organizationId),
         eq(lessonTypes.isActive, true),
@@ -375,11 +374,10 @@ export async function PUT(request: Request) {
     }
     if (kind === "course_template") {
       const totalLessons = parseOptionalInteger(body.totalLessons, 1, 100);
-      const lessonTypeId = body.lessonTypeId === "" || body.lessonTypeId === null || body.lessonTypeId === undefined
-        ? null : body.lessonTypeId;
+      const lessonTypeId = body.lessonTypeId;
       if (totalLessons === null || totalLessons === undefined ||
-          (lessonTypeId !== null && (typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)))) return error("Перевірте параметри курсу.", 400);
-      if (lessonTypeId) {
+          typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)) return error("Оберіть тип заняття та перевірте параметри курсу.", 400);
+      {
         const [type] = await db.select({ id: lessonTypes.id }).from(lessonTypes).where(and(
           eq(lessonTypes.id, lessonTypeId), eq(lessonTypes.organizationId, auth.context.organizationId),
           eq(lessonTypes.isActive, true),
