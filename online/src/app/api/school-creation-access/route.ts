@@ -25,7 +25,7 @@ export async function GET() {
     requestedAt: schoolCreationAccess.requestedAt,
     approvedAt: schoolCreationAccess.approvedAt,
   }).from(schoolCreationAccess).where(eq(schoolCreationAccess.userId, userId)).limit(1);
-  return NextResponse.json({ status: access?.status ?? "not_requested", ...access }, { headers });
+  return NextResponse.json({ ...access, status: access?.status ?? "not_requested" }, { headers });
 }
 
 export async function POST() {
