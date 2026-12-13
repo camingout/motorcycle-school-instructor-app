@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { LessonsCalendarPanel } from "./lessons-calendar-panel";
 import { WeeklyScheduleEditor } from "./weekly-schedule-editor";
 import { OrganizationWeeklyScheduleEditor } from "./organization-weekly-schedule-editor";
@@ -22,7 +22,7 @@ export function ScheduleSettingsTabs({
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("lessons");
   const { schools, selectedSchoolId, setSelectedSchoolId, selectedSchool, loading: schoolsLoading, error: schoolError } = useSchoolContext();
 
-  function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const currentIndex = tabs.findIndex(tab => tab.id === activeTab);
     let nextIndex = currentIndex;
     if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabs.length;
