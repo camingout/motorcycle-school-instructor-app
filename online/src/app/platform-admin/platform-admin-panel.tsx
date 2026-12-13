@@ -105,6 +105,15 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
           </div>)}
         </div>}
       </section>
+      {canManage ? <section style={{ border: "1px solid #8885", borderRadius: 12, padding: 20, marginTop: 24 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 650, marginBottom: 16 }}>Запити на створення школи · підтвердження оплати</h2>
+        {schoolRequests.length === 0 ? <p>Нових запитів немає.</p> : <div style={{ display: "grid", gap: 12 }}>
+          {schoolRequests.map(request => <div key={request.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", borderBottom: "1px solid #8883", paddingBottom: 12 }}>
+            <div><strong>{request.email}</strong><div style={{ color: "#64748b", fontSize: 14 }}>Запит: {new Date(request.requestedAt).toLocaleString("uk-UA")} · Статус: {request.status === "pending" ? "Очікує підтвердження оплати" : request.status === "approved" ? "Оплату підтверджено" : "Дозвіл використано"}</div></div>
+            {request.status === "pending" ? <button type="button" disabled={busy} onClick={() => { if (confirm(`Підтвердити отримання разової оплати від ${request.email}?`)) void approveSchoolRequest(request.id); }} style={{ padding: "9px 14px", borderRadius: 8 }}>Оплату отримано ✓</button> : null}
+          </div>)}
+        </div>}
+      </section> : null}
       <section style={{ border: "1px solid #8885", borderRadius: 12, padding: 20, marginTop: 24 }}>
         <h2 style={{ fontSize: 20, fontWeight: 650, marginBottom: 16 }}>Журнал адміністративних дій</h2>
         {events.length === 0 ? <p>Записів поки немає.</p> : <div style={{ display: "grid", gap: 10 }}>{events.map((event, index) => <div key={`${event.createdAt}-${index}`} style={{ borderBottom: "1px solid #8883", paddingBottom: 8 }}><strong>{event.action}</strong> · {event.targetEmail ?? "—"}<div style={{ color: "#64748b", fontSize: 13 }}>{new Date(event.createdAt).toLocaleString("uk-UA")}</div></div>)}</div>}
