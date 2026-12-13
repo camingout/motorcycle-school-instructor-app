@@ -145,7 +145,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
   }
 
   return (
-    <section className="panel">
+    <section className="panel organization-panel organization-members-panel">
       <span className="eyebrow">{t("КОМАНДА")}</span>
       <h1>{t("Учасники мотошколи")}</h1>
       {error ? <p role="alert" className="status muted">{t(error)}</p> : null}
@@ -157,7 +157,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
               (actorRole === "owner" || member.role === "instructor");
             const changed = draft && (draft.role !== member.role || draft.status !== member.status);
             return (
-              <li key={member.id}>
+              <li className="organization-member-card" key={member.id}>
                 <div>
                   <strong>{member.fullName || member.email}</strong>
                   <div>{member.email} · {t(member.role)} · {t(member.status)}</div>
@@ -176,7 +176,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
                       {loadingSchoolsId === member.id ? t("Завантаження…") : expandedSchoolsId === member.id ? t("Сховати мотошколи") : t("Призначити мотошколи")}
                     </button>
                     {expandedSchoolsId === member.id ? (
-                      <div className="panel">
+                      <div className="panel organization-assignment-panel">
                         <p>{t("Інструктор бачитиме в Android лише призначені йому мотошколи.")}</p>
                         {(schoolAssignments[member.id] ?? []).map((school) => (
                           <label key={school.id} className="field-label">
