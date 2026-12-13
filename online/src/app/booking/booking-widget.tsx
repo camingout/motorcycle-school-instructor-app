@@ -25,6 +25,18 @@ type Catalog = {
 };
 type Slot = { startsAt: string; time: string; instructorId: string };
 
+function localDateString(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+function datePlusDays(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return localDateString(date);
+}
+
 function money(value: string | null, currency: string) {
   if (value === null) return "Уточнюється";
   return new Intl.NumberFormat("uk-UA", { style: "currency", currency }).format(Number(value));
@@ -166,7 +178,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
     </>}
     {step === 2 && item && <>
       <div className="public-booking-selected"><strong>{item.value.name}</strong><span>{item.type === "lesson" ? `${item.value.durationMinutes ?? 60} хв` : `${item.value.totalLessons} занять`} · {money(item.value.priceAmount, item.value.currency)}</span></div>
-      <label className="public-booking-date">Оберіть дату<input type="date" min={new Date().toISOString().slice(0, 10)} value={date} onChange={(event) => loadSlots(event.target.value)} /></label>
+      <label className="public-booking-date">Оберіть дату<input type="date" min={localDateString(new Date())} max={datePlusDays(14)} value={date} onChange={(event) => loadSlots(event.target.value)} /><small>Запис доступний на найближчі 14 днів.</small></label>
       {date && <div className="public-booking-times"><h3>Доступний час</h3>
         {slotsLoading ? <p>Шукаємо вільні години…</p> : slots.length ? <div className="public-booking-slot-grid">{slots.map((slot) => <button type="button" key={slot.startsAt + slot.instructorId} className={selectedSlot?.startsAt === slot.startsAt && selectedSlot?.instructorId === slot.instructorId ? "selected" : ""} onClick={() => setSelectedSlot(slot)}>{slot.time}</button>)}</div> : <p>На цю дату вільного часу немає. Спробуйте інший день.</p>}
       </div>}
