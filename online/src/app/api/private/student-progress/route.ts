@@ -69,10 +69,10 @@ export async function GET(request: Request) {
     oneOffGroups.set(key, group);
   }
   const oneOffNumberByLessonId = new Map<string, number>();
-  for (const group of oneOffGroups.values()) {
+  Array.from(oneOffGroups.values()).forEach(group => {
     group.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
     group.forEach((item, index) => oneOffNumberByLessonId.set(item.id, index + 1));
-  }
+  });
 
   const courseSessions = lessonRows.filter(item => item.studentCourseId);
   const chronologicalCourseNumberByLessonId = new Map<string, number>();
@@ -82,10 +82,10 @@ export async function GET(request: Request) {
     group.push(item);
     courseSessionsById.set(item.studentCourseId!, group);
   }
-  for (const group of courseSessionsById.values()) {
+  Array.from(courseSessionsById.values()).forEach(group => {
     getChronologicalCourseLessonNumbers(group)
       .forEach(item => chronologicalCourseNumberByLessonId.set(item.id, item.lessonNumber));
-  }
+  });
 
   const roundUnits = (value: number) => Math.round(value * 10) / 10;
   const coursesWithProgress = courses.map(course => {
