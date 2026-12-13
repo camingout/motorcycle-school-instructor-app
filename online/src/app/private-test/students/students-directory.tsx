@@ -183,17 +183,17 @@ export function StudentsDirectory() {
     finally { setBusy(false); }
   }
 
-  return <div className="schedule-page">
-    <a className="back" href="/private-test">{t("← До робочого простору")}</a>
-    <header className="schedule-heading">
-      <span className="eyebrow">INSTRUCTOR PRO</span>
-      <h1>{t("Довідник учнів")}</h1>
-      <p>{t("Контактні дані учнів вашої організації. Оберіть учня, щоб переглянути або відредагувати інформацію.")}</p>
+  return <div className="schedule-page students-page">
+    <header className="workspace-screen-heading students-screen-heading">
+      <div><span className="workspace-eyebrow">РОБОТА З УЧНЯМИ</span>
+        <h1>{t("Учні")}</h1>
+        <p>{t("Контакти, активні курси, оплата та історія занять кожного учня.")}</p></div>
+      <div className="students-screen-count"><strong>{students.length}</strong><span>{t("учнів у базі")}</span></div>
     </header>
 
     <section className="schedule-card students-directory-card">
-      <div className="schedule-card-title">
-        <div><h2>{t("Учні")}</h2><p>{students.length ? `${t("Усього")}: ${students.length}` : t("Список учнів")}</p></div>
+      <div className="schedule-card-title students-toolbar">
+        <div><h2>{t("Список учнів")}</h2><p>{students.length ? `${t("Усього")}: ${students.length}` : t("Додайте першого учня")}</p></div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="button" type="button" onClick={() => { setAddingStudent(current => !current); setEditingId(null); resetStudentForm(); setError(""); setMessage(""); }}>
             {addingStudent ? t("Скасувати додавання") : `＋ ${t("Додати учня")}`}
