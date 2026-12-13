@@ -8,8 +8,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
   const context = await getRequestOrganizationContext(request);
   if (!context) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (context.role === "instructor" && !isMobileBearer) {
+    return NextResponse.json({ error: "Instructor schedule settings are available in the Android app" }, { status: 403 });
+  }
   const db = getDb();
   const schoolId = new URL(request.url).searchParams.get("schoolId");
   if (schoolId) {

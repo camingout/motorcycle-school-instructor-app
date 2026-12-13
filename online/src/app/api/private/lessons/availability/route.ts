@@ -38,8 +38,12 @@ function intersect(a: Interval[], b: Interval[]): Interval[] {
 }
 
 export async function GET(request: Request) {
+  const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
   const context = await getRequestOrganizationContext(request);
   if (!context) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
+  if (context.role === "instructor" && !isMobileBearer) {
+    return NextResponse.json({ error: "Instructor availability is available in the Android app", }, { status: 403, headers });
+  }
   const url = new URL(request.url);
   const date = url.searchParams.get("date");
   const schoolId = url.searchParams.get("schoolId");

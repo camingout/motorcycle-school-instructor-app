@@ -22,6 +22,9 @@ async function authorizedContext(request: Request) {
   if (context.role === "instructor" && !context.instructorId) {
     return { response: error("Active instructor profile required", 403) } as const;
   }
+  if (context.role === "instructor" && !request.headers.get("authorization")?.startsWith("Bearer ")) {
+    return { response: error("The school student directory is available only to school administrators", 403) } as const;
+  }
   return { context } as const;
 }
 

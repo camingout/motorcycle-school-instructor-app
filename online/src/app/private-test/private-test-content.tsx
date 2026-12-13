@@ -12,11 +12,13 @@ export function PrivateTestContent({ email, organizationName, role, organization
       <a className="back" href="/">← Instructor Pro</a>
       <section className="panel">
         <span className="eyebrow">{t("ПАНЕЛЬ КЕРУВАННЯ")}</span>
-        <h1>{t("Робочий простір інструктора")}</h1>
+        <h1>{role === "owner" ? t("Кабінет власника мотошколи") : t("Кабінет адміністратора мотошколи")}</h1>
         <p>{t("Авторизовано як")} <strong>{email}</strong>.</p>
         <p>{t("Організація:")} <strong>{organizationName}</strong> · {t("роль:")} <strong>{t(role)}</strong>.</p>
         {organizationsCount > 1 ? <a className="text-link" href="/private-test/organizations">{t("Мої мотошколи")}</a> : null}
-        <p>{t("Керуйте розкладом, учнями, мотошколою та резервними копіями в одному робочому просторі.")}</p>
+        <p>{role === "owner"
+          ? t("Керуйте мотошколою, командою, учнями, навчальними програмами та робочими процесами.")
+          : t("Керуйте щоденними процесами мотошколи в межах наданих адміністративних прав.")}</p>
         <div className="status"><span className="dot" /> {t("Активне членство підтверджено сервером")}</div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <a className="button" href="/private-test/schedule">{t("Налаштувати графік роботи")}</a>

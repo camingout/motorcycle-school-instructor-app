@@ -4,13 +4,15 @@ import { PrivateTestHeader } from "./private-test-header";
 import { SchoolContextProvider } from "./school-context-provider";
 
 export default async function PrivateTestLayout({ children }: { children: ReactNode }) {
-  const organizations = await getAvailableOrganizationsForCurrentUser();
-  const showOrganizations = organizations.some(organization => organization.organizationType !== "private_instructor");
-  const context = await getCurrentOrganizationContext();
-  const canManageLearning = context?.role === "owner" || context?.role === "admin";
+  const [organizations, context] = await Promise.all([
+    getAvailableOrganizationsForCurrentUser(),
+    getCurrentOrganizationContext(),
+  ]);
+  const canManageWorkspace = context?.role === "owner" || context?.role === "admin";
+  const showOrganizations = canManageWorkspace && organizations.some(organization => organization.organizationType !== "private_instructor");
   return (
     <SchoolContextProvider organizationId={context?.organizationId ?? ""}>
-      <PrivateTestHeader showOrganizations={showOrganizations} canManageLearning={canManageLearning} hasMultipleOrganizations={organizations.length > 1} />
+      <PrivateTestHeader showOrganizations={showOrganizations} canManageLearning={canManageWorkspace} hasMultipleOrganizations={canManageWorkspace && organizations.length > 1} />
       {children}
     </SchoolContextProvider>
   );

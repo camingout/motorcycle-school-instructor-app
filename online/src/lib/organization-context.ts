@@ -31,6 +31,7 @@ export type OrganizationContext = {
   email: string;
   organizationId: string;
   organizationName: string;
+  organizationType: string;
   role: OrganizationRole;
   instructorId: string | null;
 };
@@ -78,6 +79,7 @@ export async function getCurrentOrganizationContext(): Promise<OrganizationConte
     email,
     organizationId: membership.organizationId,
     organizationName: membership.organizationName,
+    organizationType: membership.organizationType,
     role: membership.role,
     instructorId: membership.instructorId,
   };

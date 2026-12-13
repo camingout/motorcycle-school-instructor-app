@@ -5,13 +5,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { usePreferences } from "../../preferences-provider";
 
-export function InviteAcceptClient({
-  token,
-  authenticated,
-}: {
-  token: string;
-  authenticated: boolean;
-}) {
+export function InviteAcceptClient({ token, authenticated }: { token: string; authenticated: boolean }) {
   const { t } = usePreferences();
   const router = useRouter();
   const [error, setError] = useState("");
@@ -27,9 +21,9 @@ export function InviteAcceptClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }),
       });
-      const result = await response.json() as { error?: string };
+      const result = await response.json() as { error?: string; role?: string };
       if (!response.ok) throw new Error(result.error ?? "Не вдалося прийняти запрошення.");
-      router.push("/private-test/organizations");
+      router.push(result.role === "instructor" ? "/workspace/instructor" : "/private-test");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");

@@ -8,5 +8,6 @@ export default async function StudentsPage() {
     const organizations = await getAvailableOrganizationsForCurrentUser();
     redirect(organizations.length > 1 ? "/private-test/organizations" : "/sign-in");
   }
+  if (context.role === "instructor") redirect("/workspace/instructor");
   return <main className="shell"><StudentsDirectory /></main>;
 }
