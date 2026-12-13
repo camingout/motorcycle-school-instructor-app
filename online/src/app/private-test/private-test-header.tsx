@@ -25,7 +25,7 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
           <span className="instructor-app-brand-mark" aria-hidden="true">IP</span>
           <span>Instructor <b>Pro</b></span>
         </a>
-        <nav id="instructor-app-primary-nav" className={`instructor-app-nav${mobileMenuOpen ? " mobile-open" : ""}`} aria-label={language === "uk" ? "Основна навігація" : "Main navigation"} onKeyDown={event => { if (event.key === "Escape") { setMobileMenuOpen(false); document.getElementById("instructor-app-mobile-menu-toggle")?.focus(); } }}>
+        <nav id="instructor-app-primary-nav" className={`instructor-app-nav${mobileMenuOpen ? " mobile-open" : ""}`} aria-label={language === "uk" ? "Основна навігація" : "Main navigation"} onKeyDown={event => { if (event.key === "Escape" && mobileMenuOpen) { setMobileMenuOpen(false); document.getElementById("instructor-app-mobile-menu-toggle")?.focus(); } }}>
           {visibleLinks.map((link) => {
             const active = pathname === link.path || pathname.startsWith(`${link.path}/`);
             return <a key={link.href} href={link.href} className={active ? "instructor-app-nav-link active" : "instructor-app-nav-link"} aria-current={active ? "page" : undefined}>
