@@ -1,59 +1,52 @@
 "use client";
-
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { usePreferences } from "../preferences-provider";
 
-const links = [
-  { href: "/private-test/schedule#lessons-calendar-title", path: "/private-test/schedule", labelUk: "Календар занять", labelEn: "Lesson calendar" },
-  { href: "/private-test/students", path: "/private-test/students", labelUk: "Учні", labelEn: "Students" },
-  { href: "/private-test/learning", path: "/private-test/learning", labelUk: "Навчальні програми", labelEn: "Learning programs" },
+const managementLinks = [
+  { href: "/private-test", path: "/private-test", labelUk: "Огляд", labelEn: "Overview", icon: "⌂" },
+  { href: "/private-test/schedule#lessons-calendar-title", path: "/private-test/schedule", labelUk: "Розклад занять", labelEn: "Schedule", icon: "▦" },
+  { href: "/private-test/students", path: "/private-test/students", labelUk: "Учні", labelEn: "Students", icon: "♙" },
+  { href: "/private-test/learning", path: "/private-test/learning", labelUk: "Навчальні програми", labelEn: "Programs", icon: "▤" },
 ];
 
 export function PrivateTestHeader({ showOrganizations = false, canManageLearning = false, hasMultipleOrganizations = false }: { showOrganizations?: boolean; canManageLearning?: boolean; hasMultipleOrganizations?: boolean }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  useEffect(() => setMobileMenuOpen(false), [pathname]);
   const { language, setLanguage, theme, setTheme } = usePreferences();
-  const roleLinks = canManageLearning ? links : [];
-  const visibleLinks = showOrganizations ? [...roleLinks, { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" }] : roleLinks;
-
-  return (
-    <header className="instructor-app-header" onKeyDown={event => { if (event.key === "Escape" && mobileMenuOpen) { setMobileMenuOpen(false); document.getElementById("instructor-app-mobile-menu-toggle")?.focus(); } }}>
-      <div className="instructor-app-header-inner">
-        <a className="instructor-app-brand" href="/private-test" aria-label="Instructor Pro">
-          <span className="instructor-app-brand-mark" aria-hidden="true">IP</span>
-          <span>Instructor <b>Pro</b></span>
-        </a>
-        <nav id="instructor-app-primary-nav" className={`instructor-app-nav${mobileMenuOpen ? " mobile-open" : ""}`} aria-label={language === "uk" ? "Основна навігація" : "Main navigation"}>
-          {visibleLinks.map((link) => {
-            const active = pathname === link.path || pathname.startsWith(`${link.path}/`);
-            return <a key={link.href} href={link.href} className={active ? "instructor-app-nav-link active" : "instructor-app-nav-link"} aria-current={active ? "page" : undefined}>
-              {language === "uk" ? link.labelUk : link.labelEn}
-            </a>;
-          })}
-          {canManageLearning && hasMultipleOrganizations ? (
-            <a
-              href="/private-test/switch-organization"
-              className={pathname === "/private-test/switch-organization" ? "instructor-app-nav-link active" : "instructor-app-nav-link"}
-              aria-current={pathname === "/private-test/switch-organization" ? "page" : undefined}
-            >
-              {language === "uk" ? "Змінити організацію" : "Switch organization"}
-            </a>
-          ) : null}
-        </nav>
-        <div className="instructor-app-header-actions">
-          <button type="button" className="instructor-app-tool" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? (language === "uk" ? "Увімкнути світлу тему" : "Switch to light theme") : (language === "uk" ? "Увімкнути темну тему" : "Switch to dark theme")}>
-            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><span className="instructor-app-tool-label">{theme === "dark" ? (language === "uk" ? "Світла" : "Light") : (language === "uk" ? "Темна" : "Dark")}</span>
-          </button>
-          <button type="button" className="instructor-app-tool language" onClick={() => setLanguage(language === "uk" ? "en" : "uk")} aria-label={language === "uk" ? "Switch to English" : "Перемкнути на українську"}>
-            {language === "uk" ? "EN" : "УКР"}
-          </button>
-        </div>
-        <button id="instructor-app-mobile-menu-toggle" type="button" className="instructor-app-mobile-menu-toggle" aria-label={mobileMenuOpen ? (language === "uk" ? "Закрити меню" : "Close menu") : (language === "uk" ? "Відкрити меню" : "Open menu")} aria-expanded={mobileMenuOpen} aria-controls="instructor-app-primary-nav" onClick={() => setMobileMenuOpen(open => !open)}>
-          {language === "uk" ? "Меню" : "Menu"}
-        </button>
+  useEffect(() => setMobileMenuOpen(false), [pathname]);
+  const links = canManageLearning ? [
+    ...managementLinks,
+    ...(showOrganizations ? [{ href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Керування школою", labelEn: "School management", icon: "⚙" }] : []),
+    { href: "/private-test/backups", path: "/private-test/backups", labelUk: "Резервні копії", labelEn: "Backups", icon: "↥" },
+    ...(hasMultipleOrganizations ? [{ href: "/private-test/switch-organization", path: "/private-test/switch-organization", labelUk: "Змінити середовище", labelEn: "Switch workspace", icon: "⇄" }] : []),
+  ] : [{ href: "/workspace/instructor", path: "/workspace/instructor", labelUk: "Мій простір", labelEn: "My workspace", icon: "⌂" }];
+  const closeMenu = () => setMobileMenuOpen(false);
+  return <>
+    <aside className={`instructor-sidebar${mobileMenuOpen ? " is-open" : ""}`} aria-label={language === "uk" ? "Бічна навігація" : "Sidebar navigation"}>
+      <a className="instructor-sidebar-brand" href={canManageLearning ? "/private-test" : "/workspace/instructor"} aria-label="Instructor Pro">
+        <span className="instructor-app-brand-mark" aria-hidden="true">IP</span><span>Instructor <b>Pro</b></span>
+      </a>
+      <div className="instructor-sidebar-caption">{language === "uk" ? "РОБОЧИЙ ПРОСТІР" : "WORKSPACE"}</div>
+      <nav className="instructor-sidebar-nav" aria-label={language === "uk" ? "Основна навігація" : "Main navigation"}>
+        {links.map(link => {
+          const active = link.path === "/private-test" ? pathname === link.path : pathname === link.path || pathname.startsWith(`${link.path}/`);
+          return <a key={link.href} href={link.href} className={active ? "instructor-sidebar-link active" : "instructor-sidebar-link"} aria-current={active ? "page" : undefined} onClick={closeMenu}>
+            <span className="instructor-sidebar-icon" aria-hidden="true">{link.icon}</span><span>{language === "uk" ? link.labelUk : link.labelEn}</span>
+          </a>;
+        })}
+      </nav>
+      <div className="instructor-sidebar-bottom">
+        <span>{language === "uk" ? "НАЛАШТУВАННЯ ВИГЛЯДУ" : "APPEARANCE"}</span>
+        <button type="button" className="instructor-sidebar-setting" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>{theme === "dark" ? (language === "uk" ? "Світла тема" : "Light theme") : (language === "uk" ? "Темна тема" : "Dark theme")}</button>
+        <button type="button" className="instructor-sidebar-setting" onClick={() => setLanguage(language === "uk" ? "en" : "uk")}><span aria-hidden="true">文</span>{language === "uk" ? "English" : "Українська"}</button>
       </div>
+    </aside>
+    {mobileMenuOpen ? <button type="button" className="instructor-sidebar-backdrop" aria-label={language === "uk" ? "Закрити меню" : "Close menu"} onClick={closeMenu} /> : null}
+    <header className="instructor-workspace-topbar">
+      <button type="button" className="instructor-mobile-menu-toggle" aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "Закрити меню" : "Відкрити меню"} onClick={() => setMobileMenuOpen(value => !value)}><span aria-hidden="true">{mobileMenuOpen ? "×" : "☰"}</span></button>
+      <div className="instructor-topbar-context"><span>INSTRUCTOR PRO</span><strong>{canManageLearning ? (language === "uk" ? "Керування мотошколою" : "School workspace") : (language === "uk" ? "Простір інструктора" : "Instructor workspace")}</strong></div>
+      <div className="instructor-topbar-status"><span className="instructor-status-dot" />{language === "uk" ? "Робочий простір" : "Workspace"}</div>
     </header>
-  );
+  </>;
 }
