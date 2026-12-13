@@ -79,7 +79,7 @@ export function OrganizationInvitations({ actorRole }: { actorRole: "owner" | "a
   }
 
   return (
-    <section className="panel">
+    <section className="panel organization-panel organization-invitations-panel">
       <span className="eyebrow">{t("КОМАНДА")}</span>
       <h1>{t("Запросити учасника")}</h1>
       <p>{t("Запрошення діє 7 днів. Надішліть отримане посилання людині на вказану email-адресу.")}</p>
@@ -124,7 +124,7 @@ export function OrganizationInvitations({ actorRole }: { actorRole: "owner" | "a
       {isLoading ? <p>{t("Завантаження…")}</p> : invitations.length === 0 ? <p>{t("Запрошень поки немає.")}</p> : (
         <ul>
           {invitations.map((invite) => (
-            <li key={invite.id}>
+            <li className="organization-invitation-item" key={invite.id}>
               <strong>{invite.email}</strong>
               {" · "}{t(invite.role)}
               {" · "}{t(invite.status)}
