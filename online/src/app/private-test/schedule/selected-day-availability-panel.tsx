@@ -135,13 +135,14 @@ export function SelectedDayAvailabilityPanel({
       start: localMinutes(lesson.startsAt),
       end: localMinutes(lesson.endsAt),
     }));
-    const ranges = [...scheduleRanges, ...lessonRanges];
-    const start = scheduleRanges.length
-      ? Math.floor(Math.min(...ranges.map(item => item.start)) / 60) * 60
-      : 0;
-    const end = scheduleRanges.length
-      ? Math.max(start + 60, Math.ceil(Math.max(...ranges.map(item => item.end)) / 60) * 60)
-      : 1440;
+    // When working hours exist, keep the timeline strictly inside the
+    // effective school/instructor schedule for this date (including overrides).
+    // If there are no working intervals, show only actual lessons rather than
+    // rendering an empty 00:00–24:00 day.
+    const bounds = scheduleRanges.length ? scheduleRanges : lessonRanges;
+    if (!bounds.length) return [];
+    const start = Math.floor(Math.min(...bounds.map(item => item.start)) / 60) * 60;
+    const end = Math.max(start + 60, Math.ceil(Math.max(...bounds.map(item => item.end)) / 60) * 60);
     const result: { start: number; end: number; kind: "free" | "break" | "busy" | "outside"; title: string; schoolStudentCount: number }[] = [];
     for (let at = start; at < end; at += 60) {
       const finish = at + 60;
