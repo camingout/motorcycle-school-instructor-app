@@ -1414,3 +1414,13 @@ html[data-theme="dark"] .instructor-access-status{background:#173d32;color:#8be8
   .instructor-app-tool.language { min-width: 40px; padding-inline: 6px; }
   .instructor-app-mobile-menu-toggle { padding-inline: 7px; }
 }
+
+/* Remove nested outer frames from learning and schedule settings surfaces. */
+.learning-catalog-entry,
+.learning-form,
+.schedule-settings-toolbar {
+  border: 0;
+  border-radius: var(--ip-radius-lg);
+  background: var(--ip-color-surface);
+  color: var(--ip-color-text);
+}
