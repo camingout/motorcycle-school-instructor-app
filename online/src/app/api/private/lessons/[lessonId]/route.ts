@@ -406,7 +406,7 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
   const now = new Date();
   const db = getDb();
   const deleted = await db.transaction(async (tx) => {
-    const [current] = await tx.select({ schoolId: lessons.schoolId }).from(lessons).where(and(
+    const [current] = await tx.select({ schoolId: lessons.schoolId, studentCourseId: lessons.studentCourseId }).from(lessons).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).limit(1);
@@ -437,6 +437,19 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
     )).returning({ id: lessons.id, studentCourseId: lessons.studentCourseId });
     if (!lesson) return null;
     if (lesson.studentCourseId) {
+      const courseSessions = await tx.select({ id: lessons.id, startsAt: lessons.startsAt })
+        .from(lessons).where(and(
+          eq(lessons.organizationId, auth.context.organizationId),
+          eq(lessons.studentCourseId, lesson.studentCourseId),
+          isNull(lessons.deletedAt),
+        ));
+      const numbers = getChronologicalCourseLessonNumbers(courseSessions);
+      for (const item of numbers) {
+        await tx.update(lessons).set({ lessonNumber: item.lessonNumber }).where(and(
+          eq(lessons.id, item.id),
+          eq(lessons.organizationId, auth.context.organizationId),
+        ));
+      }
       const [course] = await tx.select({
         id: studentCourses.id, totalLessons: studentCourses.totalLessons,
         isClosed: studentCourses.isClosed, status: studentCourses.status,
