@@ -217,8 +217,8 @@ export function StudentsDirectory() {
       </div>}
       {loading ? <p className="google-calendar-muted">{t("Завантажуємо список учнів…")}</p> :
         filtered.length === 0 ? <p className="google-calendar-muted">{students.length ? t("За вашим запитом нікого не знайдено.") : t("Учнів поки немає. Скористайтеся кнопкою «Додати учня».")}</p> :
-        <div className="students-directory-list">
-          {filtered.map(student => <article key={student.id} className="student-directory-entry">
+        <div className="students-directory-list students-card-grid">
+          {filtered.map(student => <article key={student.id} className="student-directory-entry student-profile-card">
             {editingId === student.id ? <>
               <div className="student-edit-form">
                 <label>{t("Ім’я та прізвище")}<input value={name} maxLength={160} onChange={event => setName(event.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
