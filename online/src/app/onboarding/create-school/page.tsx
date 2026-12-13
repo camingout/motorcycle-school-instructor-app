@@ -1,11 +1,16 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
+import { getAvailableOrganizationsForCurrentUser } from "@/lib/organization-context";
 import { CreateSchoolForm } from "./create-school-form";
 
 export default async function CreateSchoolPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/sign-in?intent=create-school");
+  const organizations = await getAvailableOrganizationsForCurrentUser();
+  const ownedSchool = organizations.find((organization) => organization.organizationType === "school" && organization.role === "owner");
+  if (ownedSchool) redirect("/workspace/owner");
+
   return (
     <main className="shell narrow">
       <a className="back" href="/workspace/personal">← Instructor Pro</a>
