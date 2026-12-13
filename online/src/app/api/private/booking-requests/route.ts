@@ -162,7 +162,7 @@ export async function POST(request: Request) {
         eq(students.status, "active"), isNull(students.deletedAt),
       )) : [];
       const matches = candidates.filter(item => phoneKey(item.phone) === phone);
-      let studentId: string;
+      let studentId: string | null = null;
       if (selectedStudentId) {
         const selected = matches.find(item => item.id === selectedStudentId);
         if (!selected) return { error: "Обрана картка не відповідає номеру телефону заявки.", status: 409 as const };
@@ -171,17 +171,6 @@ export async function POST(request: Request) {
         studentId = matches[0].id;
       } else if (matches.length > 1) {
         return { error: "Знайдено кілька учнів із цим номером. Оберіть картку учня перед підтвердженням.", status: 409 as const };
-      } else {
-        const [createdStudent] = await tx.insert(students).values({
-          organizationId: auth.context.organizationId,
-          primaryInstructorId: booking.instructorId,
-          createdByUserId: auth.context.userId,
-          createdByRole: "admin",
-          fullName: booking.studentName,
-          phone: booking.studentPhone,
-          email: booking.studentEmail,
-        }).returning({ id: students.id });
-        studentId = createdStudent.id;
       }
 
       let studentCourseId: string | null = null;
@@ -192,13 +181,6 @@ export async function POST(request: Request) {
       let lessonPrice: string | null = booking.priceAmount;
       if (booking.itemType === "course") {
         if (!booking.courseTemplateId) return { error: "У заявці не вказано шаблон курсу.", status: 409 as const };
-        const [existingCourse] = await tx.select({ id: studentCourses.id, name: studentCourses.nameSnapshot })
-          .from(studentCourses).where(and(
-            eq(studentCourses.organizationId, auth.context.organizationId),
-            eq(studentCourses.studentId, studentId),
-            eq(studentCourses.status, "active"),
-          )).limit(1).for("update");
-        if (existingCourse) return { error: "В учня вже є активний курс. Спочатку закрийте його або змініть учня в заявці.", status: 409 as const };
         const [template] = await tx.select({
           id: courseTemplates.id, name: courseTemplates.name,
           totalLessons: courseTemplates.totalLessons, priceAmount: courseTemplates.priceAmount,
@@ -215,6 +197,15 @@ export async function POST(request: Request) {
           eq(lessonTypes.isActive, true),
         )).limit(1);
         if (!type) return { error: "Тип заняття курсу більше недоступний.", status: 409 as const };
+        if (studentId) {
+          const [existingCourse] = await tx.select({ id: studentCourses.id })
+            .from(studentCourses).where(and(
+              eq(studentCourses.organizationId, auth.context.organizationId),
+              eq(studentCourses.studentId, studentId),
+              eq(studentCourses.status, "active"),
+            )).limit(1).for("update");
+          if (existingCourse) return { error: "В учня вже є активний курс. Спочатку закрийте його або змініть учня в заявці.", status: 409 as const };
+        }
         const [course] = await tx.insert(studentCourses).values({
           organizationId: auth.context.organizationId, studentId, instructorId: booking.instructorId,
           courseTemplateId: template.id, nameSnapshot: template.name,
@@ -230,10 +221,22 @@ export async function POST(request: Request) {
         lessonPrice = null;
       }
 
+      if (!studentId) {
+        const [createdStudent] = await tx.insert(students).values({
+          organizationId: auth.context.organizationId,
+          primaryInstructorId: booking.instructorId,
+          createdByUserId: auth.context.userId,
+          createdByRole: "admin",
+          fullName: booking.studentName,
+          phone: booking.studentPhone,
+          email: booking.studentEmail,
+        }).returning({ id: students.id });
+        studentId = createdStudent.id;
+      }
       const [lesson] = await tx.insert(lessons).values({
         organizationId: auth.context.organizationId, instructorId: booking.instructorId,
         schoolId: school.id, schoolNameSnapshot: school.name, schoolColorSnapshot: school.color,
-        studentId, studentCourseId, lessonTypeId,
+        studentId: studentId!, studentCourseId, lessonTypeId,
         lessonTypeNameSnapshot: lessonTypeName, courseNameSnapshot: courseName,
         lessonNumber: studentCourseId ? 1 : null,
         courseTotalSnapshot: courseTotal,
@@ -253,7 +256,7 @@ export async function POST(request: Request) {
         }
       }
       await tx.update(bookingRequests).set({
-        studentId, status: "confirmed", decidedAt: new Date(), updatedAt: new Date(),
+        studentId: studentId!, status: "confirmed", decidedAt: new Date(), updatedAt: new Date(),
       }).where(and(
         eq(bookingRequests.id, booking.id),
         eq(bookingRequests.organizationId, auth.context.organizationId),
