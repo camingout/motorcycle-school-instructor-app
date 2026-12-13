@@ -13,11 +13,7 @@ export function PrivateTestContent({ email, organizationName, role, organization
   ];
   return <main className="workspace-page workspace-dashboard"><div className="workspace-container">
     <section className="dashboard-heading">
-      <div className="dashboard-heading-copy">
-        <span className="workspace-eyebrow">{t(owner ? "ПАНЕЛЬ ВЛАСНИКА" : "ПАНЕЛЬ АДМІНІСТРАТОРА")}</span>
-        <h1>{t(owner ? "Вітаємо у вашій мотошколі" : "Робочий простір школи")}</h1>
-        <p>{t("Усе для щоденної роботи зібрано в одному місці. Оберіть потрібний розділ і продовжуйте роботу.")}</p>
-      </div>
+      <div className="dashboard-heading-copy" aria-hidden="true" />
       <aside className="dashboard-school-card">
         <span className="dashboard-school-symbol" aria-hidden="true">{organizationName.slice(0, 1).toUpperCase()}</span>
         <div><span className="workspace-context-label">{t("АКТИВНА МОТОШКОЛА")}</span><strong>{organizationName}</strong><span className="workspace-context-user">{email}</span></div>
