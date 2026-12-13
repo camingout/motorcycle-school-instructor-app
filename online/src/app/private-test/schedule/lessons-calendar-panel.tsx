@@ -451,6 +451,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         <button className="button" type="submit" disabled={busy || students.length === 0 || !instructorId} style={{ minWidth: 170, marginLeft: "auto" }}>{busy ? t("Збереження…") : t("Додати заняття")}</button>
       </div>
     </form>
+    <div className="lessons-calendar-side">
     <SelectedDayAvailabilityPanel
       date={startsAt.slice(0, 10)}
       instructorId={instructorId}
@@ -467,7 +468,6 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         setStartsAt(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}T${startsAt.slice(11, 16)}`);
       }}
     />
-    </div>
     {scheduleWarnings.length > 0 && <div role="status" aria-live="polite" style={{ padding: 12, marginBottom: 16, border: "1px solid #D97706", borderRadius: 10, background: "var(--surface-muted, #FFFAEB)", color: "var(--foreground, #7A2E0E)" }}>
       <strong>{t("Заняття збережено, але зверніть увагу:")}</strong>
       <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{scheduleWarnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
@@ -582,6 +582,9 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         </div>}
       </article>)}
     </div>}
+
+    </div>
+    </div>
 
     {studentCardId && (() => {
       const student = students.find(item => item.id === studentCardId);

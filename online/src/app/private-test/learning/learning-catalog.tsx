@@ -176,16 +176,16 @@ export function LearningCatalog() {
     finally { setBusy(false); }
   }
 
-  return <div className="schedule-page">
-    <a className="back" href="/private-test/schedule">{t("← До графіка занять")}</a>
-    <header className="schedule-heading">
-      <span className="eyebrow">INSTRUCTOR PRO</span>
-      <h1>{t("Навчальні програми")}</h1>
-      <p>{t("Створюйте разові заняття та пакети навчальних одиниць. Призначення курсу учню відбувається під час роботи з учнем або створення заняття.")}</p>
+  return <div className="schedule-page learning-page">
+    <header className="workspace-screen-heading learning-screen-heading">
+      <div><span className="workspace-eyebrow">НАЛАШТУВАННЯ НАВЧАННЯ</span>
+        <h1>{t("Навчальні програми")}</h1>
+        <p>{t("Створюйте формати разових занять і курси на 10, 15 або іншу кількість навчальних одиниць. Призначайте їх учням під час запису або з картки учня.")}</p></div>
+      <div className="learning-screen-counts"><div><strong>{lessonTypes.filter(item => item.isActive).length}</strong><span>{t("разових форматів")}</span></div><div><strong>{templates.filter(item => item.isActive).length}</strong><span>{t("активних курсів")}</span></div></div>
     </header>
     {message && <p className="google-calendar-message" role="status">{message}</p>}
     {error && <p className="google-calendar-error" role="alert">{t(error)}</p>}
-    <div className="schedule-card learning-mode-switch">
+    <div className="schedule-card learning-mode-switch learning-mode-tabs">
       <button type="button" className={`button ${mode === "one_off" ? "" : "secondary"}`} aria-pressed={mode === "one_off"} onClick={() => setMode("one_off")}>{t("Разове")}</button>
       <button type="button" className={`button ${mode === "course" ? "" : "secondary"}`} aria-pressed={mode === "course"} onClick={() => setMode("course")}>{t("Курс")}</button>
     </div>
@@ -201,7 +201,7 @@ export function LearningCatalog() {
         <div><button className="button" type="submit" disabled={busy}>{t("Додати разове заняття")}</button></div>
       </form>
       <div className="learning-catalog-list">
-        {lessonTypes.map(item => <div key={item.id} className={`learning-catalog-entry${item.isActive ? "" : " is-archived"}`}>
+        {lessonTypes.map(item => <div key={item.id} className={`learning-catalog-entry learning-program-card${item.isActive ? "" : " is-archived"}`}>
           {editingItem?.kind === "lesson_type" && editingItem.id === item.id ? <>
             <label>{t("Назва")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
             <div className="learning-form-grid compact">
