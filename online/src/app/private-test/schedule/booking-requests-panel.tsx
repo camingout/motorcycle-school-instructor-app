@@ -58,7 +58,8 @@ export function BookingRequestsPanel() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           requestId: item.id, action,
-          ...(selected[item.id] ? { studentId: selected[item.id] } : {}),
+          ...(selected[item.id] && selected[item.id] !== "__new__" ? { studentId: selected[item.id] } : {}),
+          ...(selected[item.id] === "__new__" ? { createNewStudent: true } : {}),
         }),
       });
       const data = await response.json();
@@ -106,6 +107,7 @@ export function BookingRequestsPanel() {
                 Знайдено кілька карток з цим номером
                 <select value={selected[item.id] ?? ""} onChange={event => setSelected(current => ({ ...current, [item.id]: event.target.value }))}>
                   <option value="">Оберіть учня…</option>
+                  <option value="__new__">Це новий учень — створити картку</option>
                   {item.studentMatches.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` — ${student.phone}` : ""}</option>)}
                 </select>
               </label> : null}
