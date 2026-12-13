@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import "./booking-requests-panel.css";
+
+type Match = { id: string; fullName: string; phone: string | null; email: string | null };
+type BookingRequest = {
+  id: string; studentName: string; studentPhone: string; studentEmail: string | null;
+  itemType: "lesson" | "course"; itemName: string | null; startsAt: string;
+  durationMinutes: number; instructorName: string; schoolName: string | null;
+  studentMatch: "existing" | "new" | "ambiguous"; studentMatches: Match[];
+};
+
+function dateLabel(value: string) {
+  return new Intl.DateTimeFormat("uk-UA", {
+    weekday: "short", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit",
+  }).format(new Date(value));
+}
+
+export function BookingRequestsPanel() {
+  const [requests, setRequests] = useState<BookingRequest[]>([]);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState("");
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+
+  async function load() {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/private/booking-requests", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити заявки.");
+      setRequests(data.requests ?? []);
+      setSelected(current => {
+        const next = { ...current };
+        for (const item of data.requests ?? []) {
+          if (item.studentMatch === "ambiguous" && !next[item.id]) next[item.id] = "";
+        }
+        return next;
+      });
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Помилка завантаження заявок.");
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { void load(); }, []);
+
+  async function decide(item: BookingRequest, action: "confirm" | "reject") {
+    if (action === "confirm" && item.studentMatch === "ambiguous" && !selected[item.id]) {
+      setError("Для цієї заявки оберіть картку діючого учня.");
+      return;
+    }
+    setBusyId(item.id); setError("");
+    try {
+      const response = await fetch("/api/private/booking-requests", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: item.id, action,
+          ...(selected[item.id] ? { studentId: selected[item.id] } : {}),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Не вдалося опрацювати заявку.");
+      setRequests(current => current.filter(row => row.id !== item.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Помилка опрацювання заявки.");
+    } finally { setBusyId(""); }
+  }
+
+  return <>
+    <button type="button" className="button secondary booking-requests-trigger"
+      aria-expanded={open} aria-label={`Заявки на запис: ${requests.length}`}
+      onClick={() => { setOpen(value => !value); if (!open) void load(); }}>
+      <span>Заявки</span><span className="booking-requests-count">{requests.length}</span>
+    </button>
+    {open ? <>
+      <button type="button" className="booking-requests-backdrop" aria-label="Закрити заявки" onClick={() => setOpen(false)} />
+      <aside className="booking-requests-drawer" aria-label="Заявки на запис">
+        <header className="booking-requests-header">
+          <div><h2>Заявки на запис</h2><p>{requests.length} очікують підтвердження</p></div>
+          <button type="button" className="booking-requests-close" onClick={() => setOpen(false)} aria-label="Закрити">×</button>
+        </header>
+        {error ? <p className="booking-requests-error" role="alert">{error}</p> : null}
+        {loading ? <p className="booking-requests-empty">Завантажуємо заявки…</p> :
+          requests.length === 0 ? <p className="booking-requests-empty">Нових заявок немає.</p> :
+          <div className="booking-requests-list">
+            {requests.map(item => <article key={item.id} className="booking-request-card">
+              <div className="booking-request-card-top">
+                <strong>{item.studentName}</strong>
+                <span className={`booking-student-match ${item.studentMatch}`}>
+                  {item.studentMatch === "existing" ? "Діючий учень" : item.studentMatch === "ambiguous" ? "Потрібно уточнити" : "Новий учень"}
+                </span>
+              </div>
+              <a href={`tel:${item.studentPhone}`}>{item.studentPhone}</a>
+              {item.studentEmail ? <span>{item.studentEmail}</span> : null}
+              <div className="booking-request-detail">
+                <strong>{item.itemName ?? (item.itemType === "course" ? "Навчальний курс" : "Заняття")}</strong>
+                <span>{dateLabel(item.startsAt)} · {item.durationMinutes} хв</span>
+                <span>{item.instructorName}{item.schoolName ? ` · ${item.schoolName}` : ""}</span>
+              </div>
+              {item.studentMatch === "existing" && item.studentMatches[0] ?
+                <p className="booking-student-note">Картка: {item.studentMatches[0].fullName}</p> : null}
+              {item.studentMatch === "ambiguous" ? <label className="booking-student-select">
+                Знайдено кілька карток з цим номером
+                <select value={selected[item.id] ?? ""} onChange={event => setSelected(current => ({ ...current, [item.id]: event.target.value }))}>
+                  <option value="">Оберіть учня…</option>
+                  {item.studentMatches.map(student => <option key={student.id} value={student.id}>{student.fullName}{student.phone ? ` — ${student.phone}` : ""}</option>)}
+                </select>
+              </label> : null}
+              <div className="booking-request-actions">
+                <button type="button" className="button" disabled={busyId === item.id}
+                  onClick={() => void decide(item, "confirm")}>{busyId === item.id ? "Обробка…" : "Підтвердити"}</button>
+                <button type="button" className="button secondary" disabled={busyId === item.id}
+                  onClick={() => void decide(item, "reject")}>Відхилити</button>
+              </div>
+            </article>)}
+          </div>}
+      </aside>
+    </> : null}
+  </>;
+}
