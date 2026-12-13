@@ -750,6 +750,10 @@ html[data-theme="dark"] .exception-status.is-working{background:rgba(137,151,235
 .learning-mode-switch{display:flex;gap:9px;flex-wrap:wrap}
 .learning-mode-switch .button{min-width:110px}
 .learning-form{display:grid;gap:14px;min-width:0}
+.learning-catalog-columns{display:grid;grid-template-columns:minmax(280px,.82fr) minmax(0,1.5fr);gap:18px;align-items:start}
+.learning-create-panel,.learning-existing-panel{min-width:0;padding:16px;border:1px solid var(--border,#dfe3eb);border-radius:14px;background:var(--surface,transparent)}
+.learning-existing-panel h3{margin:0;font-size:15px;font-weight:750}
+.learning-existing-panel .learning-catalog-list{margin-top:12px}
 .learning-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
 .learning-form>div:last-child{display:flex;justify-content:flex-start}
 .learning-catalog-list{display:grid;gap:10px;margin-top:18px}
@@ -777,6 +781,7 @@ html[data-theme="dark"] .learning-catalog-entry input,
 html[data-theme="dark"] .learning-catalog-entry select{background:#171a20;color:#eef1f6;border-color:#3a414d}
 @media(max-width:640px){
   .lessons-create-form .lesson-form-section{padding:12px!important;gap:11px!important}
+  .learning-catalog-columns{grid-template-columns:minmax(0,1fr)}
   .lessons-create-form .lesson-participants-grid,
   .lessons-create-form .lesson-new-student-form,
   .lessons-create-form .lesson-price-grid,
