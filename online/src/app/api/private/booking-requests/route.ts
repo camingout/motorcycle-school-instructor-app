@@ -178,7 +178,9 @@ export async function POST(request: Request) {
       let courseTotal: number | null = null;
       let lessonTypeId = booking.lessonTypeId;
       let lessonTypeName = booking.itemNameSnapshot ?? "Заняття";
-      let lessonPrice: string | null = booking.priceAmount;
+      let lessonPrice: string | null = booking.itemType === "lesson" && booking.priceAmount !== null
+        ? (Number(booking.priceAmount) * booking.durationMinutes / 60).toFixed(2)
+        : booking.priceAmount;
       let courseData: { id: string; name: string; totalLessons: number; priceAmount: string | null; currency: string; lessonTypeId: string } | null = null;
       if (booking.itemType === "course") {
         if (!booking.courseTemplateId) return { error: "У заявці не вказано шаблон курсу.", status: 409 as const };
