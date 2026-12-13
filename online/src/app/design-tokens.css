@@ -135,3 +135,155 @@ html[data-theme="dark"] .workspace-tip > a { color: var(--ip-color-accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+
+/* Protected pages, booking and account flows share the same surfaces and controls. */
+:root {
+  --ip-control-height: 44px;
+  --ip-shadow-card: 0 8px 24px rgba(24, 34, 52, .06);
+}
+:is(.schedule-page, .booking-shell, .shell.narrow, .workspace-page, .platform-admin-page) {
+  color: var(--ip-color-text);
+}
+:is(.schedule-card, .booking-form, .panel, .reset-month-confirm,
+    .student-progress-modal, .google-calendar-card) {
+  background: var(--ip-color-surface);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-lg);
+  color: var(--ip-color-text);
+  box-shadow: var(--ip-shadow-card);
+}
+:is(.schedule-heading h1, .booking-intro h1, .panel h1,
+    .schedule-card h2, .section-heading h2) { color: var(--ip-color-text); }
+:is(.schedule-heading p, .schedule-help, .booking-intro p,
+    .section-heading p, .google-calendar-muted, .google-calendar-note,
+    .calendar-help, .schedule-demo-note) { color: var(--ip-color-muted); }
+:is(.field-label, .google-calendar-label, .rules-grid label,
+    .day-toggle, .section-heading) { color: var(--ip-color-text); }
+:is(.field-control, .google-calendar-select, .time-range input,
+    .rules-grid select, .month-nav, .student-edit-form input,
+    .student-edit-form select, .learning-form input, .learning-form select,
+    .learning-catalog-entry input, .learning-catalog-entry select,
+    .lessons-create-form input, .lessons-create-form select,
+    .lessons-create-form textarea) {
+  min-height: var(--ip-control-height);
+  background: var(--ip-color-surface-muted);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+  color: var(--ip-color-text);
+}
+:is(.field-control, .google-calendar-select, .time-range input,
+    .rules-grid select, .student-edit-form input, .student-edit-form select,
+    .learning-form input, .learning-form select,
+    .learning-catalog-entry input, .learning-catalog-entry select) {
+  color-scheme: light;
+}
+:is(.button, .booking-submit, .schedule-page .button, .panel .button) {
+  border-radius: var(--ip-radius-sm);
+  background: var(--ip-color-accent);
+  color: #fff;
+}
+:is(.button, .booking-submit, .schedule-page .button, .panel .button):hover {
+  background: var(--ip-color-accent-hover);
+}
+:is(.button.secondary, .reset-cancel) {
+  background: var(--ip-color-surface-muted);
+  border: 1px solid var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+:is(.choice, .slot, .month-nav) {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+:is(.choice.active, .slot.active, .month-day.is-working) {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+:is(.status, .booking-result) {
+  border-color: color-mix(in srgb, var(--ip-color-success) 30%, transparent);
+  background: color-mix(in srgb, var(--ip-color-success) 10%, var(--ip-color-surface));
+  color: var(--ip-color-text);
+}
+.status.muted {
+  border-color: var(--ip-color-border);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-muted);
+}
+:is(.form-divider, .day-list, .day-row) { border-color: var(--ip-color-border); }
+:is(.back, .text-link) { color: var(--ip-color-muted); }
+:is(.back, .text-link):hover { color: var(--ip-color-accent); }
+.reset-month, .add-time { color: var(--ip-color-accent); }
+.month-day.is-off { background: var(--ip-color-surface-muted); color: var(--ip-color-muted); border-color: var(--ip-color-border); }
+.month-legend span, .month-weekday { color: var(--ip-color-muted); }
+
+/* Dark theme values are semantic counterparts, not a separate component skin. */
+html[data-theme="dark"] :is(.schedule-card, .booking-form, .panel,
+    .reset-month-confirm, .student-progress-modal, .google-calendar-card) {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.field-control, .google-calendar-select,
+    .time-range input, .rules-grid select, .month-nav,
+    .student-edit-form input, .student-edit-form select,
+    .learning-form input, .learning-form select,
+    .learning-catalog-entry input, .learning-catalog-entry select,
+    .lessons-create-form input, .lessons-create-form select,
+    .lessons-create-form textarea) {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  color-scheme: dark;
+}
+html[data-theme="dark"] :is(.schedule-heading h1, .booking-intro h1,
+    .panel h1, .schedule-card h2, .section-heading h2,
+    .field-label, .google-calendar-label, .rules-grid label,
+    .day-toggle, .section-heading) { color: var(--ip-color-text); }
+html[data-theme="dark"] :is(.schedule-heading p, .schedule-help,
+    .booking-intro p, .section-heading p, .google-calendar-muted,
+    .google-calendar-note, .calendar-help, .schedule-demo-note,
+    .month-legend span, .month-weekday) { color: var(--ip-color-muted); }
+html[data-theme="dark"] :is(.choice, .slot, .month-nav) {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.choice.active, .slot.active, .month-day.is-working) {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+html[data-theme="dark"] .month-day.is-off {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-muted);
+}
+html[data-theme="dark"] .status.muted {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-muted);
+}
+html[data-theme="dark"] .reset-month-confirm p { color: var(--ip-color-muted); }
+html[data-theme="dark"] .reset-cancel {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.back, .text-link) { color: var(--ip-color-muted); }
+html[data-theme="dark"] :is(.back, .text-link):hover { color: var(--ip-color-accent); }
+
+/* Keep keyboard focus visible and touch targets consistent across page families. */
+:is(.button, .instructor-app-tool, .instructor-app-nav-link,
+    .month-nav, .choice, .slot, .reset-month, .add-time,
+    .workspace-account button, .workspace-instructor-footer button) {
+  min-height: 40px;
+}
+:is(input, select, textarea, button, a):focus-visible {
+  outline: 2px solid var(--ip-color-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  :is(.schedule-card, .booking-form, .panel) { border-radius: var(--ip-radius-md); }
+}
