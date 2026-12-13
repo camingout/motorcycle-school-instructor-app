@@ -173,8 +173,10 @@ export async function GET(request: Request) {
         eq(organizationScheduleOverrides.overrideDate, date),
       )).limit(1);
     if (override) {
-      if (!override.isWorkingDay) constraints.push([]);
-      else {
+      if (!override.isWorkingDay) {
+        schoolWorkingIntervals = [];
+        constraints.push([]);
+      } else {
         const rows = await db.select({ intervalType: organizationScheduleOverrideIntervals.intervalType, startsAt: organizationScheduleOverrideIntervals.startsAt, endsAt: organizationScheduleOverrideIntervals.endsAt })
           .from(organizationScheduleOverrideIntervals).where(and(
             eq(organizationScheduleOverrideIntervals.organizationId, context.organizationId),
@@ -183,9 +185,6 @@ export async function GET(request: Request) {
         breakIntervals.push(...rows.filter(row => row.intervalType === "break").map(row => ({ startsAt: row.startsAt.slice(0,5), endsAt: row.endsAt.slice(0,5) })));
         schoolWorkingIntervals = subtractBreaks(rows);
         constraints.push(schoolWorkingIntervals);
-      } else {
-        schoolWorkingIntervals = [];
-        constraints.push([]);
       }
     } else {
       const rows = await db.select({ intervalType: organizationScheduleIntervals.intervalType, startsAt: organizationScheduleIntervals.startsAt, endsAt: organizationScheduleIntervals.endsAt })
@@ -198,9 +197,6 @@ export async function GET(request: Request) {
       schoolWorkingIntervals = subtractBreaks(rows);
       constraints.push(schoolWorkingIntervals);
     }
-  } else {
-    schoolWorkingIntervals = [];
-    constraints.push([]);
   }
 
   if (!constraints.length) return NextResponse.json({ intervals: null, schoolWorkingIntervals, breaks: breakIntervals, schoolLessons, instructorLessons }, { headers });
