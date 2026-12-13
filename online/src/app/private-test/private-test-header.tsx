@@ -12,6 +12,22 @@ const managementLinks = [
 
 export function PrivateTestHeader({ showOrganizations = false, canManageLearning = false, hasMultipleOrganizations = false }: { showOrganizations?: boolean; canManageLearning?: boolean; hasMultipleOrganizations?: boolean }) {
   const pathname = usePathname();
+  const pageCopy = (() => {
+    const pages = [
+      { path: "/private-test/schedule", uk: "Розклад занять", en: "Lesson schedule", descriptionUk: "Календар занять і робочий час філій та інструкторів", descriptionEn: "Lessons calendar and branch and instructor working hours" },
+      { path: "/private-test/students", uk: "Учні", en: "Students", descriptionUk: "Контакти, курси, оплата та історія занять", descriptionEn: "Contacts, courses, payments and lesson history" },
+      { path: "/private-test/learning", uk: "Навчальні програми", en: "Learning programs", descriptionUk: "Формати занять і навчальні курси", descriptionEn: "Lesson formats and training courses" },
+      { path: "/private-test/organizations", uk: "Керування школою", en: "School management", descriptionUk: "Філії, команда та налаштування мотошколи", descriptionEn: "Branches, team and motorcycle school settings" },
+      { path: "/private-test/backups", uk: "Резервні копії", en: "Backups", descriptionUk: "Створення та відновлення копій даних школи", descriptionEn: "Create and restore school data backups" },
+      { path: "/private-test/switch-organization", uk: "Робочий простір", en: "Workspace", descriptionUk: "Вибір активної організації", descriptionEn: "Choose the active organization" },
+      { path: "/workspace/instructor", uk: "Простір інструктора", en: "Instructor workspace", descriptionUk: "Призначені заняття та робота в Android-застосунку", descriptionEn: "Assigned lessons and work in the Android app" },
+      { path: "/workspace/personal", uk: "Особистий простір", en: "Personal workspace", descriptionUk: "Особисті заняття та календар інструктора", descriptionEn: "Personal lessons and instructor calendar" },
+    ];
+    return pages.find(page => pathname === page.path || pathname.startsWith(page.path + "/")) ?? {
+      uk: "Огляд мотошколи", en: "School overview",
+      descriptionUk: "Щоденна робота та керування мотошколою", descriptionEn: "Daily operations and motorcycle school management",
+    };
+  })();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { language, setLanguage, theme, setTheme } = usePreferences();
   useEffect(() => setMobileMenuOpen(false), [pathname]);
@@ -45,7 +61,7 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
     {mobileMenuOpen ? <button type="button" className="instructor-sidebar-backdrop" aria-label={language === "uk" ? "Закрити меню" : "Close menu"} onClick={closeMenu} /> : null}
     <header className="instructor-workspace-topbar" onKeyDown={event => { if (event.key === "Escape") closeMenu(); }}>
       <button type="button" className="instructor-mobile-menu-toggle" aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "Закрити меню" : "Відкрити меню"} onClick={() => setMobileMenuOpen(value => !value)}><span aria-hidden="true">{mobileMenuOpen ? "×" : "☰"}</span></button>
-      <div className="instructor-topbar-context"><span>INSTRUCTOR PRO</span><strong>{canManageLearning ? (language === "uk" ? "Керування мотошколою" : "School workspace") : (language === "uk" ? "Простір інструктора" : "Instructor workspace")}</strong></div>
+      <div className="instructor-topbar-context"><span>INSTRUCTOR PRO</span><strong>{language === "uk" ? pageCopy.uk : pageCopy.en}</strong><small>{language === "uk" ? pageCopy.descriptionUk : pageCopy.descriptionEn}</small></div>
       <div className="instructor-topbar-status">{language === "uk" ? "ВЕБВЕРСІЯ" : "WEB APP"}</div>
     </header>
   </>;
