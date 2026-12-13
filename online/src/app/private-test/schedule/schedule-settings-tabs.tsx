@@ -2,6 +2,7 @@
 
 import { useState, type KeyboardEvent } from "react";
 import { LessonsCalendarPanel } from "./lessons-calendar-panel";
+import { BookingRequestsPanel } from "./booking-requests-panel";
 import { WeeklyScheduleEditor } from "./weekly-schedule-editor";
 import { OrganizationWeeklyScheduleEditor } from "./organization-weekly-schedule-editor";
 import { OrganizationScheduleExceptionsEditor } from "./organization-schedule-exceptions-editor";
@@ -68,6 +69,7 @@ export function ScheduleSettingsTabs({
             {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
           </select>
         </label>
+        <BookingRequestsPanel />
       </div>
 
       {schoolError ? <p role="alert" className="google-calendar-error">{schoolError}</p> : null}
