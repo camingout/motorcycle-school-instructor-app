@@ -37,7 +37,7 @@ export function ScheduleSettingsTabs({
   }
 
   return (
-    <div className="schedule-settings">\n      <header className="workspace-screen-heading"><div><span className="workspace-eyebrow">ЩОДЕННЕ ПЛАНУВАННЯ</span><h1>Розклад занять</h1><p>Календар записів, графік інструктора та робочий час філій — в одному розділі.</p></div></header>
+    <div className="schedule-settings"><header className="workspace-screen-heading"><div><span className="workspace-eyebrow">ЩОДЕННЕ ПЛАНУВАННЯ</span><h1>Розклад занять</h1><p>Календар записів, графік інструктора та робочий час філій — в одному розділі.</p></div></header>
       <div className="schedule-settings-toolbar">
         <div role="tablist" aria-label="Розділи розкладу" className="schedule-tabs" onKeyDown={handleTabKeyDown}>
           {tabs.map(tab => (
