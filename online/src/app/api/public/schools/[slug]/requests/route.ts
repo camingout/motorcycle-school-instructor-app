@@ -33,6 +33,11 @@ function localDateTime(date: Date, timezone: string) {
   };
 }
 
+function addDays(date: string, days: number) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
 function minutes(value: string) {
   const [hours, mins] = value.slice(0, 5).split(":").map(Number);
   return hours * 60 + mins;
@@ -139,6 +144,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     isNull(organizations.deletedAt),
   )).limit(1);
   if (!org || !org.privacyUrl) return fail("Публічний запис недоступний.", 404);
+
+  const localStart = localDateTime(startsAt, org.timezone);
+  const today = localDateTime(new Date(), org.timezone).date;
+  if (localStart.date < today) return fail("Не можна обрати минулу дату.");
+  if (localStart.date > addDays(today, 14)) return fail("Онлайн-запис доступний максимум на 14 днів наперед.");
 
   const [school] = await db.select({ id: schools.id }).from(schools).where(and(
     eq(schools.id, schoolId), eq(schools.organizationId, org.id), eq(schools.isActive, true),
