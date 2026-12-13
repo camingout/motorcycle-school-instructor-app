@@ -27,13 +27,23 @@ async function bootstrapSuperAdmin(userId: string, email: string) {
     }
     const [user] = await tx.select({ id: users.id, email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
     if (!user || normalizedEmail(user.email) !== configuredEmail) return;
-    await tx.insert(platformAdmins).values({
-      userId,
-      email: configuredEmail,
-      role: "super_admin",
-      status: "active",
-      createdByUserId: userId,
-    });
+    const [reservedEmail] = await tx.select().from(platformAdmins).where(eq(platformAdmins.email, configuredEmail)).limit(1);
+    if (reservedEmail && reservedEmail.userId && reservedEmail.userId !== userId) {
+      throw new Error("Configured Super Admin email is already bound to another identity");
+    }
+    if (reservedEmail) {
+      await tx.update(platformAdmins).set({
+        userId, role: "super_admin", status: "active", createdByUserId: userId, revokedAt: null,
+      }).where(eq(platformAdmins.id, reservedEmail.id));
+    } else {
+      await tx.insert(platformAdmins).values({
+        userId,
+        email: configuredEmail,
+        role: "super_admin",
+        status: "active",
+        createdByUserId: userId,
+      });
+    }
     await tx.insert(platformAdminAuditLogs).values({
       actorUserId: userId,
       targetUserId: userId,
