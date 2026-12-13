@@ -169,9 +169,10 @@ export async function POST(request: Request) {
 
   const db = getDb();
   if (kind === "lesson_type") {
-    const duration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+    const parsedDuration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+    const duration = parsedDuration ?? 60;
     const courseLength = parseOptionalInteger(body.courseLength, 1, 100);
-    if (duration === undefined || courseLength === undefined) return error("Перевірте тривалість і кількість занять.", 400);
+    if (parsedDuration === undefined || courseLength === undefined) return error("Тривалість має бути додатним числом, перевірте також кількість занять.", 400);
     try {
       const created = await db.transaction(async tx => {
         const [item] = await tx.insert(lessonTypes).values({
@@ -346,9 +347,10 @@ export async function PUT(request: Request) {
   }
   try {
     if (kind === "lesson_type") {
-      const duration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+      const parsedDuration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+      const duration = parsedDuration ?? 60;
       const courseLength = parseOptionalInteger(body.courseLength, 1, 100);
-      if (duration === undefined || courseLength === undefined) return error("Перевірте тривалість і кількість занять.", 400);
+      if (parsedDuration === undefined || courseLength === undefined) return error("Тривалість має бути додатним числом, перевірте також кількість занять.", 400);
       const updated = await db.transaction(async tx => {
         const [item] = await tx.update(lessonTypes).set({
           name, description: description || null, defaultDurationMinutes: duration,
