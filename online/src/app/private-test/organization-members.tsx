@@ -150,7 +150,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
       <h1>{t("Учасники мотошколи")}</h1>
       {error ? <p role="alert" className="status muted">{t(error)}</p> : null}
       {isLoading ? <p>{t("Завантаження…")}</p> : members.length === 0 ? <p>{t("Учасників поки немає.")}</p> : (
-        <ul>
+        <ul className="organization-member-list">
           {members.map((member) => {
             const draft = drafts[member.id];
             const editable = !member.isCurrentUser && member.role !== "owner" &&
