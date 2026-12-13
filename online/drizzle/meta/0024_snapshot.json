@@ -5185,7 +5185,7 @@
       "checkConstraints": {
         "platform_admin_audit_logs_action_check": {
           "name": "platform_admin_audit_logs_action_check",
-          "value": "\"platform_admin_audit_logs\".\"action\" in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login')"
+          "value": "\"platform_admin_audit_logs\".\"action\" in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login', 'school_creation_access_requested', 'school_creation_access_approved', 'school_created')"
         }
       },
       "isRLSEnabled": false
