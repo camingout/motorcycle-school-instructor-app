@@ -91,6 +91,7 @@ export function OrganizationManagement({
             id={`organization-management-tab-${tab.id}`}
             role="tab"
             aria-selected={activeTab === tab.id}
+            aria-controls="organization-management-panel"
             tabIndex={activeTab === tab.id ? 0 : -1}
             className={activeTab === tab.id ? "button" : "button secondary"}
             onClick={() => setActiveTab(tab.id)}
@@ -100,6 +101,7 @@ export function OrganizationManagement({
         ))}
       </nav>
 
+      <div id="organization-management-panel" role="tabpanel" tabIndex={0} aria-labelledby={`organization-management-tab-${activeTab}`}>
       {activeTab === "general" ? (
         <>
           {canManage && (actorRole === "owner" || actorRole === "admin") ? (
@@ -170,6 +172,7 @@ export function OrganizationManagement({
           <p>{t("Цей розділ доступний власнику або адміністратору мотошколи.")}</p>
         </section>
       ) : null}
+      </div>
     </main>
   );
 }
