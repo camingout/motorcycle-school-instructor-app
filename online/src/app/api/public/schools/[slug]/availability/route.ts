@@ -104,7 +104,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const slots: { startsAt: string; time: string; instructorId: string }[] = [];
 
   for (const instructor of instructorsList) {
-    const schedules = await db.select({ id: weeklySchedules.id, step: weeklySchedules.slotStepMinutes })
+    const schedules = await db.select({ id: weeklySchedules.id })
       .from(weeklySchedules).where(and(eq(weeklySchedules.organizationId, org.id), eq(weeklySchedules.instructorId, instructor.id), eq(weeklySchedules.isActive, true), lte(weeklySchedules.effectiveFrom, date))).orderBy(asc(weeklySchedules.effectiveFrom));
     const schedule = schedules[schedules.length - 1];
     if (!schedule) continue;
@@ -130,11 +130,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     const pending = await db.select({ start: bookingRequests.startsAt, duration: bookingRequests.durationMinutes }).from(bookingRequests)
       .where(and(eq(bookingRequests.organizationId, org.id), eq(bookingRequests.instructorId, instructor.id), eq(bookingRequests.status, "confirmed"), lte(bookingRequests.startsAt, dayEnd), gte(bookingRequests.startsAt, dayStart)));
 
-    const step = schedule.step || 15;
     for (const interval of work) {
       const [sh, sm] = interval.start.split(":").map(Number);
       const [eh, em] = interval.end.split(":").map(Number);
-      for (let minute = sh * 60 + sm; minute + duration <= eh * 60 + em; minute += step) {
+      for (let minute = sh * 60 + sm; minute + duration <= eh * 60 + em; minute += duration) {
         const hh = String(Math.floor(minute / 60)).padStart(2, "0");
         const mm = String(minute % 60).padStart(2, "0");
         const start = zonedDateTime(date, `${hh}:${mm}`, org.timezone);
