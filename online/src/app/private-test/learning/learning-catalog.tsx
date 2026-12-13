@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { usePreferences } from "../../preferences-provider";
 
 type LessonType = {
-  id: string; name: string; description: string | null; defaultDurationMinutes: number | null;
+  id: string; name: string; description: string | null; defaultDurationMinutes: number;
   priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean; schoolIds: string[];
 };
 type School = { id: string; name: string; color: string };
@@ -72,7 +72,7 @@ export function LearningCatalog() {
     const isType = kind === "lesson_type";
     setEditingItem({
       kind, id: item.id, name: item.name, description: item.description ?? "",
-      duration: isType ? String((item as LessonType).defaultDurationMinutes ?? "") : "",
+      duration: isType ? String((item as LessonType).defaultDurationMinutes ?? 60) : "",
       price: item.priceAmount ?? "",
       courseLength: "",
       totalLessons: isType ? "" : String((item as CourseTemplate).totalLessons),
@@ -193,7 +193,7 @@ export function LearningCatalog() {
       <form className="learning-form" onSubmit={event => { event.preventDefault(); void createItem("lesson_type"); }}>
         <label>{t("Назва")}<input required maxLength={160} value={typeName} onChange={event => setTypeName(event.target.value)} placeholder={t("Наприклад, Практичне заняття")} /></label>
         <div className="learning-form-grid">
-          <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" value={typeDuration} onChange={event => setTypeDuration(event.target.value)} /></label>
+          <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" required value={typeDuration} onChange={event => setTypeDuration(event.target.value)} /></label>
           <label>{t("Вартість, грн")}<input type="number" min="0" step="0.01" value={typePrice} onChange={event => setTypePrice(event.target.value)} placeholder="—" /></label>
           
         </div>
@@ -204,7 +204,7 @@ export function LearningCatalog() {
           {editingItem?.kind === "lesson_type" && editingItem.id === item.id ? <>
             <label>{t("Назва")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
             <div className="learning-form-grid compact">
-              <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" value={editingItem.duration} onChange={event => setEditingItem(current => current ? { ...current, duration: event.target.value } : current)} /></label>
+              <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" required value={editingItem.duration} onChange={event => setEditingItem(current => current ? { ...current, duration: event.target.value } : current)} /></label>
               <label>{t("Вартість")}<input type="number" min="0" step="0.01" value={editingItem.price} onChange={event => setEditingItem(current => current ? { ...current, price: event.target.value } : current)} /></label>
 
             </div>
