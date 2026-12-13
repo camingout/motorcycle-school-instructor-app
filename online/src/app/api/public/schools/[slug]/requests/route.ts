@@ -54,7 +54,7 @@ async function isWithinInstructorSchedule(
   const local = localDateTime(startsAt, timezone);
   if (local.weekday < 0) return false;
   const [schedule] = await tx.select({
-    id: weeklySchedules.id, step: weeklySchedules.slotStepMinutes,
+    id: weeklySchedules.id,
   }).from(weeklySchedules).where(and(
     eq(weeklySchedules.organizationId, organizationId),
     eq(weeklySchedules.instructorId, instructorId),
@@ -102,8 +102,7 @@ async function isWithinInstructorSchedule(
     endMinute <= minutes(interval.end)
   );
   if (!workInterval) return false;
-  const step = schedule.step || 15;
-  if ((startMinute - minutes(workInterval.start)) % step !== 0) return false;
+  if ((startMinute - minutes(workInterval.start)) % duration !== 0) return false;
   return !intervals.some((interval) =>
     interval.type === "break" &&
     startMinute < minutes(interval.end) &&
