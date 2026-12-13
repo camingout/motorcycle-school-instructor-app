@@ -51,9 +51,6 @@ export function OrganizationSelector({
     <main className="shell narrow">
       <a className="back" href="/">← Instructor Pro</a>
       <section className="panel">
-        <span className="eyebrow">{t("ВИБІР РОБОЧОГО ПРОСТОРУ")}</span>
-        <h1>{t("Оберіть організацію")}</h1>
-        <p>{t("Ваш обліковий запис має доступ до кількох організацій. Виберіть, з якою працювати зараз.")}</p>
         <form onSubmit={handleSubmit}>
           <label className="field-label" htmlFor="active-organization">{t("Організація")}</label>
           <select
