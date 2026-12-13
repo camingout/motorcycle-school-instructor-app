@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       inArray(studentCourses.status, ["active", "completed"]),
     )).orderBy(asc(studentCourses.createdAt)),
     db.select({
-      id: lessons.id, studentId: lessons.studentId, studentCourseId: lessons.studentCourseId,
+      id: lessons.id, studentId: lessons.studentId, instructorId: lessons.instructorId, studentCourseId: lessons.studentCourseId,
       lessonTypeName: lessons.lessonTypeNameSnapshot, lessonNumber: lessons.lessonNumber,
       status: lessons.status, startsAt: lessons.startsAt, durationMinutes: lessons.durationMinutes,
     }).from(lessons).where(and(
@@ -54,6 +54,24 @@ export async function GET(request: Request) {
       eq(payments.status, "paid"),
     )),
   ]);
+
+  // Number standalone/repeated lessons independently per student and instructor.
+  // Course sessions keep their persisted lessonNumber; cancelled/no-show and trial
+  // lessons do not consume a one-off sequence position.
+  const oneOffGroups = new Map<string, typeof lessonRows>();
+  for (const item of lessonRows) {
+    if (item.studentCourseId || ["cancelled", "no_show"].includes(item.status) ||
+        item.lessonTypeName.trim().toLocaleLowerCase("uk-UA") === "пробне заняття") continue;
+    const key = item.studentId + ":" + item.instructorId;
+    const group = oneOffGroups.get(key) ?? [];
+    group.push(item);
+    oneOffGroups.set(key, group);
+  }
+  const oneOffNumberByLessonId = new Map<string, number>();
+  for (const group of oneOffGroups.values()) {
+    group.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
+    group.forEach((item, index) => oneOffNumberByLessonId.set(item.id, index + 1));
+  }
 
   const roundUnits = (value: number) => Math.round(value * 10) / 10;
   const coursesWithProgress = courses.map(course => {
@@ -75,6 +93,7 @@ export async function GET(request: Request) {
     ...item,
     courseProgressEnd: progressByLessonId.get(item.id)?.courseProgressEnd ?? null,
     courseTotal: progressByLessonId.get(item.id)?.courseTotal ?? null,
+    oneOffNumber: oneOffNumberByLessonId.get(item.id) ?? null,
   }));
 
   return NextResponse.json({ courses: coursesWithProgress, lessons: lessonsWithProgress, payments: paymentRows }, { headers });
