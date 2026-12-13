@@ -27,7 +27,7 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
         </a>
         <nav id="instructor-app-primary-nav" className={`instructor-app-nav${mobileMenuOpen ? " mobile-open" : ""}`} aria-label={language === "uk" ? "Основна навігація" : "Main navigation"}>
           {visibleLinks.map((link) => {
-            const active = pathname === link.path;
+            const active = pathname === link.path || pathname.startsWith(`${link.path}/`);
             return <a key={link.href} href={link.href} className={active ? "instructor-app-nav-link active" : "instructor-app-nav-link"} aria-current={active ? "page" : undefined}>
               {language === "uk" ? link.labelUk : link.labelEn}
             </a>;
