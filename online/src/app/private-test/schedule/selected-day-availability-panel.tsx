@@ -53,6 +53,7 @@ export function SelectedDayAvailabilityPanel({
   onToday: () => void;
 }) {
   const [intervals, setIntervals] = useState<Interval[] | null>(null);
+  const [schoolWorkingIntervals, setSchoolWorkingIntervals] = useState<Interval[] | null>(null);
   const [breaks, setBreaks] = useState<Interval[]>([]);
   const [schoolLessons, setSchoolLessons] = useState<SchoolLesson[]>([]);
   const [instructorLessons, setInstructorLessons] = useState<OccupiedLesson[]>([]);
@@ -62,6 +63,7 @@ export function SelectedDayAvailabilityPanel({
   useEffect(() => {
     if (!date || !instructorId) {
       setIntervals(null);
+      setSchoolWorkingIntervals(null);
       setBreaks([]);
       setSchoolLessons([]);
       setInstructorLessons([]);
@@ -77,6 +79,7 @@ export function SelectedDayAvailabilityPanel({
       .then(data => {
         if (!active) return;
         setIntervals(Array.isArray(data.intervals) ? data.intervals : data.intervals === null ? null : []);
+        setSchoolWorkingIntervals(Array.isArray(data.schoolWorkingIntervals) ? data.schoolWorkingIntervals : data.schoolWorkingIntervals === null ? null : []);
         setBreaks(Array.isArray(data.breaks) ? data.breaks : []);
         setSchoolLessons(Array.isArray(data.schoolLessons) ? data.schoolLessons : []);
         setInstructorLessons(Array.isArray(data.instructorLessons) ? data.instructorLessons : []);
@@ -84,6 +87,7 @@ export function SelectedDayAvailabilityPanel({
       .catch(() => {
         if (!active) return;
         setIntervals([]);
+        setSchoolWorkingIntervals([]);
         setBreaks([]);
         setSchoolLessons([]);
         setInstructorLessons([]);
@@ -127,7 +131,8 @@ export function SelectedDayAvailabilityPanel({
   const selectedMinutes = selectedStartAt.startsWith(date + "T") ? minutes(selectedStartAt.slice(11, 16)) : null;
 
   const slots = useMemo(() => {
-    const scheduleRanges = [...(intervals ?? []), ...breaks].map(item => ({
+    const displayWorkingIntervals = schoolWorkingIntervals ?? intervals ?? [];
+    const scheduleRanges = [...displayWorkingIntervals, ...breaks].map(item => ({
       start: minutes(item.startsAt),
       end: minutes(item.endsAt),
     }));
@@ -165,7 +170,7 @@ export function SelectedDayAvailabilityPanel({
       else result.push({ start: at, end: finish, kind: "outside", title: "Поза робочим графіком", schoolStudentCount });
     }
     return result;
-  }, [intervals, breaks, dayLessons, schoolLessons, date]);
+  }, [intervals, schoolWorkingIntervals, breaks, dayLessons, schoolLessons, date]);
 
   const dateLabel = date ? new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(new Date(date + "T12:00:00")) : "Оберіть дату";
 
