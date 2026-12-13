@@ -59,12 +59,7 @@ export function OrganizationBackups({ organizationName }: { organizationName: st
   }
 
   return <div className="schedule-page backup-page">
-    <a className="back" href="/private-test">← {t("До кабінету")}</a>
-    <header className="schedule-heading">
-      <span className="eyebrow">INSTRUCTOR PRO</span>
-      <h1>{t("Резервні копії")}</h1>
-      <p>{t("Організація:")} <strong>{organizationName}</strong>. {t("Файл містить лише дані цієї організації та захищений паролем.")}</p>
-    </header>
+    <p className="backup-organization-context">{t("Організація:")} <strong>{organizationName}</strong>. {t("Файл містить лише дані цієї організації та захищений паролем.")}</p>
     <section className="schedule-card backup-workspace-card" style={{ display: "grid", gap: 16 }}>
       <div className="backup-create-pane">
         <h2>{t("Створити резервну копію")}</h2>

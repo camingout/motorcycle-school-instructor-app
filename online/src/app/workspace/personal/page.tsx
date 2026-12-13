@@ -17,9 +17,6 @@ export default async function PersonalWorkspacePage() {
     <main className="shell narrow">
       <a className="back" href="/">← Instructor Pro</a>
       <section className="panel">
-        <span className="eyebrow">ОСОБИСТИЙ ПРОФІЛЬ ІНСТРУКТОРА</span>
-        <h1>Ваш особистий робочий простір</h1>
-        <p>Особисті заняття та календар ведуться в Android-застосунку Instructor Pro. Ваші особисті дані зберігаються окремо від даних мотошкіл.</p>
         {schoolsCount > 0 ? <p>У вас також є доступ до {schoolsCount} мотошкіл. Їхні заняття синхронізуються окремо від особистих.</p> : null}
         <div className="status"><span className="dot" /> Особистий профіль активний</div>
         {hasOwnedSchool
