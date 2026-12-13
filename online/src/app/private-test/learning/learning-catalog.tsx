@@ -176,12 +176,12 @@ export function LearningCatalog() {
     finally { setBusy(false); }
   }
 
-  return <div className="schedule-page">
-    <a className="back" href="/private-test">{t("← До робочого простору")}</a>
-    <header className="schedule-heading">
-      <span className="eyebrow">INSTRUCTOR PRO</span>
-      <h1>{t("Навчальні програми")}</h1>
-      <p>{t("Створюйте разові заняття та пакети навчальних одиниць. Призначення курсу учню відбувається під час роботи з учнем або створення заняття.")}</p>
+  return <div className="schedule-page learning-page">
+    <header className="workspace-screen-heading learning-screen-heading">
+      <div><span className="workspace-eyebrow">НАЛАШТУВАННЯ НАВЧАННЯ</span>
+        <h1>{t("Навчальні програми")}</h1>
+        <p>{t("Створюйте формати разових занять і курси на 10, 15 або іншу кількість навчальних одиниць. Призначайте їх учням під час запису або з картки учня.")}</p></div>
+      <div className="learning-screen-counts"><div><strong>{lessonTypes.filter(item => item.isActive).length}</strong><span>{t("разових форматів")}</span></div><div><strong>{templates.filter(item => item.isActive).length}</strong><span>{t("активних курсів")}</span></div></div>
     </header>
     {message && <p className="google-calendar-message" role="status">{message}</p>}
     {error && <p className="google-calendar-error" role="alert">{t(error)}</p>}
