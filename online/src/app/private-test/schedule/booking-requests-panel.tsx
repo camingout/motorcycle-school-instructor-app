@@ -49,7 +49,7 @@ export function BookingRequestsPanel() {
 
   async function decide(item: BookingRequest, action: "confirm" | "reject") {
     if (action === "confirm" && item.studentMatch === "ambiguous" && !selected[item.id]) {
-      setError("Для цієї заявки оберіть картку діючого учня.");
+      setError("Для цієї заявки оберіть картку учня або створення нової картки.");
       return;
     }
     setBusyId(item.id); setError("");
