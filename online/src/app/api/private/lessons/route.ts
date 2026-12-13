@@ -37,6 +37,7 @@ function localDateTime(value: Date, timezone: string) {
 }
 
 export async function GET(request: Request) {
+  const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
   if (!isMobileBearer && context.role === "instructor") {
@@ -55,7 +56,6 @@ export async function GET(request: Request) {
   }
   if (from && to && Date.parse(from) > Date.parse(to)) return error("Invalid date range", 400);
 
-  const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
   let instructorFilter: string | null = null;
   if (isMobileBearer || context.role === "instructor") {
     if (!context.instructorId) return error("Active instructor profile required", 403);
