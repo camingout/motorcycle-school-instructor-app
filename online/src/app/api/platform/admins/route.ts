@@ -42,6 +42,7 @@ export async function POST(request: Request) {
   if (!emailPattern.test(email) || email.length > 254 || !roles.includes(role as typeof roles[number])) {
     return responseError("Перевірте email та роль адміністратора.", 400);
   }
+  const selectedRole = role as typeof roles[number];
   if (email === access.email) return responseError("Обліковий запис Super Admin не можна додавати повторно.", 409);
 
   const db = getDb();
@@ -49,12 +50,12 @@ export async function POST(request: Request) {
   if (existing?.role === "super_admin") return responseError("Super Admin is immutable", 409);
   if (existing?.status === "active") return responseError("Цей email вже має доступ.", 409);
   if (existing) {
-    await db.update(platformAdmins).set({ role, status: "active", revokedAt: null, createdByUserId: access.userId })
+    await db.update(platformAdmins).set({ role: selectedRole, status: "active", revokedAt: null, createdByUserId: access.userId })
       .where(eq(platformAdmins.id, existing.id));
   } else {
-    await db.insert(platformAdmins).values({ email, role, status: "active", createdByUserId: access.userId });
+    await db.insert(platformAdmins).values({ email, role: selectedRole, status: "active", createdByUserId: access.userId });
   }
-  await writePlatformAudit({ actorUserId: access.userId, targetEmail: email, action: "admin_granted", details: { role } });
+  await writePlatformAudit({ actorUserId: access.userId, targetEmail: email, action: "admin_granted", details: { role: selectedRole } });
   return NextResponse.json({ success: true }, { status: 201, headers });
 }
 
@@ -67,10 +68,11 @@ export async function PATCH(request: Request) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const role = body.role;
   if (!emailPattern.test(email) || !roles.includes(role as typeof roles[number])) return responseError("Invalid email or role", 400);
+  const selectedRole = role as typeof roles[number];
   const [target] = await getDb().select().from(platformAdmins).where(and(eq(platformAdmins.email, email), eq(platformAdmins.status, "active"))).limit(1);
   if (!target || target.role === "super_admin") return responseError("Administrator not found", 404);
-  await getDb().update(platformAdmins).set({ role }).where(eq(platformAdmins.id, target.id));
-  await writePlatformAudit({ actorUserId: access.userId, targetUserId: target.userId, targetEmail: email, action: "admin_role_changed", details: { from: target.role, to: role } });
+  await getDb().update(platformAdmins).set({ role: selectedRole }).where(eq(platformAdmins.id, target.id));
+  await writePlatformAudit({ actorUserId: access.userId, targetUserId: target.userId, targetEmail: email, action: "admin_role_changed", details: { from: target.role, to: selectedRole } });
   return NextResponse.json({ success: true }, { headers });
 }
 
