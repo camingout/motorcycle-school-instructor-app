@@ -170,7 +170,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (!assignment) return fail("Інструктор не працює у вибраній філії.", 409);
 
   let itemName = "";
-  let duration = 60;
+  let duration = 0;
   let priceAmount: string | null = null;
   let currency = "UAH";
   let lessonTypeId: string | null = null;
@@ -188,13 +188,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       eq(lessonTypes.isActive, true), eq(lessonTypes.publicBookingEnabled, true),
     )).limit(1);
     if (!item) return fail("Обрана послуга більше недоступна.", 409);
-    itemName = item.name; duration = item.duration ?? 60; priceAmount = item.price;
+    itemName = item.name; duration = item.duration; priceAmount = item.price;
     currency = item.currency; lessonTypeId = itemId;
   } else {
     const [item] = await db.select({
       name: courseTemplates.name, totalLessons: courseTemplates.totalLessons,
+      duration: lessonTypes.defaultDurationMinutes,
       price: courseTemplates.priceAmount, currency: courseTemplates.currency,
-    }).from(courseTemplates).innerJoin(courseTemplateSchoolAvailability, and(
+    }).from(courseTemplates).innerJoin(lessonTypes, and(
+      eq(lessonTypes.organizationId, courseTemplates.organizationId),
+      eq(lessonTypes.id, courseTemplates.lessonTypeId),
+      eq(lessonTypes.isActive, true),
+    )).innerJoin(lessonTypeSchoolAvailability, and(
+      eq(lessonTypeSchoolAvailability.organizationId, lessonTypes.organizationId),
+      eq(lessonTypeSchoolAvailability.lessonTypeId, lessonTypes.id),
+      eq(lessonTypeSchoolAvailability.schoolId, schoolId),
+    )).innerJoin(courseTemplateSchoolAvailability, and(
       eq(courseTemplateSchoolAvailability.organizationId, courseTemplates.organizationId),
       eq(courseTemplateSchoolAvailability.courseTemplateId, courseTemplates.id),
       eq(courseTemplateSchoolAvailability.schoolId, schoolId),
@@ -203,10 +212,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       eq(courseTemplates.isActive, true), eq(courseTemplates.publicBookingEnabled, true),
     )).limit(1);
     if (!item) return fail("Обраний курс більше недоступний.", 409);
-    itemName = item.name; priceAmount = item.price; currency = item.currency;
+    itemName = item.name; duration = item.duration; priceAmount = item.price; currency = item.currency;
     courseTemplateId = itemId;
   }
-  if (![60, 90, 120].includes(duration)) return fail("Ця тривалість поки не підтримується онлайн-записом.");
+  if (!Number.isInteger(duration) || duration <= 0) return fail("Для цієї послуги не налаштовано коректну тривалість.");
   const endsAt = new Date(startsAt.getTime() + duration * 60_000);
 
   try {
