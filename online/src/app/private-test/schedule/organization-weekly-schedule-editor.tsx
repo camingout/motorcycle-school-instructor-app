@@ -84,8 +84,8 @@ export function OrganizationWeeklyScheduleEditor({ schoolId, schoolName }: { sch
     } finally { setSaving(false); }
   }
 
-  return <div className="schedule-page">
-    <section className="schedule-card">
+  return <div className="schedule-page organization-weekly-schedule-page">
+    <section className="schedule-card organization-weekly-days-card">
       <div className="schedule-card-title">
         <div>
           <h2>{schoolId ? `Графік роботи: ${schoolName ?? "філія"}` : "Графік мотошколи — вітрина"}</h2>
@@ -93,9 +93,9 @@ export function OrganizationWeeklyScheduleEditor({ schoolId, schoolName }: { sch
         </div>
       </div>
       {loading ? <p className="schedule-help">Завантажуємо графік…</p> : (
-        <div className="day-list">
+        <div className="day-list organization-weekly-days-grid">
           {values.map((day, index) => (
-            <article className={`day-row ${day.enabled ? "" : "day-off"}`} key={days[index][1]}>
+            <article className={`day-row organization-weekly-day-row ${day.enabled ? "" : "day-off"}`} key={days[index][1]}>
               <div className="day-top">
                 <label className="day-toggle">
                   <input type="checkbox" checked={day.enabled} onChange={e => update(index, { enabled: e.target.checked })} />
@@ -135,7 +135,7 @@ export function OrganizationWeeklyScheduleEditor({ schoolId, schoolName }: { sch
       {error ? <p className="google-calendar-error" role="alert">{error}</p> : null}
     </section>
 
-    <section className="schedule-card">
+    <section className="schedule-card organization-weekly-rules-card">
       <div className="schedule-card-title">
         <div>
           <h2>Крок початку заняття</h2>
@@ -155,7 +155,7 @@ export function OrganizationWeeklyScheduleEditor({ schoolId, schoolName }: { sch
       </div>
     </section>
 
-    <div className="schedule-save-row">
+    <div className="schedule-save-row organization-weekly-save-row">
       <button className="button" type="button" onClick={save} disabled={loading || saving}>
         {saving ? "Зберігаємо…" : schoolId ? "Зберегти графік філії" : "Зберегти графік-вітрину"}
       </button>
