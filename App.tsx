@@ -378,6 +378,7 @@ export default function App() {
   const [serverGoogleStorageUserId, setServerGoogleStorageUserId] = useState<string | null>(null);
   const serverGoogleEventMapRef = useRef<Record<string, string>>({});
   const serverGoogleQueueRef = useRef<ServerGoogleQueueItem[]>([]);
+  const numberedLessonsRef = useRef<Record<string, string>>({});
   const serverGoogleSyncRunning = useRef(false);
 
   useEffect(() => {
@@ -1275,7 +1276,7 @@ export default function App() {
             if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
               throw new Error('Некоректний час серверного заняття для Google Calendar.');
             }
-            const numberLabel = numberedLessons[`server:${remote.organizationId}:${remote.id}`];
+            const numberLabel = numberedLessonsRef.current[`server:${remote.organizationId}:${remote.id}`];
             const numberSuffix = numberLabel ? ` · ${numberLabel}` : '';
             const school = remote.schoolName || remote.organizationName;
             const summary = [remote.studentName, remote.lessonTypeName + numberSuffix, school].filter(Boolean).join(' · ');
@@ -1317,7 +1318,7 @@ export default function App() {
     void flushRemoteQueue();
     return () => { active = false; };
   }, [googleState, selectedCalendarId, mobileSession, serverCalendarCacheReady, serverGoogleStorageReady,
-    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, googleEventIds, syncQueue, syncTrigger, numberedLessons]);
+    serverGoogleStorageUserId, serverGoogleQueue, serverCalendarLessons, googleEventIds, syncQueue, syncTrigger]);
 
   useEffect(() => {
     if (Platform.OS === 'web' || googleState !== 'connected' || !selectedCalendarId || !storageReady || !syncQueueReady || syncRunning.current || syncQueue.length === 0) return;
@@ -1543,6 +1544,7 @@ export default function App() {
     });
     return labels;
   },[calendarLessons,lessonTypes]);
+  numberedLessonsRef.current = numberedLessons;
   const selectedStudentLessons = useMemo(() => {
     const source = selectedServerStudentContext
       ? calendarLessons.filter(item => item.isServer && item.organizationId === selectedServerStudentContext.organizationId && item.serverStudentId === selectedServerStudentContext.studentId)
