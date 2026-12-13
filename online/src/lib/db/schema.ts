@@ -239,7 +239,7 @@ export const lessonTypes = pgTable("lesson_types", {
   organizationId: uuid("organization_id").notNull(),
   name: text("name").notNull(),
   description: text("description"),
-  defaultDurationMinutes: integer("default_duration_minutes"),
+  defaultDurationMinutes: integer("default_duration_minutes").notNull().default(60),
   priceAmount: numeric("price_amount", { precision: 12, scale: 2 }),
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
   isActive: boolean("is_active").notNull().default(true),
