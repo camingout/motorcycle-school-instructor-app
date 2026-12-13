@@ -583,3 +583,210 @@ html[data-theme="dark"] .instructor-app-nav-link[aria-current="page"] {
   border-color: var(--ip-color-accent);
   color: var(--ip-color-accent);
 }
+
+
+/* Organization settings: member, invitation and workspace-management surfaces. */
+.organization-management-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 48px;
+}
+.organization-management-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 4px;
+}
+.organization-management-tabs .button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--ip-color-border);
+  background: var(--ip-color-surface);
+  color: var(--ip-color-text);
+  font-size: 13px;
+}
+.organization-management-tabs .button:not(.secondary) {
+  border-color: var(--ip-color-accent);
+  background: var(--ip-color-accent-soft);
+  color: var(--ip-color-accent);
+}
+.organization-panel {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(18px, 3vw, 26px);
+  background: var(--ip-color-surface);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-lg);
+  color: var(--ip-color-text);
+  box-shadow: var(--ip-shadow-card);
+}
+.organization-panel h1,
+.organization-panel h2,
+.organization-panel h3 {
+  color: var(--ip-color-text);
+}
+.organization-panel > p,
+.organization-panel li > div:not(:first-child) {
+  color: var(--ip-color-muted);
+}
+.organization-panel form {
+  display: grid;
+  gap: 10px;
+}
+.organization-panel .field-label {
+  margin: 8px 0 2px;
+  color: var(--ip-color-text);
+}
+.organization-panel .field-control {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ip-control-height);
+  background: var(--ip-color-surface-muted);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+  color: var(--ip-color-text);
+}
+.organization-panel .button {
+  min-height: 42px;
+  border-radius: var(--ip-radius-sm);
+}
+.organization-member-list,
+.organization-invitation-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.organization-member-card,
+.organization-invitation-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-md);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+}
+.organization-member-card > div:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.organization-member-card > div:first-child strong,
+.organization-invitation-item strong {
+  display: inline-block;
+  margin-bottom: 5px;
+  color: var(--ip-color-text);
+}
+.organization-member-card > div:not(:first-child) {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.organization-member-card .field-control {
+  margin-bottom: 8px;
+}
+.organization-member-card .organization-assignment-panel {
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--ip-color-surface);
+  box-shadow: none;
+}
+.organization-assignment-panel label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+}
+.organization-assignment-panel input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ip-color-accent);
+}
+.organization-invitation-item {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.organization-invitation-item .text-link {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ip-color-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.organization-invitations-panel .status {
+  overflow-wrap: anywhere;
+}
+.organization-invitations-panel code {
+  display: block;
+  margin: 8px 0;
+  padding: 10px;
+  border-radius: var(--ip-radius-sm);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+  overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .organization-panel {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  box-shadow: none;
+}
+html[data-theme="dark"] .organization-member-card,
+html[data-theme="dark"] .organization-invitation-item {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] .organization-member-card strong,
+html[data-theme="dark"] .organization-invitation-item strong,
+html[data-theme="dark"] .organization-panel h1,
+html[data-theme="dark"] .organization-panel h2,
+html[data-theme="dark"] .organization-panel h3 {
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] .organization-panel .field-control {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  color-scheme: dark;
+}
+html[data-theme="dark"] .organization-member-card .organization-assignment-panel {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+}
+html[data-theme="dark"] .organization-invitations-panel code {
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+}
+@media (max-width: 640px) {
+  .organization-management-page { gap: 14px; }
+  .organization-management-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 12px;
+  }
+  .organization-management-tabs .button {
+    min-height: 46px;
+    padding: 9px 7px;
+    font-size: 12px;
+  }
+  .organization-panel { padding: 16px; border-radius: var(--ip-radius-md); }
+  .organization-member-card { display: grid; grid-template-columns: minmax(0, 1fr); padding: 13px; }
+  .organization-member-card > div:not(:first-child) { width: 100%; }
+  .organization-member-card .button { width: 100%; }
+  .organization-invitation-item { align-items: flex-start; padding: 13px; }
+  .organization-invitation-item .text-link { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .organization-management-page *, .organization-management-page *::before,
+  .organization-management-page *::after { transition-duration: .01ms !important; }
+}
