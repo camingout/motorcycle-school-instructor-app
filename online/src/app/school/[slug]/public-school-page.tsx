@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import BookingWidget from "@/app/booking/booking-widget";
 
 type SchoolProfile = {
@@ -12,6 +12,7 @@ export default function PublicSchoolPage({ slug }: { slug: string }) {
   const [profile, setProfile] = useState<SchoolProfile | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -24,6 +25,42 @@ export default function PublicSchoolPage({ slug }: { slug: string }) {
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Помилка завантаження."); });
     return () => { active = false; };
   }, [slug]);
+
+
+  useEffect(() => {
+    if (!open) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = modalRef.current;
+    const focusable = () => panel?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ) ?? [];
+    focusable()[0]?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const elements = Array.from(focusable());
+      if (!elements.length) return;
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = "";
+      previousFocus?.focus();
+    };
+  }, [open]);
 
   if (error) return <main className="shell"><p role="alert">{error}</p></main>;
   if (!profile) return <main className="shell">Завантажуємо сторінку школи…</main>;
@@ -39,8 +76,9 @@ export default function PublicSchoolPage({ slug }: { slug: string }) {
       <button className="button" type="button" onClick={() => setOpen(true)}>Записатися</button>
     </section>
     {open && <div className="public-booking-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-      <div className="public-booking-modal-panel" role="dialog" aria-modal="true" aria-label="Онлайн-запис">
+      <div ref={modalRef} className="public-booking-modal-panel" role="dialog" aria-modal="true" aria-labelledby="public-booking-modal-title">
         <button type="button" className="public-booking-modal-close" aria-label="Закрити" onClick={() => setOpen(false)}>×</button>
+        <h2 id="public-booking-modal-title" className="public-booking-modal-title">Онлайн-запис</h2>
         <BookingWidget slug={slug} />
       </div>
     </div>}
