@@ -31,6 +31,15 @@ export const organizations = pgTable("organizations", {
   email: text("email"),
   phone: text("phone"),
   timezone: text("timezone").notNull().default("Europe/Kyiv"),
+  // Public school profile and booking entry point. Disabled until an owner publishes it.
+  publicSlug: text("public_slug"),
+  publicBookingEnabled: boolean("public_booking_enabled").notNull().default(false),
+  publicDescription: text("public_description"),
+  publicPhone: text("public_phone"),
+  publicEmail: text("public_email"),
+  publicPrivacyPolicyUrl: text("public_privacy_policy_url"),
+  publicAccentColor: text("public_accent_color").notNull().default("#2563eb"),
+  publicTheme: text("public_theme").notNull().default("system"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -79,6 +88,7 @@ export const instructors = pgTable("instructors", {
   email: text("email"),
   color: text("color"),
   isActive: boolean("is_active").notNull().default(true),
+  publicBookingEnabled: boolean("public_booking_enabled").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
@@ -174,6 +184,8 @@ export const schools = pgTable("schools", {
   organizationId: uuid("organization_id").notNull(),
   /** Display name, normally "<organization> — <branch subname>"; does not rename the organization. */
   name: text("name").notNull(),
+  /** Public address displayed only when the school profile is published. */
+  address: text("address"),
   /** UI-only branch color indicator (hex); never use as an identifier or authorization input. */
   color: text("color").notNull().default("#64748B"),
   /** Whether this location is available for new scheduling; historical references must be retained. */
@@ -230,6 +242,7 @@ export const lessonTypes = pgTable("lesson_types", {
   priceAmount: numeric("price_amount", { precision: 12, scale: 2 }),
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
   isActive: boolean("is_active").notNull().default(true),
+  publicBookingEnabled: boolean("public_booking_enabled").notNull().default(false),
   courseLength: integer("course_length"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -683,6 +696,14 @@ export const bookingRequests = pgTable("booking_requests", {
   studentName: text("student_name").notNull(),
   studentPhone: text("student_phone").notNull(),
   studentEmail: text("student_email"),
+  schoolId: uuid("school_id"),
+  lessonTypeId: uuid("lesson_type_id"),
+  courseTemplateId: uuid("course_template_id"),
+  itemType: text("item_type").notNull().default("lesson"),
+  itemNameSnapshot: text("item_name_snapshot"),
+  priceAmount: numeric("price_amount", { precision: 12, scale: 2 }),
+  currency: char("currency", { length: 3 }).notNull().default("UAH"),
+  privacyConsentAt: timestamp("privacy_consent_at", { withTimezone: true }),
   startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
   status: text("status").notNull().default("pending"),
@@ -697,7 +718,12 @@ export const bookingRequests = pgTable("booking_requests", {
   foreignKey({ name: "booking_requests_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
   foreignKey({ name: "booking_requests_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
   check("booking_requests_duration_minutes_check", sql`${t.durationMinutes} in (60, 90, 120)`),
-  check("booking_requests_status_check", sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled', 'expired')`),
+  foreignKey({ name: "booking_requests_organization_id_school_id_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }),
+  foreignKey({ name: "booking_requests_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }),
+  foreignKey({ name: "booking_requests_organization_id_course_template_id_fkey", columns: [t.organizationId, t.courseTemplateId], foreignColumns: [courseTemplates.organizationId, courseTemplates.id] }),
+  check("booking_requests_item_type_check", sql`${t.itemType} in ('lesson', 'course')`),
+  check("booking_requests_price_amount_check", sql`${t.priceAmount} >= 0`),
+  check("booking_requests_status_check", sql`${t.status} in ('pending_confirmation', 'confirmed', 'rejected', 'cancelled', 'expired')`),
 ]);
 
 export const auditLogs = pgTable("audit_logs", {
