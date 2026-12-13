@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
@@ -17,6 +17,7 @@ async function bootstrapSuperAdmin(userId: string, email: string) {
 
   const db = getDb();
   await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('instructor-pro-platform-super-admin', 0))`);
     const [existing] = await tx.select({ userId: platformAdmins.userId })
       .from(platformAdmins)
       .where(and(eq(platformAdmins.role, "super_admin"), eq(platformAdmins.status, "active")))
