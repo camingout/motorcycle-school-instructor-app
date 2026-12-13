@@ -287,3 +287,45 @@ html[data-theme="dark"] :is(.back, .text-link):hover { color: var(--ip-color-acc
 @media (max-width: 600px) {
   :is(.schedule-card, .booking-form, .panel) { border-radius: var(--ip-radius-md); }
 }
+
+
+/* Platform administration uses the same visual language while remaining a distinct, restricted area. */
+.platform-admin-panel {
+  width: min(960px, calc(100% - 32px));
+  color: var(--ip-color-text);
+}
+.platform-admin-panel > header h1 { color: var(--ip-color-text); }
+.platform-admin-panel > header p,
+.platform-admin-panel > p { color: var(--ip-color-muted) !important; }
+.platform-admin-panel > section {
+  border: 1px solid var(--ip-color-border) !important;
+  border-radius: var(--ip-radius-lg) !important;
+  background: var(--ip-color-surface) !important;
+  color: var(--ip-color-text);
+  box-shadow: var(--ip-shadow-card);
+}
+.platform-admin-panel > section h2 { color: var(--ip-color-text); }
+.platform-admin-panel input,
+.platform-admin-panel select {
+  min-height: var(--ip-control-height);
+  border: 1px solid var(--ip-color-border) !important;
+  border-radius: var(--ip-radius-sm) !important;
+  background: var(--ip-color-surface-muted) !important;
+  color: var(--ip-color-text) !important;
+  padding: 0 12px !important;
+}
+.platform-admin-panel button {
+  min-height: 40px;
+  padding: 0 14px !important;
+  border: 1px solid var(--ip-color-accent) !important;
+  border-radius: var(--ip-radius-sm) !important;
+  background: var(--ip-color-accent) !important;
+  color: #fff !important;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.platform-admin-panel button:disabled { opacity: .55; cursor: not-allowed; }
+.platform-admin-panel a { color: var(--ip-color-accent); }
+.platform-admin-panel section [style*="border-bottom"] { border-bottom-color: var(--ip-color-border) !important; }
