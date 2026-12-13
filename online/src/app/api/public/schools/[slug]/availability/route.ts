@@ -96,8 +96,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const assigned = await db.select({ id: instructors.id, name: instructors.displayName })
     .from(instructors).innerJoin(instructorSchoolAssignments, and(eq(instructorSchoolAssignments.organizationId, instructors.organizationId), eq(instructorSchoolAssignments.instructorId, instructors.id), eq(instructorSchoolAssignments.schoolId, schoolId)))
     .where(and(eq(instructors.organizationId, org.id), eq(instructors.isActive, true), eq(instructors.publicBookingEnabled, true)));
-  const instructorsList = assigned.length ? assigned : await db.select({ id: instructors.id, name: instructors.displayName })
-    .from(instructors).where(and(eq(instructors.organizationId, org.id), eq(instructors.isActive, true), eq(instructors.publicBookingEnabled, true)));
+  // Keep availability consistent with the submission endpoint: only instructors
+  // explicitly assigned to the selected school may receive public booking requests.
+  const instructorsList = assigned;
 
   const dayStart = zonedDateTime(date, "00:00", org.timezone);
   const dayEnd = zonedDateTime(date, "23:59", org.timezone);
