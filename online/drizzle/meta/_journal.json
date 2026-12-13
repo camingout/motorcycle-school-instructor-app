@@ -169,6 +169,13 @@
       "when": 1797168000000,
       "tag": "0023_platform_admin_access",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797168600000,
+      "tag": "0024_manual_school_creation_approval",
+      "breakpoints": true
     }
   ]
 }

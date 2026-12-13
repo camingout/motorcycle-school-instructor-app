@@ -782,5 +782,27 @@ export const platformAdminAuditLogs = pgTable("platform_admin_audit_logs", {
   foreignKey({ name: "platform_admin_audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
   foreignKey({ name: "platform_admin_audit_logs_target_user_id_fkey", columns: [t.targetUserId], foreignColumns: [users.id] }),
   index("idx_platform_admin_audit_created").on(t.createdAt.desc().nullsFirst()),
-  check("platform_admin_audit_logs_action_check", sql`${t.action} in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login')`),
+  check("platform_admin_audit_logs_action_check", sql`${t.action} in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login', 'school_creation_access_requested', 'school_creation_access_approved', 'school_created')`),
+]);
+
+
+/** One-time authorization to create exactly one school after manual payment confirmation. */
+export const schoolCreationAccess = pgTable("school_creation_access", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull(),
+  email: text("email").notNull(),
+  status: text("status").notNull().default("pending"),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  approvedByUserId: uuid("approved_by_user_id"),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+  organizationId: uuid("organization_id"),
+}, (t) => [
+  foreignKey({ name: "school_creation_access_user_id_fkey", columns: [t.userId], foreignColumns: [users.id] }),
+  foreignKey({ name: "school_creation_access_approved_by_user_id_fkey", columns: [t.approvedByUserId], foreignColumns: [users.id] }),
+  foreignKey({ name: "school_creation_access_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  unique("school_creation_access_user_id_key").on(t.userId),
+  index("idx_school_creation_access_status_requested").on(t.status, t.requestedAt),
+  check("school_creation_access_status_check", sql`${t.status} in ('pending', 'approved', 'consumed')`),
+  check("school_creation_access_approval_metadata_check", sql`(${t.status} = 'pending' and ${t.approvedAt} is null and ${t.approvedByUserId} is null and ${t.consumedAt} is null and ${t.organizationId} is null) or (${t.status} = 'approved' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is null and ${t.organizationId} is null) or (${t.status} = 'consumed' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is not null and ${t.organizationId} is not null)`),
 ]);
