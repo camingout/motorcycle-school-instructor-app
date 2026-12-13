@@ -22,6 +22,7 @@ export default async function PersonalWorkspacePage() {
         {schoolsCount > 0 ? <p>У вас також є доступ до {schoolsCount} мотошкіл. Їхні заняття синхронізуються окремо від особистих.</p> : null}
         <div className="status"><span className="dot" /> Особистий профіль активний</div>
         <a className="button" href="/onboarding/create-school">Створити власну мотошколу</a>
+        {organizations.length > 1 ? <p><a className="text-link" href="/private-test/switch-organization">Перемкнути робоче середовище</a></p> : null}
         <p>Створення мотошколи додасть нове робоче середовище власника. Особисті дані та профіль інструктора залишаться без змін.</p>
         <SignOutButton />
       </section>
