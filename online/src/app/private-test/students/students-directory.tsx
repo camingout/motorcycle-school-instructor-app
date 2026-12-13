@@ -184,12 +184,7 @@ export function StudentsDirectory() {
   }
 
   return <div className="schedule-page students-page">
-    <header className="workspace-screen-heading students-screen-heading">
-      <div><span className="workspace-eyebrow">РОБОТА З УЧНЯМИ</span>
-        <h1>{t("Учні")}</h1>
-        <p>{t("Контакти, активні курси, оплата та історія занять кожного учня.")}</p></div>
-      <div className="students-screen-count"><strong>{students.length}</strong><span>{t("учнів у базі")}</span></div>
-    </header>
+    <div className="students-screen-count students-screen-count-compact"><strong>{students.length}</strong><span>{t("учнів у базі")}</span></div>
 
     <section className="schedule-card students-directory-card">
       <div className="schedule-card-title students-toolbar">
