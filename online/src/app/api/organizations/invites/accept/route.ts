@@ -58,6 +58,7 @@ export async function POST(request: Request) {
       const [membership] = await tx.select({
         id: organizationMembers.id,
         status: organizationMembers.status,
+        role: organizationMembers.role,
       }).from(organizationMembers).where(and(
         eq(organizationMembers.organizationId, invite.organizationId),
         eq(organizationMembers.userId, userId),
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
       if (!consumed) throw new Error("INVITE_ALREADY_USED");
 
       if (membership?.status === "active") {
-        return { organizationId: invite.organizationId, organizationName: organization.name, alreadyMember: true };
+        return { organizationId: invite.organizationId, organizationName: organization.name, role: membership.role, alreadyMember: true };
       }
 
       if (membership) {
@@ -131,7 +132,7 @@ export async function POST(request: Request) {
           organizationId: invite.organizationId, instructorId: instructor.id, schoolId: mainSchool.id,
         }).onConflictDoNothing();
       }
-      return { organizationId: invite.organizationId, organizationName: organization.name, alreadyMember: false };
+      return { organizationId: invite.organizationId, organizationName: organization.name, role: invite.role, alreadyMember: false };
     });
 
     const cookieStore = await cookies();
