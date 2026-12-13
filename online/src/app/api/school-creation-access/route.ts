@@ -37,7 +37,7 @@ export async function POST() {
   const [owned] = await db.select({ id: organizationMembers.organizationId })
     .from(organizationMembers)
     .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
-    .where(eq(organizationMembers.userId, userId))
+    .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.role, "owner"), eq(organizations.organizationType, "school")))
     .limit(1);
   if (owned) return NextResponse.json({ error: "Цей акаунт уже має школу." }, { status: 409, headers });
 
@@ -46,7 +46,10 @@ export async function POST() {
   if (existing) return NextResponse.json({ status: existing.status }, { status: 200, headers });
 
   try {
-    await db.insert(schoolCreationAccess).values({ userId, email, status: "pending" });
+    await db.transaction(async (tx) => {
+      await tx.insert(schoolCreationAccess).values({ userId, email, status: "pending" });
+      await tx.insert(platformAdminAuditLogs).values({ actorUserId: userId, targetUserId: userId, targetEmail: email, action: "school_creation_access_requested", details: { approvalType: "manual_payment_confirmation" } });
+    });
     return NextResponse.json({ status: "pending" }, { status: 201, headers });
   } catch (error) {
     // A unique user_id constraint makes repeated submissions idempotent.
