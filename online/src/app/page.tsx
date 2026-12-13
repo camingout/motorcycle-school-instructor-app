@@ -57,6 +57,7 @@ export default function HomePage() {
             <button type="button" onClick={() => setLanguage(language === "uk" ? "en" : "uk")} aria-label={language === "uk" ? "Switch to English" : "Перемкнути на українську"}>{language === "uk" ? "EN" : "УКР"}</button>
           </div>
           <a className="home-login" href="/sign-in">{t("Вхід")} <span aria-hidden="true">↗</span></a>
+          <a className="home-login" href="/sign-in?intent=create-school">{t("Створити мотошколу")} <span aria-hidden="true">→</span></a>
         </div>
       </header>
 
