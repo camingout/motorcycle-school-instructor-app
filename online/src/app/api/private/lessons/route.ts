@@ -39,6 +39,9 @@ function localDateTime(value: Date, timezone: string) {
 export async function GET(request: Request) {
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
+  if (!isMobileBearer && context.role === "instructor") {
+    return error("Assigned school lessons are available to instructors in the Android app", 403);
+  }
 
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
@@ -126,6 +129,7 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
+  if (context.role === "instructor") return error("School lessons are managed in the Android app, not on the web", 403);
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
