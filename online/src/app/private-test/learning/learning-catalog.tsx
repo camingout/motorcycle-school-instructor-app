@@ -185,7 +185,7 @@ export function LearningCatalog() {
     </header>
     {message && <p className="google-calendar-message" role="status">{message}</p>}
     {error && <p className="google-calendar-error" role="alert">{t(error)}</p>}
-    <div className="schedule-card learning-mode-switch">
+    <div className="schedule-card learning-mode-switch learning-mode-tabs">
       <button type="button" className={`button ${mode === "one_off" ? "" : "secondary"}`} aria-pressed={mode === "one_off"} onClick={() => setMode("one_off")}>{t("Разове")}</button>
       <button type="button" className={`button ${mode === "course" ? "" : "secondary"}`} aria-pressed={mode === "course"} onClick={() => setMode("course")}>{t("Курс")}</button>
     </div>
@@ -201,7 +201,7 @@ export function LearningCatalog() {
         <div><button className="button" type="submit" disabled={busy}>{t("Додати разове заняття")}</button></div>
       </form>
       <div className="learning-catalog-list">
-        {lessonTypes.map(item => <div key={item.id} className={`learning-catalog-entry${item.isActive ? "" : " is-archived"}`}>
+        {lessonTypes.map(item => <div key={item.id} className={`learning-catalog-entry learning-program-card${item.isActive ? "" : " is-archived"}`}>
           {editingItem?.kind === "lesson_type" && editingItem.id === item.id ? <>
             <label>{t("Назва")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
             <div className="learning-form-grid compact">
