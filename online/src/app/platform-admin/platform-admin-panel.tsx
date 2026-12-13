@@ -106,7 +106,7 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
         </div>}
       </section>
       {canManage ? <section style={{ border: "1px solid #8885", borderRadius: 12, padding: 20, marginTop: 24 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 650, marginBottom: 16 }}>Запити на створення школи · підтвердження оплати</h2>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}><h2 style={{ fontSize: 20, fontWeight: 650, marginBottom: 16 }}>Запити на створення школи · підтвердження оплати</h2><button type="button" disabled={busy} onClick={() => void refresh()} style={{ padding: "8px 12px", borderRadius: 8 }}>Оновити список</button></div>
         {schoolRequests.length === 0 ? <p>Нових запитів немає.</p> : <div style={{ display: "grid", gap: 12 }}>
           {schoolRequests.map(request => <div key={request.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", borderBottom: "1px solid #8883", paddingBottom: 12 }}>
             <div><strong>{request.email}</strong><div style={{ color: "#64748b", fontSize: 14 }}>Запит: {new Date(request.requestedAt).toLocaleString("uk-UA")} · Статус: {request.status === "pending" ? "Очікує підтвердження оплати" : request.status === "approved" ? "Оплату підтверджено" : "Дозвіл використано"}</div></div>
