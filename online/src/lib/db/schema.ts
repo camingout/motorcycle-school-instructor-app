@@ -714,7 +714,7 @@ export const bookingRequests = pgTable("booking_requests", {
   index("idx_booking_requests_instructor_status").on(t.organizationId, t.instructorId, t.status, t.startsAt),
   foreignKey({ name: "booking_requests_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
   foreignKey({ name: "booking_requests_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
-  check("booking_requests_duration_minutes_check", sql`${t.durationMinutes} in (60, 90, 120)`),
+  check("booking_requests_duration_minutes_check", sql`${t.durationMinutes} > 0`),
   foreignKey({ name: "booking_requests_school_fk", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }),
   foreignKey({ name: "booking_requests_lesson_type_fk", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }),
   foreignKey({ name: "booking_requests_course_template_fk", columns: [t.organizationId, t.courseTemplateId], foreignColumns: [courseTemplates.organizationId, courseTemplates.id] }),
