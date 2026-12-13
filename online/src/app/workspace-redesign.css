@@ -704,3 +704,18 @@ html[data-theme="light"] :is(
 @media (max-width: 640px) {
   .instructor-app-main .instructor-weekly-days-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Page identity lives in the sticky top bar; operational content starts directly below it. */
+.instructor-topbar-context{min-width:0;gap:2px}
+.instructor-topbar-context>strong{font-size:15px;line-height:1.2}
+.instructor-topbar-context>small{overflow:hidden;color:var(--ip-color-muted);font-size:10px;line-height:1.25;text-overflow:ellipsis;white-space:nowrap}
+.instructor-workspace-topbar{min-height:70px}
+@media(max-width:850px){
+ .instructor-workspace-topbar{min-height:62px}
+ .instructor-topbar-context>strong{font-size:14px}
+ .instructor-topbar-context>small{max-width:min(58vw,440px);font-size:9px}
+}
+@media(max-width:480px){
+ .instructor-topbar-context>small{max-width:55vw}
+ .instructor-topbar-status{font-size:9px}
+}
