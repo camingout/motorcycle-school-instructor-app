@@ -11,6 +11,7 @@ export default async function PersonalWorkspacePage() {
   const hasPersonalProfile = organizations.some((organization) => organization.organizationType === "private_instructor");
   if (!hasPersonalProfile) redirect("/private-test");
   const schoolsCount = organizations.filter((organization) => organization.organizationType === "school").length;
+  const hasOwnedSchool = organizations.some((organization) => organization.organizationType === "school" && organization.role === "owner");
 
   return (
     <main className="shell narrow">
@@ -21,9 +22,11 @@ export default async function PersonalWorkspacePage() {
         <p>Особисті заняття та календар ведуться в Android-застосунку Instructor Pro. Ваші особисті дані зберігаються окремо від даних мотошкіл.</p>
         {schoolsCount > 0 ? <p>У вас також є доступ до {schoolsCount} мотошкіл. Їхні заняття синхронізуються окремо від особистих.</p> : null}
         <div className="status"><span className="dot" /> Особистий профіль активний</div>
-        <a className="button" href="/onboarding/create-school">Створити власну мотошколу</a>
+        {hasOwnedSchool
+          ? <p>Ви вже створили власну мотошколу. Другу мотошколу з цього акаунта створити не можна.</p>
+          : <a className="button" href="/onboarding/create-school">Створити власну мотошколу</a>}
         {organizations.length > 1 ? <p><a className="text-link" href="/private-test/switch-organization">Перемкнути робоче середовище</a></p> : null}
-        <p>Створення мотошколи додасть нове робоче середовище власника. Особисті дані та профіль інструктора залишаться без змін.</p>
+        <p>Особисті дані та профіль інструктора залишаються окремими від даних мотошколи.</p>
         <SignOutButton />
       </section>
     </main>
