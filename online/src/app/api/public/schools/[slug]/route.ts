@@ -91,6 +91,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
       currency: courseTemplates.currency,
       schoolId: courseTemplateSchoolAvailability.schoolId,
     }).from(courseTemplates)
+      .innerJoin(courseTemplateSchoolAvailability, and(
+        eq(courseTemplateSchoolAvailability.organizationId, courseTemplates.organizationId),
+        eq(courseTemplateSchoolAvailability.courseTemplateId, courseTemplates.id),
+      ))
       .innerJoin(lessonTypes, and(
         eq(lessonTypes.organizationId, courseTemplates.organizationId),
         eq(lessonTypes.id, courseTemplates.lessonTypeId),
@@ -99,10 +103,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
       .innerJoin(lessonTypeSchoolAvailability, and(
         eq(lessonTypeSchoolAvailability.organizationId, lessonTypes.organizationId),
         eq(lessonTypeSchoolAvailability.lessonTypeId, lessonTypes.id),
-      ))
-      .innerJoin(courseTemplateSchoolAvailability, and(
-        eq(courseTemplateSchoolAvailability.organizationId, courseTemplates.organizationId),
-        eq(courseTemplateSchoolAvailability.courseTemplateId, courseTemplates.id),
+        eq(lessonTypeSchoolAvailability.schoolId, courseTemplateSchoolAvailability.schoolId),
       ))
       .innerJoin(schools, and(
         eq(schools.organizationId, courseTemplateSchoolAvailability.organizationId),
