@@ -6,7 +6,7 @@ type CatalogItem = {
   id: string;
   name: string;
   description: string | null;
-  durationMinutes?: number | null;
+  durationMinutes: number;
   totalLessons?: number;
   priceAmount: string | null;
   currency: string;
@@ -170,14 +170,14 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
         </section>
         <section className="public-booking-card"><h3>Навчальні курси</h3>
           {courses.length ? courses.map((entry) => <button type="button" className="public-booking-item" key={entry.id} onClick={() => chooseItem("course", entry)}>
-            <span><strong>{entry.name}</strong><small>{entry.totalLessons} занять</small></span>
+            <span><strong>{entry.name}</strong><small>{entry.durationMinutes} хв · {entry.totalLessons} занять</small></span>
             <span className="public-booking-price">{money(entry.priceAmount, entry.currency)} <b>›</b></span>
           </button>) : <p className="public-booking-empty">Наразі немає опублікованих курсів.</p>}
         </section>
       </div>
     </>}
     {step === 2 && item && <>
-      <div className="public-booking-selected"><strong>{item.value.name}</strong><span>{item.type === "lesson" ? `${item.value.durationMinutes ?? 60} хв` : `${item.value.totalLessons} занять`} · {money(item.value.priceAmount, item.value.currency)}</span></div>
+      <div className="public-booking-selected"><strong>{item.value.name}</strong><span>{`${item.value.durationMinutes} хв · ${item.type === "course" ? `${item.value.totalLessons} занять` : "заняття"}`} · {money(item.value.priceAmount, item.value.currency)}</span></div>
       <label className="public-booking-date">Оберіть дату<input type="date" min={localDateString(new Date())} max={datePlusDays(14)} value={date} onChange={(event) => loadSlots(event.target.value)} /><small>Запис доступний на найближчі 14 днів.</small></label>
       {date && <div className="public-booking-times"><h3>Доступний час</h3>
         {slotsLoading ? <p>Шукаємо вільні години…</p> : slots.length ? <div className="public-booking-slot-grid">{slots.map((slot) => <button type="button" key={slot.startsAt + slot.instructorId} className={selectedSlot?.startsAt === slot.startsAt && selectedSlot?.instructorId === slot.instructorId ? "selected" : ""} onClick={() => setSelectedSlot(slot)}>{slot.time}</button>)}</div> : <p>На цю дату вільного часу немає. Спробуйте інший день.</p>}
