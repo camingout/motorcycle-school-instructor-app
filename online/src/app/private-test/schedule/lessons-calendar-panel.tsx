@@ -50,6 +50,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
   const { t, language } = usePreferences();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [availabilityRefreshKey, setAvailabilityRefreshKey] = useState(0);
   const [schools, setSchools] = useState<School[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
   const [calendarSchoolId, setCalendarSchoolId] = useState(activeSchoolId || "all");
@@ -179,6 +180,47 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
     }
   }, [range, instructorId, calendarSchoolId]);
   useEffect(() => { void load(); }, [load]);
+
+  // Keep server-owned lesson status and day occupancy current while the calendar stays open.
+  // Poll only the changing datasets; the slower-moving catalogs remain loaded by load().
+  const refreshLiveSchedule = useCallback(async () => {
+    try {
+      const [lessonResponse, progressResponse] = await Promise.all([
+        fetch(`/api/private/lessons?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&instructorId=${encodeURIComponent(instructorId)}${calendarSchoolId !== "all" ? `&schoolId=${encodeURIComponent(calendarSchoolId)}` : ""}`, { cache: "no-store" }),
+        fetch("/api/private/student-progress", { cache: "no-store" }),
+      ]);
+      if (!lessonResponse.ok) return;
+      const [lessonData, progressData] = await Promise.all([
+        lessonResponse.json(),
+        progressResponse.ok ? progressResponse.json() : Promise.resolve(null),
+      ]);
+      setLessons(lessonData.lessons ?? []);
+      if (progressData) {
+        setPayments(progressData.payments ?? []);
+        setProgressCourses(progressData.courses ?? []);
+        setProgressLessons(progressData.lessons ?? []);
+      }
+      setAvailabilityRefreshKey(value => value + 1);
+    } catch {
+      // A transient polling failure must not replace the last successfully loaded schedule.
+    }
+  }, [range, instructorId, calendarSchoolId]);
+
+  useEffect(() => {
+    let inFlight = false;
+    const refreshIfVisible = () => {
+      if (document.visibilityState !== "visible" || inFlight) return;
+      inFlight = true;
+      void refreshLiveSchedule().finally(() => { inFlight = false; });
+    };
+    const interval = window.setInterval(refreshIfVisible, 30_000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
+  }, [refreshLiveSchedule]);
+
 
   async function createStudent() {
     if (!newStudentName.trim()) { setError(t("Вкажіть ім’я учня.")); return; }
@@ -414,6 +456,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
       instructorId={instructorId}
       schoolId={activeSchoolId}
       lessons={lessons}
+      refreshKey={availabilityRefreshKey}
       durationMinutes={Number(duration)}
       stepMinutes={slotStepMinutes}
       selectedStartAt={startsAt}
