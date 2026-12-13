@@ -97,6 +97,7 @@ export function BookingRequestsPanel() {
               <a href={`tel:${item.studentPhone}`}>{item.studentPhone}</a>
               {item.studentEmail ? <span>{item.studentEmail}</span> : null}
               <div className="booking-request-detail">
+                <span className={`booking-request-kind ${item.itemType}`}>{item.itemType === "course" ? "Навчальний курс" : "Разове заняття · пробне або індивідуальне"}</span>
                 <strong>{item.itemName ?? (item.itemType === "course" ? "Навчальний курс" : "Заняття")}</strong>
                 <span>{dateLabel(item.startsAt)} · {item.durationMinutes} хв</span>
                 <span>{item.instructorName}{item.schoolName ? ` · ${item.schoolName}` : ""}</span>
