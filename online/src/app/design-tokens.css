@@ -21,6 +21,11 @@
   --ip-color-text: #202633;
   --ip-color-muted: #667085;
   --ip-color-subtle: #8992a2;
+  /* Backward-compatible aliases used by older page components. */
+  --border: var(--ip-color-border);
+  --muted: var(--ip-color-muted);
+  --surface: var(--ip-color-surface);
+  --surface-muted: var(--ip-color-surface-muted);
 }
 html[data-theme="dark"] {
   color-scheme: dark;
@@ -38,6 +43,10 @@ html[data-theme="dark"] {
   --ip-color-text: #e9ebf0;
   --ip-color-muted: #a4aab6;
   --ip-color-subtle: #858d9b;
+  --border: var(--ip-color-border);
+  --muted: var(--ip-color-muted);
+  --surface: var(--ip-color-surface);
+  --surface-muted: var(--ip-color-surface-muted);
 }
 body { font-family: var(--ip-font-family); }
 body:not(:has(.home-page)) { background: var(--ip-color-page); color: var(--ip-color-text); }
