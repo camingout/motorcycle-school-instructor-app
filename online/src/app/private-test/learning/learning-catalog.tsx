@@ -177,12 +177,7 @@ export function LearningCatalog() {
   }
 
   return <div className="schedule-page learning-page">
-    <header className="workspace-screen-heading learning-screen-heading">
-      <div><span className="workspace-eyebrow">НАЛАШТУВАННЯ НАВЧАННЯ</span>
-        <h1>{t("Навчальні програми")}</h1>
-        <p>{t("Створюйте формати разових занять і курси на 10, 15 або іншу кількість навчальних одиниць. Призначайте їх учням під час запису або з картки учня.")}</p></div>
-      <div className="learning-screen-counts"><div><strong>{lessonTypes.filter(item => item.isActive).length}</strong><span>{t("разових форматів")}</span></div><div><strong>{templates.filter(item => item.isActive).length}</strong><span>{t("активних курсів")}</span></div></div>
-    </header>
+    <div className="learning-screen-counts learning-screen-counts-compact"><div><strong>{lessonTypes.filter(item => item.isActive).length}</strong><span>{t("разових форматів")}</span></div><div><strong>{templates.filter(item => item.isActive).length}</strong><span>{t("активних курсів")}</span></div></div>
     {message && <p className="google-calendar-message" role="status">{message}</p>}
     {error && <p className="google-calendar-error" role="alert">{t(error)}</p>}
     <div className="schedule-card learning-mode-switch learning-mode-tabs">
