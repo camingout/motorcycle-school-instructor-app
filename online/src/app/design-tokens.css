@@ -386,3 +386,91 @@ html[data-theme="dark"] :is(.student-directory-entry, .lesson-entry-card) :is(p,
   .student-edit-actions .button { flex: 1 1 100%; }
   .lesson-entry-card { min-width: 0; overflow-wrap: anywhere; }
 }
+
+
+/* Learning catalog, organization switching and schedule settings share the same control language. */
+:is(.learning-mode-switch, .schedule-tabs, .schedule-settings-toolbar) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:is(.learning-catalog-list, .schedule-settings, .schedule-branch-switcher) { min-width: 0; }
+:is(.learning-catalog-entry, .learning-form, .schedule-settings-toolbar) {
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-lg);
+  background: var(--ip-color-surface);
+  color: var(--ip-color-text);
+}
+:is(.learning-catalog-entry, .learning-form) {
+  box-shadow: 0 2px 8px rgba(24, 34, 52, .035);
+}
+.learning-catalog-entry :is(h2, h3, strong, label),
+.learning-form :is(h2, h3, strong, label) { color: var(--ip-color-text); }
+.learning-catalog-entry :is(p, small, .google-calendar-muted),
+.learning-form :is(p, small, .google-calendar-muted) { color: var(--ip-color-muted); }
+:is(.learning-form, .learning-catalog-entry, .schedule-settings) :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+  background: var(--ip-color-surface);
+  color: var(--ip-color-text);
+}
+:is(.learning-form, .learning-catalog-entry, .schedule-settings) :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ip-color-focus);
+  outline-offset: 2px;
+}
+:is(.learning-edit-actions, .learning-entry-actions) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:is(.learning-mode-switch, .schedule-tabs) .button.secondary {
+  border-color: var(--ip-color-border);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+}
+.schedule-settings-toolbar {
+  justify-content: space-between;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+.schedule-branch-switcher {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 300px);
+  color: var(--ip-color-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.schedule-branch-switcher select { width: 100%; min-height: 42px; padding: 8px 34px 8px 12px; }
+html[data-theme="dark"] :is(.learning-catalog-entry, .learning-form, .schedule-settings-toolbar) {
+  border-color: var(--ip-color-border);
+  background: var(--ip-color-surface);
+  color: var(--ip-color-text);
+  box-shadow: none;
+}
+html[data-theme="dark"] :is(.learning-catalog-entry, .learning-form) :is(h2, h3, strong, label) { color: var(--ip-color-text); }
+html[data-theme="dark"] :is(.learning-catalog-entry, .learning-form) :is(p, small, .google-calendar-muted) { color: var(--ip-color-muted); }
+html[data-theme="dark"] :is(.learning-form, .learning-catalog-entry, .schedule-settings) :is(input, select, textarea) {
+  border-color: var(--ip-color-border);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+  color-scheme: dark;
+}
+@media (max-width: 640px) {
+  .schedule-settings-toolbar { align-items: stretch; }
+  .schedule-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .schedule-tabs .button { min-width: 0; white-space: normal; }
+  .schedule-branch-switcher { width: 100%; }
+  .learning-form-grid { grid-template-columns: minmax(0, 1fr); }
+  :is(.learning-edit-actions, .learning-entry-actions) .button { flex: 1 1 100%; }
+  .learning-catalog-entry { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.learning-mode-switch, .schedule-tabs, .learning-entry-actions) *,
+  .schedule-branch-switcher * { transition-duration: 0.01ms !important; }
+}
