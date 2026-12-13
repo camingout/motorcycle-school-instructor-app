@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, instructors, lessons, students, studentCourses, courseTemplates, lessonTypes, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments } from "@/lib/db/schema";
+import { getChronologicalCourseLessonNumbers } from "@/lib/course-lesson-numbering";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -439,7 +440,6 @@ export async function POST(request: Request) {
       }
     }
 
-    let lessonNumber: number | null = null;
     if (course && studentCourseId) {
       const courseLessons = await tx.select({
         durationMinutes: lessons.durationMinutes,
@@ -456,26 +456,40 @@ export async function POST(request: Request) {
       if (plannedUnits + addedUnits > course.totalLessons + 0.000001) {
         return { error: "Запланована тривалість занять перевищує залишок годин цього курсу.", status: 409 } as const;
       }
-      const [lastAssigned] = await tx.select({ value: max(lessons.lessonNumber) }).from(lessons).where(and(
-        eq(lessons.organizationId, context.organizationId),
-        eq(lessons.studentCourseId, studentCourseId),
-        isNull(lessons.deletedAt),
-      ));
-      // lessonNumber is a session ordinal for compatibility; course progress
-      // is calculated separately from durationMinutes in hours.
-      lessonNumber = Number(lastAssigned?.value ?? 0) + 1;
     }
 
-    const [lesson] = await tx.insert(lessons).values({
+    const [insertedLesson] = await tx.insert(lessons).values({
       organizationId: context.organizationId, instructorId, schoolId: selectedSchool.id,
       schoolNameSnapshot: selectedSchool.name, schoolColorSnapshot: selectedSchool.color,
       studentId, studentCourseId, lessonTypeId, lessonTypeNameSnapshot: typeName,
       courseNameSnapshot: course?.nameSnapshot ?? null,
-      lessonNumber,
+      lessonNumber: course ? 1 : null,
       courseTotalSnapshot: course?.totalLessons ?? null,
       durationMinutes: Number(durationMinutes), startsAt: starts, endsAt: ends,
       status, notes, priceAmount,
-    }).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status });
+    }).returning({ id: lessons.id });
+    if (course && studentCourseId) {
+      const courseSessions = await tx.select({ id: lessons.id, startsAt: lessons.startsAt })
+        .from(lessons).where(and(
+          eq(lessons.organizationId, context.organizationId),
+          eq(lessons.studentCourseId, studentCourseId),
+          isNull(lessons.deletedAt),
+        ));
+      const numbers = getChronologicalCourseLessonNumbers(courseSessions);
+      for (const item of numbers) {
+        await tx.update(lessons).set({ lessonNumber: item.lessonNumber }).where(and(
+          eq(lessons.id, item.id),
+          eq(lessons.organizationId, context.organizationId),
+        ));
+      }
+    }
+    const [lesson] = await tx.select({
+      id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
+      status: lessons.status, lessonNumber: lessons.lessonNumber,
+    }).from(lessons).where(and(
+      eq(lessons.id, insertedLesson.id),
+      eq(lessons.organizationId, context.organizationId),
+    )).limit(1);
     if (course && studentCourseId) {
       const updatedCourseLessons = await tx.select({
         durationMinutes: lessons.durationMinutes, status: lessons.status,
