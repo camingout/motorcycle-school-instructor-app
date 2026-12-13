@@ -329,3 +329,60 @@ html[data-theme="dark"] :is(.back, .text-link):hover { color: var(--ip-color-acc
 .platform-admin-panel button:disabled { opacity: .55; cursor: not-allowed; }
 .platform-admin-panel a { color: var(--ip-color-accent); }
 .platform-admin-panel section [style*="border-bottom"] { border-bottom-color: var(--ip-color-border) !important; }
+
+
+/* Student directory and lesson records use semantic surfaces rather than page-specific palettes. */
+:is(.students-directory-card, .lessons-calendar-panel) {
+  color: var(--ip-color-text);
+}
+:is(.student-directory-entry, .lesson-entry-card) {
+  border: 1px solid var(--ip-color-border) !important;
+  border-radius: var(--ip-radius-md) !important;
+  background: var(--ip-color-surface) !important;
+  color: var(--ip-color-text);
+  box-shadow: 0 2px 8px rgba(24, 34, 52, .035);
+}
+:is(.student-directory-entry, .lesson-entry-card) :is(strong, h3, h4) {
+  color: var(--ip-color-text);
+}
+:is(.student-directory-entry, .lesson-entry-card) :is(p, small, .schedule-help) {
+  color: var(--ip-color-muted);
+}
+:is(.students-directory-card, .lessons-calendar-panel) :is(input, select, textarea) {
+  border-color: var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+}
+:is(.students-directory-card, .lessons-calendar-panel) :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ip-color-focus);
+  outline-offset: 2px;
+}
+:is(.lessons-view-tabs, .student-edit-actions, .lesson-submit-row) { gap: 8px; }
+:is(.lessons-view-tabs, .student-edit-actions) .button.secondary {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+:is(.google-calendar-message, .google-calendar-error, [role="alert"], [role="status"]) {
+  overflow-wrap: anywhere;
+}
+html[data-theme="dark"] :is(.student-directory-entry, .lesson-entry-card) {
+  border-color: var(--ip-color-border) !important;
+  background: var(--ip-color-surface) !important;
+  color: var(--ip-color-text);
+  box-shadow: none;
+}
+html[data-theme="dark"] :is(.student-directory-entry, .lesson-entry-card) :is(strong, h3, h4) {
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.student-directory-entry, .lesson-entry-card) :is(p, small, .schedule-help) {
+  color: var(--ip-color-muted);
+}
+@media (max-width: 640px) {
+  .students-directory-card, .lessons-calendar-panel { min-width: 0; }
+  .student-edit-form { grid-template-columns: minmax(0, 1fr); }
+  .student-edit-form > label:first-child,
+  .student-edit-form > label:nth-of-type(2),
+  .student-edit-actions { grid-column: 1; }
+  .student-edit-actions .button { flex: 1 1 100%; }
+  .lesson-entry-card { min-width: 0; overflow-wrap: anywhere; }
+}
