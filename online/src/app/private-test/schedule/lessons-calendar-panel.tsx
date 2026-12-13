@@ -547,7 +547,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
           const progress = progressLessons.find(item => item.id === lesson.id);
           const number = progress?.studentCourseId
             ? progress.lessonNumber && progress.courseTotal ? `${progress.lessonNumber}/${progress.courseTotal}` : ""
-            : progress?.oneOffNumber ? `+${progress.oneOffNumber}` : "";
+            : progress?.oneOffNumber !== null && progress?.oneOffNumber !== undefined ? `+${progress.oneOffNumber}` : "";
           return `${number ? number + " · " : ""}${lesson.lessonTypeName}${lesson.notes ? ` · ${lesson.notes}` : ""}`;
         })()}</div>
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
