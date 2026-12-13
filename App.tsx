@@ -2069,7 +2069,23 @@ export default function App() {
   };
   const updateLessonStatus = (lesson: Lesson, status: LessonStatus) => {
     const names: Record<LessonStatus,string> = {scheduled:t('Заплановано'),completed:t('Проведено'),no_show:t('Не відбулося'),cancelled:t('Скасовано'),needs_confirmation:t('Потребує підтвердження')};
-    const apply=()=>{const updated={...lesson,status};setLessons(prev=>prev.map(x=>x.id===lesson.id?updated:x));if(Platform.OS!=='web')setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==lesson.id),{lessonId:lesson.id,operation:'upsert',lesson:updated,eventId:googleEventIds[lesson.id]}]);setEditing(updated);};
+    const apply=()=>{
+      const updated={...lesson,status};
+      const nextLessons=lessons.map(item=>item.id===lesson.id?updated:item);
+      setLessons(nextLessons);
+      if(Platform.OS!=='web') {
+        const affected=nextLessons.filter(item =>
+          normalizeStudentName(item.student)===normalizeStudentName(lesson.student) &&
+          (item.id===lesson.id || googleEventIds[item.id])
+        );
+        const affectedIds=new Set(affected.map(item=>item.id));
+        setSyncQueue(prev=>[
+          ...prev.filter(item=>!affectedIds.has(item.lessonId)),
+          ...affected.map(item=>({lessonId:item.id,operation:'upsert' as const,lesson:item,eventId:googleEventIds[item.id]})),
+        ]);
+      }
+      setEditing(updated);
+    };
     if(status==='completed'||lesson.status==='completed') localizedAlert('Підтвердження статусу',`Змінити статус на «${names[status]}»?`,[{text:'Ні',style:'cancel'},{text:'Підтвердити',onPress:apply}]); else apply();
   };
   useEffect(() => {
@@ -2100,13 +2116,22 @@ export default function App() {
 
   const deleteLesson = () => {
     if (editing) {
-      const lessonId = editing.id;
-      setLessons(prev => renumberLocalCourseLessons(prev.filter(x => x.id !== lessonId)));
+      const removed = editing;
+      const lessonId = removed.id;
+      const nextLessons = renumberLocalCourseLessons(lessons.filter(item => item.id !== lessonId));
+      setLessons(nextLessons);
       if (Platform.OS !== 'web') {
+        const affected = nextLessons.filter(item =>
+          normalizeStudentName(item.student) === normalizeStudentName(removed.student) && googleEventIds[item.id]
+        );
+        const affectedIds = new Set(affected.map(item => item.id));
         const eventId = googleEventIds[lessonId];
         setSyncQueue(prev => [
-          ...prev.filter(item => item.lessonId !== lessonId),
+          ...prev.filter(item => item.lessonId !== lessonId && !affectedIds.has(item.lessonId)),
           { lessonId, operation: 'delete', ...(eventId ? { eventId } : {}) },
+          ...affected.map(item => ({
+            lessonId: item.id, operation: 'upsert' as const, lesson: item, eventId: googleEventIds[item.id],
+          })),
         ]);
       }
     }
@@ -2755,7 +2780,20 @@ export default function App() {
                     : <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9}}>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => copyLesson(item)}><Text style={{fontSize:12,fontWeight:'800',color:'#176B55'}}>{t('Копіювати')}</Text></Pressable>
                     <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => openEdit(item)}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Редагувати')}</Text></Pressable>
-                    <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{setLessons(prev=>renumberLocalCourseLessons(prev.filter(x=>x.id!==item.id)));if(Platform.OS!=='web'){const eventId=googleEventIds[item.id];setSyncQueue(prev=>[...prev.filter(x=>x.lessonId!==item.id),{lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})}]);}}}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
+                    <Pressable style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]} onPress={() => localizedAlert('Видалити заняття?','Цей запис буде видалено з історії учня.',[{text:'Скасувати',style:'cancel'},{text:'Видалити',style:'destructive',onPress:()=>{
+                      const nextLessons=renumberLocalCourseLessons(lessons.filter(x=>x.id!==item.id));
+                      setLessons(nextLessons);
+                      if(Platform.OS!=='web'){
+                        const affected=nextLessons.filter(x=>normalizeStudentName(x.student)===normalizeStudentName(item.student)&&googleEventIds[x.id]);
+                        const affectedIds=new Set(affected.map(x=>x.id));
+                        const eventId=googleEventIds[item.id];
+                        setSyncQueue(prev=>[
+                          ...prev.filter(x=>x.lessonId!==item.id&&!affectedIds.has(x.lessonId)),
+                          {lessonId:item.id,operation:'delete',...(eventId?{eventId}:{})},
+                          ...affected.map(x=>({lessonId:x.id,operation:'upsert' as const,lesson:x,eventId:googleEventIds[x.id]})),
+                        ]);
+                      }
+                    }}])}><Text style={{fontSize:12,fontWeight:'800',color:'#C2413B'}}>{t('Видалити')}</Text></Pressable>
                   </View>}
                 </View>
                 <View accessibilityLabel={t(statusLabel)} style={{alignItems:'flex-end',marginTop:2,marginLeft:9,minWidth:92}}>
