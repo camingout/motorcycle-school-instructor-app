@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, gt, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import {
@@ -151,7 +151,7 @@ export async function POST(request: Request) {
         eq(lessons.instructorId, booking.instructorId),
         isNull(lessons.deletedAt),
         lt(lessons.startsAt, endsAt),
-        gte(lessons.endsAt, startsAt),
+        gt(lessons.endsAt, startsAt),
         sql`${lessons.status} not in ('cancelled', 'no_show')`,
       )).limit(1);
       if (conflict) return { error: "Цей час уже зайнятий. Заявку не підтверджено.", status: 409 as const };
@@ -281,6 +281,7 @@ export async function POST(request: Request) {
     if ("error" in result && typeof result.error === "string") return fail(result.error, result.status);
     return NextResponse.json(result, { headers });
   } catch (cause) {
-    return fail(cause instanceof Error ? cause.message : "Не вдалося опрацювати заявку.", 500);
+    console.error("[booking-requests] Failed to process request", cause);
+    return fail("Не вдалося опрацювати заявку. Спробуйте ще раз.", 500);
   }
 }
