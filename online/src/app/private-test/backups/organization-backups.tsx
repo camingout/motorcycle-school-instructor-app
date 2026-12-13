@@ -66,15 +66,20 @@ export function OrganizationBackups({ organizationName }: { organizationName: st
       <p>{t("Організація:")} <strong>{organizationName}</strong>. {t("Файл містить лише дані цієї організації та захищений паролем.")}</p>
     </header>
     <section className="schedule-card backup-workspace-card" style={{ display: "grid", gap: 16 }}>
-      <div className="backup-create-pane"><h2>{t("Створити резервну копію")}</h2><p>{t("Зашифрований файл буде завантажено безпосередньо на цей комп’ютер. Сервер не зберігає копію.")}</p>
-      <label>{t("Пароль для шифрування")}<input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-      <button className="button" type="button" disabled={busy || password.length < 10} onClick={() => void submit("create")}>{busy ? t("Обробляємо…") : t("Створити й завантажити копію")}</button>
-      <hr />
-      <div className="backup-restore-pane"><h2>{t("Відновити з резервної копії")}</h2><p>{t("Відновлення додасть або оновить записи з файлу. Воно не видаляє поточні записи, яких немає у копії.")}</p>
-      <label>{t("Файл резервної копії")}<input type="file" accept=".ipbackup,application/octet-stream" onChange={e => setFile(e.target.files?.[0] ?? null)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-      <label>{t("Пароль резервної копії")}<input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-      <label>{t("Для підтвердження введіть назву організації:")} <strong>{organizationName}</strong><input value={confirmation} onChange={e => setConfirmation(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
-      <button className="button secondary" type="button" disabled={busy || !file || password.length < 10 || confirmation !== organizationName} onClick={() => void submit("restore")}>{busy ? t("Відновлюємо…") : t("Підтвердити відновлення")}</button>
+      <div className="backup-create-pane">
+        <h2>{t("Створити резервну копію")}</h2>
+        <p>{t("Зашифрований файл буде завантажено безпосередньо на цей комп’ютер. Сервер не зберігає копію.")}</p>
+        <label>{t("Пароль для шифрування")}<input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <button className="button" type="button" disabled={busy || password.length < 10} onClick={() => void submit("create")}>{busy ? t("Обробляємо…") : t("Створити й завантажити копію")}</button>
+      </div>
+      <div className="backup-restore-pane">
+        <h2>{t("Відновити з резервної копії")}</h2>
+        <p>{t("Відновлення додасть або оновить записи з файлу. Воно не видаляє поточні записи, яких немає у копії.")}</p>
+        <label>{t("Файл резервної копії")}<input type="file" accept=".ipbackup,application/octet-stream" onChange={e => setFile(e.target.files?.[0] ?? null)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <label>{t("Пароль резервної копії")}<input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <label>{t("Для підтвердження введіть назву організації:")} <strong>{organizationName}</strong><input value={confirmation} onChange={e => setConfirmation(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6 }} /></label>
+        <button className="button secondary" type="button" disabled={busy || !file || password.length < 10 || confirmation !== organizationName} onClick={() => void submit("restore")}>{busy ? t("Відновлюємо…") : t("Підтвердити відновлення")}</button>
+      </div>
       {message && <p className="google-calendar-message" role="status">{message}</p>}
       {error && <p className="google-calendar-error" role="alert">{error}</p>}
     </section>
