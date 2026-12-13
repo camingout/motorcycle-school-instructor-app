@@ -1317,3 +1317,79 @@ html[data-theme="dark"] .instructor-mobile-card p{color:#b4c0cb}
 html[data-theme="dark"] .instructor-mobile-icon{background:#173d32;color:#8be8c4}
 html[data-theme="dark"] .instructor-school-item+.instructor-school-item{border-top-color:#303a46}
 html[data-theme="dark"] .instructor-access-status{background:#173d32;color:#8be8c4}
+
+
+/* Responsive workspace navigation: use the existing menu control on compact screens. */
+@media (max-width: 850px) {
+  .instructor-app-header-inner {
+    position: relative;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .instructor-app-header-actions {
+    margin-left: auto;
+  }
+  .instructor-app-mobile-menu-toggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--ip-color-border, #dce6df);
+    border-radius: 9px;
+    background: var(--ip-color-surface, #fff);
+    color: var(--ip-color-text, #26382e);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .instructor-app-nav {
+    display: none;
+    position: absolute;
+    z-index: 110;
+    top: calc(100% + 8px);
+    right: 0;
+    left: 0;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    overflow: visible;
+    padding: 10px;
+    border: 1px solid var(--ip-color-border, #dce6df);
+    border-radius: 12px;
+    background: var(--ip-color-surface, #fff);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, .14);
+  }
+  .instructor-app-nav.mobile-open {
+    display: flex;
+  }
+  .instructor-app-nav-link {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    white-space: normal;
+  }
+  html[data-theme="dark"] .instructor-app-mobile-menu-toggle {
+    border-color: var(--ip-color-border, #303540);
+    background: var(--ip-color-surface, #1e2128);
+    color: var(--ip-color-text, #e9ebf0);
+  }
+  html[data-theme="dark"] .instructor-app-nav {
+    border-color: var(--ip-color-border, #303540);
+    background: var(--ip-color-surface, #1e2128);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .4);
+  }
+}
+@media (min-width: 851px) {
+  .instructor-app-mobile-menu-toggle { display: none; }
+}
+.instructor-app-mobile-menu-toggle:focus-visible {
+  outline: 2px solid var(--ip-color-focus, rgba(89, 105, 199, .34));
+  outline-offset: 2px;
+}
