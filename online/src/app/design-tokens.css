@@ -1,0 +1,105 @@
+/* Instructor Pro shared design tokens and cross-page primitives.
+   Page-specific layouts stay in globals.css; these tokens keep their visual language aligned. */
+:root {
+  color-scheme: light;
+  --ip-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ip-radius-sm: 8px;
+  --ip-radius-md: 12px;
+  --ip-radius-lg: 16px;
+  --ip-space-card: 20px;
+  --ip-color-accent: #5969c7;
+  --ip-color-accent-hover: #4c5bb2;
+  --ip-color-accent-soft: #eef0fa;
+  --ip-color-focus: rgba(89, 105, 199, .34);
+  --ip-color-success: #25835b;
+  --ip-color-warning: #a86d22;
+  --ip-color-danger: #c44f59;
+  --ip-color-page: #f5f6f8;
+  --ip-color-surface: #ffffff;
+  --ip-color-surface-muted: #f8f9fb;
+  --ip-color-border: #e0e4eb;
+  --ip-color-text: #202633;
+  --ip-color-muted: #667085;
+  --ip-color-subtle: #8992a2;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ip-color-accent: #8998ed;
+  --ip-color-accent-hover: #a5b0ff;
+  --ip-color-accent-soft: rgba(137, 152, 237, .16);
+  --ip-color-focus: rgba(137, 152, 237, .4);
+  --ip-color-success: #78c99c;
+  --ip-color-warning: #e0b36e;
+  --ip-color-danger: #ed9298;
+  --ip-color-page: #15171c;
+  --ip-color-surface: #1e2128;
+  --ip-color-surface-muted: #242832;
+  --ip-color-border: #303540;
+  --ip-color-text: #e9ebf0;
+  --ip-color-muted: #a4aab6;
+  --ip-color-subtle: #858d9b;
+}
+body { font-family: var(--ip-font-family); }
+body:not(:has(.home-page)) { background: var(--ip-color-page); color: var(--ip-color-text); }
+:is(.panel, .feature, .schedule-card, .booking-form, .workspace-context,
+    .workspace-action-card, .workspace-tip, .workspace-account,
+    .instructor-school-list, .instructor-mobile-card, .student-directory-entry,
+    .learning-catalog-entry, .lessons-create-form) {
+  border-radius: var(--ip-radius-lg);
+}
+:is(.panel, .feature, .schedule-card, .booking-form, .workspace-context,
+    .workspace-action-card, .workspace-tip, .workspace-account,
+    .instructor-school-list, .student-directory-entry, .learning-catalog-entry) {
+  border-color: var(--ip-color-border);
+}
+:is(.field-control, .google-calendar-select, .time-range input,
+    .rules-grid select, .month-nav, .student-edit-form input,
+    .student-edit-form select, .learning-form input, .learning-form select,
+    .learning-catalog-entry input, .learning-catalog-entry select) {
+  border-color: var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+}
+:is(.button, .instructor-app-tool, .instructor-app-nav-link,
+    .workspace-action-card, .month-nav, .slot, .choice) {
+  transition-duration: 160ms;
+}
+:is(a, button, input, select, textarea):focus-visible {
+  outline-color: var(--ip-color-focus);
+}
+html[data-theme="light"] body:not(:has(.home-page)) {
+  color-scheme: light;
+}
+html[data-theme="dark"] body:not(:has(.home-page)) {
+  color-scheme: dark;
+}
+html[data-theme="light"] :is(.workspace-context, .workspace-action-card,
+  .workspace-tip, .workspace-account, .instructor-school-list,
+  .student-directory-entry, .learning-catalog-entry) {
+  background: var(--ip-color-surface);
+}
+html[data-theme="dark"] :is(.workspace-context, .workspace-action-card,
+  .workspace-tip, .workspace-account, .instructor-school-list,
+  .student-directory-entry, .learning-catalog-entry) {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.workspace-welcome h1, .workspace-section-heading h2,
+  .workspace-context > strong, .workspace-tip strong, .workspace-account strong,
+  .instructor-school-item strong) { color: var(--ip-color-text); }
+html[data-theme="dark"] :is(.workspace-welcome > div:first-child > p,
+  .workspace-context-user, .workspace-action-description, .workspace-tip p,
+  .instructor-school-item > div span, .workspace-instructor-footer p) {
+  color: var(--ip-color-muted);
+}
+html[data-theme="dark"] :is(.field-control, .google-calendar-select, .time-range input,
+  .rules-grid select, .month-nav, .student-edit-form input,
+  .student-edit-form select, .learning-form input, .learning-form select,
+  .learning-catalog-entry input, .learning-catalog-entry select) {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
