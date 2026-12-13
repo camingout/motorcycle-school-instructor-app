@@ -66,12 +66,8 @@ body:not(:has(.home-page)) { background: var(--ip-color-page); color: var(--ip-c
 :is(a, button, input, select, textarea):focus-visible {
   outline-color: var(--ip-color-focus);
 }
-html[data-theme="light"] body:not(:has(.home-page)) {
-  color-scheme: light;
-}
-html[data-theme="dark"] body:not(:has(.home-page)) {
-  color-scheme: dark;
-}
+html[data-theme="light"] body:not(:has(.home-page)) { color-scheme: light; }
+html[data-theme="dark"] body:not(:has(.home-page)) { color-scheme: dark; }
 html[data-theme="light"] :is(.workspace-context, .workspace-action-card,
   .workspace-tip, .workspace-account, .instructor-school-list,
   .student-directory-entry, .learning-catalog-entry) {
@@ -100,6 +96,42 @@ html[data-theme="dark"] :is(.field-control, .google-calendar-select, .time-range
   border-color: var(--ip-color-border);
   color: var(--ip-color-text);
 }
+
+/* One action colour across role workspaces and data-management screens.
+   The green brand mark remains the product identity; interactive states use the shared accent. */
+.workspace-eyebrow, .workspace-text-link, .workspace-action-link,
+.workspace-tip > a, .instructor-app-tool.language { color: var(--ip-color-accent); }
+.workspace-role-pill, .workspace-action-icon, .workspace-tip-icon,
+.instructor-school-avatar, .instructor-access-status {
+  background: var(--ip-color-accent-soft);
+  color: var(--ip-color-accent);
+}
+.workspace-action-primary { border-color: var(--ip-color-accent); background: var(--ip-color-accent-soft); }
+.instructor-app-nav-link:hover, .instructor-app-nav-link.active {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+.instructor-app-tool:hover { border-color: var(--ip-color-accent); }
+html[data-theme="dark"] .workspace-role-pill,
+html[data-theme="dark"] .workspace-action-icon,
+html[data-theme="dark"] .workspace-tip-icon,
+html[data-theme="dark"] .instructor-school-avatar,
+html[data-theme="dark"] .instructor-access-status,
+html[data-theme="dark"] .instructor-app-nav-link:hover,
+html[data-theme="dark"] .instructor-app-nav-link.active {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+html[data-theme="dark"] .workspace-action-primary {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+}
+html[data-theme="dark"] .workspace-action-link,
+html[data-theme="dark"] .workspace-text-link,
+html[data-theme="dark"] .workspace-tip > a { color: var(--ip-color-accent); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
