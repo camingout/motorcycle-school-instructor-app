@@ -122,7 +122,7 @@ export function OrganizationInvitations({ actorRole }: { actorRole: "owner" | "a
       {error ? <p role="alert" className="status muted">{t(error)}</p> : null}
       <h2>{t("Історія запрошень")}</h2>
       {isLoading ? <p>{t("Завантаження…")}</p> : invitations.length === 0 ? <p>{t("Запрошень поки немає.")}</p> : (
-        <ul>
+        <ul className="organization-invitation-list">
           {invitations.map((invite) => (
             <li className="organization-invitation-item" key={invite.id}>
               <strong>{invite.email}</strong>
