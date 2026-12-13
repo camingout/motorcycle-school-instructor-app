@@ -40,6 +40,9 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   const isMobileBearer = request.headers.get("authorization")?.startsWith("Bearer ") ?? false;
   if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
   const auth = await authorizedContext(request);
+  if (!isMobileBearer && "context" in auth && auth.context.role === "instructor") {
+    return error("Assigned school lessons are managed in the Android app", 403);
+  }
   if ("response" in auth) return auth.response;
   const instructorId = auth.context.instructorId;
   if (!instructorId) return error("Active instructor profile required", 403);
@@ -369,6 +372,9 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
   if (isMobileBearer) return error("Connected-school lessons are cancelled by school administrators", 403);
   if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const auth = await authorizedContext(request);
+  if ("context" in auth && auth.context.role === "instructor") {
+    return error("Assigned school lessons are managed in the Android app", 403);
+  }
   if ("response" in auth) return auth.response;
   const instructorId = auth.context.instructorId;
   if (!instructorId) return error("Active instructor profile required", 403);
