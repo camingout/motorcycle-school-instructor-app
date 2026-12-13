@@ -183,6 +183,13 @@
       "when": 1797180000000,
       "tag": "0025_public_school_booking",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797183600000,
+      "tag": "0026_required_lesson_type_duration",
+      "breakpoints": true
     }
   ]
 }
