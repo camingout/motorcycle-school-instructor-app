@@ -22,7 +22,8 @@ function sameOrigin(request: Request) {
   try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
 function phoneKey(value: string | null | undefined) {
-  return (value ?? "").replace(/\D/g, "");
+  const digits = (value ?? "").replace(/\D/g, "");
+  return digits.length === 10 && digits.startsWith("0") ? `38${digits}` : digits;
 }
 
 async function adminContext(request: Request) {
@@ -155,6 +156,7 @@ export async function POST(request: Request) {
       if (conflict) return { error: "Цей час уже зайнятий. Заявку не підтверджено.", status: 409 as const };
 
       const phone = phoneKey(booking.studentPhone);
+      if (phone) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${auth.context.organizationId + ":student:" + phone}))`);
       const candidates = phone ? await tx.select({
         id: students.id, fullName: students.fullName, phone: students.phone,
       }).from(students).where(and(
@@ -223,7 +225,7 @@ export async function POST(request: Request) {
           createdByUserId: auth.context.userId,
           createdByRole: "admin",
           fullName: booking.studentName,
-          phone: booking.studentPhone,
+          phone: phone ? `+${phone}` : booking.studentPhone,
           email: booking.studentEmail,
         }).returning({ id: students.id });
         studentId = createdStudent.id;
