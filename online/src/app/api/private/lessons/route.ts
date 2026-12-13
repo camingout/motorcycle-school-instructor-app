@@ -477,11 +477,21 @@ export async function POST(request: Request) {
         ));
       const numbers = getChronologicalCourseLessonNumbers(courseSessions);
       for (const item of numbers) {
-        await tx.update(lessons).set({ lessonNumber: item.lessonNumber }).where(and(
+        await tx.update(lessons).set({ lessonNumber: item.lessonNumber, updatedAt: new Date() }).where(and(
           eq(lessons.id, item.id),
           eq(lessons.organizationId, context.organizationId),
         ));
       }
+    } else if (!studentCourseId) {
+      // The +N labels for standalone lessons are derived from the full chronological
+      // sequence; bump sibling timestamps so incremental Android sync refreshes them.
+      await tx.update(lessons).set({ updatedAt: new Date() }).where(and(
+        eq(lessons.organizationId, context.organizationId),
+        eq(lessons.instructorId, instructorId),
+        eq(lessons.studentId, studentId),
+        isNull(lessons.studentCourseId),
+        isNull(lessons.deletedAt),
+      ));
     }
     const [lesson] = await tx.select({
       id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt,
