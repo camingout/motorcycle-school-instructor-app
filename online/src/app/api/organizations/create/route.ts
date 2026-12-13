@@ -5,7 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { ACTIVE_ORGANIZATION_COOKIE, getActiveOrganizationCookieOptions } from "@/lib/organization-context";
-import { organizationMembers, organizations, schools, schoolCreationAccess } from "@/lib/db/schema";
+import { organizationMembers, organizations, schools, schoolCreationAccess, platformAdminAuditLogs } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
         .returning({ id: schoolCreationAccess.id });
       if (!consumed) throw new Error("School creation approval was already consumed");
 
-      await tx.insert(organizationMembers).values({
+      await tx.insert(platformAdminAuditLogs).values({ actorUserId: userId, targetUserId: userId, targetEmail: email, action: "school_created", details: { organizationId: organization.organizationId, schoolCreationAccessId: access.id } });\n\n      await tx.insert(organizationMembers).values({
         organizationId: organization.organizationId,
         userId,
         role: "owner",
