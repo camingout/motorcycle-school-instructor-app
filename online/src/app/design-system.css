@@ -1,0 +1,159 @@
+/* Shared Instructor Pro web design system.
+   Page-specific layouts remain independent; shared surfaces and controls use
+   the same semantic tokens in every role and route. */
+:root {
+  color-scheme: light;
+  --app-bg: #f5f7f6;
+  --app-surface: #ffffff;
+  --app-surface-raised: #fbfcfb;
+  --app-surface-muted: #eef3ef;
+  --app-text: #202b25;
+  --app-text-muted: #66746c;
+  --app-text-subtle: #87938c;
+  --app-border: #dce5df;
+  --app-border-strong: #c7d5cc;
+  --app-accent: #16834f;
+  --app-accent-strong: #08643a;
+  --app-accent-soft: #e8f4ec;
+  --app-focus: #16834f;
+  --app-shadow-sm: 0 2px 8px rgb(24 48 34 / 5%);
+  --app-shadow-md: 0 8px 24px rgb(24 48 34 / 7%);
+  --app-radius-sm: 9px;
+  --app-radius-md: 12px;
+  --app-radius-lg: 16px;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #11151b;
+  --app-surface: #1b222c;
+  --app-surface-raised: #202833;
+  --app-surface-muted: #252e39;
+  --app-text: #edf1f5;
+  --app-text-muted: #aab5c2;
+  --app-text-subtle: #8996a5;
+  --app-border: #35404d;
+  --app-border-strong: #465363;
+  --app-accent: #70dcb3;
+  --app-accent-strong: #8be8c4;
+  --app-accent-soft: #173d32;
+  --app-focus: #70dcb3;
+  --app-shadow-sm: 0 2px 8px rgb(0 0 0 / 16%);
+  --app-shadow-md: 0 8px 24px rgb(0 0 0 / 22%);
+}
+html { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+body:not(:has(.home-page)) {
+  background: var(--app-bg);
+  color: var(--app-text);
+}
+body:not(:has(.home-page)) :where(h1,h2,h3,h4,strong) { color: inherit; }
+body:not(:has(.home-page)) :where(p,.schedule-help,.schedule-heading p,.panel p) {
+  color: var(--app-text-muted);
+}
+body:not(:has(.home-page)) :where(a:not(.button):not(.brand):not(.instructor-app-brand)) {
+  text-underline-offset: 3px;
+}
+.instructor-app-header {
+  background: color-mix(in srgb, var(--app-surface) 94%, transparent);
+  border-bottom-color: var(--app-border);
+  box-shadow: var(--app-shadow-sm);
+  backdrop-filter: blur(14px);
+}
+.instructor-app-brand { color: var(--app-text); }
+.instructor-app-brand b { color: var(--app-accent); }
+.instructor-app-nav-link { color: var(--app-text-muted); border-radius: var(--app-radius-sm); }
+.instructor-app-nav-link:hover,
+.instructor-app-nav-link.active {
+  background: var(--app-accent-soft);
+  border-color: var(--app-border);
+  color: var(--app-accent-strong);
+}
+.instructor-app-tool {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  color: var(--app-text);
+  border-radius: var(--app-radius-sm);
+}
+.instructor-app-tool:hover {
+  background: var(--app-surface-muted);
+  border-color: var(--app-border-strong);
+}
+:where(.panel,.feature,.schedule-card,.booking-form,.workspace-context,
+  .workspace-action-card,.workspace-tip,.workspace-account,
+  .instructor-school-list,.student-directory-entry,.learning-catalog-entry,
+  .lessons-create-form .lesson-form-section) {
+  border-color: var(--app-border);
+  border-radius: var(--app-radius-lg);
+  box-shadow: var(--app-shadow-sm);
+}
+:where(.panel,.feature,.schedule-card,.booking-form,.workspace-context,
+  .workspace-action-card,.workspace-tip,.workspace-account,
+  .instructor-school-list,.student-directory-entry,.learning-catalog-entry) {
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+.workspace-page { background: var(--app-bg); color: var(--app-text); }
+.workspace-welcome { border-bottom-color: var(--app-border); }
+.workspace-welcome h1,.workspace-section-heading h2 { color: var(--app-text); }
+.workspace-welcome>div:first-child>p,
+.workspace-action-description,.workspace-tip p,
+.workspace-context-user,.workspace-instructor-footer p { color: var(--app-text-muted); }
+.workspace-eyebrow { color: var(--app-accent); }
+.workspace-context-label,.workspace-account>span { color: var(--app-text-subtle); }
+.workspace-action-card:hover { border-color: var(--app-border-strong); box-shadow: var(--app-shadow-md); }
+.workspace-action-primary,.instructor-mobile-card {
+  background: var(--app-accent-soft);
+  border-color: var(--app-border-strong);
+}
+.workspace-action-icon,.workspace-tip-icon,.instructor-school-avatar,
+.instructor-mobile-icon,.workspace-role-pill,.instructor-access-status {
+  background: var(--app-accent-soft);
+  color: var(--app-accent-strong);
+}
+.workspace-text-link,.workspace-action-link,.workspace-tip>a { color: var(--app-accent-strong); }
+.workspace-tip strong,.workspace-account strong,.workspace-context>strong,
+.instructor-school-item strong { color: var(--app-text); }
+.instructor-school-item+.instructor-school-item { border-top-color: var(--app-border); }
+:where(.field-control,.google-calendar-select,.time-range input,.rules-grid select,
+  .month-nav,.lessons-create-form input:not([type="checkbox"]):not([type="radio"]),
+  .lessons-create-form select,.lessons-create-form textarea,
+  .student-edit-form input,.student-edit-form select,
+  .learning-form input,.learning-form select,
+  .learning-catalog-entry input,.learning-catalog-entry select,
+  .students-directory-card>input[type="search"]) {
+  border-color: var(--app-border-strong);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-raised);
+  color: var(--app-text);
+}
+:where(.field-control,.google-calendar-select,.time-range input,.rules-grid select,
+  .lessons-create-form input,.lessons-create-form select,.lessons-create-form textarea,
+  .student-edit-form input,.student-edit-form select,
+  .learning-form input,.learning-form select,
+  .learning-catalog-entry input,.learning-catalog-entry select,
+  .students-directory-card>input[type="search"]):focus {
+  outline: none;
+  border-color: var(--app-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-focus) 17%, transparent);
+}
+:where(button,.button,input,select,textarea) { font-family: inherit; }
+.button {
+  min-height: 42px;
+  border-radius: var(--app-radius-sm);
+  transition: background-color .15s,border-color .15s,box-shadow .15s,transform .15s;
+}
+.button:focus-visible,
+.instructor-app-tool:focus-visible,
+.instructor-app-nav-link:focus-visible,
+.workspace-action-card:focus-visible,
+.workspace-text-link:focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 3px;
+}
+:where(button:not(:disabled),.button:not(:disabled)) { cursor: pointer; }
+:where(.status,.booking-result,.reset-month-confirm) { border-radius: var(--app-radius-md); }
+:where(.day-row,.day-list,.form-divider) { border-color: var(--app-border); }
+:where(.month-nav,.choice,.slot,.remove-time) { border-radius: var(--app-radius-sm); }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-action-card,.button,.month-day { transition: none; }
+}
