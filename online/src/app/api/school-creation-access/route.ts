@@ -17,7 +17,7 @@ export async function GET() {
   const [owned] = await db.select({ id: organizationMembers.organizationId })
     .from(organizationMembers)
     .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
-    .where(eq(organizationMembers.userId, userId))
+    .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.role, "owner"), eq(organizations.organizationType, "school")))
     .limit(1);
   if (owned) return NextResponse.json({ status: "owned" }, { headers });
   const [access] = await db.select({
