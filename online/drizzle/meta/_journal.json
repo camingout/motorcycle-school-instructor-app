@@ -176,6 +176,13 @@
       "when": 1797168600000,
       "tag": "0024_manual_school_creation_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797180000000,
+      "tag": "0025_public_school_booking",
+      "breakpoints": true
     }
   ]
 }
