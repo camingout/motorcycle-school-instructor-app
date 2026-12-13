@@ -73,19 +73,24 @@ export async function PATCH(request: Request) {
         publicPrivacyPolicyUrl: privacy || null, publicAccentColor: accentColor, publicTheme: String(theme),
         updatedAt: new Date(),
       }).where(eq(organizations.id, auth.context.organizationId));
-      const updateFlags = async (table: typeof lessonTypes | typeof courseTemplates | typeof instructors, values: unknown, key: "id") => {
-        if (!Array.isArray(values)) return;
-        for (const entry of values) {
-          if (!entry || typeof entry !== "object") continue;
-          const item = entry as { id?: unknown; public?: unknown };
-          if (typeof item.id !== "string" || typeof item.public !== "boolean") continue;
-          await tx.update(table).set({ publicBookingEnabled: item.public } as never)
-            .where(and(eq(table.id, item.id), eq(table.organizationId, auth.context.organizationId)));
+      if (Array.isArray(body.lessons)) for (const entry of body.lessons) {
+        if (entry && typeof entry === "object" && typeof (entry as {id?:unknown}).id === "string" && typeof (entry as {public?:unknown}).public === "boolean") {
+          const item = entry as {id:string; public:boolean};
+          await tx.update(lessonTypes).set({ publicBookingEnabled: item.public }).where(and(eq(lessonTypes.id, item.id), eq(lessonTypes.organizationId, auth.context.organizationId)));
         }
-      };
-      await updateFlags(lessonTypes, body.lessons, "id");
-      await updateFlags(courseTemplates, body.courses, "id");
-      await updateFlags(instructors, body.instructors, "id");
+      }
+      if (Array.isArray(body.courses)) for (const entry of body.courses) {
+        if (entry && typeof entry === "object" && typeof (entry as {id?:unknown}).id === "string" && typeof (entry as {public?:unknown}).public === "boolean") {
+          const item = entry as {id:string; public:boolean};
+          await tx.update(courseTemplates).set({ publicBookingEnabled: item.public }).where(and(eq(courseTemplates.id, item.id), eq(courseTemplates.organizationId, auth.context.organizationId)));
+        }
+      }
+      if (Array.isArray(body.instructors)) for (const entry of body.instructors) {
+        if (entry && typeof entry === "object" && typeof (entry as {id?:unknown}).id === "string" && typeof (entry as {public?:unknown}).public === "boolean") {
+          const item = entry as {id:string; public:boolean};
+          await tx.update(instructors).set({ publicBookingEnabled: item.public }).where(and(eq(instructors.id, item.id), eq(instructors.organizationId, auth.context.organizationId)));
+        }
+      }
     });
   } catch (cause) {
     return fail(cause instanceof Error ? cause.message : "Не вдалося зберегти налаштування.", 409);
