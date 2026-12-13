@@ -91,7 +91,6 @@ export function OrganizationManagement({
             id={`organization-management-tab-${tab.id}`}
             role="tab"
             aria-selected={activeTab === tab.id}
-            aria-controls={`organization-management-panel-${tab.id}`}
             tabIndex={activeTab === tab.id ? 0 : -1}
             className={activeTab === tab.id ? "button" : "button secondary"}
             onClick={() => setActiveTab(tab.id)}
