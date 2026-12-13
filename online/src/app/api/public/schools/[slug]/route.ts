@@ -131,7 +131,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
       if (current) current.schoolIds.push(row.schoolId);
       else grouped.set(row.id, { ...row, schoolIds: [row.schoolId] });
     }
-    return [...grouped.values()].map(({ schoolId: _schoolId, ...item }) => item);
+    return Array.from(grouped.values()).map(({ schoolId: _schoolId, ...item }) => item);
   };
 
   const groupedInstructors = new Map<string, { id: string; name: string; schoolIds: string[] }>();
@@ -154,6 +154,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     locations,
     lessons: groupByItem(lessonRows),
     courses: groupByItem(courseRows),
-    instructors: [...groupedInstructors.values()],
+    instructors: Array.from(groupedInstructors.values()),
   }, { headers });
 }
