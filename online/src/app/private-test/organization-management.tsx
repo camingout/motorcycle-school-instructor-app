@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { usePreferences } from "../preferences-provider";
 import type { AvailableOrganization } from "@/lib/organization-context";
@@ -65,17 +65,35 @@ export function OrganizationManagement({
     { id: "rescheduling", label: "Перенесення занять" },
   ];
 
+  function handleTabKeyDown(event: KeyboardEvent<HTMLElement>) {
+    const currentIndex = tabs.findIndex(tab => tab.id === activeTab);
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    setActiveTab(nextTab.id);
+    document.getElementById(`organization-management-tab-${nextTab.id}`)?.focus();
+  }
+
   return (
-    <main className="shell narrow">
+    <main className="shell narrow organization-management-page">
       <a className="back" href="/">← Instructor Pro</a>
 
-      <nav aria-label="Розділи керування мотошколою" className="management-tabs">
+      <nav role="tablist" aria-label="Розділи керування мотошколою" className="management-tabs organization-management-tabs" onKeyDown={handleTabKeyDown}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
+            id={`organization-management-tab-${tab.id}`}
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls="organization-management-panel"
+            tabIndex={activeTab === tab.id ? 0 : -1}
             className={activeTab === tab.id ? "button" : "button secondary"}
-            aria-current={activeTab === tab.id ? "page" : undefined}
             onClick={() => setActiveTab(tab.id)}
           >
             {t(tab.label)}
@@ -83,6 +101,7 @@ export function OrganizationManagement({
         ))}
       </nav>
 
+      <div id="organization-management-panel" role="tabpanel" tabIndex={0} aria-labelledby={`organization-management-tab-${activeTab}`}>
       {activeTab === "general" ? (
         <>
           {canManage && (actorRole === "owner" || actorRole === "admin") ? (
@@ -153,6 +172,7 @@ export function OrganizationManagement({
           <p>{t("Цей розділ доступний власнику або адміністратору мотошколи.")}</p>
         </section>
       ) : null}
+      </div>
     </main>
   );
 }

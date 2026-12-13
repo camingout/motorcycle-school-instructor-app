@@ -19,15 +19,15 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
   const visibleLinks = showOrganizations ? [...roleLinks, { href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Мотошколи", labelEn: "Schools" }] : roleLinks;
 
   return (
-    <header className="instructor-app-header">
+    <header className="instructor-app-header" onKeyDown={event => { if (event.key === "Escape" && mobileMenuOpen) { setMobileMenuOpen(false); document.getElementById("instructor-app-mobile-menu-toggle")?.focus(); } }}>
       <div className="instructor-app-header-inner">
         <a className="instructor-app-brand" href="/private-test" aria-label="Instructor Pro">
           <span className="instructor-app-brand-mark" aria-hidden="true">IP</span>
           <span>Instructor <b>Pro</b></span>
         </a>
         <nav id="instructor-app-primary-nav" className={`instructor-app-nav${mobileMenuOpen ? " mobile-open" : ""}`} aria-label={language === "uk" ? "Основна навігація" : "Main navigation"}>
-          {visibleLinks.map((link, index) => {
-            const active = pathname === link.path && index !== 2;
+          {visibleLinks.map((link) => {
+            const active = pathname === link.path || pathname.startsWith(`${link.path}/`);
             return <a key={link.href} href={link.href} className={active ? "instructor-app-nav-link active" : "instructor-app-nav-link"} aria-current={active ? "page" : undefined}>
               {language === "uk" ? link.labelUk : link.labelEn}
             </a>;
@@ -50,7 +50,7 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
             {language === "uk" ? "EN" : "УКР"}
           </button>
         </div>
-        <button type="button" className="instructor-app-mobile-menu-toggle" aria-expanded={mobileMenuOpen} aria-controls="instructor-app-primary-nav" onClick={() => setMobileMenuOpen(open => !open)}>
+        <button id="instructor-app-mobile-menu-toggle" type="button" className="instructor-app-mobile-menu-toggle" aria-label={mobileMenuOpen ? (language === "uk" ? "Закрити меню" : "Close menu") : (language === "uk" ? "Відкрити меню" : "Open menu")} aria-expanded={mobileMenuOpen} aria-controls="instructor-app-primary-nav" onClick={() => setMobileMenuOpen(open => !open)}>
           {language === "uk" ? "Меню" : "Menu"}
         </button>
       </div>

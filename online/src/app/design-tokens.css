@@ -1,0 +1,910 @@
+/* Instructor Pro shared design tokens and cross-page primitives.
+   Page-specific layouts stay in globals.css; these tokens keep their visual language aligned. */
+:root {
+  color-scheme: light;
+  --ip-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ip-radius-sm: 8px;
+  --ip-radius-md: 12px;
+  --ip-radius-lg: 16px;
+  --ip-space-card: 20px;
+  --ip-color-accent: #5969c7;
+  --ip-color-accent-hover: #4c5bb2;
+  --ip-color-accent-soft: #eef0fa;
+  --ip-color-focus: rgba(89, 105, 199, .34);
+  --ip-color-success: #25835b;
+  --ip-color-warning: #a86d22;
+  --ip-color-danger: #c44f59;
+  --ip-color-page: #f5f6f8;
+  --ip-color-surface: #ffffff;
+  --ip-color-surface-muted: #f8f9fb;
+  --ip-color-border: #e0e4eb;
+  --ip-color-text: #202633;
+  --ip-color-muted: #667085;
+  --ip-color-subtle: #8992a2;
+  /* Backward-compatible aliases used by older page components. */
+  --border: var(--ip-color-border);
+  --muted: var(--ip-color-muted);
+  --surface: var(--ip-color-surface);
+  --surface-muted: var(--ip-color-surface-muted);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ip-color-accent: #8998ed;
+  --ip-color-accent-hover: #a5b0ff;
+  --ip-color-accent-soft: rgba(137, 152, 237, .16);
+  --ip-color-focus: rgba(137, 152, 237, .4);
+  --ip-color-success: #78c99c;
+  --ip-color-warning: #e0b36e;
+  --ip-color-danger: #ed9298;
+  --ip-color-page: #15171c;
+  --ip-color-surface: #1e2128;
+  --ip-color-surface-muted: #242832;
+  --ip-color-border: #303540;
+  --ip-color-text: #e9ebf0;
+  --ip-color-muted: #a4aab6;
+  --ip-color-subtle: #858d9b;
+  --border: var(--ip-color-border);
+  --muted: var(--ip-color-muted);
+  --surface: var(--ip-color-surface);
+  --surface-muted: var(--ip-color-surface-muted);
+}
+body { font-family: var(--ip-font-family); }
+body:not(:has(.home-page)) { background: var(--ip-color-page); color: var(--ip-color-text); }
+:is(.panel, .feature, .schedule-card, .booking-form, .workspace-context,
+    .workspace-action-card, .workspace-tip, .workspace-account,
+    .instructor-school-list, .instructor-mobile-card, .student-directory-entry,
+    .learning-catalog-entry, .lessons-create-form) {
+  border-radius: var(--ip-radius-lg);
+}
+:is(.panel, .feature, .schedule-card, .booking-form, .workspace-context,
+    .workspace-action-card, .workspace-tip, .workspace-account,
+    .instructor-school-list, .student-directory-entry, .learning-catalog-entry) {
+  border-color: var(--ip-color-border);
+}
+:is(.field-control, .google-calendar-select, .time-range input,
+    .rules-grid select, .month-nav, .student-edit-form input,
+    .student-edit-form select, .learning-form input, .learning-form select,
+    .learning-catalog-entry input, .learning-catalog-entry select) {
+  border-color: var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+}
+:is(.button, .instructor-app-tool, .instructor-app-nav-link,
+    .workspace-action-card, .month-nav, .slot, .choice) {
+  transition-duration: 160ms;
+}
+:is(a, button, input, select, textarea):focus-visible {
+  outline-color: var(--ip-color-focus);
+}
+html[data-theme="light"] body:not(:has(.home-page)) { color-scheme: light; }
+html[data-theme="dark"] body:not(:has(.home-page)) { color-scheme: dark; }
+html[data-theme="light"] :is(.workspace-context, .workspace-action-card,
+  .workspace-tip, .workspace-account, .instructor-school-list,
+  .student-directory-entry, .learning-catalog-entry) {
+  background: var(--ip-color-surface);
+}
+html[data-theme="dark"] :is(.workspace-context, .workspace-action-card,
+  .workspace-tip, .workspace-account, .instructor-school-list,
+  .student-directory-entry, .learning-catalog-entry) {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.workspace-welcome h1, .workspace-section-heading h2,
+  .workspace-context > strong, .workspace-tip strong, .workspace-account strong,
+  .instructor-school-item strong) { color: var(--ip-color-text); }
+html[data-theme="dark"] :is(.workspace-welcome > div:first-child > p,
+  .workspace-context-user, .workspace-action-description, .workspace-tip p,
+  .instructor-school-item > div span, .workspace-instructor-footer p) {
+  color: var(--ip-color-muted);
+}
+html[data-theme="dark"] :is(.field-control, .google-calendar-select, .time-range input,
+  .rules-grid select, .month-nav, .student-edit-form input,
+  .student-edit-form select, .learning-form input, .learning-form select,
+  .learning-catalog-entry input, .learning-catalog-entry select) {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+
+/* One action colour across role workspaces and data-management screens.
+   The green brand mark remains the product identity; interactive states use the shared accent. */
+.workspace-eyebrow, .workspace-text-link, .workspace-action-link,
+.workspace-tip > a, .instructor-app-tool.language { color: var(--ip-color-accent); }
+.workspace-role-pill, .workspace-action-icon, .workspace-tip-icon,
+.instructor-school-avatar, .instructor-access-status {
+  background: var(--ip-color-accent-soft);
+  color: var(--ip-color-accent);
+}
+.workspace-action-primary { border-color: var(--ip-color-accent); background: var(--ip-color-accent-soft); }
+.instructor-app-nav-link:hover, .instructor-app-nav-link.active {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+.instructor-app-tool:hover { border-color: var(--ip-color-accent); }
+html[data-theme="dark"] .workspace-role-pill,
+html[data-theme="dark"] .workspace-action-icon,
+html[data-theme="dark"] .workspace-tip-icon,
+html[data-theme="dark"] .instructor-school-avatar,
+html[data-theme="dark"] .instructor-access-status,
+html[data-theme="dark"] .instructor-app-nav-link:hover,
+html[data-theme="dark"] .instructor-app-nav-link.active {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+html[data-theme="dark"] .workspace-action-primary {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+}
+html[data-theme="dark"] .workspace-action-link,
+html[data-theme="dark"] .workspace-text-link,
+html[data-theme="dark"] .workspace-tip > a { color: var(--ip-color-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+
+/* Protected pages, booking and account flows share the same surfaces and controls. */
+:root {
+  --ip-control-height: 44px;
+  --ip-shadow-card: 0 8px 24px rgba(24, 34, 52, .06);
+}
+:is(.schedule-page, .booking-shell, .shell.narrow, .workspace-page, .platform-admin-page) {
+  color: var(--ip-color-text);
+}
+:is(.schedule-card, .booking-form, .panel, .reset-month-confirm,
+    .student-progress-modal, .google-calendar-card) {
+  background: var(--ip-color-surface);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-lg);
+  color: var(--ip-color-text);
+  box-shadow: var(--ip-shadow-card);
+}
+:is(.schedule-heading h1, .booking-intro h1, .panel h1,
+    .schedule-card h2, .section-heading h2) { color: var(--ip-color-text); }
+:is(.schedule-heading p, .schedule-help, .booking-intro p,
+    .section-heading p, .google-calendar-muted, .google-calendar-note,
+    .calendar-help, .schedule-demo-note) { color: var(--ip-color-muted); }
+:is(.field-label, .google-calendar-label, .rules-grid label,
+    .day-toggle, .section-heading) { color: var(--ip-color-text); }
+:is(.field-control, .google-calendar-select, .time-range input,
+    .rules-grid select, .month-nav, .student-edit-form input,
+    .student-edit-form select, .learning-form input, .learning-form select,
+    .learning-catalog-entry input, .learning-catalog-entry select,
+    .lessons-create-form input, .lessons-create-form select,
+    .lessons-create-form textarea) {
+  min-height: var(--ip-control-height);
+  background: var(--ip-color-surface-muted);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+  color: var(--ip-color-text);
+}
+:is(.field-control, .google-calendar-select, .time-range input,
+    .rules-grid select, .student-edit-form input, .student-edit-form select,
+    .learning-form input, .learning-form select,
+    .learning-catalog-entry input, .learning-catalog-entry select) {
+  color-scheme: light;
+}
+:is(.button, .booking-submit, .schedule-page .button, .panel .button) {
+  border-radius: var(--ip-radius-sm);
+  background: var(--ip-color-accent);
+  color: #fff;
+}
+:is(.button, .booking-submit, .schedule-page .button, .panel .button):hover {
+  background: var(--ip-color-accent-hover);
+}
+:is(.button.secondary, .reset-cancel) {
+  background: var(--ip-color-surface-muted);
+  border: 1px solid var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+:is(.choice, .slot, .month-nav) {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+:is(.choice.active, .slot.active, .month-day.is-working) {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+:is(.status, .booking-result) {
+  border-color: color-mix(in srgb, var(--ip-color-success) 30%, transparent);
+  background: color-mix(in srgb, var(--ip-color-success) 10%, var(--ip-color-surface));
+  color: var(--ip-color-text);
+}
+.status.muted {
+  border-color: var(--ip-color-border);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-muted);
+}
+:is(.form-divider, .day-list, .day-row) { border-color: var(--ip-color-border); }
+:is(.back, .text-link) { color: var(--ip-color-muted); }
+:is(.back, .text-link):hover { color: var(--ip-color-accent); }
+.reset-month, .add-time { color: var(--ip-color-accent); }
+.month-day.is-off { background: var(--ip-color-surface-muted); color: var(--ip-color-muted); border-color: var(--ip-color-border); }
+.month-legend span, .month-weekday { color: var(--ip-color-muted); }
+
+/* Dark theme values are semantic counterparts, not a separate component skin. */
+html[data-theme="dark"] :is(.schedule-card, .booking-form, .panel,
+    .reset-month-confirm, .student-progress-modal, .google-calendar-card) {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.field-control, .google-calendar-select,
+    .time-range input, .rules-grid select, .month-nav,
+    .student-edit-form input, .student-edit-form select,
+    .learning-form input, .learning-form select,
+    .learning-catalog-entry input, .learning-catalog-entry select,
+    .lessons-create-form input, .lessons-create-form select,
+    .lessons-create-form textarea) {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  color-scheme: dark;
+}
+html[data-theme="dark"] :is(.schedule-heading h1, .booking-intro h1,
+    .panel h1, .schedule-card h2, .section-heading h2,
+    .field-label, .google-calendar-label, .rules-grid label,
+    .day-toggle, .section-heading) { color: var(--ip-color-text); }
+html[data-theme="dark"] :is(.schedule-heading p, .schedule-help,
+    .booking-intro p, .section-heading p, .google-calendar-muted,
+    .google-calendar-note, .calendar-help, .schedule-demo-note,
+    .month-legend span, .month-weekday) { color: var(--ip-color-muted); }
+html[data-theme="dark"] :is(.choice, .slot, .month-nav) {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.choice.active, .slot.active, .month-day.is-working) {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+html[data-theme="dark"] .month-day.is-off {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-muted);
+}
+html[data-theme="dark"] .status.muted {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-muted);
+}
+html[data-theme="dark"] .reset-month-confirm p { color: var(--ip-color-muted); }
+html[data-theme="dark"] .reset-cancel {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.back, .text-link) { color: var(--ip-color-muted); }
+html[data-theme="dark"] :is(.back, .text-link):hover { color: var(--ip-color-accent); }
+
+/* Keep keyboard focus visible and touch targets consistent across page families. */
+:is(.button, .instructor-app-tool, .instructor-app-nav-link,
+    .month-nav, .choice, .slot, .reset-month, .add-time,
+    .workspace-account button, .workspace-instructor-footer button) {
+  min-height: 40px;
+}
+:is(input, select, textarea, button, a):focus-visible {
+  outline: 2px solid var(--ip-color-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  :is(.schedule-card, .booking-form, .panel) { border-radius: var(--ip-radius-md); }
+}
+
+
+/* Platform administration uses the same visual language while remaining a distinct, restricted area. */
+.platform-admin-panel {
+  width: min(960px, calc(100% - 32px));
+  color: var(--ip-color-text);
+}
+.platform-admin-panel > header h1 { color: var(--ip-color-text); }
+.platform-admin-panel > header p,
+.platform-admin-panel > p { color: var(--ip-color-muted) !important; }
+.platform-admin-panel > section {
+  border: 1px solid var(--ip-color-border) !important;
+  border-radius: var(--ip-radius-lg) !important;
+  background: var(--ip-color-surface) !important;
+  color: var(--ip-color-text);
+  box-shadow: var(--ip-shadow-card);
+}
+.platform-admin-panel > section h2 { color: var(--ip-color-text); }
+.platform-admin-panel input,
+.platform-admin-panel select {
+  min-height: var(--ip-control-height);
+  border: 1px solid var(--ip-color-border) !important;
+  border-radius: var(--ip-radius-sm) !important;
+  background: var(--ip-color-surface-muted) !important;
+  color: var(--ip-color-text) !important;
+  padding: 0 12px !important;
+}
+.platform-admin-panel button {
+  min-height: 40px;
+  padding: 0 14px !important;
+  border: 1px solid var(--ip-color-accent) !important;
+  border-radius: var(--ip-radius-sm) !important;
+  background: var(--ip-color-accent) !important;
+  color: #fff !important;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.platform-admin-panel button:disabled { opacity: .55; cursor: not-allowed; }
+.platform-admin-panel a { color: var(--ip-color-accent); }
+.platform-admin-panel section [style*="border-bottom"] { border-bottom-color: var(--ip-color-border) !important; }
+
+
+/* Student directory and lesson records use semantic surfaces rather than page-specific palettes. */
+:is(.students-directory-card, .lessons-calendar-panel) {
+  color: var(--ip-color-text);
+}
+:is(.student-directory-entry, .lesson-entry-card) {
+  border: 1px solid var(--ip-color-border) !important;
+  border-radius: var(--ip-radius-md) !important;
+  background: var(--ip-color-surface) !important;
+  color: var(--ip-color-text);
+  box-shadow: 0 2px 8px rgba(24, 34, 52, .035);
+}
+:is(.student-directory-entry, .lesson-entry-card) :is(strong, h3, h4) {
+  color: var(--ip-color-text);
+}
+:is(.student-directory-entry, .lesson-entry-card) :is(p, small, .schedule-help) {
+  color: var(--ip-color-muted);
+}
+:is(.students-directory-card, .lessons-calendar-panel) :is(input, select, textarea) {
+  border-color: var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+}
+:is(.students-directory-card, .lessons-calendar-panel) :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ip-color-focus);
+  outline-offset: 2px;
+}
+:is(.lessons-view-tabs, .student-edit-actions, .lesson-submit-row) { gap: 8px; }
+:is(.lessons-view-tabs, .student-edit-actions) .button.secondary {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+:is(.google-calendar-message, .google-calendar-error, [role="alert"], [role="status"]) {
+  overflow-wrap: anywhere;
+}
+html[data-theme="dark"] :is(.student-directory-entry, .lesson-entry-card) {
+  border-color: var(--ip-color-border) !important;
+  background: var(--ip-color-surface) !important;
+  color: var(--ip-color-text);
+  box-shadow: none;
+}
+html[data-theme="dark"] :is(.student-directory-entry, .lesson-entry-card) :is(strong, h3, h4) {
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :is(.student-directory-entry, .lesson-entry-card) :is(p, small, .schedule-help) {
+  color: var(--ip-color-muted);
+}
+@media (max-width: 640px) {
+  .students-directory-card, .lessons-calendar-panel { min-width: 0; }
+  .student-edit-form { grid-template-columns: minmax(0, 1fr); }
+  .student-edit-form > label:first-child,
+  .student-edit-form > label:nth-of-type(2),
+  .student-edit-actions { grid-column: 1; }
+  .student-edit-actions .button { flex: 1 1 100%; }
+  .lesson-entry-card { min-width: 0; overflow-wrap: anywhere; }
+}
+
+
+/* Learning catalog, organization switching and schedule settings share the same control language. */
+:is(.learning-mode-switch, .schedule-tabs, .schedule-settings-toolbar) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:is(.learning-catalog-list, .schedule-settings, .schedule-branch-switcher) { min-width: 0; }
+:is(.learning-catalog-entry, .learning-form, .schedule-settings-toolbar) {
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-lg);
+  background: var(--ip-color-surface);
+  color: var(--ip-color-text);
+}
+:is(.learning-catalog-entry, .learning-form) {
+  box-shadow: 0 2px 8px rgba(24, 34, 52, .035);
+}
+.learning-catalog-entry :is(h2, h3, strong, label),
+.learning-form :is(h2, h3, strong, label) { color: var(--ip-color-text); }
+.learning-catalog-entry :is(p, small, .google-calendar-muted),
+.learning-form :is(p, small, .google-calendar-muted) { color: var(--ip-color-muted); }
+:is(.learning-form, .learning-catalog-entry, .schedule-settings) :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+  background: var(--ip-color-surface);
+  color: var(--ip-color-text);
+}
+:is(.learning-form, .learning-catalog-entry, .schedule-settings) :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ip-color-focus);
+  outline-offset: 2px;
+}
+:is(.learning-edit-actions, .learning-entry-actions) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:is(.learning-mode-switch, .schedule-tabs) .button.secondary {
+  border-color: var(--ip-color-border);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+}
+.schedule-settings-toolbar {
+  justify-content: space-between;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+.schedule-branch-switcher {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 300px);
+  color: var(--ip-color-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.schedule-branch-switcher select { width: 100%; min-height: 42px; padding: 8px 34px 8px 12px; }
+html[data-theme="dark"] :is(.learning-catalog-entry, .learning-form, .schedule-settings-toolbar) {
+  border-color: var(--ip-color-border);
+  background: var(--ip-color-surface);
+  color: var(--ip-color-text);
+  box-shadow: none;
+}
+html[data-theme="dark"] :is(.learning-catalog-entry, .learning-form) :is(h2, h3, strong, label) { color: var(--ip-color-text); }
+html[data-theme="dark"] :is(.learning-catalog-entry, .learning-form) :is(p, small, .google-calendar-muted) { color: var(--ip-color-muted); }
+html[data-theme="dark"] :is(.learning-form, .learning-catalog-entry, .schedule-settings) :is(input, select, textarea) {
+  border-color: var(--ip-color-border);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+  color-scheme: dark;
+}
+@media (max-width: 640px) {
+  .schedule-settings-toolbar { align-items: stretch; }
+  .schedule-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .schedule-tabs .button { min-width: 0; white-space: normal; }
+  .schedule-branch-switcher { width: 100%; }
+  .learning-form-grid { grid-template-columns: minmax(0, 1fr); }
+  :is(.learning-edit-actions, .learning-entry-actions) .button { flex: 1 1 100%; }
+  .learning-catalog-entry { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.learning-mode-switch, .schedule-tabs, .learning-entry-actions) *,
+  .schedule-branch-switcher * { transition-duration: 0.01ms !important; }
+}
+
+
+/* Authentication, invitation and first-school setup complete the shared page system. */
+:is(.shell.narrow, .shell.narrow > .panel) {
+  color: var(--ip-color-text);
+}
+.shell.narrow {
+  width: min(620px, calc(100% - 32px));
+  padding-top: clamp(24px, 6vw, 48px);
+  padding-bottom: 40px;
+}
+.shell.narrow > .panel {
+  margin-top: 18px;
+  padding: clamp(20px, 4vw, 32px);
+  background: var(--ip-color-surface);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-lg);
+  box-shadow: var(--ip-shadow-card);
+}
+.shell.narrow > .panel h1 {
+  margin: 16px 0 12px;
+  color: var(--ip-color-text);
+  font-size: clamp(26px, 5vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+.shell.narrow > .panel > p,
+.shell.narrow > .panel section > p,
+.shell.narrow > .panel form > p {
+  color: var(--ip-color-muted);
+  line-height: 1.65;
+}
+.shell.narrow .back { color: var(--ip-color-muted); }
+.shell.narrow .back:hover { color: var(--ip-color-accent); }
+.shell.narrow .eyebrow { color: var(--ip-color-accent); }
+.shell.narrow .field-label {
+  display: block;
+  margin: 18px 0 8px;
+  color: var(--ip-color-text);
+}
+.shell.narrow .field-control {
+  min-height: var(--ip-control-height);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+  color-scheme: inherit;
+}
+.shell.narrow .field-control::placeholder { color: var(--ip-color-subtle); }
+.shell.narrow form,
+.shell.narrow > .panel > section {
+  display: grid;
+  gap: 12px;
+}
+.shell.narrow .button {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  border: 1px solid var(--ip-color-accent);
+  border-radius: var(--ip-radius-sm);
+  background: var(--ip-color-accent);
+  color: #fff;
+}
+.shell.narrow .button:hover { background: var(--ip-color-accent-hover); }
+.shell.narrow .button:disabled { opacity: .58; cursor: not-allowed; }
+.shell.narrow .status {
+  margin: 12px 0;
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-md);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+}
+.shell.narrow [role="alert"] {
+  overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .shell.narrow > .panel {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  box-shadow: none;
+}
+html[data-theme="dark"] .shell.narrow .field-control {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  color-scheme: dark;
+}
+html[data-theme="dark"] .shell.narrow .status {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] .shell.narrow .back { color: var(--ip-color-muted); }
+@media (max-width: 600px) {
+  .shell.narrow { width: min(100% - 24px, 620px); padding-top: 20px; }
+  .shell.narrow > .panel { margin-top: 12px; border-radius: var(--ip-radius-md); }
+  .shell.narrow > .panel .button { min-height: 48px; }
+}
+
+/* Organization navigation must expose the active route for every workspace section. */
+.instructor-app-nav-link[aria-current="page"] {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+html[data-theme="dark"] .instructor-app-nav-link[aria-current="page"] {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+
+
+/* Organization settings: member, invitation and workspace-management surfaces. */
+.organization-management-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 48px;
+}
+.organization-management-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 4px;
+}
+.organization-management-tabs .button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--ip-color-border);
+  background: var(--ip-color-surface);
+  color: var(--ip-color-text);
+  font-size: 13px;
+}
+.organization-management-tabs .button:not(.secondary) {
+  border-color: var(--ip-color-accent);
+  background: var(--ip-color-accent-soft);
+  color: var(--ip-color-accent);
+}
+.organization-panel {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(18px, 3vw, 26px);
+  background: var(--ip-color-surface);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-lg);
+  color: var(--ip-color-text);
+  box-shadow: var(--ip-shadow-card);
+}
+.organization-panel h1,
+.organization-panel h2,
+.organization-panel h3 {
+  color: var(--ip-color-text);
+}
+.organization-panel > p,
+.organization-panel li > div:not(:first-child) {
+  color: var(--ip-color-muted);
+}
+.organization-panel form {
+  display: grid;
+  gap: 10px;
+}
+.organization-panel .field-label {
+  margin: 8px 0 2px;
+  color: var(--ip-color-text);
+}
+.organization-panel .field-control {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ip-control-height);
+  background: var(--ip-color-surface-muted);
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-sm);
+  color: var(--ip-color-text);
+}
+.organization-panel .button {
+  min-height: 42px;
+  border-radius: var(--ip-radius-sm);
+}
+.organization-member-list,
+.organization-invitation-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.organization-member-card,
+.organization-invitation-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--ip-color-border);
+  border-radius: var(--ip-radius-md);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+}
+.organization-member-card > div:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.organization-member-card > div:first-child strong,
+.organization-invitation-item strong {
+  display: inline-block;
+  margin-bottom: 5px;
+  color: var(--ip-color-text);
+}
+.organization-member-card > div:not(:first-child) {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.organization-member-card .field-control {
+  margin-bottom: 8px;
+}
+.organization-member-card .organization-assignment-panel {
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--ip-color-surface);
+  box-shadow: none;
+}
+.organization-assignment-panel label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+}
+.organization-assignment-panel input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ip-color-accent);
+}
+.organization-invitation-item {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.organization-invitation-item .text-link {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ip-color-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.organization-invitations-panel .status {
+  overflow-wrap: anywhere;
+}
+.organization-invitations-panel code {
+  display: block;
+  margin: 8px 0;
+  padding: 10px;
+  border-radius: var(--ip-radius-sm);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+  overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .organization-panel {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  box-shadow: none;
+}
+html[data-theme="dark"] .organization-member-card,
+html[data-theme="dark"] .organization-invitation-item {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] .organization-member-card strong,
+html[data-theme="dark"] .organization-invitation-item strong,
+html[data-theme="dark"] .organization-panel h1,
+html[data-theme="dark"] .organization-panel h2,
+html[data-theme="dark"] .organization-panel h3 {
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] .organization-panel .field-control {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  color-scheme: dark;
+}
+html[data-theme="dark"] .organization-member-card .organization-assignment-panel {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+}
+html[data-theme="dark"] .organization-invitations-panel code {
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+}
+@media (max-width: 640px) {
+  .organization-management-page { gap: 14px; }
+  .organization-management-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 12px;
+  }
+  .organization-management-tabs .button {
+    min-height: 46px;
+    padding: 9px 7px;
+    font-size: 12px;
+  }
+  .organization-panel { padding: 16px; border-radius: var(--ip-radius-md); }
+  .organization-member-card { display: grid; grid-template-columns: minmax(0, 1fr); padding: 13px; }
+  .organization-member-card > div:not(:first-child) { width: 100%; }
+  .organization-member-card .button { width: 100%; }
+  .organization-invitation-item { align-items: flex-start; padding: 13px; }
+  .organization-invitation-item .text-link { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .organization-management-page *, .organization-management-page *::before,
+  .organization-management-page *::after { transition-duration: .01ms !important; }
+}
+
+
+/* Platform administration remains visually distinct in hierarchy, but uses the same theme tokens. */
+.platform-admin-panel {
+  width: min(960px, calc(100% - 32px));
+  padding: clamp(18px, 3vw, 28px) !important;
+  color: var(--ip-color-text);
+}
+.platform-admin-panel > header h1 { color: var(--ip-color-text); }
+.platform-admin-panel > header p,
+.platform-admin-panel > p { color: var(--ip-color-muted) !important; }
+.platform-admin-panel > header p:first-child { color: var(--ip-color-accent) !important; }
+.platform-admin-panel section[style] {
+  padding: clamp(16px, 2.5vw, 22px) !important;
+  border: 1px solid var(--ip-color-border) !important;
+  border-radius: var(--ip-radius-lg) !important;
+  background: var(--ip-color-surface) !important;
+  color: var(--ip-color-text);
+  box-shadow: var(--ip-shadow-card);
+}
+.platform-admin-panel section h2 { color: var(--ip-color-text); }
+.platform-admin-panel input[style],
+.platform-admin-panel select[style] {
+  min-height: var(--ip-control-height);
+  border: 1px solid var(--ip-color-border) !important;
+  border-radius: var(--ip-radius-sm) !important;
+  background: var(--ip-color-surface-muted) !important;
+  color: var(--ip-color-text) !important;
+  padding: 10px 12px !important;
+}
+.platform-admin-panel input::placeholder { color: var(--ip-color-subtle); }
+.platform-admin-panel button[style] {
+  min-height: 40px;
+  border: 1px solid var(--ip-color-border) !important;
+  border-radius: var(--ip-radius-sm) !important;
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.platform-admin-panel button[style]:hover:not(:disabled) {
+  border-color: var(--ip-color-accent) !important;
+  background: var(--ip-color-accent-soft);
+  color: var(--ip-color-accent);
+}
+.platform-admin-panel button[style]:disabled { opacity: .55; cursor: not-allowed; }
+.platform-admin-panel section > div[style] > div[style],
+.platform-admin-panel section > div[style] > div[style] > div {
+  overflow-wrap: anywhere;
+}
+.platform-admin-panel section div[style*="borderBottom"] {
+  border-bottom-color: var(--ip-color-border) !important;
+}
+.platform-admin-panel section div[style*="color: rgb(100, 116, 139)"],
+.platform-admin-panel section div[style*="color: #64748b"] {
+  color: var(--ip-color-muted) !important;
+}
+html[data-theme="dark"] .platform-admin-panel section[style] {
+  background: var(--ip-color-surface) !important;
+  border-color: var(--ip-color-border) !important;
+  box-shadow: none;
+}
+html[data-theme="dark"] .platform-admin-panel input[style],
+html[data-theme="dark"] .platform-admin-panel select[style] {
+  background: var(--ip-color-surface-muted) !important;
+  border-color: var(--ip-color-border) !important;
+  color: var(--ip-color-text) !important;
+  color-scheme: dark;
+}
+html[data-theme="dark"] .platform-admin-panel button[style] {
+  background: var(--ip-color-surface-muted);
+  border-color: var(--ip-color-border) !important;
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] .platform-admin-panel section div[style*="color: rgb(100, 116, 139)"],
+html[data-theme="dark"] .platform-admin-panel section div[style*="color: #64748b"] {
+  color: var(--ip-color-muted) !important;
+}
+@media (max-width: 600px) {
+  .platform-admin-panel { width: calc(100% - 24px); margin: 16px auto !important; }
+  .platform-admin-panel > header h1 { font-size: clamp(25px, 7vw, 32px) !important; }
+  .platform-admin-panel form[style] { display: grid !important; grid-template-columns: minmax(0, 1fr); }
+  .platform-admin-panel input[style],
+  .platform-admin-panel select[style],
+  .platform-admin-panel button[style] { width: 100%; min-width: 0; }
+}
+
+
+/* Destructive platform-admin actions must not look like primary confirmation actions. */
+.platform-admin-panel button.danger {
+  border-color: var(--ip-color-danger) !important;
+  background: color-mix(in srgb, var(--ip-color-danger) 12%, var(--ip-color-surface)) !important;
+  color: var(--ip-color-danger) !important;
+}
+.platform-admin-panel button.danger:hover {
+  background: color-mix(in srgb, var(--ip-color-danger) 20%, var(--ip-color-surface)) !important;
+}
+
+
+/* Organization management is a multi-panel workspace, not a narrow onboarding form. */
+.shell.narrow.organization-management-page {
+  width: min(960px, calc(100% - 32px));
+}
+@media (max-width: 600px) {
+  .shell.narrow.organization-management-page {
+    width: calc(100% - 24px);
+  }
+}

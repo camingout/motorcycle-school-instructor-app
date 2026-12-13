@@ -73,7 +73,7 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
   }
 
   return (
-    <main style={{ maxWidth: 960, margin: "40px auto", padding: 24 }}>
+    <main className="platform-admin-panel" style={{ maxWidth: 960, margin: "40px auto", padding: 24 }}>
       <a href="/" style={{ color: "inherit" }}>← Instructor Pro</a>
       <header style={{ margin: "24px 0" }}>
         <p style={{ color: "#64748b", marginBottom: 8 }}>ЗАКРИТА СИСТЕМНА ПАНЕЛЬ</p>
@@ -100,7 +100,7 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
               <select aria-label={`Роль для ${admin.email}`} value={admin.role} onChange={event => void mutate("PATCH", { email: admin.email, role: event.target.value })} style={{ padding: 8, borderRadius: 8, background: "transparent", color: "inherit" }}>
                 <option value="admin">Адміністратор</option><option value="support">Підтримка</option><option value="viewer">Перегляд</option>
               </select>
-              <button disabled={busy} type="button" onClick={() => { if (confirm(`Відкликати доступ для ${admin.email}?`)) void mutate("DELETE", { email: admin.email }); }} style={{ padding: "8px 12px", borderRadius: 8 }}>Відкликати</button>
+              <button disabled={busy} type="button" onClick={() => { if (confirm(`Відкликати доступ для ${admin.email}?`)) void mutate("DELETE", { email: admin.email }); }} className="danger" style={{ padding: "8px 12px", borderRadius: 8 }}>Відкликати</button>
             </div> : null}
           </div>)}
         </div>}
