@@ -132,7 +132,7 @@ export function SelectedDayAvailabilityPanel({
 
   const slots = useMemo(() => {
     const displayWorkingIntervals = schoolWorkingIntervals ?? intervals ?? [];
-    const scheduleRanges = [...displayWorkingIntervals, ...breaks].map(item => ({
+    const scheduleRanges = displayWorkingIntervals.map(item => ({
       start: minutes(item.startsAt),
       end: minutes(item.endsAt),
     }));
