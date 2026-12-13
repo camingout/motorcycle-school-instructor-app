@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-type Admin = { email: string; role: string; status: string; createdAt: string; revokedAt: string | null };
+type Admin = { email: string; role: string; status: string; createdAt: string; revokedAt: string | null };\ntype AuditEvent = { actorUserId: string; targetEmail: string | null; action: string; details: Record<string, unknown>; createdAt: string };
 const roleLabels: Record<string, string> = { admin: "Адміністратор", support: "Підтримка", viewer: "Перегляд" };
 
 export function PlatformAdminPanel({ role, email }: { role: string; email: string }) {
-  const [admins, setAdmins] = useState<Admin[]>([]);
+  const [admins, setAdmins] = useState<Admin[]>([]);\n  const [events, setEvents] = useState<AuditEvent[]>([]);
   const [targetEmail, setTargetEmail] = useState("");
   const [targetRole, setTargetRole] = useState("admin");
   const [message, setMessage] = useState("");
@@ -71,7 +71,7 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
           </div>)}
         </div>}
       </section>
-      <p style={{ color: "#64748b", fontSize: 13, marginTop: 20 }}>Доступ до цієї панелі не надає прав у школах. Призначення ролей перевіряється сервером.</p>
+      <section style={{ border: "1px solid #8885", borderRadius: 12, padding: 20, marginTop: 24 }}>\n        <h2 style={{ fontSize: 20, fontWeight: 650, marginBottom: 16 }}>Журнал адміністративних дій</h2>\n        {events.length === 0 ? <p>Записів поки немає.</p> : <div style={{ display: "grid", gap: 10 }}>{events.map((event, index) => <div key={`${event.createdAt}-${index}`} style={{ borderBottom: "1px solid #8883", paddingBottom: 8 }}><strong>{event.action}</strong> · {event.targetEmail ?? "—"}<div style={{ color: "#64748b", fontSize: 13 }}>{new Date(event.createdAt).toLocaleString("uk-UA")}</div></div>)}</div>}\n      </section>\n      <p style={{ color: "#64748b", fontSize: 13, marginTop: 20 }}>Доступ до цієї панелі не надає прав у школах. Призначення ролей перевіряється сервером.</p>
     </main>
   );
 }
