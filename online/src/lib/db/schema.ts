@@ -297,7 +297,6 @@ export const lessonTypeSchoolAvailability = pgTable("lesson_type_school_availabi
   unique("lesson_type_school_availability_org_type_school_key").on(t.organizationId, t.lessonTypeId, t.schoolId),
   index("idx_lesson_type_school_availability_school").on(t.organizationId, t.schoolId),
 ]);
-
 /**
  * Explicit availability of an organization-owned course template at a school/branch.
  * Course templates are not duplicated per branch; this table stores only availability.
@@ -597,8 +596,7 @@ export const organizationScheduleOverrides = pgTable("organization_schedule_over
   overrideDate: date("override_date").notNull(),
   isWorkingDay: boolean("is_working_day").notNull(),
   note: text("note"),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
+  createdAt: createdAt(),  updatedAt: updatedAt(),
 }, (t) => [
   foreignKey({ name: "organization_schedule_overrides_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
   foreignKey({ name: "organization_schedule_overrides_org_school_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }).onDelete("cascade"),
@@ -836,9 +834,6 @@ export const schoolCreationAccess = pgTable("school_creation_access", {
   check("school_creation_access_status_check", sql`${t.status} in ('pending', 'approved', 'consumed')`),
   check("school_creation_access_approval_metadata_check", sql`(${t.status} = 'pending' and ${t.approvedAt} is null and ${t.approvedByUserId} is null and ${t.consumedAt} is null and ${t.organizationId} is null) or (${t.status} = 'approved' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is null and ${t.organizationId} is null) or (${t.status} = 'consumed' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is not null and ${t.organizationId} is not null)`),
 ]);
-`),
-  check("organizations_public_theme_check", sql`${t.publicTheme} in ('system', 'light', 'dark')`),
-]);
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -897,8 +892,7 @@ export const googleCalendarConnections = pgTable("google_calendar_connections", 
   organizationId: uuid("organization_id").notNull(),
   instructorId: uuid("instructor_id").notNull(),
   authorizedByUserId: uuid("authorized_by_user_id").notNull(),
-  provider: text("provider").notNull().default("google"),
-  googleSubject: text("google_subject").notNull(),
+  provider: text("provider").notNull().default("google"),  googleSubject: text("google_subject").notNull(),
   googleEmail: text("google_email").notNull(),
   refreshTokenCiphertext: text("refresh_token_ciphertext").notNull(),
   encryptionKeyVersion: text("encryption_key_version").notNull(),
@@ -1197,8 +1191,7 @@ export const lessons = pgTable("lessons", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [
   foreignKey({ name: "lessons_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
-  unique("lessons_organization_id_id_key").on(t.organizationId, t.id),
-  index("idx_lessons_instructor_start").on(t.organizationId, t.instructorId, t.startsAt),
+  unique("lessons_organization_id_id_key").on(t.organizationId, t.id),  index("idx_lessons_instructor_start").on(t.organizationId, t.instructorId, t.startsAt),
   index("idx_lessons_student_start").on(t.organizationId, t.studentId, t.startsAt),
   index("idx_lessons_org_school_start").on(t.organizationId, t.schoolId, t.startsAt),
   foreignKey({ name: "lessons_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
@@ -1498,129 +1491,3 @@ export const bookingRequests = pgTable("booking_requests", {
   privacyConsentAt: timestamp("privacy_consent_at", { withTimezone: true }),
   startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
-  status: text("status").notNull().default("pending"),
-  studentMessage: text("student_message"),
-  instructorNote: text("instructor_note"),
-  decidedAt: timestamp("decided_at", { withTimezone: true }),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-}, (t) => [
-  foreignKey({ name: "booking_requests_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
-  index("idx_booking_requests_instructor_status").on(t.organizationId, t.instructorId, t.status, t.startsAt),
-  foreignKey({ name: "booking_requests_organization_id_instructor_id_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }),
-  foreignKey({ name: "booking_requests_organization_id_student_id_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }),
-  check("booking_requests_duration_minutes_check", sql`${t.durationMinutes} in (60, 90, 120)`),
-  foreignKey({ name: "booking_requests_organization_id_school_id_fkey", columns: [t.organizationId, t.schoolId], foreignColumns: [schools.organizationId, schools.id] }),
-  foreignKey({ name: "booking_requests_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }),
-  foreignKey({ name: "booking_requests_organization_id_course_template_id_fkey", columns: [t.organizationId, t.courseTemplateId], foreignColumns: [courseTemplates.organizationId, courseTemplates.id] }),
-  check("booking_requests_item_type_check", sql`${t.itemType} in ('lesson', 'course')`),
-  check("booking_requests_price_amount_check", sql`${t.priceAmount} >= 0`),
-  check("booking_requests_status_check", sql`${t.status} in ('pending_confirmation', 'confirmed', 'rejected', 'cancelled', 'expired')`),
-]);
-
-export const auditLogs = pgTable("audit_logs", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull(),
-  actorUserId: uuid("actor_user_id"),
-  action: text("action").notNull(),
-  entityType: text("entity_type").notNull(),
-  entityId: uuid("entity_id"),
-  details: jsonb("details").notNull().default({}),
-  createdAt: createdAt(),
-}, (t) => [
-  foreignKey({ name: "audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
-  foreignKey({ name: "audit_logs_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
-  index("idx_audit_logs_org_created").on(t.organizationId, t.createdAt.desc().nullsFirst()),
-]);
-
-export const syncRecords = pgTable("sync_records", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  organizationId: uuid("organization_id").notNull(),
-  deviceId: text("device_id").notNull(),
-  entityType: text("entity_type").notNull(),
-  entityId: uuid("entity_id").notNull(),
-  syncStatus: text("sync_status").notNull().default("pending"),
-  localUpdatedAt: timestamp("local_updated_at", { withTimezone: true }),
-  serverUpdatedAt: timestamp("server_updated_at", { withTimezone: true }),
-  lastError: text("last_error"),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-}, (t) => [
-  foreignKey({ name: "sync_records_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
-  unique("sync_records_organization_id_device_id_entity_type_entity_i_key").on(t.organizationId, t.deviceId, t.entityType, t.entityId),
-  index("idx_sync_records_device_status").on(t.organizationId, t.deviceId, t.syncStatus),
-  check("sync_records_sync_status_check", sql`${t.syncStatus} in ('pending', 'synced', 'failed', 'conflict')`),
-]);
-
-export const schemaMigrations = pgTable("schema_migrations", {
-  version: text("version").primaryKey(),
-  name: text("name").notNull(),
-  appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
-});
-// CI validation 9
-
-// CI validation: OAuth migration newline check
-
-
-/**
- * Platform-level administrators are separate from school organization memberships.
- * The single super_admin is bootstrapped from PLATFORM_SUPER_ADMIN_EMAIL and then
- * bound to the immutable internal users.id. Admins cannot grant or revoke access.
- */
-export const platformAdmins = pgTable("platform_admins", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id"),
-  email: text("email").notNull(),
-  role: text("role").notNull(),
-  status: text("status").notNull().default("active"),
-  createdByUserId: uuid("created_by_user_id"),
-  createdAt: createdAt(),
-  revokedAt: timestamp("revoked_at", { withTimezone: true }),
-}, (t) => [
-  foreignKey({ name: "platform_admins_user_id_fkey", columns: [t.userId], foreignColumns: [users.id] }),
-  foreignKey({ name: "platform_admins_created_by_user_id_fkey", columns: [t.createdByUserId], foreignColumns: [users.id] }),
-  uniqueIndex("platform_admins_user_id_key").on(t.userId).where(sql`${t.userId} is not null`),
-  index("idx_platform_admins_status_role").on(t.status, t.role),
-  uniqueIndex("platform_admins_email_key").on(sql`lower(${t.email})`),
-  uniqueIndex("platform_admins_single_super_admin_idx").on(t.role).where(sql`${t.role} = 'super_admin' and ${t.status} = 'active'`),
-  check("platform_admins_role_check", sql`${t.role} in ('super_admin', 'admin', 'support', 'viewer')`),
-  check("platform_admins_status_check", sql`${t.status} in ('active', 'revoked')`),
-  check("platform_admins_super_admin_immutable_check", sql`${t.role} <> 'super_admin' or ${t.status} = 'active'`),
-]);
-
-export const platformAdminAuditLogs = pgTable("platform_admin_audit_logs", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  actorUserId: uuid("actor_user_id").notNull(),
-  targetUserId: uuid("target_user_id"),
-  targetEmail: text("target_email"),
-  action: text("action").notNull(),
-  details: jsonb("details").notNull().default({}),
-  createdAt: createdAt(),
-}, (t) => [
-  foreignKey({ name: "platform_admin_audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
-  foreignKey({ name: "platform_admin_audit_logs_target_user_id_fkey", columns: [t.targetUserId], foreignColumns: [users.id] }),
-  index("idx_platform_admin_audit_created").on(t.createdAt.desc().nullsFirst()),
-  check("platform_admin_audit_logs_action_check", sql`${t.action} in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login', 'school_creation_access_requested', 'school_creation_access_approved', 'school_created')`),
-]);
-
-
-/** One-time authorization to create exactly one school after manual payment confirmation. */
-export const schoolCreationAccess = pgTable("school_creation_access", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id").notNull(),
-  email: text("email").notNull(),
-  status: text("status").notNull().default("pending"),
-  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
-  approvedAt: timestamp("approved_at", { withTimezone: true }),
-  approvedByUserId: uuid("approved_by_user_id"),
-  consumedAt: timestamp("consumed_at", { withTimezone: true }),
-  organizationId: uuid("organization_id"),
-}, (t) => [
-  foreignKey({ name: "school_creation_access_user_id_fkey", columns: [t.userId], foreignColumns: [users.id] }),
-  foreignKey({ name: "school_creation_access_approved_by_user_id_fkey", columns: [t.approvedByUserId], foreignColumns: [users.id] }),
-  foreignKey({ name: "school_creation_access_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
-  unique("school_creation_access_user_id_key").on(t.userId),
-  index("idx_school_creation_access_status_requested").on(t.status, t.requestedAt),
-  check("school_creation_access_status_check", sql`${t.status} in ('pending', 'approved', 'consumed')`),
-  check("school_creation_access_approval_metadata_check", sql`(${t.status} = 'pending' and ${t.approvedAt} is null and ${t.approvedByUserId} is null and ${t.consumedAt} is null and ${t.organizationId} is null) or (${t.status} = 'approved' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is null and ${t.organizationId} is null) or (${t.status} = 'consumed' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is not null and ${t.organizationId} is not null)`),
-]);
