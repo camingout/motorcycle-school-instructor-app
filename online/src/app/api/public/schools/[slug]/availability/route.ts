@@ -41,6 +41,18 @@ function zonedDateTime(date: string, time: string, timezone: string) {
 function overlaps(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date) {
   return aStart < bEnd && aEnd > bStart;
 }
+function addDays(date: string, days: number) {
+  const [year, month, day] = date.split("-").map(Number);
+  const result = new Date(Date.UTC(year, month - 1, day + days));
+  return result.toISOString().slice(0, 10);
+}
+function todayInTimezone(timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const get = (key: string) => parts.find((part) => part.type === key)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -52,12 +64,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   if (!UUID.test(schoolId) || !UUID.test(itemId) || !DATE.test(date) || !["lesson", "course"].includes(itemType ?? "")) return fail("Некоректні параметри запиту.");
   const parsed = localParts(date);
   if (date !== new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day)).toISOString().slice(0, 10)) return fail("Некоректна дата.");
-  if (date < new Date().toISOString().slice(0, 10)) return fail("Не можна обрати минулу дату.");
-
   const db = getDb();
   const [org] = await db.select({ id: organizations.id, timezone: organizations.timezone })
     .from(organizations).where(and(eq(organizations.publicSlug, slug), eq(organizations.publicBookingEnabled, true), isNull(organizations.deletedAt))).limit(1);
   if (!org) return fail("Школу не знайдено.", 404);
+  const today = todayInTimezone(org.timezone);
+  if (date < today) return fail("Не можна обрати минулу дату.");
+  if (date > addDays(today, 14)) return fail("Онлайн-запис доступний максимум на 14 днів наперед.");
   const [school] = await db.select({ id: schools.id }).from(schools).where(and(eq(schools.id, schoolId), eq(schools.organizationId, org.id), eq(schools.isActive, true))).limit(1);
   if (!school) return fail("Філію не знайдено.", 404);
 
