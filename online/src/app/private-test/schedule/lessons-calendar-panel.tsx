@@ -472,7 +472,10 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
       <strong>{t("Заняття збережено, але зверніть увагу:")}</strong>
       <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{scheduleWarnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
     </div>}
-    
+    </div>
+    </div>
+
+    <div className="lessons-month-section">
     <div className="month-toolbar lessons-month-toolbar">
       <button type="button" className="month-nav" aria-label={t("Попередній місяць")} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
       <strong>{monthLabel}</strong>
@@ -582,8 +585,6 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         </div>}
       </article>)}
     </div>}
-
-    </div>
     </div>
 
     {studentCardId && (() => {
