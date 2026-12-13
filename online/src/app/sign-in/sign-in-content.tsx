@@ -3,7 +3,7 @@
 import { usePreferences } from "../preferences-provider";
 import { SignInButton } from "./sign-in-button";
 
-export function SignInContent({ errorMessage }: { errorMessage: string | null }) {
+export function SignInContent({ errorMessage, callbackUrl }: { errorMessage: string | null; callbackUrl: string }) {
   const { t } = usePreferences();
   return (
     <main className="shell narrow">
@@ -11,9 +11,9 @@ export function SignInContent({ errorMessage }: { errorMessage: string | null })
       <section className="panel">
         <span className="eyebrow">INSTRUCTOR PRO</span>
         <h1>{t("Вхід або реєстрація")}</h1>
-        <p>{t("Увійдіть через Google або створіть новий обліковий запис. Після реєстрації для вас буде створено робочий простір інструктора.")}</p>
+        <p>{t("Увійдіть через Google. Якщо ви створюєте мотошколу, після входу відкриється коротке налаштування вашого робочого простору.")}</p>
         {errorMessage ? <p role="alert" className="status muted">{t(errorMessage)}</p> : null}
-        <SignInButton />
+        <SignInButton callbackUrl={callbackUrl} />
       </section>
     </main>
   );
