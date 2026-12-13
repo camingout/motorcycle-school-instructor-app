@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { cookies } from "next/headers";
+import { and, eq, sql } from "drizzle-orm";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { ACTIVE_ORGANIZATION_COOKIE, getActiveOrganizationCookieOptions } from "@/lib/organization-context";
@@ -9,6 +10,7 @@ import { organizationMembers, organizations, schools } from "@/lib/db/schema";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
+const ALREADY_OWNS_SCHOOL = "Ви вже створили мотошколу з цього акаунта. Один акаунт може бути власником лише однієї мотошколи.";
 
 function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -48,7 +50,24 @@ export async function POST(request: Request) {
 
   try {
     const db = getDb();
-    const created = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
+      // Serialize creation attempts for this account so two concurrent requests
+      // cannot both pass the one-owner-school check.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
+
+      const [existingOwner] = await tx
+        .select({ organizationId: organizationMembers.organizationId })
+        .from(organizationMembers)
+        .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
+        .where(and(
+          eq(organizationMembers.userId, userId),
+          eq(organizationMembers.role, "owner"),
+          eq(organizations.organizationType, "school"),
+        ))
+        .limit(1);
+
+      if (existingOwner) return { kind: "already_exists" as const };
+
       const [organization] = await tx.insert(organizations).values({
         name: name.trim(),
         organizationType: "school",
@@ -77,16 +96,18 @@ export async function POST(request: Request) {
         joinedAt: new Date(),
       });
 
-      return organization;
+      return { kind: "created" as const, organization };
     });
+
+    if (result.kind === "already_exists") return error(ALREADY_OWNS_SCHOOL, 409);
 
     const cookieStore = await cookies();
     cookieStore.set(
       ACTIVE_ORGANIZATION_COOKIE,
-      created.organizationId,
+      result.organization.organizationId,
       getActiveOrganizationCookieOptions(),
     );
-    return NextResponse.json({ organization: created, role: "owner" }, { status: 201, headers });
+    return NextResponse.json({ organization: result.organization, role: "owner" }, { status: 201, headers });
   } catch (cause) {
     console.error("Organization creation failed", cause);
     return error("Не вдалося створити мотошколу. Спробуйте ще раз.", 500);
