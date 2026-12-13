@@ -3,6 +3,7 @@ import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { instructorCalendarProposals, lessons, payments, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments } from "@/lib/db/schema";
+import { getChronologicalCourseLessonNumbers } from "@/lib/course-lesson-numbering";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -326,7 +327,29 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     const [lesson] = await tx.update(lessons).set(patch).where(and(
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
-    )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes });
+    )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes, lessonNumber: lessons.lessonNumber });
+    let responseLesson = lesson;
+    if (lesson && current.studentCourseId && changesTime) {
+      const courseSessions = await tx.select({ id: lessons.id, startsAt: lessons.startsAt })
+        .from(lessons).where(and(
+          eq(lessons.organizationId, auth.context.organizationId),
+          eq(lessons.studentCourseId, current.studentCourseId),
+          isNull(lessons.deletedAt),
+        ));
+      const numbers = getChronologicalCourseLessonNumbers(courseSessions);
+      for (const item of numbers) {
+        await tx.update(lessons).set({ lessonNumber: item.lessonNumber }).where(and(
+          eq(lessons.id, item.id),
+          eq(lessons.organizationId, auth.context.organizationId),
+        ));
+      }
+      const [renumbered] = await tx.select({ lessonNumber: lessons.lessonNumber })
+        .from(lessons).where(and(
+          eq(lessons.id, lessonId),
+          eq(lessons.organizationId, auth.context.organizationId),
+        )).limit(1);
+      responseLesson = { ...lesson, lessonNumber: renumbered?.lessonNumber ?? null };
+    }
     if (lesson && current.studentCourseId) {
       const [course] = await tx.select({
         id: studentCourses.id, totalLessons: studentCourses.totalLessons,
@@ -359,7 +382,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
       eq(payments.organizationId, auth.context.organizationId),
       eq(payments.lessonId, lessonId), eq(payments.status, "paid"),
     ));
-    return lesson ? { lesson, warnings, paymentReceived: paymentRows.length > 0 } : { missing: true as const };
+    return responseLesson ? { lesson: responseLesson, warnings, paymentReceived: paymentRows.length > 0 } : { missing: true as const };
   });
   if ("missing" in result) return error("Lesson not found", 404);
   if ("forbidden" in result && typeof result.forbidden === "string") return error(result.forbidden, 403);
