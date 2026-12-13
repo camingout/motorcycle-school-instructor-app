@@ -179,6 +179,7 @@ export async function POST(request: Request) {
       let lessonTypeId = booking.lessonTypeId;
       let lessonTypeName = booking.itemNameSnapshot ?? "Заняття";
       let lessonPrice: string | null = booking.priceAmount;
+      let courseData: { id: string; name: string; totalLessons: number; priceAmount: string | null; currency: string; lessonTypeId: string } | null = null;
       if (booking.itemType === "course") {
         if (!booking.courseTemplateId) return { error: "У заявці не вказано шаблон курсу.", status: 409 as const };
         const [template] = await tx.select({
@@ -190,35 +191,27 @@ export async function POST(request: Request) {
           eq(courseTemplates.organizationId, auth.context.organizationId),
           eq(courseTemplates.isActive, true),
         )).limit(1);
-        if (!template) return { error: "Шаблон курсу більше недоступний.", status: 409 as const };
+        if (!template || !template.lessonTypeId) return { error: "Шаблон курсу більше недоступний.", status: 409 as const };
         const [type] = await tx.select({ name: lessonTypes.name }).from(lessonTypes).where(and(
-          eq(lessonTypes.id, template.lessonTypeId!),
+          eq(lessonTypes.id, template.lessonTypeId),
           eq(lessonTypes.organizationId, auth.context.organizationId),
           eq(lessonTypes.isActive, true),
         )).limit(1);
         if (!type) return { error: "Тип заняття курсу більше недоступний.", status: 409 as const };
-        if (studentId) {
-          const [existingCourse] = await tx.select({ id: studentCourses.id })
-            .from(studentCourses).where(and(
-              eq(studentCourses.organizationId, auth.context.organizationId),
-              eq(studentCourses.studentId, studentId),
-              eq(studentCourses.status, "active"),
-            )).limit(1).for("update");
-          if (existingCourse) return { error: "В учня вже є активний курс. Спочатку закрийте його або змініть учня в заявці.", status: 409 as const };
-        }
-        const [course] = await tx.insert(studentCourses).values({
-          organizationId: auth.context.organizationId, studentId, instructorId: booking.instructorId,
-          courseTemplateId: template.id, nameSnapshot: template.name,
-          totalLessons: template.totalLessons, completedLessons: 0, paidLessons: 0,
-          priceAmount: template.priceAmount, currency: template.currency,
-          startedOn: startsAt.toISOString().slice(0, 10), status: "active",
-        }).returning({ id: studentCourses.id });
-        studentCourseId = course.id;
-        courseName = template.name;
-        courseTotal = template.totalLessons;
+        courseData = { ...template, lessonTypeId: template.lessonTypeId };
         lessonTypeId = template.lessonTypeId;
         lessonTypeName = type.name;
         lessonPrice = null;
+      }
+
+      if (studentId && booking.itemType === "course") {
+        const [existingCourse] = await tx.select({ id: studentCourses.id })
+          .from(studentCourses).where(and(
+            eq(studentCourses.organizationId, auth.context.organizationId),
+            eq(studentCourses.studentId, studentId),
+            eq(studentCourses.status, "active"),
+          )).limit(1).for("update");
+        if (existingCourse) return { error: "В учня вже є активний курс. Спочатку закрийте його або змініть учня в заявці.", status: 409 as const };
       }
 
       if (!studentId) {
@@ -233,6 +226,20 @@ export async function POST(request: Request) {
         }).returning({ id: students.id });
         studentId = createdStudent.id;
       }
+
+      if (courseData) {
+        const [course] = await tx.insert(studentCourses).values({
+          organizationId: auth.context.organizationId, studentId: studentId!, instructorId: booking.instructorId,
+          courseTemplateId: courseData.id, nameSnapshot: courseData.name,
+          totalLessons: courseData.totalLessons, completedLessons: 0, paidLessons: 0,
+          priceAmount: courseData.priceAmount, currency: courseData.currency,
+          startedOn: startsAt.toISOString().slice(0, 10), status: "active",
+        }).returning({ id: studentCourses.id });
+        studentCourseId = course.id;
+        courseName = courseData.name;
+        courseTotal = courseData.totalLessons;
+      }
+
       const [lesson] = await tx.insert(lessons).values({
         organizationId: auth.context.organizationId, instructorId: booking.instructorId,
         schoolId: school.id, schoolNameSnapshot: school.name, schoolColorSnapshot: school.color,
