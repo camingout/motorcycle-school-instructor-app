@@ -1,5 +1,6 @@
-import "./booking-settings.css";
 "use client";
+
+import "./booking-settings.css";
 
 import { useEffect, useMemo, useState } from "react";
 
