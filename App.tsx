@@ -1538,13 +1538,13 @@ export default function App() {
         if (item.isServer) {
           if (item.courseLessonNumber && item.courseLengthSnapshot) labels[item.id]=`${item.courseLessonNumber}/${item.courseLengthSnapshot}`;
           else if (isTrial) labels[item.id]='Пробне';
-          else if (oneOffNumbers[item.id]) labels[item.id]=`+${oneOffNumbers[item.id]}`;
+          else if (oneOffNumbers[item.id] !== undefined) labels[item.id]=`+${oneOffNumbers[item.id]}`;
           return;
         }
         const course=item.courseLengthSnapshot || getLessonTypeForLesson(item,lessonTypes)?.courseLength;
         if(isTrial){labels[item.id]='Пробне';return;}
         if(course){const key=item.courseCycleId || `legacy-single-${item.id}`; if(!courseGroups.has(key)) courseGroups.set(key,[]); courseGroups.get(key)!.push(item);}
-        else if(oneOffNumbers[item.id]) labels[item.id]=`+${oneOffNumbers[item.id]}`;
+        else if(oneOffNumbers[item.id] !== undefined) labels[item.id]=`+${oneOffNumbers[item.id]}`;
       });
       courseGroups.forEach(group=>{
         const length=group[0].courseLengthSnapshot || getLessonTypeForLesson(group[0],lessonTypes)?.courseLength || group.length;
