@@ -275,7 +275,7 @@ export async function POST(request: Request) {
       ));
       return { ok: true, action: "confirmed" as const, studentId, lessonId: lesson.id };
     });
-    if ("error" in result) return fail(result.error, result.status);
+    if ("error" in result && typeof result.error === "string") return fail(result.error, result.status);
     return NextResponse.json(result, { headers });
   } catch (cause) {
     return fail(cause instanceof Error ? cause.message : "Не вдалося опрацювати заявку.", 500);
