@@ -186,6 +186,7 @@ export function LearningCatalog() {
     </div>
     {mode === "one_off" && <section className="schedule-card">
       <div className="schedule-card-title"><div><h2>{t("Разові заняття")}</h2><p>{t("Разові заняття та базові формати практики.")}</p></div></div>
+      <div className="learning-catalog-columns"><div className="learning-create-panel">
       <form className="learning-form" onSubmit={event => { event.preventDefault(); void createItem("lesson_type"); }}>
         <label>{t("Назва")}<input required maxLength={160} value={typeName} onChange={event => setTypeName(event.target.value)} placeholder={t("Наприклад, Практичне заняття")} /></label>
         <div className="learning-form-grid">
@@ -195,7 +196,7 @@ export function LearningCatalog() {
         </div>
         <div><button className="button" type="submit" disabled={busy}>{t("Додати разове заняття")}</button></div>
       </form>
-      <div className="learning-catalog-list">
+      </div><div className="learning-existing-panel"><h3>{t("Створені разові заняття")}</h3><div className="learning-catalog-list">
         {lessonTypes.map(item => <div key={item.id} className={`learning-catalog-entry learning-program-card${item.isActive ? "" : " is-archived"}`}>
           {editingItem?.kind === "lesson_type" && editingItem.id === item.id ? <>
             <label>{t("Назва")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
@@ -219,10 +220,11 @@ export function LearningCatalog() {
           </>}
         </div>)}
         {!loading && lessonTypes.length === 0 && <p className="google-calendar-muted">{t("Разових занять поки немає.")}</p>}
-      </div>
+      </div></div></div>
     </section>}
     {mode === "course" && <section className="schedule-card">
       <div className="schedule-card-title"><div><h2>{t("Курси")}</h2><p>{t("Кількість задається навчальними одиницями по 60 хвилин.")}</p></div></div>
+      <div className="learning-catalog-columns"><div className="learning-create-panel">
       <form className="learning-form" onSubmit={event => { event.preventDefault(); void createItem("course_template"); }}>
         <label>{t("Назва курсу")}<input required maxLength={160} value={courseName} onChange={event => setCourseName(event.target.value)} placeholder={t("Наприклад, Базовий курс категорії A")} /></label>
         <div className="learning-form-grid">
@@ -231,7 +233,7 @@ export function LearningCatalog() {
         </div>
         <div><button className="button" type="submit" disabled={busy}>{t("Створити курс")}</button></div>
       </form>
-      <div className="learning-catalog-list">
+      </div><div className="learning-existing-panel"><h3>{t("Створені курси")}</h3><div className="learning-catalog-list">
         {templates.map(item => <div key={item.id} className={`learning-catalog-entry${item.isActive ? "" : " is-archived"}`}>
           {editingItem?.kind === "course_template" && editingItem.id === item.id ? <>
             <label>{t("Назва курсу")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
@@ -254,7 +256,7 @@ export function LearningCatalog() {
           </>}
         </div>)}
         {!loading && templates.length === 0 && <p className="google-calendar-muted">{t("Шаблонів курсів поки немає.")}</p>}
-      </div>
+      </div></div></div>
     </section>}
   </div>;
 }
