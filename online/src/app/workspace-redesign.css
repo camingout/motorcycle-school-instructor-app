@@ -356,7 +356,7 @@ html[data-theme="dark"] .dashboard-schedule-card{background:linear-gradient(110d
 .instructor-app-main .backup-page>.schedule-heading h1{margin:4px 0;font-size:25px}
 .instructor-app-main .backup-page>.schedule-heading p{margin:0;font-size:11px;line-height:1.4}
 .instructor-app-main .backup-workspace-card{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);gap:10px!important;flex:0 0 auto;min-height:0;margin:0;padding:12px;border:1px solid var(--ip-color-border);border-radius:13px;background:var(--ip-color-surface)}
-.instructor-app-main .backup-workspace-card>div:first-child,.instructor-app-main .backup-workspace-card>hr{display:none}
+.instructor-app-main .backup-workspace-card>hr{display:none}
 .instructor-app-main .backup-workspace-card>.backup-create-pane,.instructor-app-main .backup-workspace-card>.backup-restore-pane{display:flex;min-width:0;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--ip-color-border);border-radius:10px;background:var(--ip-color-surface-muted)}
 .instructor-app-main .backup-workspace-card h2{margin:0;font-size:14px}
 .instructor-app-main .backup-workspace-card p{margin:0;color:var(--ip-color-muted);font-size:10px;line-height:1.4}
