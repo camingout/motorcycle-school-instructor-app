@@ -8,7 +8,7 @@ import { OrganizationSelector } from "../organization-selector";
 export default async function SwitchOrganizationPage() {
   const organizations = await getAvailableOrganizationsForCurrentUser();
   if (organizations.length === 0) redirect("/sign-in");
-  if (organizations.length === 1) redirect("/private-test");
+  if (organizations.length === 1) redirect("/workspace");
 
   const context = await getCurrentOrganizationContext();
   return (
