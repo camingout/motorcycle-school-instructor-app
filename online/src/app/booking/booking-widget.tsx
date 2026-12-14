@@ -230,7 +230,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
                 className={"public-booking-date-option " + (date === available.value ? "selected " : "") + (available.weekend ? "weekend" : "")}
                 aria-pressed={date === available.value} onClick={() => loadSlots(available.value)}>
                 <span>{available.label}</span><strong>{available.day}</strong><small>{available.month}</small>
-                <em>{available.slotCount} {available.slotCount === 1 ? "час" : available.slotCount < 5 ? "часи" : "часів"}</em>
+                <em>{available.slotCount} год.</em>
               </button>)}
             </div>
             {datePopupOpen && <div className="public-booking-date-modal" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDatePopupOpen(false); }}>
@@ -242,7 +242,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
                     className={"public-booking-date-option " + (date === available.value ? "selected " : "") + (available.weekend ? "weekend" : "")}
                     aria-pressed={date === available.value} onClick={() => { setDatePopupOpen(false); void loadSlots(available.value); }}>
                     <span>{available.label}</span><strong>{available.day}</strong><small>{available.month}</small>
-                    <em>{available.slotCount} {available.slotCount === 1 ? "час" : available.slotCount < 5 ? "часи" : "часів"}</em>
+                    <em>{available.slotCount} год.</em>
                   </button>)}
                 </div>
                 <div className="public-booking-weekend-legend"><span></span> Вихідний день</div>
