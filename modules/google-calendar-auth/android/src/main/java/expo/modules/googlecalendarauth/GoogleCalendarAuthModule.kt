@@ -3,6 +3,7 @@ package expo.modules.googlecalendarauth
 import android.app.Activity
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import expo.modules.kotlin.Promise
@@ -46,6 +47,26 @@ class GoogleCalendarAuthModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("GoogleCalendarAuth")
+
+    AsyncFunction("clearAuthorizationToken") { token: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.reject("GOOGLE_AUTH_NO_ACTIVITY", "No active Android activity is available", null)
+        return@AsyncFunction
+      }
+      if (token.isBlank()) {
+        promise.reject("GOOGLE_AUTH_NO_TOKEN", "Google access token is empty", null)
+        return@AsyncFunction
+      }
+
+      val request = ClearTokenRequest.builder().setToken(token).build()
+      Identity.getAuthorizationClient(activity)
+        .clearToken(request)
+        .addOnSuccessListener { promise.resolve(null) }
+        .addOnFailureListener { error ->
+          promise.reject("GOOGLE_AUTH_CLEAR_TOKEN_FAILED", error.message, error)
+        }
+    }
 
     AsyncFunction("authorizeIdentity") { promise: Promise ->
       if (authorizationInProgress) {
