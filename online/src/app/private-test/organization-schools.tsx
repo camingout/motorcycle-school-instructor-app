@@ -111,18 +111,24 @@ export function OrganizationSchools() {
       {loading ? <p className="status muted">{t("Завантаження…")}</p> : (
         <div className="stack">
           {schools.map((school, index) => (
-            <div key={school.id} className="settings-row" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: "1px solid var(--border, #e5e7eb)" }}>
-              <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 99, background: school.color, flex: "0 0 auto" }} />
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <strong>{school.name}</strong>
-                <div className="muted" style={{ fontSize: 12 }}>
-                  {school.kind === "main" || index === 0 ? t("Головна школа") : t("Філія")}
-                  {!school.isActive ? ` · ${t("Деактивована")}` : ""}
+            <div
+              key={school.id}
+              className="organization-school-item"
+              style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, padding: 14, border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, marginBottom: 10, background: "var(--panel, transparent)" }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 180px" }}>
+                <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 99, background: school.color, flex: "0 0 auto" }} />
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ display: "block", overflowWrap: "anywhere" }}>{school.name}</strong>
+                  <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
+                    {school.kind === "main" || index === 0 ? t("Головна школа") : t("Філія")}
+                    {!school.isActive ? ` · ${t("Деактивована")}` : ""}
+                  </div>
                 </div>
               </div>
               {school.kind === "branch" && school.isActive ? (
-                <button className="button secondary" type="button" onClick={() => void deactivateBranch(school)} disabled={saving}>
-                  {t("Деактивувати")}
+                <button className="button secondary" type="button" onClick={() => void deactivateBranch(school)} disabled={saving} aria-label={`${t("Деактивувати філію")} ${school.name}`} style={{ flex: "0 0 auto", whiteSpace: "nowrap", marginLeft: "auto" }}>
+                  {t("Деактивувати філію")}
                 </button>
               ) : null}
             </div>
