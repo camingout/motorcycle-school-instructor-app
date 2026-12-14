@@ -349,7 +349,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
           ));
         // Notify every active owner/admin, including the author when the
         // same account also has an instructor profile in this organization.
-        recipientUserIds = [...new Set(admins.map(row => row.userId))];
+        recipientUserIds = admins.map(row => row.userId).filter((userId, index, ids) => ids.indexOf(userId) === index);
       } else {
         const [instructor] = await tx.select({ userId: instructors.userId }).from(instructors).where(and(
           eq(instructors.organizationId, auth.context.organizationId),
