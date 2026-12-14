@@ -246,15 +246,15 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
         </section>
         <section className="public-booking-card"><h3>{t.courses}</h3>
           {courses.length ? courses.map((entry) => <button type="button" className="public-booking-item" key={entry.id} onClick={() => chooseItem("course", entry)}>
-            <span><strong>{entry.name}</strong><small>{entry.durationMinutes} хв · {entry.totalLessons} занять</small></span>
+            <span><strong>{entry.name}</strong><small>{entry.durationMinutes} {language === "uk" ? "хв" : "min"} · {entry.totalLessons} {language === "uk" ? "занять" : "lessons"}</small></span>
             <span className="public-booking-price">{money(entry.priceAmount, entry.currency)} <b>›</b></span>
           </button>) : <p className="public-booking-empty">{t.noCourses}</p>}
         </section>
       </div>
     </>}
     {step === 2 && item && <>
-      <div className="public-booking-selected"><strong>{item.value.name}</strong><span>{`${item.value.durationMinutes} {language === "uk" ? "хв" : "min"} · ${item.type === "course" ? `${item.value.totalLessons} занять` : "заняття"}`} · {money(item.value.priceAmount, item.value.currency, dateLocale)}</span></div>
-      <section className="public-booking-date-picker" aria-label="Доступні дати">
+      <div className="public-booking-selected"><strong>{item.value.name}</strong><span>{`${item.value.durationMinutes} ${language === "uk" ? "хв" : "min"} · ${item.type === "course" ? `${item.value.totalLessons} ${language === "uk" ? "занять" : "lessons"}` : language === "uk" ? "заняття" : "lesson"}`} · {money(item.value.priceAmount, item.value.currency, dateLocale)}</span></div>
+      <section className="public-booking-date-picker" aria-label={t.availableDates}>
         <div className="public-booking-date-heading"><h3>{t.selectDate}</h3><small>{t.next14}</small></div>
         {datesLoading ? <p className="public-booking-date-loading">{t.checkingDates}</p> :
           availableDates.length ? <>
@@ -271,8 +271,8 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
             </div>
             {datePopupOpen && <div className="public-booking-date-modal" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDatePopupOpen(false); }}>
               <section className="public-booking-date-modal-panel" role="dialog" aria-modal="true" aria-labelledby="public-booking-date-modal-title">
-                <header><div><h3 id="public-booking-date-modal-title">{t.availableDates}</h3><p>Вихідні позначені окремим кольором</p></div>
-                  <button type="button" aria-label="Закрити" onClick={() => setDatePopupOpen(false)}>×</button></header>
+                <header><div><h3 id="public-booking-date-modal-title">{t.availableDates}</h3><p>{language === "uk" ? "Вихідні позначені окремим кольором" : "Weekends are highlighted"}</p></div>
+                  <button type="button" aria-label={language === "uk" ? "Закрити" : "Close"} onClick={() => setDatePopupOpen(false)}>×</button></header>
                 <div className="public-booking-date-modal-grid">
                   {availableDates.map((available) => <button type="button" key={available.value}
                     className={"public-booking-date-option " + (date === available.value ? "selected " : "") + (available.weekend ? "weekend" : "")}
