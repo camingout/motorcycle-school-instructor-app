@@ -13,7 +13,7 @@ const faqs = [
   { q: "Чи можна користуватися Motoinstructor.app приватному інструктору?", a: "Так. Для роботи не обов’язково бути учасником мотошколи. Інструктор може організувати власний розклад і роботу з учнями самостійно." },
   { q: "Чи підходить система для мотошколи?", a: "Так. Окрім інструментів інструктора, передбачений адміністративний простір для організації роботи мотошколи та взаємодії з командою." },
   { q: "Чи можна приймати онлайн-записи від учнів?", a: "Так. Публічний віджет дає змогу учневі переглянути доступний час і залишити заявку на заняття без створення облікового запису." },
-  { q: "Чи синхронізується розклад із Google Calendar?", a: "Для Android-застосунку передбачена синхронізація занять із Google Calendar. Деталі підключення будуть описані в інструкції з налаштування." },
+  { q: "Чи синхронізується розклад із Google Calendar?", a: "Так. Синхронізація одностороння: заняття з Motoinstructor.app передаються до вибраного Google Calendar. Зміни в Google Calendar не переносяться назад у систему." },
   { q: "Чи потрібно встановлювати програму на комп’ютер?", a: "Ні. Motoinstructor.app — вебсервіс, а основний мобільний інструмент інструктора — Android-застосунок." },
 ];
 
@@ -46,7 +46,7 @@ export default function HomePage() {
         <div className="mh-hero-copy">
           <span className="mh-eyebrow"><i /> ІНСТРУМЕНТ ДЛЯ ЩОДЕННОЇ РОБОТИ</span>
           <h1>Усе для роботи мотоінструктора — <em>в одному застосунку</em></h1>
-          <p className="mh-hero-lead">Плануйте заняття, ведіть учнів, контролюйте робочий графік та оплати. Працюйте самостійно або разом із мотошколою — Motoinstructor.app допомагає тримати все під контролем.</p>
+          <p className="mh-hero-lead">Android-застосунок допомагає планувати заняття, вести учнів, контролювати робочий графік та оплати. Працюйте самостійно або разом із мотошколою — Motoinstructor.app допомагає тримати все під контролем.</p>
           <div className="mh-hero-actions">
             <a className="mh-button" href="/sign-in">Почати користуватися <span>↗</span></a>
             <a className="mh-text-link" href="#possibilities">Переглянути можливості <span>↓</span></a>
@@ -56,7 +56,7 @@ export default function HomePage() {
         <div className="mh-hero-visual" aria-label="Інтерфейс робочого простору Motoinstructor.app">
           <div className="mh-visual-glow" />
           <div className="mh-device">
-            <div className="mh-device-top"><span>МОЯ РОБОТА</span><span className="mh-live-dot" /></div>
+            <div className="mh-device-top"><span>ІЛЮСТРАТИВНИЙ ПРИКЛАД ІНТЕРФЕЙСУ</span><span className="mh-live-dot" /></div>
             <div className="mh-device-date">СЬОГОДНІ · РОЗКЛАД</div>
             <div className="mh-device-heading">Мій день</div>
             <div className="mh-device-summary"><div><b>4</b><span>заняття</span></div><div><b>2</b><span>учні</span></div><div><b>1</b><span>вільне вікно</span></div></div>
