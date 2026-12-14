@@ -1,0 +1,23 @@
+.booking-requests-controls{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.booking-requests-sound{white-space:nowrap;font-size:12px}
+.booking-requests-trigger{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.booking-requests-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--accent,#2563eb);color:#fff;font-size:12px;font-weight:700}
+.booking-requests-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.18);border:0;padding:0;z-index:120}
+.booking-requests-drawer{position:fixed;z-index:121;right:0;top:0;width:min(440px,94vw);max-height:100dvh;background:var(--surface,#fff);color:var(--text,#172033);border:1px solid var(--border,#dce1e9);border-top:0;border-right:0;border-radius:0 0 0 16px;box-shadow:-16px 12px 40px rgba(15,23,42,.18);display:flex;flex-direction:column;overflow:hidden}
+.booking-requests-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border,#dce1e9);gap:12px;flex:0 0 auto}
+.booking-requests-header h2{font-size:19px;margin:0 0 4px}.booking-requests-header p{margin:0;color:var(--muted,#667085);font-size:13px}
+.booking-requests-close{border:1px solid var(--border,#cbd5e1);background:var(--surface,#fff);font-size:13px;font-weight:700;line-height:1.2;cursor:pointer;color:inherit;border-radius:9px;padding:9px 12px;white-space:nowrap}
+.booking-requests-list{overflow:auto;overscroll-behavior:contain;padding:14px;display:grid;align-content:start;gap:12px;min-height:0}
+.booking-request-card{border:1px solid var(--border,#dce1e9);border-radius:12px;padding:14px;display:grid;gap:8px}
+.booking-request-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.booking-request-card-top strong{font-size:16px}
+.booking-student-match{font-size:11px;font-weight:700;padding:4px 7px;border-radius:999px;white-space:nowrap}
+.booking-student-match.existing{background:#dcfce7;color:#166534}.booking-student-match.new{background:#dbeafe;color:#1d4ed8}.booking-student-match.ambiguous{background:#fef3c7;color:#92400e}
+.booking-request-card>a{color:var(--accent,#2563eb);text-decoration:none;font-weight:600}.booking-request-card>span{font-size:13px;color:var(--muted,#667085)}
+.booking-request-detail{display:grid;gap:3px;padding:9px 0;border-top:1px solid var(--border,#e5e7eb);font-size:13px}.booking-request-detail span{color:var(--muted,#667085)}.booking-request-detail .booking-request-kind{font-size:11px;font-weight:700;letter-spacing:.02em;text-transform:uppercase}.booking-request-kind.lesson{color:var(--accent,#2563eb)}.booking-request-kind.course{color:#0f766e}
+.booking-student-note{font-size:12px;margin:0;color:var(--muted,#667085)}
+.booking-student-select{display:grid;gap:6px;font-size:12px}.booking-student-select select{width:100%;min-height:40px;border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:6px;background:var(--surface,#fff);color:inherit}
+.booking-request-actions{display:flex;gap:8px;margin-top:4px}.booking-request-actions button{flex:1}
+.booking-requests-empty{padding:22px;color:var(--muted,#667085);text-align:center}.booking-requests-error{margin:12px;padding:10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:13px}
+@media(max-width:640px){.booking-requests-drawer{width:100%;top:0;right:0;max-height:calc(100dvh - 12px);border:0;border-radius:0 0 16px 16px}.booking-requests-header{padding:12px 14px}.booking-requests-list{padding:10px;gap:9px}.booking-request-card{padding:11px;gap:6px}.booking-request-detail{padding:7px 0}.booking-request-actions{gap:7px}.booking-requests-close{padding:9px 11px}}
+
+.booking-requests-new{display:inline-flex;align-items:center;border-radius:999px;padding:3px 7px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;white-space:nowrap}

@@ -1,6 +1,7 @@
 "use client";
 import { usePreferences } from "../preferences-provider";
 import { SignOutButton } from "./sign-out-button";
+import { LessonTimeChangeNotificationsPanel } from "./schedule/lesson-time-change-notifications-panel";
 
 export function PrivateTestContent({ email, organizationName, role, organizationsCount }: { email: string; organizationName: string; role: string; organizationsCount: number }) {
   const { t } = usePreferences();
@@ -11,7 +12,7 @@ export function PrivateTestContent({ email, organizationName, role, organization
     { href: "/private-test/organizations", icon: "⚙", number: "04", title: "Керування школою", description: "Команда, запрошення, філії та параметри мотошколи.", action: "Налаштувати школу" },
     { href: "/private-test/backups", icon: "↥", number: "05", title: "Резервні копії", description: "Створення та перегляд резервних копій даних.", action: "Перейти до копій" },
   ];
-  return <main className="workspace-page workspace-dashboard"><div className="workspace-container">
+  return <main className="workspace-page workspace-dashboard"><div className="workspace-container"><LessonTimeChangeNotificationsPanel />
     <section className="dashboard-heading">
       <aside className="dashboard-school-card">
         <span className="dashboard-school-symbol" aria-hidden="true">{organizationName.slice(0, 1).toUpperCase()}</span>

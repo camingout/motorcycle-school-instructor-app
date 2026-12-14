@@ -4,12 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { usePreferences } from "../../preferences-provider";
 
 type LessonType = {
-  id: string; name: string; description: string | null; defaultDurationMinutes: number | null;
+  id: string; name: string; description: string | null; defaultDurationMinutes: number;
   priceAmount: string | null; currency: string; courseLength: number | null; isActive: boolean; schoolIds: string[];
 };
 type School = { id: string; name: string; color: string };
 type CourseTemplate = {
-  id: string; name: string; totalLessons: number; lessonTypeId: string | null;
+  id: string; name: string; totalLessons: number; durationMinutes: number; lessonTypeId: string | null;
   description: string | null; priceAmount: string | null; currency: string; isActive: boolean; schoolIds: string[];
 };
 
@@ -28,8 +28,9 @@ export function LearningCatalog() {
   const [typePrice, setTypePrice] = useState("");
   const [courseName, setCourseName] = useState("");
   const [courseLength, setCourseLength] = useState("10");
+  const [courseDuration, setCourseDuration] = useState("60");
   const [coursePrice, setCoursePrice] = useState("");
-  const [editingItem, setEditingItem] = useState<{ kind: "lesson_type" | "course_template"; id: string; name: string; description: string; duration: string; price: string; courseLength: string; totalLessons: string } | null>(null);
+  const [editingItem, setEditingItem] = useState<{ kind: "lesson_type" | "course_template"; id: string; name: string; description: string; duration: string; price: string; courseLength: string; totalLessons: string; lessonTypeId: string; courseDuration: string } | null>(null);
 
   async function load() {
     setLoading(true); setError("");
@@ -52,14 +53,14 @@ export function LearningCatalog() {
     try {
       const body = kind === "lesson_type"
         ? { kind, name, defaultDurationMinutes: typeDuration || null, priceAmount: typePrice || null }
-        : { kind, name, totalLessons: Number(courseLength), priceAmount: coursePrice || null };
+        : { kind, name, totalLessons: Number(courseLength), durationMinutes: Number(courseDuration), priceAmount: coursePrice || null };
       const response = await fetch("/api/private/learning-catalog", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося зберегти."));
       if (kind === "lesson_type") setTypeName("");
-      else setCourseName("");
+      else { setCourseName(""); setCourseDuration("60"); }
       setMessage(kind === "lesson_type" ? t("Разове заняття створено.") : t("Курс створено."));
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка збереження.")); }
@@ -70,10 +71,12 @@ export function LearningCatalog() {
     const isType = kind === "lesson_type";
     setEditingItem({
       kind, id: item.id, name: item.name, description: item.description ?? "",
-      duration: isType ? String((item as LessonType).defaultDurationMinutes ?? "") : "",
+      duration: isType ? String((item as LessonType).defaultDurationMinutes ?? 60) : "",
       price: item.priceAmount ?? "",
       courseLength: "",
       totalLessons: isType ? "" : String((item as CourseTemplate).totalLessons),
+      lessonTypeId: isType ? "" : ((item as CourseTemplate).lessonTypeId ?? ""),
+      courseDuration: isType ? "60" : String((item as CourseTemplate).durationMinutes ?? 60),
     });
   }
 
@@ -83,7 +86,7 @@ export function LearningCatalog() {
     try {
       const body = editingItem.kind === "lesson_type"
         ? { kind: editingItem.kind, id: editingItem.id, name: editingItem.name, description: editingItem.description, defaultDurationMinutes: editingItem.duration || null, priceAmount: editingItem.price || null }
-        : { kind: editingItem.kind, id: editingItem.id, name: editingItem.name, description: editingItem.description, totalLessons: Number(editingItem.totalLessons), priceAmount: editingItem.price || null };
+        : { kind: editingItem.kind, id: editingItem.id, name: editingItem.name, description: editingItem.description, lessonTypeId: editingItem.lessonTypeId || null, totalLessons: Number(editingItem.totalLessons), durationMinutes: Number(editingItem.courseDuration), priceAmount: editingItem.price || null };
       const response = await fetch("/api/private/learning-catalog", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
@@ -148,6 +151,7 @@ export function LearningCatalog() {
         : {
             kind, id: item.id, name: item.name, description: item.description ?? "",
             totalLessons: (item as CourseTemplate).totalLessons,
+            durationMinutes: (item as CourseTemplate).durationMinutes,
             lessonTypeId: (item as CourseTemplate).lessonTypeId,
             priceAmount: item.priceAmount, currency: item.currency, schoolIds,
           };
@@ -190,7 +194,7 @@ export function LearningCatalog() {
       <form className="learning-form" onSubmit={event => { event.preventDefault(); void createItem("lesson_type"); }}>
         <label>{t("Назва")}<input required maxLength={160} value={typeName} onChange={event => setTypeName(event.target.value)} placeholder={t("Наприклад, Практичне заняття")} /></label>
         <div className="learning-form-grid">
-          <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" value={typeDuration} onChange={event => setTypeDuration(event.target.value)} /></label>
+          <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" required value={typeDuration} onChange={event => setTypeDuration(event.target.value)} /></label>
           <label>{t("Вартість, грн")}<input type="number" min="0" step="0.01" value={typePrice} onChange={event => setTypePrice(event.target.value)} placeholder="—" /></label>
           
         </div>
@@ -201,7 +205,7 @@ export function LearningCatalog() {
           {editingItem?.kind === "lesson_type" && editingItem.id === item.id ? <>
             <label>{t("Назва")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
             <div className="learning-form-grid compact">
-              <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" value={editingItem.duration} onChange={event => setEditingItem(current => current ? { ...current, duration: event.target.value } : current)} /></label>
+              <label>{t("Тривалість, хв")}<input type="number" min="1" max="1440" required value={editingItem.duration} onChange={event => setEditingItem(current => current ? { ...current, duration: event.target.value } : current)} /></label>
               <label>{t("Вартість")}<input type="number" min="0" step="0.01" value={editingItem.price} onChange={event => setEditingItem(current => current ? { ...current, price: event.target.value } : current)} /></label>
 
             </div>
@@ -223,11 +227,12 @@ export function LearningCatalog() {
       </div></div></div>
     </section>}
     {mode === "course" && <section className="schedule-card">
-      <div className="schedule-card-title"><div><h2>{t("Курси")}</h2><p>{t("Кількість задається навчальними одиницями по 60 хвилин.")}</p></div></div>
+      <div className="schedule-card-title"><div><h2>{t("Курси")}</h2><p>{t("Кожен курс має власну тривалість одного заняття.")}</p></div></div>
       <div className="learning-catalog-columns"><div className="learning-create-panel">
       <form className="learning-form" onSubmit={event => { event.preventDefault(); void createItem("course_template"); }}>
         <label>{t("Назва курсу")}<input required maxLength={160} value={courseName} onChange={event => setCourseName(event.target.value)} placeholder={t("Наприклад, Базовий курс категорії A")} /></label>
         <div className="learning-form-grid">
+          <label>{t("Тривалість одного заняття, хв")}<input type="number" min="1" max="1440" required value={courseDuration} onChange={event => setCourseDuration(event.target.value)} /></label>
           <label>{t("Навчальних одиниць у курсі")}<select value={courseLength} onChange={event => setCourseLength(event.target.value)}><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></label>
           <label>{t("Вартість усього курсу, грн")}<input type="number" min="0" step="0.01" value={coursePrice} onChange={event => setCoursePrice(event.target.value)} placeholder="—" /></label>
         </div>
@@ -238,12 +243,13 @@ export function LearningCatalog() {
           {editingItem?.kind === "course_template" && editingItem.id === item.id ? <>
             <label>{t("Назва курсу")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
             <div className="learning-form-grid compact">
+              <label>{t("Тривалість одного заняття, хв")}<input type="number" min="1" max="1440" required value={editingItem.courseDuration} onChange={event => setEditingItem(current => current ? { ...current, courseDuration: event.target.value } : current)} /></label>
               <label>{t("Навчальних одиниць")}<input type="number" min="1" max="100" value={editingItem.totalLessons} onChange={event => setEditingItem(current => current ? { ...current, totalLessons: event.target.value } : current)} /></label>
               <label>{t("Вартість")}<input type="number" min="0" step="0.01" value={editingItem.price} onChange={event => setEditingItem(current => current ? { ...current, price: event.target.value } : current)} /></label>
             </div>
             <div className="learning-edit-actions"><button type="button" className="button" disabled={busy} onClick={() => void saveEdit()}>{t("Зберегти")}</button><button type="button" className="button secondary" onClick={() => setEditingItem(null)}>{t("Скасувати")}</button></div>
           </> : <>
-            <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("навчальних одиниць")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
+            <div><strong>{item.name}</strong><div style={{ color: "var(--muted, #667085)", fontSize: 13 }}>{item.totalLessons} {t("занять")} × {item.durationMinutes} {t("хв")}{item.priceAmount ? ` · ${item.priceAmount} ${item.currency}` : ""}{item.isActive ? "" : ` · ${t("Архів")}`}</div></div>
             <div className="learning-entry-actions"><button type="button" className="button secondary" disabled={busy} onClick={() => beginEdit("course_template", item)}>{t("Редагувати")}</button>{item.isActive && <button type="button" className="button secondary" disabled={busy} onClick={() => void convertItem("course_template", item.id)}>{t("Змінити на разове")}</button>}<button type="button" className="button secondary" disabled={busy} onClick={() => void toggleActive("course_template", item.id, item.isActive)}>{item.isActive ? t("В архів") : t("Відновити")}</button></div>
             <div style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:10,fontSize:12}}>
               <strong>{t("Доступно у школах")}:</strong>

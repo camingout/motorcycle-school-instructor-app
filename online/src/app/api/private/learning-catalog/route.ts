@@ -65,7 +65,7 @@ export async function GET(request: Request) {
       db.select({
         id: courseTemplates.id, organizationId: courseTemplates.organizationId,
         lessonTypeId: courseTemplates.lessonTypeId, name: courseTemplates.name,
-        totalLessons: courseTemplates.totalLessons, description: courseTemplates.description,
+        totalLessons: courseTemplates.totalLessons, durationMinutes: courseTemplates.durationMinutes, description: courseTemplates.description,
         priceAmount: courseTemplates.priceAmount, currency: courseTemplates.currency, isActive: courseTemplates.isActive,
       }).from(courseTemplates).where(eq(courseTemplates.organizationId, context.organizationId))
         .orderBy(asc(courseTemplates.name)),
@@ -169,9 +169,10 @@ export async function POST(request: Request) {
 
   const db = getDb();
   if (kind === "lesson_type") {
-    const duration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+    const parsedDuration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+    const duration = parsedDuration ?? 60;
     const courseLength = parseOptionalInteger(body.courseLength, 1, 100);
-    if (duration === undefined || courseLength === undefined) return error("Перевірте тривалість і кількість занять.", 400);
+    if (parsedDuration === undefined || courseLength === undefined) return error("Тривалість має бути додатним числом, перевірте також кількість занять.", 400);
     try {
       const created = await db.transaction(async tx => {
         const [item] = await tx.insert(lessonTypes).values({
@@ -199,11 +200,11 @@ export async function POST(request: Request) {
 
   if (kind === "course_template") {
     const totalLessons = parseOptionalInteger(body.totalLessons, 1, 100);
-    const lessonTypeId = body.lessonTypeId === "" || body.lessonTypeId === null || body.lessonTypeId === undefined
-      ? null : body.lessonTypeId;
-    if (totalLessons === null || totalLessons === undefined ||
-        (lessonTypeId !== null && (typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)))) {
-      return error("Перевірте кількість занять і тип заняття.", 400);
+    const durationMinutes = parseOptionalInteger(body.durationMinutes, 1, 1440);
+    const lessonTypeId = typeof body.lessonTypeId === "string" && body.lessonTypeId ? body.lessonTypeId : null;
+    if (totalLessons === null || totalLessons === undefined || durationMinutes === null || durationMinutes === undefined ||
+        (lessonTypeId !== null && !UUID.test(lessonTypeId))) {
+      return error("Перевірте тривалість одного заняття та кількість занять.", 400);
     }
     if (lessonTypeId) {
       const [type] = await db.select({ id: lessonTypes.id }).from(lessonTypes).where(and(
@@ -215,12 +216,12 @@ export async function POST(request: Request) {
     try {
       const created = await db.transaction(async tx => {
         const [item] = await tx.insert(courseTemplates).values({
-          organizationId: auth.context.organizationId, lessonTypeId, name, totalLessons,
+          organizationId: auth.context.organizationId, lessonTypeId, name, totalLessons, durationMinutes,
           description: description || null, priceAmount, currency,
         }).returning({
           id: courseTemplates.id, organizationId: courseTemplates.organizationId,
           lessonTypeId: courseTemplates.lessonTypeId, name: courseTemplates.name,
-          totalLessons: courseTemplates.totalLessons, description: courseTemplates.description,
+          totalLessons: courseTemplates.totalLessons, durationMinutes: courseTemplates.durationMinutes, description: courseTemplates.description,
           priceAmount: courseTemplates.priceAmount, currency: courseTemplates.currency, isActive: courseTemplates.isActive,
         });
         const activeSchools = await tx.select({ schoolId: schools.id }).from(schools).where(and(
@@ -257,7 +258,7 @@ export async function POST(request: Request) {
           if (!source) throw new Error("SOURCE_NOT_FOUND");
           const [created] = await tx.insert(courseTemplates).values({
             organizationId: auth.context.organizationId, lessonTypeId: source.id, name: source.name,
-            totalLessons: totalLessons!, description: source.description, priceAmount: source.priceAmount,
+            totalLessons: totalLessons!, durationMinutes: source.defaultDurationMinutes, description: source.description, priceAmount: source.priceAmount,
             currency: source.currency, isActive: source.isActive,
           }).returning({ id: courseTemplates.id, name: courseTemplates.name });
           const sourceSchools = await tx.select({ schoolId: lessonTypeSchoolAvailability.schoolId })
@@ -346,9 +347,10 @@ export async function PUT(request: Request) {
   }
   try {
     if (kind === "lesson_type") {
-      const duration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+      const parsedDuration = parseOptionalInteger(body.defaultDurationMinutes, 1, 1440);
+      const duration = parsedDuration ?? 60;
       const courseLength = parseOptionalInteger(body.courseLength, 1, 100);
-      if (duration === undefined || courseLength === undefined) return error("Перевірте тривалість і кількість занять.", 400);
+      if (parsedDuration === undefined || courseLength === undefined) return error("Тривалість має бути додатним числом, перевірте також кількість занять.", 400);
       const updated = await db.transaction(async tx => {
         const [item] = await tx.update(lessonTypes).set({
           name, description: description || null, defaultDurationMinutes: duration,
@@ -373,10 +375,10 @@ export async function PUT(request: Request) {
     }
     if (kind === "course_template") {
       const totalLessons = parseOptionalInteger(body.totalLessons, 1, 100);
-      const lessonTypeId = body.lessonTypeId === "" || body.lessonTypeId === null || body.lessonTypeId === undefined
-        ? null : body.lessonTypeId;
-      if (totalLessons === null || totalLessons === undefined ||
-          (lessonTypeId !== null && (typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)))) return error("Перевірте параметри курсу.", 400);
+      const durationMinutes = parseOptionalInteger(body.durationMinutes, 1, 1440);
+      const lessonTypeId = typeof body.lessonTypeId === "string" && body.lessonTypeId ? body.lessonTypeId : null;
+      if (totalLessons === null || totalLessons === undefined || durationMinutes === null || durationMinutes === undefined ||
+          (lessonTypeId !== null && !UUID.test(lessonTypeId))) return error("Перевірте тривалість одного заняття та параметри курсу.", 400);
       if (lessonTypeId) {
         const [type] = await db.select({ id: lessonTypes.id }).from(lessonTypes).where(and(
           eq(lessonTypes.id, lessonTypeId), eq(lessonTypes.organizationId, auth.context.organizationId),
@@ -386,7 +388,7 @@ export async function PUT(request: Request) {
       }
       const updated = await db.transaction(async tx => {
         const [item] = await tx.update(courseTemplates).set({
-          name, totalLessons, lessonTypeId, description: description || null,
+          name, totalLessons, durationMinutes, lessonTypeId, description: description || null,
           priceAmount, currency, updatedAt: new Date(),
         }).where(and(eq(courseTemplates.id, id), eq(courseTemplates.organizationId, auth.context.organizationId)))
           .returning({ id: courseTemplates.id });

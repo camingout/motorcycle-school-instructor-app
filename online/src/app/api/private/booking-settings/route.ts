@@ -1,0 +1,99 @@
+import { NextResponse } from "next/server";
+import { and, asc, eq } from "drizzle-orm";
+import { getRequestOrganizationContext } from "@/lib/organization-context";
+import { getDb } from "@/lib/db";
+import { organizations, lessonTypes, courseTemplates, instructors } from "@/lib/db/schema";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const headers = { "Cache-Control": "private, no-store, max-age=0" };
+const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status, headers });
+const sameOrigin = (request: Request) => {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
+};
+async function admin(request: Request) {
+  const context = await getRequestOrganizationContext(request);
+  if (!context) return { response: fail("Потрібно увійти в систему.", 401) } as const;
+  if (context.role !== "owner" && context.role !== "admin") return { response: fail("Недостатньо прав.", 403) } as const;
+  return { context } as const;
+}
+export async function GET(request: Request) {
+  const auth = await admin(request);
+  if ("response" in auth) return auth.response;
+  const db = getDb();
+  const [org] = await db.select({
+    name: organizations.name, slug: organizations.publicSlug, enabled: organizations.publicBookingEnabled,
+    description: organizations.publicDescription, phone: organizations.publicPhone, email: organizations.publicEmail,
+    privacyPolicyUrl: organizations.publicPrivacyPolicyUrl, accentColor: organizations.publicAccentColor,
+    theme: organizations.publicTheme,
+  }).from(organizations).where(eq(organizations.id, auth.context.organizationId)).limit(1);
+  const [lessons, courses, teachers] = await Promise.all([
+    db.select({ id: lessonTypes.id, name: lessonTypes.name, active: lessonTypes.isActive, public: lessonTypes.publicBookingEnabled })
+      .from(lessonTypes).where(eq(lessonTypes.organizationId, auth.context.organizationId)).orderBy(asc(lessonTypes.name)),
+    db.select({ id: courseTemplates.id, name: courseTemplates.name, active: courseTemplates.isActive, public: courseTemplates.publicBookingEnabled })
+      .from(courseTemplates).where(eq(courseTemplates.organizationId, auth.context.organizationId)).orderBy(asc(courseTemplates.name)),
+    db.select({ id: instructors.id, name: instructors.displayName, active: instructors.isActive, public: instructors.publicBookingEnabled })
+      .from(instructors).where(eq(instructors.organizationId, auth.context.organizationId)).orderBy(asc(instructors.displayName)),
+  ]);
+  return NextResponse.json({ settings: org, lessons, courses, instructors: teachers }, { headers });
+}
+export async function PATCH(request: Request) {
+  if (!sameOrigin(request)) return fail("Некоректне джерело запиту.", 403);
+  const auth = await admin(request);
+  if ("response" in auth) return auth.response;
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return fail("Некоректні дані."); }
+  const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+  const enabled = body.enabled === true;
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim() : "";
+  const privacy = typeof body.privacyPolicyUrl === "string" ? body.privacyPolicyUrl.trim() : "";
+  const accentColor = typeof body.accentColor === "string" ? body.accentColor : "#2563eb";
+  const theme = body.theme;
+  if (slug && !/^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])?$/.test(slug)) return fail("Адреса має містити 3–60 символів: латинські літери, цифри та дефіс.");
+  if (enabled && (!slug || !privacy)) return fail("Для публікації вкажіть адресу сторінки та політику конфіденційності.");
+  if (privacy) {
+    try { if (new URL(privacy).protocol !== "https:") return fail("Посилання на політику має починатися з https://"); }
+    catch { return fail("Вкажіть коректне посилання на політику конфіденційності."); }
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Перевірте email.");
+  if (!/^#[0-9a-f]{6}$/i.test(accentColor) || !["system", "light", "dark"].includes(String(theme))) return fail("Перевірте колір або тему.");
+  const db = getDb();
+  try {
+    await db.transaction(async tx => {
+      const [duplicate] = slug ? await tx.select({ id: organizations.id }).from(organizations)
+        .where(and(eq(organizations.publicSlug, slug))).limit(1) : [];
+      if (duplicate && duplicate.id !== auth.context.organizationId) throw new Error("Ця адреса вже використовується іншою школою.");
+      await tx.update(organizations).set({
+        publicSlug: slug || null, publicBookingEnabled: enabled,
+        publicDescription: description || null, publicPhone: phone || null, publicEmail: email || null,
+        publicPrivacyPolicyUrl: privacy || null, publicAccentColor: accentColor, publicTheme: String(theme),
+        updatedAt: new Date(),
+      }).where(eq(organizations.id, auth.context.organizationId));
+      if (Array.isArray(body.lessons)) for (const entry of body.lessons) {
+        if (entry && typeof entry === "object" && typeof (entry as {id?:unknown}).id === "string" && typeof (entry as {public?:unknown}).public === "boolean") {
+          const item = entry as {id:string; public:boolean};
+          await tx.update(lessonTypes).set({ publicBookingEnabled: item.public }).where(and(eq(lessonTypes.id, item.id), eq(lessonTypes.organizationId, auth.context.organizationId)));
+        }
+      }
+      if (Array.isArray(body.courses)) for (const entry of body.courses) {
+        if (entry && typeof entry === "object" && typeof (entry as {id?:unknown}).id === "string" && typeof (entry as {public?:unknown}).public === "boolean") {
+          const item = entry as {id:string; public:boolean};
+          await tx.update(courseTemplates).set({ publicBookingEnabled: item.public }).where(and(eq(courseTemplates.id, item.id), eq(courseTemplates.organizationId, auth.context.organizationId)));
+        }
+      }
+      if (Array.isArray(body.instructors)) for (const entry of body.instructors) {
+        if (entry && typeof entry === "object" && typeof (entry as {id?:unknown}).id === "string" && typeof (entry as {public?:unknown}).public === "boolean") {
+          const item = entry as {id:string; public:boolean};
+          await tx.update(instructors).set({ publicBookingEnabled: item.public }).where(and(eq(instructors.id, item.id), eq(instructors.organizationId, auth.context.organizationId)));
+        }
+      }
+    });
+  } catch (cause) {
+    return fail(cause instanceof Error ? cause.message : "Не вдалося зберегти налаштування.", 409);
+  }
+  return NextResponse.json({ ok: true }, { headers });
+}
