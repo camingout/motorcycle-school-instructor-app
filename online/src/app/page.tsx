@@ -38,6 +38,7 @@ export default function HomePage() {
           <button className="mh-theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Увімкнути світлу тему" : "Увімкнути темну тему"}>
             {theme === "dark" ? "☀" : "☾"}
           </button>
+          <a className="mh-login" href="/en" lang="en">EN</a>
           <a className="mh-login" href="/sign-in">Увійти</a>
           <a className="mh-button mh-button-small" href="/sign-in">Почати роботу <span>↗</span></a>
         </div>
