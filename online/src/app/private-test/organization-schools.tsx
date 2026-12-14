@@ -60,6 +60,27 @@ export function OrganizationSchools() {
     }
   }
 
+  async function deactivateBranch(school: SchoolRow) {
+    if (saving || school.kind !== "branch" || !school.isActive) return;
+    if (!window.confirm(`Деактивувати філію «${school.name}»? Нові заняття та заявки з віджета для неї будуть заблоковані. Історія залишиться.`)) return;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/organizations/schools", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schoolId: school.id }),
+      });
+      const result = await response.json() as { school?: SchoolRow; error?: string };
+      if (!response.ok) throw new Error(result.error || "Не вдалося деактивувати філію.");
+      if (result.school) setSchools(current => current.map(item => item.id === school.id ? result.school! : item));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не вдалося деактивувати філію.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function addBranch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || !subname.trim()) return;
@@ -94,8 +115,16 @@ export function OrganizationSchools() {
               <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 99, background: school.color, flex: "0 0 auto" }} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <strong>{school.name}</strong>
-                <div className="muted" style={{ fontSize: 12 }}>{school.kind === "main" || index === 0 ? t("Головна школа") : t("Філія")}</div>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  {school.kind === "main" || index === 0 ? t("Головна школа") : t("Філія")}
+                  {!school.isActive ? ` · ${t("Деактивована")}` : ""}
+                </div>
               </div>
+              {school.kind === "branch" && school.isActive ? (
+                <button className="button secondary" type="button" onClick={() => void deactivateBranch(school)} disabled={saving}>
+                  {t("Деактивувати")}
+                </button>
+              ) : null}
             </div>
           ))}
           {schools.length === 0 ? <p className="status muted">{t("Школу ще не створено. Оновіть сторінку або зверніться до підтримки.")}</p> : null}
