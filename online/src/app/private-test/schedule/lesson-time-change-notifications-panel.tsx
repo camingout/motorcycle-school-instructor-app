@@ -50,7 +50,7 @@ export function LessonTimeChangeNotificationsPanel() {
 
   useEffect(() => {
     void load();
-    const interval = window.setInterval(() => { void load(); }, 15_000);
+    const interval = window.setInterval(() => { void load(); }, 60_000);
     return () => window.clearInterval(interval);
   }, [load]);
 
