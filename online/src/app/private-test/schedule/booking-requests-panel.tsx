@@ -83,7 +83,7 @@ export function BookingRequestsPanel() {
       <aside className="booking-requests-drawer" aria-label="Заявки на запис">
         <header className="booking-requests-header">
           <div><h2>Заявки на запис</h2><p>{requests.length} очікують підтвердження</p></div>
-          <button type="button" className="booking-requests-close" onClick={() => setOpen(false)} aria-label="Закрити">×</button>
+          <button type="button" className="booking-requests-close" onClick={() => setOpen(false)} aria-label="Закрити панель заявок">Заявки · Закрити ×</button>
         </header>
         {error ? <p className="booking-requests-error" role="alert">{error}</p> : null}
         {loading ? <p className="booking-requests-empty">Завантажуємо заявки…</p> :
