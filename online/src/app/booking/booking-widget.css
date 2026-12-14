@@ -150,3 +150,9 @@
   .public-booking-times { margin:9px 0; }
   .public-booking-footer { margin-top:9px; padding-top:8px; }
 }
+
+
+/* Compact language switch for the public booking widget. */
+.public-booking-language { display:flex; justify-content:flex-end; gap:4px; margin-bottom:8px; }
+.public-booking-language button { min-width:38px; min-height:30px; padding:4px 9px; border:1px solid var(--booking-border, #d9dee8); border-radius:8px; background:transparent; color:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+.public-booking-language button[aria-pressed="true"] { border-color:var(--booking-accent); background:var(--booking-accent); color:#fff; }
