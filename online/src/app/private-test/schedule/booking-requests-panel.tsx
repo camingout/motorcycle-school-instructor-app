@@ -27,6 +27,64 @@ export function BookingRequestsPanel() {
   const [newRequestCount, setNewRequestCount] = useState(0);
   const knownRequestIds = useRef<Set<string> | null>(null);
   const loadingRef = useRef(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    try { setSoundEnabled(window.localStorage.getItem("booking-request-sound") === "on"); }
+    catch { setSoundEnabled(false); }
+  }, []);
+
+  function playNewRequestSound() {
+    const audioContext = audioContextRef.current;
+    if (!soundEnabled || !audioContext || audioContext.state !== "running") return;
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(880, now);
+    oscillator.frequency.setValueAtTime(1174.66, now + 0.11);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.25);
+  }
+
+  async function toggleSound() {
+    if (soundEnabled) {
+      setSoundEnabled(false);
+      try { window.localStorage.setItem("booking-request-sound", "off"); } catch {}
+      return;
+    }
+    try {
+      const AudioContextConstructor = window.AudioContext;
+      if (!AudioContextConstructor) throw new Error("Audio is unavailable");
+      const audioContext = audioContextRef.current ?? new AudioContextConstructor();
+      audioContextRef.current = audioContext;
+      await audioContext.resume();
+      setSoundEnabled(true);
+      window.localStorage.setItem("booking-request-sound", "on");
+      // Play a short confirmation tone as part of the user's enabling gesture.
+      const now = audioContext.currentTime;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(660, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + 0.17);
+    } catch {
+      setSoundEnabled(false);
+      setError("Браузер не дозволив увімкнути звук. Перевірте налаштування звуку браузера.");
+    }
+  }
 
   async function load(options: { silent?: boolean } = {}) {
     if (loadingRef.current) return;
@@ -46,6 +104,7 @@ export function BookingRequestsPanel() {
         const added = Array.from(nextIds).filter(id => !knownRequestIds.current?.has(id));
         if (added.length > 0) {
           setNewRequestCount(current => current + added.length);
+          playNewRequestSound();
         }
         knownRequestIds.current = nextIds;
       }
@@ -118,13 +177,20 @@ export function BookingRequestsPanel() {
   }
 
   return <>
-    <button type="button" className="button secondary booking-requests-trigger"
-      aria-expanded={open} aria-label={`Заявки на запис: ${requests.length}`}
-      onClick={togglePanel}>
-      <span>Заявки</span>
-      <span className="booking-requests-count" aria-live="polite">{requests.length}</span>
-      {newRequestCount > 0 ? <span className="booking-requests-new" aria-live="polite">Нові: {newRequestCount}</span> : null}
-    </button>
+    <div className="booking-requests-controls">
+      <button type="button" className="button secondary booking-requests-trigger"
+        aria-expanded={open} aria-label={`Заявки на запис: ${requests.length}`}
+        onClick={togglePanel}>
+        <span>Заявки</span>
+        <span className="booking-requests-count" aria-live="polite">{requests.length}</span>
+        {newRequestCount > 0 ? <span className="booking-requests-new" aria-live="polite">Нові: {newRequestCount}</span> : null}
+      </button>
+      <button type="button" className="button secondary booking-requests-sound"
+        aria-pressed={soundEnabled} onClick={() => void toggleSound()}
+        title={soundEnabled ? "Вимкнути звукові сповіщення" : "Увімкнути звукові сповіщення"}>
+        {soundEnabled ? "Звук увімкнено" : "Увімкнути звук"}
+      </button>
+    </div>
     {open ? <>
       <button type="button" className="booking-requests-backdrop" aria-label="Закрити заявки" onClick={() => setOpen(false)} />
       <aside className="booking-requests-drawer" aria-label="Заявки на запис">
