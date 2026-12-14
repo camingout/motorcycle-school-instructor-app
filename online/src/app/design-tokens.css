@@ -11,11 +11,11 @@
   --ip-shadow-card: 0 8px 24px rgba(22, 43, 37, .06);
 
   /* Brand and interaction */
-  --ip-color-accent: #176B5B;
-  --ip-color-accent-hover: #125849;
-  --ip-color-accent-pressed: #104C40;
-  --ip-color-accent-soft: #E8F4F0;
-  --ip-color-focus: rgba(23, 107, 91, .34);
+  --ip-color-accent: #347B62;
+  --ip-color-accent-hover: #28664F;
+  --ip-color-accent-pressed: #225640;
+  --ip-color-accent-soft: #E8F0EB;
+  --ip-color-focus: rgba(52, 123, 98, .34);
 
   /* Semantic states */
   --ip-color-success: #1D7A52;
