@@ -69,10 +69,10 @@ export function LessonTimeChangeNotificationsPanel() {
   }
 
   return <div className="lesson-change-notifications">
-    <button type="button" className="lesson-change-trigger" aria-expanded={open}
+    <button type="button" className="button secondary booking-requests-trigger" aria-expanded={open}
       onClick={() => { setOpen(value => !value); if (!open) void load(true); }}>
       <span>Зміни в розкладі</span>
-      {unreadCount > 0 ? <span className="lesson-change-count">{unreadCount}</span> : null}
+      {unreadCount > 0 ? <span className="booking-requests-count">{unreadCount}</span> : null}
     </button>
     {open ? <>
       <button type="button" className="lesson-change-backdrop" aria-label="Закрити сповіщення" onClick={() => setOpen(false)} />
