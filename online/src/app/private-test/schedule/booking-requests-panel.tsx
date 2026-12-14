@@ -65,6 +65,8 @@ export function BookingRequestsPanel() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Не вдалося опрацювати заявку.");
       setRequests(current => current.filter(row => row.id !== item.id));
+      // On mobile the drawer covers the whole screen; close it when the last request is processed.
+      if (requests.length <= 1) setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Помилка опрацювання заявки.");
     } finally { setBusyId(""); }
