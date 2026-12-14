@@ -262,6 +262,7 @@ export const courseTemplates = pgTable("course_templates", {
   lessonTypeId: uuid("lesson_type_id"),
   name: text("name").notNull(),
   totalLessons: integer("total_lessons").notNull(),
+  durationMinutes: integer("duration_minutes").notNull().default(60),
   description: text("description"),
   priceAmount: numeric("price_amount", { precision: 12, scale: 2 }),
   currency: char("currency", { length: 3 }).notNull().default("UAH"),
@@ -274,6 +275,7 @@ export const courseTemplates = pgTable("course_templates", {
   unique("course_templates_organization_id_id_key").on(t.organizationId, t.id),
   foreignKey({ name: "course_templates_organization_id_lesson_type_id_fkey", columns: [t.organizationId, t.lessonTypeId], foreignColumns: [lessonTypes.organizationId, lessonTypes.id] }),
   check("course_templates_total_lessons_check", sql`${t.totalLessons} > 0`),
+  check("course_templates_duration_minutes_check", sql`${t.durationMinutes} > 0`),
   check("course_templates_price_amount_check", sql`${t.priceAmount} >= 0`),
 ]);
 
