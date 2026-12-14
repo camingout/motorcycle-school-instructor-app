@@ -157,6 +157,51 @@ export async function fetchRemoteLearningCatalog(session: MobileSignInResult) {
   );
 }
 
+export type LessonTimeChangeNotification = {
+  id: string;
+  lessonId: string;
+  instructorId: string;
+  changedByRole: "owner" | "admin" | "instructor";
+  previousStartsAt: string;
+  previousEndsAt: string;
+  newStartsAt: string;
+  newEndsAt: string;
+  createdAt: string;
+  readAt: string | null;
+  studentName: string;
+  instructorName: string;
+  lessonTypeName: string;
+  changedByName: string | null;
+  changedByEmail: string | null;
+};
+
+export async function fetchLessonTimeChangeNotifications(
+  session: MobileSignInResult,
+  organizationId: string,
+) {
+  return request<{ notifications: LessonTimeChangeNotification[]; unreadCount: number }>(
+    session,
+    "/api/private/lesson-time-change-notifications",
+    { headers: { "X-Organization-ID": organizationId } },
+  );
+}
+
+export async function markLessonTimeChangeNotificationsRead(
+  session: MobileSignInResult,
+  organizationId: string,
+  ids: string[],
+) {
+  return request<{ updated: boolean }>(
+    session,
+    "/api/private/lesson-time-change-notifications",
+    {
+      method: "POST",
+      headers: { "X-Organization-ID": organizationId },
+      body: JSON.stringify({ ids }),
+    },
+  );
+}
+
 export async function fetchInstructorDirectory(session: MobileSignInResult) {
   const result = await request<{ schools: InstructorDirectorySchool[] }>(
     session,
