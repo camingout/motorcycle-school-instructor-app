@@ -285,6 +285,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
       const response = await fetch(`/api/private/lessons/${lesson.id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          instructorId,
           startsAt: start.toISOString(),
           endsAt: new Date(start.getTime() + Number(editDuration) * 60_000).toISOString(),
           durationMinutes: Number(editDuration),
