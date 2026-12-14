@@ -43,7 +43,7 @@ function money(value: string | null, currency: string, locale = "uk-UA") {
   return new Intl.NumberFormat(locale, { style: "currency", currency }).format(Number(value));
 }
 
-function Stepper({ step, t }: { step: number; t: { stepService: string; stepDate: string; stepContacts: string } }) {
+function Stepper({ step, t, language }: { step: number; language: "uk" | "en"; t: { stepService: string; stepDate: string; stepContacts: string } }) {
   const labels = [t.stepService, t.stepDate, t.stepContacts];
   return <ol className="public-booking-steps" aria-label={language === "uk" ? "Кроки запису" : "Booking steps"}>
     {labels.map((label, index) => <li key={label} className={step === index + 1 ? "active" : step > index + 1 ? "done" : ""}>
@@ -59,8 +59,8 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
     chooseLesson: "Оберіть заняття", chooseDateTime: "Дата та час", contactDetails: "Ваші контактні дані", back: "← Назад",
     location: "Філія або локація", oneOff: "Разові заняття", courses: "Навчальні курси",
     noLessons: "Наразі немає опублікованих разових занять.", noCourses: "Наразі немає опублікованих курсів.",
-    durationUnknown: t.durationUnknown, selectDate: "Оберіть дату", next14: "Доступність на найближчі 14 днів",
-    checkingDates: "Перевіряємо графіки та шукаємо вільні дати…", selectedDate: "Обрана дата: ", showDates: t.showDates,
+    durationUnknown: "Тривалість уточнюється", selectDate: "Оберіть дату", next14: "Доступність на найближчі 14 днів",
+    checkingDates: "Перевіряємо графіки та шукаємо вільні дати…", selectedDate: "Обрана дата: ", showDates: "Показати доступні дати",
     availableDates: "Доступні дати", weekendLegend: "Вихідний день", noDates: "На найближчі 14 днів вільних дат немає. Спробуйте пізніше або зв’яжіться зі школою.",
     availableTime: "Доступний час", searchingTime: "Шукаємо вільні години…", noTime: "На цю дату вільного часу немає. Спробуйте інший день.",
     next: "Далі", booking: "Ваш запис", yourName: "Ваше ім’я *", phone: "Телефон *", email: "Email (необов’язково)",
@@ -230,7 +230,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
       <div><span className="public-booking-eyebrow">{t.eyebrow}</span><h2>{step === 1 ? t.chooseLesson : step === 2 ? t.chooseDateTime : t.contactDetails}</h2></div>
       {step > 1 && <button type="button" className="public-booking-back" onClick={() => setStep(step - 1)}>{t.back}</button>}
     </header>}
-    {step < 4 && <Stepper step={step} t={t} />}
+    {step < 4 && <Stepper step={step} t={t} language={language} />}
     {step === 1 && <>
       {catalog.locations.length > 1 && <label className="public-booking-location">{t.location}
         <select value={schoolId} onChange={(event) => setSchoolId(event.target.value)}>
