@@ -197,11 +197,16 @@ export function BookingRequestsPanel() {
         <span className="booking-requests-count" aria-live="polite">{requests.length}</span>
         {newRequestCount > 0 ? <span className="booking-requests-new" aria-live="polite">Нові: {newRequestCount}</span> : null}
       </button>
-      <button type="button" className="button secondary booking-requests-sound"
-        aria-pressed={soundEnabled} onClick={() => void toggleSound()}
-        title={soundEnabled ? "Вимкнути звукові сповіщення" : "Увімкнути звукові сповіщення"}>
-        {soundEnabled ? "Звук увімкнено" : "Увімкнути звук"}
-      </button>
+      <details className="booking-requests-menu">
+        <summary className="button secondary booking-requests-menu-trigger" aria-label="Додаткові налаштування заявок" title="Додаткові налаштування">⋯</summary>
+        <div className="booking-requests-menu-popover">
+          <button type="button" className="booking-requests-menu-item"
+            aria-pressed={soundEnabled} onClick={() => void toggleSound()}>
+            <span aria-hidden="true">{soundEnabled ? "🔔" : "🔕"}</span>
+            <span>{soundEnabled ? "Вимкнути звук заявок" : "Увімкнути звук заявок"}</span>
+          </button>
+        </div>
+      </details>
     </div>
     {open ? <>
       <button type="button" className="booking-requests-backdrop" aria-label="Закрити заявки" onClick={() => setOpen(false)} />
