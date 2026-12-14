@@ -28,16 +28,17 @@ export function BookingRequestsPanel() {
   const knownRequestIds = useRef<Set<string> | null>(null);
   const loadingRef = useRef(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const soundEnabledRef = useRef(false);
   const audioContextRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
-    try { setSoundEnabled(window.localStorage.getItem("booking-request-sound") === "on"); }
+    try { const enabled = window.localStorage.getItem("booking-request-sound") === "on"; soundEnabledRef.current = enabled; setSoundEnabled(enabled); }
     catch { setSoundEnabled(false); }
   }, []);
 
   function playNewRequestSound() {
     const audioContext = audioContextRef.current;
-    if (!soundEnabled || !audioContext || audioContext.state !== "running") return;
+    if (!soundEnabledRef.current || !audioContext || audioContext.state !== "running") return;
     const now = audioContext.currentTime;
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
@@ -55,6 +56,12 @@ export function BookingRequestsPanel() {
 
   async function toggleSound() {
     if (soundEnabled) {
+      const existingContext = audioContextRef.current;
+      if (existingContext && existingContext.state !== "running") {
+        try { await existingContext.resume(); } catch {}
+        if (existingContext.state === "running") return;
+      }
+      soundEnabledRef.current = false;
       setSoundEnabled(false);
       try { window.localStorage.setItem("booking-request-sound", "off"); } catch {}
       return;
@@ -65,6 +72,7 @@ export function BookingRequestsPanel() {
       const audioContext = audioContextRef.current ?? new AudioContextConstructor();
       audioContextRef.current = audioContext;
       await audioContext.resume();
+      soundEnabledRef.current = true;
       setSoundEnabled(true);
       window.localStorage.setItem("booking-request-sound", "on");
       // Play a short confirmation tone as part of the user's enabling gesture.
@@ -81,6 +89,7 @@ export function BookingRequestsPanel() {
       oscillator.start(now);
       oscillator.stop(now + 0.17);
     } catch {
+      soundEnabledRef.current = false;
       setSoundEnabled(false);
       setError("Браузер не дозволив увімкнути звук. Перевірте налаштування звуку браузера.");
     }
