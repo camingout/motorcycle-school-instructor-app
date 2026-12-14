@@ -32,6 +32,7 @@ export default function HomePage() {
           <a href="#instructors">Інструкторам</a>
           <a href="#schools">Мотошколам</a>
           <a href="#faq">FAQ</a>
+          <a href="/en" lang="en" aria-label="English version">EN</a>
         </nav>
         <div className="mh-header-actions">
           <button className="mh-theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Увімкнути світлу тему" : "Увімкнути темну тему"}>
