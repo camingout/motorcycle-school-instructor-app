@@ -12,7 +12,9 @@ export function proxy(request: NextRequest) {
   if (pathname === "/private-test" || pathname.startsWith("/private-test/")) {
     const destination = request.nextUrl.clone();
     destination.pathname = "/workspace" + pathname.slice("/private-test".length);
-    return NextResponse.redirect(destination, 308);
+    const response = NextResponse.redirect(destination, 308);
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+    return response;
   }
 
   // Existing role pages stay native; other workspace URLs reuse the established
@@ -23,7 +25,9 @@ export function proxy(request: NextRequest) {
   if (pathname === "/workspace" || (pathname.startsWith("/workspace/") && !reservedWorkspacePages.includes(firstWorkspaceSegment))) {
     const destination = request.nextUrl.clone();
     destination.pathname = pathname === "/workspace" ? "/private-test" : "/private-test" + pathname.slice("/workspace".length);
-    return NextResponse.rewrite(destination);
+    const response = NextResponse.rewrite(destination);
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+    return response;
   }
 
   if (pathname === "/") {
