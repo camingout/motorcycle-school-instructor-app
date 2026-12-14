@@ -192,17 +192,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   } else {
     const [item] = await db.select({
       name: courseTemplates.name, totalLessons: courseTemplates.totalLessons,
-      duration: lessonTypes.defaultDurationMinutes,
+      duration: courseTemplates.durationMinutes,
       price: courseTemplates.priceAmount, currency: courseTemplates.currency,
-    }).from(courseTemplates).innerJoin(lessonTypes, and(
-      eq(lessonTypes.organizationId, courseTemplates.organizationId),
-      eq(lessonTypes.id, courseTemplates.lessonTypeId),
-      eq(lessonTypes.isActive, true),
-    )).innerJoin(lessonTypeSchoolAvailability, and(
-      eq(lessonTypeSchoolAvailability.organizationId, lessonTypes.organizationId),
-      eq(lessonTypeSchoolAvailability.lessonTypeId, lessonTypes.id),
-      eq(lessonTypeSchoolAvailability.schoolId, schoolId),
-    )).innerJoin(courseTemplateSchoolAvailability, and(
+    }).from(courseTemplates).innerJoin(courseTemplateSchoolAvailability, and(
       eq(courseTemplateSchoolAvailability.organizationId, courseTemplates.organizationId),
       eq(courseTemplateSchoolAvailability.courseTemplateId, courseTemplates.id),
       eq(courseTemplateSchoolAvailability.schoolId, schoolId),
