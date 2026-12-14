@@ -11,6 +11,15 @@ import "./marketing-home.css";
 export const metadata: Metadata = {
   title: "Motoinstructor.app — застосунок для мотоінструкторів і мотошкіл",
   description: "Android-застосунок для мотоінструкторів і система для мотошкіл. Плануйте заняття, ведіть учнів, контролюйте облік та приймайте онлайн-записи.",
+  alternates: { canonical: "https://motoinstructor.app/" },
+  openGraph: {
+    title: "Motoinstructor.app — застосунок для мотоінструкторів і мотошкіл",
+    description: "Робочий інструмент мотоінструктора: розклад, учні, заняття, оплати та взаємодія з мотошколою.",
+    url: "https://motoinstructor.app/",
+    siteName: "Motoinstructor.app",
+    locale: "uk_UA",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
