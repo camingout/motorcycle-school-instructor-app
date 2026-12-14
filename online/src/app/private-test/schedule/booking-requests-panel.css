@@ -1,7 +1,4 @@
 .booking-requests-controls{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap;white-space:nowrap}
-.booking-requests-sound-toggle{display:inline-grid;place-items:center;flex:0 0 40px;width:40px;min-width:40px;height:40px;padding:0}
-.booking-requests-sound-toggle svg{display:block}
-.booking-requests-sound-toggle[aria-pressed="true"]{color:var(--accent,#16834f);border-color:var(--accent,#16834f)}
 .booking-requests-trigger{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .booking-requests-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--accent,#2563eb);color:#fff;font-size:12px;font-weight:700}
 .booking-requests-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.18);border:0;padding:0;z-index:120}
