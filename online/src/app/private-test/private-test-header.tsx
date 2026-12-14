@@ -2,6 +2,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { usePreferences } from "../preferences-provider";
+import { useNotificationSound } from "./notification-sound-provider";
 
 const managementLinks = [
   { href: "/private-test", path: "/private-test", labelUk: "Огляд", labelEn: "Overview", icon: "⌂" },
@@ -32,6 +33,13 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
   })();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { language, setLanguage, theme, setTheme } = usePreferences();
+  const { soundEnabled, toggleSound } = useNotificationSound();
+  const [soundError, setSoundError] = useState(false);
+  useEffect(() => {
+    const showError = () => setSoundError(true);
+    window.addEventListener("notification-sound-error", showError);
+    return () => window.removeEventListener("notification-sound-error", showError);
+  }, []);
   useEffect(() => setMobileMenuOpen(false), [pathname]);
   const links = canManageLearning ? [
     ...managementLinks,
@@ -55,7 +63,9 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
         })}
       </nav>
       <div className="instructor-sidebar-bottom">
-        <span>{language === "uk" ? "НАЛАШТУВАННЯ ВИГЛЯДУ" : "APPEARANCE"}</span>
+        <span>{language === "uk" ? "НАЛАШТУВАННЯ" : "SETTINGS"}</span>
+        <button type="button" className="instructor-sidebar-setting" onClick={() => { setSoundError(false); void toggleSound(); }} aria-pressed={soundEnabled} aria-label={soundEnabled ? "Вимкнути звук заявок" : "Увімкнути звук заявок"} title={soundEnabled ? "Звук заявок увімкнено" : "Увімкнути звук заявок"}><span aria-hidden="true">{soundEnabled ? "🔊" : "🔇"}</span>{soundEnabled ? (language === "uk" ? "Звук заявок увімкнено" : "Booking sounds on") : (language === "uk" ? "Увімкнути звук заявок" : "Enable booking sounds")}</button>
+        {soundError ? <small role="alert">{language === "uk" ? "Браузер не дозволив увімкнути звук." : "The browser did not allow audio."}</small> : null}
         <button type="button" className="instructor-sidebar-setting" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>{theme === "dark" ? (language === "uk" ? "Світла тема" : "Light theme") : (language === "uk" ? "Темна тема" : "Dark theme")}</button>
         <button type="button" className="instructor-sidebar-setting" onClick={() => setLanguage(language === "uk" ? "en" : "uk")}><span aria-hidden="true">文</span>{language === "uk" ? "English" : "Українська"}</button>
       </div>
