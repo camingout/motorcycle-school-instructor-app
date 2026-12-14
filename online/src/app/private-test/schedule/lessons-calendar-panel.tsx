@@ -119,6 +119,8 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
         progressResponse.ok ? progressResponse.json() : Promise.resolve({ payments: [] }),
       ]);
       setLessons(lessonData.lessons ?? []);
+      // Notify the changes panel only after the calendar has received the same fresh lesson data.
+      window.dispatchEvent(new Event("schedule-live-refresh"));
       setStudents(studentData.students ?? []);
       if (schoolsResponse.ok) {
         const schoolData = await schoolsResponse.json();
