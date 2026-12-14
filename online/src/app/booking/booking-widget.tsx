@@ -43,8 +43,8 @@ function money(value: string | null, currency: string) {
   return new Intl.NumberFormat("uk-UA", { style: "currency", currency }).format(Number(value));
 }
 
-function Stepper({ step }: { step: number }) {
-  const labels = ["Послуга", "Дата та час", "Контакти"];
+function Stepper({ step, t }: { step: number; t: { stepService: string; stepDate: string; stepContacts: string } }) {
+  const labels = [t.stepService, t.stepDate, t.stepContacts];
   return <ol className="public-booking-steps" aria-label="Кроки запису">
     {labels.map((label, index) => <li key={label} className={step === index + 1 ? "active" : step > index + 1 ? "done" : ""}>
       <span>{step > index + 1 ? "✓" : index + 1}</span>{label}
@@ -53,6 +53,41 @@ function Stepper({ step }: { step: number }) {
 }
 
 export default function BookingWidget({ slug, embedded = false }: { slug: string; embedded?: boolean }) {
+  const [language, setLanguage] = useState<"uk" | "en">("uk");
+  const t = language === "uk" ? {
+    eyebrow: "ОНЛАЙН-ЗАПИС", stepService: "Послуга", stepDate: "Дата та час", stepContacts: "Контакти",
+    chooseLesson: "Оберіть заняття", chooseDateTime: "Дата та час", contactDetails: "Ваші контактні дані", back: "← Назад",
+    location: "Філія або локація", oneOff: "Разові заняття", courses: "Навчальні курси",
+    noLessons: "Наразі немає опублікованих разових занять.", noCourses: "Наразі немає опублікованих курсів.",
+    durationUnknown: t.durationUnknown, selectDate: "Оберіть дату", next14: "Доступність на найближчі 14 днів",
+    checkingDates: "Перевіряємо графіки та шукаємо вільні дати…", selectedDate: "Обрана дата: ", showDates: t.showDates,
+    availableDates: "Доступні дати", weekendLegend: "Вихідний день", noDates: "На найближчі 14 днів вільних дат немає. Спробуйте пізніше або зв’яжіться зі школою.",
+    availableTime: "Доступний час", searchingTime: "Шукаємо вільні години…", noTime: "На цю дату вільного часу немає. Спробуйте інший день.",
+    next: "Далі", booking: "Ваш запис", yourName: "Ваше ім’я *", phone: "Телефон *", email: "Email (необов’язково)",
+    consent: "Я погоджуюся на обробку персональних даних відповідно до", privacy: "політики конфіденційності",
+    pending: "Після надсилання заявка очікуватиме підтвердження адміністратора. Час не бронюється до підтвердження.",
+    send: "Надіслати заявку", sending: "Надсилаємо…", sent: "Заявку надіслано", pendingShort: "Очікує підтвердження",
+    adminContact: "Адміністратор школи зв’яжеться з вами для підтвердження запису.", requestNumber: "Номер заявки:",
+    disclaimer: "Заявка не є підтвердженим бронюванням. Потрібне підтвердження адміністратора.",
+    loading: "Завантажуємо доступні послуги…"
+  } : {
+    eyebrow: "ONLINE BOOKING", stepService: "Service", stepDate: "Date & time", stepContacts: "Contact details",
+    chooseLesson: "Choose a lesson", chooseDateTime: "Date & time", contactDetails: "Your contact details", back: "← Back",
+    location: "Branch or location", oneOff: "Single lessons", courses: "Training courses",
+    noLessons: "There are no published single lessons at the moment.", noCourses: "There are no published courses at the moment.",
+    durationUnknown: "Duration to be confirmed", selectDate: "Choose a date", next14: "Availability over the next 14 days",
+    checkingDates: "Checking schedules and looking for available dates…", selectedDate: "Selected date: ", showDates: "Show available dates",
+    availableDates: "Available dates", weekendLegend: "Weekend", noDates: "There are no available dates in the next 14 days. Please try again later or contact the school.",
+    availableTime: "Available time", searchingTime: "Looking for available times…", noTime: "No available times on this date. Please try another day.",
+    next: "Next", booking: "Your booking", yourName: "Your name *", phone: "Phone *", email: "Email (optional)",
+    consent: "I agree to the processing of my personal data in accordance with the", privacy: "Privacy Policy",
+    pending: "After submission, your request will await administrator confirmation. The time is not reserved until confirmed.",
+    send: "Submit request", sending: "Submitting…", sent: "Request submitted", pendingShort: "Awaiting confirmation",
+    adminContact: "The school administrator will contact you to confirm your booking.", requestNumber: "Request number:",
+    disclaimer: "Your request is not a confirmed booking. Administrator confirmation is required.",
+    loading: "Loading available services…"
+  };
+  const dateLocale = language === "uk" ? "uk-UA" : "en-GB";
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -119,8 +154,8 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
         return {
           value: day,
           label: (["нед.", "пон.", "вів.", "сер.", "чет.", "п’ят.", "суб."] as const)[parsed.getDay()],
-          day: new Intl.DateTimeFormat("uk-UA", { day: "numeric" }).format(parsed),
-          month: new Intl.DateTimeFormat("uk-UA", { month: "short" }).format(parsed),
+          day: new Intl.DateTimeFormat(dateLocale, { day: "numeric" }).format(parsed),
+          month: new Intl.DateTimeFormat(dateLocale, { month: "short" }).format(parsed),
           slotCount: daySlots.length,
           weekend: [0, 6].includes(parsed.getDay()),
         } satisfies AvailableDate;
@@ -184,46 +219,47 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
     }
   }
 
-  if (loading) return <div className="public-booking-widget" aria-busy="true">Завантажуємо доступні послуги…</div>;
+  if (loading) return <div className="public-booking-widget" aria-busy="true">{t.loading}</div>;
   if (error && !catalog) return <div className="public-booking-widget" role="alert">{error}</div>;
   if (!catalog) return null;
 
   const themeClass = catalog.school.theme === "system" ? "" : `theme-${catalog.school.theme}`;
   return <section className={`public-booking-widget ${embedded ? "embedded" : ""} ${themeClass}`} style={{ "--booking-accent": catalog.school.accentColor } as CSSProperties}>
+    <div className="public-booking-language" role="group" aria-label="Language"><button type="button" aria-pressed={language === "uk"} onClick={() => setLanguage("uk")}>UA</button><button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button></div>
     {step < 4 && <header className="public-booking-header">
-      <div><span className="public-booking-eyebrow">ОНЛАЙН-ЗАПИС</span><h2>{step === 1 ? "Оберіть заняття" : step === 2 ? "Дата та час" : "Ваші контактні дані"}</h2></div>
-      {step > 1 && <button type="button" className="public-booking-back" onClick={() => setStep(step - 1)}>← Назад</button>}
+      <div><span className="public-booking-eyebrow">{t.eyebrow}</span><h2>{step === 1 ? t.chooseLesson : step === 2 ? t.chooseDateTime : t.contactDetails}</h2></div>
+      {step > 1 && <button type="button" className="public-booking-back" onClick={() => setStep(step - 1)}>{t.back}</button>}
     </header>}
-    {step < 4 && <Stepper step={step} />}
+    {step < 4 && <Stepper step={step} t={t} />}
     {step === 1 && <>
-      {catalog.locations.length > 1 && <label className="public-booking-location">Філія або локація
+      {catalog.locations.length > 1 && <label className="public-booking-location">{t.location}
         <select value={schoolId} onChange={(event) => setSchoolId(event.target.value)}>
           {catalog.locations.map((location) => <option key={location.id} value={location.id}>{location.name}{location.address ? ` — ${location.address}` : ""}</option>)}
         </select>
       </label>}
       <div className="public-booking-columns">
-        <section className="public-booking-card"><h3>Разові заняття</h3>
+        <section className="public-booking-card"><h3>{t.oneOff}</h3>
           {lessons.length ? lessons.map((entry) => <button type="button" className="public-booking-item" key={entry.id} onClick={() => chooseItem("lesson", entry)}>
-            <span><strong>{entry.name}</strong><small>{entry.durationMinutes ? `${entry.durationMinutes} хв` : "Тривалість уточнюється"}</small></span>
+            <span><strong>{entry.name}</strong><small>{entry.durationMinutes ? `${entry.durationMinutes} хв` : t.durationUnknown}</small></span>
             <span className="public-booking-price">{money(entry.priceAmount, entry.currency)} <b>›</b></span>
-          </button>) : <p className="public-booking-empty">Наразі немає опублікованих разових занять.</p>}
+          </button>) : <p className="public-booking-empty">{t.noLessons}</p>}
         </section>
-        <section className="public-booking-card"><h3>Навчальні курси</h3>
+        <section className="public-booking-card"><h3>{t.courses}</h3>
           {courses.length ? courses.map((entry) => <button type="button" className="public-booking-item" key={entry.id} onClick={() => chooseItem("course", entry)}>
             <span><strong>{entry.name}</strong><small>{entry.durationMinutes} хв · {entry.totalLessons} занять</small></span>
             <span className="public-booking-price">{money(entry.priceAmount, entry.currency)} <b>›</b></span>
-          </button>) : <p className="public-booking-empty">Наразі немає опублікованих курсів.</p>}
+          </button>) : <p className="public-booking-empty">{t.noCourses}</p>}
         </section>
       </div>
     </>}
     {step === 2 && item && <>
       <div className="public-booking-selected"><strong>{item.value.name}</strong><span>{`${item.value.durationMinutes} хв · ${item.type === "course" ? `${item.value.totalLessons} занять` : "заняття"}`} · {money(item.value.priceAmount, item.value.currency)}</span></div>
       <section className="public-booking-date-picker" aria-label="Доступні дати">
-        <div className="public-booking-date-heading"><h3>Оберіть дату</h3><small>Доступність на найближчі 14 днів</small></div>
-        {datesLoading ? <p className="public-booking-date-loading">Перевіряємо графіки та шукаємо вільні дати…</p> :
+        <div className="public-booking-date-heading"><h3>{t.selectDate}</h3><small>{t.next14}</small></div>
+        {datesLoading ? <p className="public-booking-date-loading">{t.checkingDates}</p> :
           availableDates.length ? <>
             <button type="button" className="public-booking-mobile-date-trigger" onClick={() => setDatePopupOpen(true)}>
-              <span>{date ? "Обрана дата: " + new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long", weekday: "long" }).format(new Date(date + "T12:00:00")) : "Показати доступні дати"}</span><b>⌄</b>
+              <span>{date ? t.selectedDate + new Intl.DateTimeFormat(dateLocale, { day: "numeric", month: "long", weekday: "long" }).format(new Date(date + "T12:00:00")) : t.showDates}</span><b>⌄</b>
             </button>
             <div className="public-booking-date-grid">
               {availableDates.map((available) => <button type="button" key={available.value}
@@ -235,7 +271,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
             </div>
             {datePopupOpen && <div className="public-booking-date-modal" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDatePopupOpen(false); }}>
               <section className="public-booking-date-modal-panel" role="dialog" aria-modal="true" aria-labelledby="public-booking-date-modal-title">
-                <header><div><h3 id="public-booking-date-modal-title">Доступні дати</h3><p>Вихідні позначені окремим кольором</p></div>
+                <header><div><h3 id="public-booking-date-modal-title">{t.availableDates}</h3><p>Вихідні позначені окремим кольором</p></div>
                   <button type="button" aria-label="Закрити" onClick={() => setDatePopupOpen(false)}>×</button></header>
                 <div className="public-booking-date-modal-grid">
                   {availableDates.map((available) => <button type="button" key={available.value}
@@ -245,27 +281,27 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
                     <em>{available.slotCount} год.</em>
                   </button>)}
                 </div>
-                <div className="public-booking-weekend-legend"><span></span> Вихідний день</div>
+                <div className="public-booking-weekend-legend"><span></span> {t.weekendLegend}</div>
               </section>
             </div>}
-          </> : <p className="public-booking-no-dates">На найближчі 14 днів вільних дат немає. Спробуйте пізніше або зв’яжіться зі школою.</p>}
+          </> : <p className="public-booking-no-dates">{t.noDates}</p>}
       </section>
-      {date && <div className="public-booking-times"><h3>Доступний час</h3>
-        {slotsLoading ? <p>Шукаємо вільні години…</p> : slots.length ? <div className="public-booking-slot-grid">{slots.map((slot) => <button type="button" key={slot.startsAt + slot.instructorId} className={selectedSlot?.startsAt === slot.startsAt && selectedSlot?.instructorId === slot.instructorId ? "selected" : ""} onClick={() => setSelectedSlot(slot)}>{slot.time}</button>)}</div> : <p>На цю дату вільного часу немає. Спробуйте інший день.</p>}
+      {date && <div className="public-booking-times"><h3>{t.availableTime}</h3>
+        {slotsLoading ? <p>{t.searchingTime}</p> : slots.length ? <div className="public-booking-slot-grid">{slots.map((slot) => <button type="button" key={slot.startsAt + slot.instructorId} className={selectedSlot?.startsAt === slot.startsAt && selectedSlot?.instructorId === slot.instructorId ? "selected" : ""} onClick={() => setSelectedSlot(slot)}>{slot.time}</button>)}</div> : <p>{t.noTime}</p>}
       </div>}
-      <button type="button" className="public-booking-primary" disabled={!selectedSlot} onClick={() => setStep(3)}>Далі</button>
+      <button type="button" className="public-booking-primary" disabled={!selectedSlot} onClick={() => setStep(3)}>{t.next}</button>
     </>}
     {step === 3 && item && selectedSlot && <form className="public-booking-contact" onSubmit={submit}>
-      <div className="public-booking-summary"><strong>Ваш запис</strong><span>{item.value.name}</span><span>{date} · {selectedSlot.time}</span><b>{money(item.value.priceAmount, item.value.currency)}</b></div>
-      <label>Ваше ім’я *<input autoComplete="name" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <label>Телефон *<input type="tel" autoComplete="tel" required maxLength={32} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+380…" /></label>
-      <label>Email (необов’язково)<input type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-      <label className="public-booking-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />Я погоджуюся на обробку персональних даних відповідно до <a href={catalog.school.privacyPolicyUrl} target="_blank" rel="noreferrer">політики конфіденційності</a>.</label>
-      <p className="public-booking-pending">Після надсилання заявка очікуватиме підтвердження адміністратора. Час не бронюється до підтвердження.</p>
-      <button className="public-booking-primary" type="submit" disabled={sending || !consent}>{sending ? "Надсилаємо…" : "Надіслати заявку"}</button>
+      <div className="public-booking-summary"><strong>{t.booking}</strong><span>{item.value.name}</span><span>{date} · {selectedSlot.time}</span><b>{money(item.value.priceAmount, item.value.currency)}</b></div>
+      <label>{t.yourName}<input autoComplete="name" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <label>{t.phone}<input type="tel" autoComplete="tel" required maxLength={32} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+380…" /></label>
+      <label>{t.email}<input type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+      <label className="public-booking-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />{t.consent} <a href={catalog.school.privacyPolicyUrl} target="_blank" rel="noreferrer">{t.privacy}</a>.</label>
+      <p className="public-booking-pending">{t.pending}</p>
+      <button className="public-booking-primary" type="submit" disabled={sending || !consent}>{sending ? t.sending : t.send}</button>
     </form>}
-    {step === 4 && <div className="public-booking-success" role="status"><span aria-hidden="true">✓</span><h2>Заявку надіслано</h2><strong>Очікує підтвердження</strong><p>Адміністратор школи зв’яжеться з вами для підтвердження запису.</p><small>Номер заявки: {requestId}</small>{item && <div className="public-booking-summary"><b>{item.value.name}</b><span>{date} · {selectedSlot?.time}</span></div>}</div>}
+    {step === 4 && <div className="public-booking-success" role="status"><span aria-hidden="true">✓</span><h2>{t.sent}</h2><strong>{t.pendingShort}</strong><p>{t.adminContact}</p><small>{t.requestNumber} {requestId}</small>{item && <div className="public-booking-summary"><b>{item.value.name}</b><span>{date} · {selectedSlot?.time}</span></div>}</div>}
     {error && <p className="public-booking-error" role="alert">{error}</p>}
-    {step < 4 && <footer className="public-booking-footer">Заявка не є підтвердженим бронюванням. Потрібне підтвердження адміністратора.</footer>}
+    {step < 4 && <footer className="public-booking-footer">{t.disclaimer}</footer>}
   </section>;
 }
