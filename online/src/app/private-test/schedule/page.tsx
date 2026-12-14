@@ -4,7 +4,6 @@ import {
   getCurrentOrganizationContext,
 } from "@/lib/organization-context";
 import { ScheduleSettingsTabs } from "./schedule-settings-tabs";
-import { LessonTimeChangeNotificationsPanel } from "./lesson-time-change-notifications-panel";
 
 export default async function ScheduleSettingsPage() {
   const context = await getCurrentOrganizationContext();
@@ -18,7 +17,6 @@ export default async function ScheduleSettingsPage() {
 
   return (
     <main className="shell schedule-settings-shell">
-      <LessonTimeChangeNotificationsPanel />
       <ScheduleSettingsTabs
         organizationId={context.organizationId}
       />
