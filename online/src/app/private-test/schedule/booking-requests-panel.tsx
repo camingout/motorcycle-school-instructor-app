@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./booking-requests-panel.css";
 
 type Match = { id: string; fullName: string; phone: string | null; email: string | null };
@@ -24,28 +24,58 @@ export function BookingRequestsPanel() {
   const [busyId, setBusyId] = useState("");
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const [newRequestCount, setNewRequestCount] = useState(0);
+  const knownRequestIds = useRef<Set<string> | null>(null);
+  const loadingRef = useRef(false);
 
-  async function load() {
-    setLoading(true);
+  async function load(options: { silent?: boolean } = {}) {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    if (!options.silent) setLoading(true);
     try {
       const response = await fetch("/api/private/booking-requests", { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити заявки.");
-      setRequests(data.requests ?? []);
+      const nextRequests: BookingRequest[] = data.requests ?? [];
+      const nextIds = new Set(nextRequests.map(item => item.id));
+
+      if (knownRequestIds.current === null) {
+        // The first response establishes a baseline; existing requests are not marked as new.
+        knownRequestIds.current = nextIds;
+      } else {
+        const added = [...nextIds].filter(id => !knownRequestIds.current?.has(id));
+        if (added.length > 0) {
+          setNewRequestCount(current => current + added.length);
+        }
+        knownRequestIds.current = nextIds;
+      }
+
+      setRequests(nextRequests);
       setSelected(current => {
-        const next = { ...current };
-        for (const item of data.requests ?? []) {
-          if (item.studentMatch === "ambiguous" && !next[item.id]) next[item.id] = "";
+        const next = Object.fromEntries(
+          Object.entries(current).filter(([id]) => nextIds.has(id)),
+        );
+        for (const item of nextRequests) {
+          if (item.studentMatch === "ambiguous" && next[item.id] === undefined) next[item.id] = "";
         }
         return next;
       });
-      setError("");
+      if (!options.silent) setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Помилка завантаження заявок.");
-    } finally { setLoading(false); }
+      if (!options.silent) {
+        setError(e instanceof Error ? e.message : "Помилка завантаження заявок.");
+      }
+    } finally {
+      loadingRef.current = false;
+      if (!options.silent) setLoading(false);
+    }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+    const interval = window.setInterval(() => { void load({ silent: true }); }, 15_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   async function decide(item: BookingRequest, action: "confirm" | "reject") {
     if (action === "confirm" && item.studentMatch === "ambiguous" && !selected[item.id]) {
@@ -65,18 +95,35 @@ export function BookingRequestsPanel() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Не вдалося опрацювати заявку.");
       setRequests(current => current.filter(row => row.id !== item.id));
-      // On mobile the drawer covers the whole screen; close it when the last request is processed.
+      setSelected(current => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+      knownRequestIds.current?.delete(item.id);
       if (requests.length <= 1) setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Помилка опрацювання заявки.");
     } finally { setBusyId(""); }
   }
 
+  function togglePanel() {
+    if (!open) {
+      setNewRequestCount(0);
+      setOpen(true);
+      void load();
+    } else {
+      setOpen(false);
+    }
+  }
+
   return <>
     <button type="button" className="button secondary booking-requests-trigger"
       aria-expanded={open} aria-label={`Заявки на запис: ${requests.length}`}
-      onClick={() => { setOpen(value => !value); if (!open) void load(); }}>
-      <span>Заявки</span><span className="booking-requests-count">{requests.length}</span>
+      onClick={togglePanel}>
+      <span>Заявки</span>
+      <span className="booking-requests-count" aria-live="polite">{requests.length}</span>
+      {newRequestCount > 0 ? <span className="booking-requests-new" aria-live="polite">Нові: {newRequestCount}</span> : null}
     </button>
     {open ? <>
       <button type="button" className="booking-requests-backdrop" aria-label="Закрити заявки" onClick={() => setOpen(false)} />
