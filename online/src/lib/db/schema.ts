@@ -428,6 +428,34 @@ export const lessons = pgTable("lessons", {
   check("lessons_status_check", sql`${t.status} in ('scheduled', 'completed', 'cancelled', 'no_show', 'needs_confirmation')`),
 ]);
 
+/** Durable notifications recording actual lesson date/time changes for the opposite role. */
+export const lessonTimeChangeNotifications = pgTable("lesson_time_change_notifications", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  changeId: uuid("change_id").notNull().defaultRandom(),
+  organizationId: uuid("organization_id").notNull(),
+  lessonId: uuid("lesson_id").notNull(),
+  instructorId: uuid("instructor_id").notNull(),
+  studentId: uuid("student_id").notNull(),
+  recipientUserId: uuid("recipient_user_id").notNull(),
+  changedByUserId: uuid("changed_by_user_id").notNull(),
+  changedByRole: text("changed_by_role").notNull(),
+  previousStartsAt: timestamp("previous_starts_at", { withTimezone: true }).notNull(),
+  previousEndsAt: timestamp("previous_ends_at", { withTimezone: true }).notNull(),
+  newStartsAt: timestamp("new_starts_at", { withTimezone: true }).notNull(),
+  newEndsAt: timestamp("new_ends_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+}, (t) => [
+  foreignKey({ name: "lesson_time_change_notifications_org_lesson_fkey", columns: [t.organizationId, t.lessonId], foreignColumns: [lessons.organizationId, lessons.id] }).onDelete("cascade"),
+  foreignKey({ name: "lesson_time_change_notifications_org_instructor_fkey", columns: [t.organizationId, t.instructorId], foreignColumns: [instructors.organizationId, instructors.id] }).onDelete("cascade"),
+  foreignKey({ name: "lesson_time_change_notifications_org_student_fkey", columns: [t.organizationId, t.studentId], foreignColumns: [students.organizationId, students.id] }).onDelete("cascade"),
+  foreignKey({ name: "lesson_time_change_notifications_recipient_fkey", columns: [t.recipientUserId], foreignColumns: [users.id] }).onDelete("cascade"),
+  foreignKey({ name: "lesson_time_change_notifications_actor_fkey", columns: [t.changedByUserId], foreignColumns: [users.id] }),
+  index("idx_lesson_time_change_notifications_recipient").on(t.organizationId, t.recipientUserId, t.createdAt),
+  index("idx_lesson_time_change_notifications_unread").on(t.organizationId, t.recipientUserId, t.readAt, t.createdAt),
+  check("lesson_time_change_notifications_role_check", sql`${t.changedByRole} in ('owner', 'admin', 'instructor')`),
+]);
+
 
 export const instructorCalendarProposals = pgTable("instructor_calendar_proposals", {
   id: uuid("id").defaultRandom().primaryKey(),
