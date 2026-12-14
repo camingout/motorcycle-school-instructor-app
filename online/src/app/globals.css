@@ -1415,3 +1415,23 @@ html[data-theme="dark"] .instructor-access-status{background:#173d32;color:#8be8
   .instructor-app-mobile-menu-toggle { padding-inline: 7px; }
 }
 
+
+
+/* Keep booking and schedule-change notification actions together on one row. */
+.schedule-notification-controls{
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:8px;
+  flex-wrap:nowrap;
+  white-space:nowrap;
+  min-width:max-content;
+}
+.schedule-notification-controls>.booking-requests-controls,
+.schedule-notification-controls>.lesson-change-notifications{
+  flex:0 0 auto;
+  white-space:nowrap;
+}
+.schedule-notification-controls .booking-requests-trigger{
+  white-space:nowrap;
+}
