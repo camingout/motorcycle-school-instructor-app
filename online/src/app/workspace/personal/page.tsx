@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { getAvailableOrganizationsForCurrentUser } from "@/lib/organization-context";
-import { SignOutButton } from "@/app/workspace/sign-out-button";
+import { SignOutButton } from "@/app/private-test/sign-out-button";
 
 export default async function PersonalWorkspacePage() {
   const session = await getServerSession(authOptions);
