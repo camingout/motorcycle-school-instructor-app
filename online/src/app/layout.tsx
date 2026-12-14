@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SessionProvider } from "./session-provider";
 import { PreferencesProvider } from "./preferences-provider";
+import MarketingAnalytics from "./marketing-analytics";
 import "./globals.css";
 import "./workspace-redesign.css";
 import "./booking/booking-widget.css";
@@ -15,6 +16,9 @@ export const metadata: Metadata = {
     canonical: "https://motoinstructor.app/",
     languages: { uk: "https://motoinstructor.app/", en: "https://motoinstructor.app/en" },
   },
+  ...(process.env.GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
+    : {}),
   metadataBase: new URL("https://motoinstructor.app"),
   openGraph: {
     title: "Motoinstructor.app — застосунок для мотоінструкторів і мотошкіл",
@@ -27,5 +31,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="uk"><body><PreferencesProvider><SessionProvider>{children}</SessionProvider></PreferencesProvider></body></html>;
+  return <html lang="uk"><body><PreferencesProvider><SessionProvider>{children}<MarketingAnalytics /></SessionProvider></PreferencesProvider></body></html>;
 }
