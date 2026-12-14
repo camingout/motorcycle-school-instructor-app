@@ -197,16 +197,19 @@ export function BookingRequestsPanel() {
         <span className="booking-requests-count" aria-live="polite">{requests.length}</span>
         {newRequestCount > 0 ? <span className="booking-requests-new" aria-live="polite">Нові: {newRequestCount}</span> : null}
       </button>
-      <details className="booking-requests-menu">
-        <summary className="button secondary booking-requests-menu-trigger" aria-label="Додаткові налаштування заявок" title="Додаткові налаштування">⋯</summary>
-        <div className="booking-requests-menu-popover">
-          <button type="button" className="booking-requests-menu-item"
-            aria-pressed={soundEnabled} onClick={() => void toggleSound()}>
-            <span aria-hidden="true">{soundEnabled ? "🔔" : "🔕"}</span>
-            <span>{soundEnabled ? "Вимкнути звук заявок" : "Увімкнути звук заявок"}</span>
-          </button>
-        </div>
-      </details>
+      <button type="button" className="button secondary booking-requests-sound-toggle"
+        aria-label={soundEnabled ? "Вимкнути звук заявок" : "Увімкнути звук заявок"}
+        aria-pressed={soundEnabled}
+        title={soundEnabled ? "Звук заявок увімкнено" : "Увімкнути звук заявок"}
+        onClick={() => void toggleSound()}>
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
+          stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+          {soundEnabled
+            ? <><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></>
+            : <><path d="m16 9 5 6" /><path d="m21 9-5 6" /></>}
+        </svg>
+      </button>
     </div>
     {open ? <>
       <button type="button" className="booking-requests-backdrop" aria-label="Закрити заявки" onClick={() => setOpen(false)} />

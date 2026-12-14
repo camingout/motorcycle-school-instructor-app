@@ -70,8 +70,10 @@ export function ScheduleSettingsTabs({
             {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
           </select>
         </label>
-        <BookingRequestsPanel />
-        <LessonTimeChangeNotificationsPanel />
+        <div className="schedule-notification-controls">
+          <BookingRequestsPanel />
+          <LessonTimeChangeNotificationsPanel />
+        </div>
       </div>
 
       {schoolError ? <p role="alert" className="google-calendar-error">{schoolError}</p> : null}
