@@ -82,13 +82,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     if (!item) return fail("Послуга недоступна.", 404);
     duration = item.duration;
   } else {
-    const [item] = await db.select({ id: courseTemplates.id, duration: lessonTypes.defaultDurationMinutes })
+    const [item] = await db.select({ id: courseTemplates.id, duration: courseTemplates.durationMinutes })
       .from(courseTemplates)
       .innerJoin(courseTemplateSchoolAvailability, and(eq(courseTemplateSchoolAvailability.organizationId, courseTemplates.organizationId), eq(courseTemplateSchoolAvailability.courseTemplateId, courseTemplates.id), eq(courseTemplateSchoolAvailability.schoolId, schoolId)))
-      .innerJoin(lessonTypes, and(eq(lessonTypes.organizationId, courseTemplates.organizationId), eq(lessonTypes.id, courseTemplates.lessonTypeId), eq(lessonTypes.isActive, true)))
-      .innerJoin(lessonTypeSchoolAvailability, and(eq(lessonTypeSchoolAvailability.organizationId, lessonTypes.organizationId), eq(lessonTypeSchoolAvailability.lessonTypeId, lessonTypes.id), eq(lessonTypeSchoolAvailability.schoolId, schoolId)))
       .where(and(eq(courseTemplates.id, itemId), eq(courseTemplates.organizationId, org.id), eq(courseTemplates.isActive, true), eq(courseTemplates.publicBookingEnabled, true))).limit(1);
-    if (!item) return fail("Курс недоступний або для нього не налаштовано тип заняття з тривалістю.", 404);
+    if (!item) return fail("Курс недоступний у вибраній філії.", 404);
     duration = item.duration;
   }
   if (!Number.isInteger(duration) || duration <= 0) return fail("Для цієї послуги не налаштовано коректну тривалість.");
