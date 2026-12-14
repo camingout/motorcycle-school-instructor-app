@@ -18,13 +18,14 @@ export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" };
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])?$/;
 
-function notFound() {
+function notFound(reason: string) {
+  console.warn("[public-school] profile lookup returned 404", { reason });
   return NextResponse.json({ error: "School profile not found" }, { status: 404, headers });
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  if (!SLUG.test(slug)) return notFound();
+  if (!SLUG.test(slug)) return notFound("invalid_slug");
 
   const db = getDb();
   const [organization] = await db.select({
@@ -43,7 +44,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     eq(organizations.organizationType, "school"),
   )).limit(1);
 
-  if (!organization || !organization.privacyPolicyUrl) return notFound();
+  if (!organization || !organization.privacyPolicyUrl) return notFound(!organization ? "organization_not_found_or_not_published" : "privacy_policy_missing");
 
   const locations = await db.select({
     id: schools.id,
@@ -55,7 +56,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     eq(schools.isActive, true),
   )).orderBy(asc(schools.isMain), asc(schools.name));
 
-  if (!locations.length) return notFound();
+  if (!locations.length) return notFound("no_active_locations");
 
   const [lessonRows, courseRows, instructorRows] = await Promise.all([
     db.select({
