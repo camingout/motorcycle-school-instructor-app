@@ -27,7 +27,6 @@ export function LearningCatalog() {
   const [typeDuration, setTypeDuration] = useState("60");
   const [typePrice, setTypePrice] = useState("");
   const [courseName, setCourseName] = useState("");
-  const [courseLessonTypeId, setCourseLessonTypeId] = useState("");
   const [courseLength, setCourseLength] = useState("10");
   const [courseDuration, setCourseDuration] = useState("60");
   const [coursePrice, setCoursePrice] = useState("");
@@ -40,7 +39,6 @@ export function LearningCatalog() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося завантажити навчальні програми."));
       setLessonTypes(data.lessonTypes ?? []);
-      setCourseLessonTypeId(current => current || (data.lessonTypes ?? []).find((item: LessonType) => item.isActive)?.id || "");
       setTemplates(data.courseTemplates ?? []);
       setSchools(data.schools ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка завантаження.")); }
@@ -55,14 +53,14 @@ export function LearningCatalog() {
     try {
       const body = kind === "lesson_type"
         ? { kind, name, defaultDurationMinutes: typeDuration || null, priceAmount: typePrice || null }
-        : { kind, name, lessonTypeId: courseLessonTypeId || null, totalLessons: Number(courseLength), durationMinutes: Number(courseDuration), priceAmount: coursePrice || null };
+        : { kind, name, totalLessons: Number(courseLength), durationMinutes: Number(courseDuration), priceAmount: coursePrice || null };
       const response = await fetch("/api/private/learning-catalog", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? t("Не вдалося зберегти."));
       if (kind === "lesson_type") setTypeName("");
-      else { setCourseName(""); setCourseLessonTypeId(""); setCourseDuration("60"); }
+      else { setCourseName(""); setCourseDuration("60"); }
       setMessage(kind === "lesson_type" ? t("Разове заняття створено.") : t("Курс створено."));
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка збереження.")); }
@@ -233,7 +231,6 @@ export function LearningCatalog() {
       <div className="learning-catalog-columns"><div className="learning-create-panel">
       <form className="learning-form" onSubmit={event => { event.preventDefault(); void createItem("course_template"); }}>
         <label>{t("Назва курсу")}<input required maxLength={160} value={courseName} onChange={event => setCourseName(event.target.value)} placeholder={t("Наприклад, Базовий курс категорії A")} /></label>
-        <label>{t("Пов’язаний тип разового заняття (необов’язково)")}<select value={courseLessonTypeId} onChange={event => setCourseLessonTypeId(event.target.value)}><option value="">{t("Без прив’язки")}</option>{lessonTypes.filter(item => item.isActive).map(item => <option key={item.id} value={item.id}>{item.name} · {item.defaultDurationMinutes} {t("хв")}</option>)}</select></label>
         <div className="learning-form-grid">
           <label>{t("Тривалість одного заняття, хв")}<input type="number" min="1" max="1440" required value={courseDuration} onChange={event => setCourseDuration(event.target.value)} /></label>
           <label>{t("Навчальних одиниць у курсі")}<select value={courseLength} onChange={event => setCourseLength(event.target.value)}><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></label>
@@ -245,7 +242,6 @@ export function LearningCatalog() {
         {templates.map(item => <div key={item.id} className={`learning-catalog-entry${item.isActive ? "" : " is-archived"}`}>
           {editingItem?.kind === "course_template" && editingItem.id === item.id ? <>
             <label>{t("Назва курсу")}<input value={editingItem.name} onChange={event => setEditingItem(current => current ? { ...current, name: event.target.value } : current)} /></label>
-            <label>{t("Пов’язаний тип разового заняття (необов’язково)")}<select value={editingItem.lessonTypeId} onChange={event => setEditingItem(current => current ? { ...current, lessonTypeId: event.target.value } : current)}><option value="">{t("Без прив’язки")}</option>{lessonTypes.filter(type => type.isActive).map(type => <option key={type.id} value={type.id}>{type.name} · {type.defaultDurationMinutes} {t("хв")}</option>)}</select></label>
             <div className="learning-form-grid compact">
               <label>{t("Тривалість одного заняття, хв")}<input type="number" min="1" max="1440" required value={editingItem.courseDuration} onChange={event => setEditingItem(current => current ? { ...current, courseDuration: event.target.value } : current)} /></label>
               <label>{t("Навчальних одиниць")}<input type="number" min="1" max="100" value={editingItem.totalLessons} onChange={event => setEditingItem(current => current ? { ...current, totalLessons: event.target.value } : current)} /></label>
