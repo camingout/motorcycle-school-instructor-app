@@ -16,7 +16,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
-import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, type InstructorDirectorySchool, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor } from './src/instructorApi';
+import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, type InstructorDirectorySchool, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor, fetchLessonTimeChangeNotifications, markLessonTimeChangeNotificationsRead } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
 
 const Text = (props: React.ComponentProps<typeof NativeText>) => <NativeText {...props}>{React.Children.map(props.children, child => typeof child === 'string' ? t(child) : child)}</NativeText>;
@@ -370,6 +370,7 @@ export default function App() {
   const serverCalendarProposalVersionsRef = useRef<Record<string, number>>({});
   const serverCalendarLessonsRef = useRef<InstructorCalendarLesson[]>([]);
   const serverCalendarSyncRunning = useRef(false);
+  const lessonTimeChangeSeenIdsRef = useRef<Record<string, Set<string>>>({});
   const serverCalendarSyncPending = useRef(false);
   const serverCalendarLastSyncAt = useRef(0);
   const [serverGoogleEventMap, setServerGoogleEventMap] = useState<Record<string, string>>({});
@@ -1124,6 +1125,102 @@ export default function App() {
     });
     return () => subscription.remove();
   }, []);
+
+  useEffect(() => {
+    if (!mobileSession || Platform.OS === 'web') {
+      lessonTimeChangeSeenIdsRef.current = {};
+      return;
+    }
+    let active = true;
+    let running = false;
+
+    const syncTimeChangeNotifications = async () => {
+      if (!active || AppState.currentState !== 'active' || running) return;
+      running = true;
+      try {
+        const organizations = mobileSession.organizations.filter(item => item.organizationId);
+        for (const organization of organizations) {
+          if (!active) return;
+          const organizationId = organization.organizationId;
+          const result = await fetchLessonTimeChangeNotifications(mobileSession, organizationId);
+          if (!active) return;
+          const notifications = result.notifications || [];
+          const seen = lessonTimeChangeSeenIdsRef.current[organizationId];
+          const fresh = seen
+            ? notifications.filter(item => !seen.has(item.id))
+            : [];
+          lessonTimeChangeSeenIdsRef.current[organizationId] = new Set(notifications.map(item => item.id));
+
+          // The first response establishes a baseline. Existing unread records are still
+          // surfaced in-app, but only records arriving after that baseline get a sound.
+          const unread = notifications.filter(item => !item.readAt);
+          const toShow = seen ? fresh.filter(item => !item.readAt) : unread;
+          if (!toShow.length) continue;
+
+          const formatTime = (value: string) => new Date(value).toLocaleString('uk-UA', {
+            day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+          });
+          const lines = toShow.slice(0, 5).map(item =>
+            `${item.studentName}: ${formatTime(item.previousStartsAt)} → ${formatTime(item.newStartsAt)}`
+          );
+          const summary = lines.join('\n') + (toShow.length > 5 ? `\n+ ще ${toShow.length - 5}` : '');
+
+          if (seen) {
+            let permission = await Notifications.getPermissionsAsync();
+            if (!permission.granted && permission.status === 'undetermined') {
+              permission = await Notifications.requestPermissionsAsync();
+            }
+            if (permission.granted) {
+              await Notifications.scheduleNotificationAsync({
+                content: {
+                  title: t('Змінився час заняття'),
+                  body: toShow.length === 1
+                    ? `${toShow[0].studentName}: ${formatTime(toShow[0].newStartsAt)}`
+                    : `Новий час для занять: ${toShow.length}`,
+                  sound: 'default',
+                  data: { organizationId, notificationIds: toShow.map(item => item.id) },
+                },
+                trigger: null,
+              }).catch(() => {});
+            }
+          }
+
+          Alert.alert(
+            t('Зміни в розкладі'),
+            summary,
+            [
+              {
+                text: t('Позначити прочитаними'),
+                onPress: () => {
+                  void markLessonTimeChangeNotificationsRead(
+                    mobileSession,
+                    organizationId,
+                    toShow.map(item => item.id),
+                  ).catch(error => console.warn('[Instructor Pro notifications] mark read failed', error instanceof Error ? error.message : 'unknown'));
+                },
+              },
+              { text: t('Пізніше'), style: 'cancel' },
+            ],
+          );
+        }
+      } catch (error) {
+        console.warn('[Instructor Pro notifications] refresh failed', error instanceof Error ? error.message : 'unknown');
+      } finally {
+        running = false;
+      }
+    };
+
+    void syncTimeChangeNotifications();
+    const interval = setInterval(() => { void syncTimeChangeNotifications(); }, 30000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void syncTimeChangeNotifications();
+    });
+    return () => {
+      active = false;
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [mobileSession?.user.id, mobileSession?.organizations.map(item => item.organizationId).join(','), uiLanguage]);
 
   useEffect(() => {
     if (Platform.OS === 'web' || (!syncQueue.length && !serverGoogleQueue.length) || googleState !== 'connected' || !selectedCalendarId) return;
