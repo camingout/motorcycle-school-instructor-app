@@ -47,8 +47,10 @@ export function LessonTimeChangeNotificationsPanel() {
 
   useEffect(() => {
     void load();
-    const interval = window.setInterval(() => { void load(); }, 60_000);
-    return () => window.clearInterval(interval);
+    // Follow the calendar's refresh cycle so notifications and visible lesson slots stay in sync.
+    const handleScheduleRefresh = () => { void load(); };
+    window.addEventListener("schedule-live-refresh", handleScheduleRefresh);
+    return () => window.removeEventListener("schedule-live-refresh", handleScheduleRefresh);
   }, [load]);
 
   async function acknowledge(id: string) {
