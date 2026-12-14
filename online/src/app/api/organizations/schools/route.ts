@@ -249,7 +249,7 @@ export async function POST(request: Request) {
 }
 
 
-/** Deactivates a branch without deleting historical lessons or requests. */
+/** Deactivates a school without deleting historical lessons or requests. */
 export async function DELETE(request: Request) {
   if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const context = await requireOrganizationContext(["owner", "admin"]);
@@ -270,17 +270,16 @@ export async function DELETE(request: Request) {
     .where(and(
       eq(schools.id, schoolId),
       eq(schools.organizationId, context.organizationId),
-      eq(schools.isMain, false),
       eq(schools.isActive, true),
     ))
-    .returning({ id: schools.id, name: schools.name, color: schools.color, isActive: schools.isActive });
+    .returning({ id: schools.id, name: schools.name, color: schools.color, isActive: schools.isActive, isMain: schools.isMain });
 
-  if (!updated) return error("Філію не знайдено або її вже деактивовано. Головну школу деактивувати не можна.", 404);
-  return NextResponse.json({ school: { ...updated, kind: "branch" } }, { headers });
+  if (!updated) return error("Школу не знайдено або її вже деактивовано.", 404);
+  return NextResponse.json({ school: { ...updated, kind: updated.isMain ? "main" : "branch" } }, { headers });
 }
 
 
-/** Reactivates a previously deactivated branch without changing its history. */
+/** Reactivates a previously deactivated school without changing its history. */
 export async function PUT(request: Request) {
   if (!sameOrigin(request)) return error("Invalid request origin", 403);
   const context = await requireOrganizationContext(["owner", "admin"]);
@@ -301,11 +300,10 @@ export async function PUT(request: Request) {
     .where(and(
       eq(schools.id, schoolId),
       eq(schools.organizationId, context.organizationId),
-      eq(schools.isMain, false),
       eq(schools.isActive, false),
     ))
-    .returning({ id: schools.id, name: schools.name, color: schools.color, isActive: schools.isActive });
+    .returning({ id: schools.id, name: schools.name, color: schools.color, isActive: schools.isActive, isMain: schools.isMain });
 
-  if (!updated) return error("Деактивовану філію не знайдено або її вже активовано.", 404);
-  return NextResponse.json({ school: { ...updated, kind: "branch" } }, { headers });
+  if (!updated) return error("Деактивовану школу не знайдено або її вже активовано.", 404);
+  return NextResponse.json({ school: { ...updated, kind: updated.isMain ? "main" : "branch" } }, { headers });
 }

@@ -61,8 +61,11 @@ export function OrganizationSchools() {
   }
 
   async function deactivateBranch(school: SchoolRow) {
-    if (saving || school.kind !== "branch" || !school.isActive) return;
-    if (!window.confirm(`Деактивувати філію «${school.name}»? Нові заняття та заявки з віджета для неї будуть заблоковані. Історія залишиться.`)) return;
+    if (saving || !school.isActive) return;
+    const schoolLabel = school.kind === "main" ? "головну школу" : "філію";
+    const onlyActiveSchool = schools.filter(item => item.isActive).length === 1;
+    const warning = onlyActiveSchool ? " Це єдина активна школа організації: нові заняття та заявки з віджета для всієї організації будуть тимчасово заблоковані." : "";
+    if (!window.confirm(`Деактивувати ${schoolLabel} «${school.name}»? Нові заняття та заявки з віджета для неї будуть заблоковані.${warning} Історія залишиться.`)) return;
     setSaving(true);
     setError("");
     try {
@@ -82,8 +85,9 @@ export function OrganizationSchools() {
   }
 
   async function activateBranch(school: SchoolRow) {
-    if (saving || school.kind !== "branch" || school.isActive) return;
-    if (!window.confirm(`Активувати філію «${school.name}»? Вона знову зможе приймати заявки та створювати нові заняття.`)) return;
+    if (saving || school.isActive) return;
+    const schoolLabel = school.kind === "main" ? "головну школу" : "філію";
+    if (!window.confirm(`Активувати ${schoolLabel} «${school.name}»? Вона знову зможе приймати заявки та створювати нові заняття.`)) return;
     setSaving(true);
     setError("");
     try {
@@ -147,18 +151,16 @@ export function OrganizationSchools() {
                   </div>
                 </div>
               </div>
-              {school.kind === "branch" ? (
-                <button
+              <button
                   className="button secondary"
                   type="button"
                   onClick={() => void (school.isActive ? deactivateBranch(school) : activateBranch(school))}
                   disabled={saving}
-                  aria-label={`${t(school.isActive ? "Деактивувати філію" : "Активувати філію")} ${school.name}`}
+                  aria-label={`${t(school.isActive ? (school.kind === "main" ? "Деактивувати головну школу" : "Деактивувати філію") : (school.kind === "main" ? "Активувати головну школу" : "Активувати філію"))} ${school.name}`}
                   style={{ flex: "0 0 auto", whiteSpace: "nowrap", marginLeft: "auto" }}
                 >
-                  {t(school.isActive ? "Деактивувати філію" : "Активувати філію")}
-                </button>
-              ) : null}
+                  {t(school.isActive ? (school.kind === "main" ? "Деактивувати головну школу" : "Деактивувати філію") : (school.kind === "main" ? "Активувати головну школу" : "Активувати філію"))}
+              </button>
             </div>
           ))}
           {schools.length === 0 ? <p className="status muted">{t("Школу ще не створено. Оновіть сторінку або зверніться до підтримки.")}</p> : null}
