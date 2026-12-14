@@ -54,11 +54,11 @@
 }
 html[data-theme="dark"] {
   color-scheme: dark;
-  --ip-color-accent: #55C5A5;
-  --ip-color-accent-hover: #70D5B8;
-  --ip-color-accent-pressed: #3EAE90;
-  --ip-color-accent-soft: rgba(85, 197, 165, .15);
-  --ip-color-focus: rgba(85, 197, 165, .42);
+  --ip-color-accent: #347B62;
+  --ip-color-accent-hover: #28664F;
+  --ip-color-accent-pressed: #225640;
+  --ip-color-accent-soft: rgba(52, 123, 98, .20);
+  --ip-color-focus: rgba(121, 169, 143, .48);
   --ip-color-success: #8ED6B4;
   --ip-color-success-soft: rgba(142, 214, 180, .13);
   --ip-color-warning: #F0C477;
@@ -1099,3 +1099,28 @@ html[data-theme="dark"] .workspace-action-primary {
   background: var(--ip-color-surface);
   border-color: var(--ip-color-border);
 }
+
+
+/* Brand alignment: restrained forest green in both themes. */
+html[data-theme="dark"] {
+  --ip-color-accent: #347B62;
+  --ip-color-accent-hover: #28664F;
+  --ip-color-accent-pressed: #225640;
+  --ip-color-accent-soft: #20342D;
+  --ip-color-focus: rgba(121, 169, 143, .48);
+}
+/* Legacy workspace styles inherit the same restrained brand accent. */
+html[data-theme="dark"] :is(.workspace-eyebrow, .workspace-action-link,
+  .workspace-text-link, .workspace-tip > a) { color: #79A98F; }
+html[data-theme="dark"] :is(.workspace-role-pill, .workspace-action-icon,
+  .workspace-tip-icon, .instructor-school-avatar, .instructor-access-status,
+  .instructor-mobile-icon) {
+  background: #20342D;
+  color: #79A98F;
+}
+html[data-theme="dark"] .workspace-action-primary,
+html[data-theme="dark"] .instructor-mobile-card {
+  background: linear-gradient(145deg, #1A3028, #1B2526);
+  border-color: #426B57;
+}
+html[data-theme="dark"] .workspace-action-card:hover { border-color: #648A73; }
