@@ -24,7 +24,7 @@ type Catalog = {
   instructors: { id: string; name: string; schoolIds: string[] }[];
 };
 type Slot = { startsAt: string; time: string; instructorId: string };
-type AvailableDate = { value: string; label: string; day: string; month: string; slotCount: number };
+type AvailableDate = { value: string; label: string; day: string; month: string; slotCount: number; weekend: boolean };
 
 function localDateString(date: Date) {
   const year = date.getFullYear();
@@ -62,6 +62,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
   const [date, setDate] = useState("");
   const [availableDates, setAvailableDates] = useState<AvailableDate[]>([]);
   const [datesLoading, setDatesLoading] = useState(false);
+  const [datePopupOpen, setDatePopupOpen] = useState(false);
   const availabilityRequestRef = useRef(0);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
@@ -96,6 +97,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
   async function chooseItem(type: "lesson" | "course", value: CatalogItem) {
     setItem({ type, value });
     setDate("");
+    setDatePopupOpen(false);
     setAvailableDates([]);
     setSlots([]);
     setSelectedSlot(null);
@@ -120,6 +122,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
           day: new Intl.DateTimeFormat("uk-UA", { day: "numeric" }).format(parsed),
           month: new Intl.DateTimeFormat("uk-UA", { month: "short" }).format(parsed),
           slotCount: daySlots.length,
+          weekend: [0, 6].includes(parsed.getDay()),
         } satisfies AvailableDate;
       }));
       if (requestId === availabilityRequestRef.current) {
@@ -218,14 +221,34 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
       <section className="public-booking-date-picker" aria-label="Доступні дати">
         <div className="public-booking-date-heading"><h3>Оберіть дату</h3><small>Доступність на найближчі 14 днів</small></div>
         {datesLoading ? <p className="public-booking-date-loading">Перевіряємо графіки та шукаємо вільні дати…</p> :
-          availableDates.length ? <div className="public-booking-date-grid">
-            {availableDates.map((available) => <button type="button" key={available.value}
-              className={`public-booking-date-option ${date === available.value ? "selected" : ""}`}
-              aria-pressed={date === available.value} onClick={() => loadSlots(available.value)}>
-              <span>{available.label}</span><strong>{available.day}</strong><small>{available.month}</small>
-              <em>{available.slotCount} {available.slotCount === 1 ? "час" : available.slotCount < 5 ? "часи" : "часів"}</em>
-            </button>)}
-          </div> : <p className="public-booking-no-dates">На найближчі 14 днів вільних дат немає. Спробуйте пізніше або зв’яжіться зі школою.</p>}
+          availableDates.length ? <>
+            <button type="button" className="public-booking-mobile-date-trigger" onClick={() => setDatePopupOpen(true)}>
+              <span>{date ? "Обрана дата: " + new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long", weekday: "long" }).format(new Date(date + "T12:00:00")) : "Показати доступні дати"}</span><b>⌄</b>
+            </button>
+            <div className="public-booking-date-grid">
+              {availableDates.map((available) => <button type="button" key={available.value}
+                className={"public-booking-date-option " + (date === available.value ? "selected " : "") + (available.weekend ? "weekend" : "")}
+                aria-pressed={date === available.value} onClick={() => loadSlots(available.value)}>
+                <span>{available.label}</span><strong>{available.day}</strong><small>{available.month}</small>
+                <em>{available.slotCount} {available.slotCount === 1 ? "час" : available.slotCount < 5 ? "часи" : "часів"}</em>
+              </button>)}
+            </div>
+            {datePopupOpen && <div className="public-booking-date-modal" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDatePopupOpen(false); }}>
+              <section className="public-booking-date-modal-panel" role="dialog" aria-modal="true" aria-labelledby="public-booking-date-modal-title">
+                <header><div><h3 id="public-booking-date-modal-title">Доступні дати</h3><p>Вихідні позначені окремим кольором</p></div>
+                  <button type="button" aria-label="Закрити" onClick={() => setDatePopupOpen(false)}>×</button></header>
+                <div className="public-booking-date-modal-grid">
+                  {availableDates.map((available) => <button type="button" key={available.value}
+                    className={"public-booking-date-option " + (date === available.value ? "selected " : "") + (available.weekend ? "weekend" : "")}
+                    aria-pressed={date === available.value} onClick={() => { setDatePopupOpen(false); void loadSlots(available.value); }}>
+                    <span>{available.label}</span><strong>{available.day}</strong><small>{available.month}</small>
+                    <em>{available.slotCount} {available.slotCount === 1 ? "час" : available.slotCount < 5 ? "часи" : "часів"}</em>
+                  </button>)}
+                </div>
+                <div className="public-booking-weekend-legend"><span></span> Вихідний день</div>
+              </section>
+            </div>}
+          </> : <p className="public-booking-no-dates">На найближчі 14 днів вільних дат немає. Спробуйте пізніше або зв’яжіться зі школою.</p>}
       </section>
       {date && <div className="public-booking-times"><h3>Доступний час</h3>
         {slotsLoading ? <p>Шукаємо вільні години…</p> : slots.length ? <div className="public-booking-slot-grid">{slots.map((slot) => <button type="button" key={slot.startsAt + slot.instructorId} className={selectedSlot?.startsAt === slot.startsAt && selectedSlot?.instructorId === slot.instructorId ? "selected" : ""} onClick={() => setSelectedSlot(slot)}>{slot.time}</button>)}</div> : <p>На цю дату вільного часу немає. Спробуйте інший день.</p>}
