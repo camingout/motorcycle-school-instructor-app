@@ -221,7 +221,7 @@ export async function POST(request: Request) {
         }).returning({
           id: courseTemplates.id, organizationId: courseTemplates.organizationId,
           lessonTypeId: courseTemplates.lessonTypeId, name: courseTemplates.name,
-          totalLessons: courseTemplates.totalLessons, durationMinutes: courseTemplates.durationMinutes, description:
+          totalLessons: courseTemplates.totalLessons, durationMinutes: courseTemplates.durationMinutes, description: courseTemplates.description,
           priceAmount: courseTemplates.priceAmount, currency: courseTemplates.currency, isActive: courseTemplates.isActive,
         });
         const activeSchools = await tx.select({ schoolId: schools.id }).from(schools).where(and(
