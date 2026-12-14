@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: "Android-застосунок для мотоінструкторів і система для мотошкіл. Плануйте заняття, ведіть учнів, контролюйте облік та приймайте онлайн-записи.",
   alternates: {
     canonical: "https://motoinstructor.app/",
-    languages: { uk: "https://motoinstructor.app/", en: "https://motoinstructor.app/en/" },
+    languages: { uk: "https://motoinstructor.app/", en: "https://motoinstructor.app/en" },
   },
   metadataBase: new URL("https://motoinstructor.app"),
   openGraph: {
