@@ -247,3 +247,34 @@ export async function POST(request: Request) {
     return error("Філія з такою назвою вже існує або її не вдалося створити.", 409);
   }
 }
+
+
+/** Deactivates a branch without deleting historical lessons or requests. */
+export async function DELETE(request: Request) {
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
+  const context = await requireOrganizationContext(["owner", "admin"]);
+  if (!context) return error("Organization administrator access required", 403);
+
+  let body: unknown;
+  try { body = await request.json(); }
+  catch { return error("Invalid JSON body", 400); }
+  const schoolId = typeof body === "object" && body !== null && "schoolId" in body
+    ? (body as { schoolId?: unknown }).schoolId
+    : null;
+  if (typeof schoolId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId)) {
+    return error("Некоректний ідентифікатор філії.", 400);
+  }
+
+  const db = getDb();
+  const [updated] = await db.update(schools).set({ isActive: false, updatedAt: new Date() })
+    .where(and(
+      eq(schools.id, schoolId),
+      eq(schools.organizationId, context.organizationId),
+      eq(schools.isMain, false),
+      eq(schools.isActive, true),
+    ))
+    .returning({ id: schools.id, name: schools.name, color: schools.color, isActive: schools.isActive });
+
+  if (!updated) return error("Філію не знайдено або її вже деактивовано. Головну школу деактивувати не можна.", 404);
+  return NextResponse.json({ school: { ...updated, kind: "branch" } }, { headers });
+}
