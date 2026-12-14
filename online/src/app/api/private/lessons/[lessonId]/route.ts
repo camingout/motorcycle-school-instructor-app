@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructorCalendarProposals, lessons, payments, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments } from "@/lib/db/schema";
+import { instructorCalendarProposals, lessons, payments, studentCourses, weeklySchedules, scheduleIntervals, organizationWeeklySchedules, organizationScheduleIntervals, organizationScheduleOverrides, organizationScheduleOverrideIntervals, schools, instructorSchoolAssignments, instructors, organizationMembers, lessonTimeChangeNotifications } from "@/lib/db/schema";
 import { getChronologicalCourseLessonNumbers } from "@/lib/course-lesson-numbering";
 
 export const runtime = "nodejs";
@@ -32,7 +32,7 @@ function sameOrigin(request: Request) {
 async function authorizedContext(request: Request) {
   const context = await getRequestOrganizationContext(request);
   if (!context) return { response: error("Unauthorized", 401) } as const;
-  if (!context.instructorId) return { response: error("Active instructor profile required", 403) } as const;
+  if (context.role === "instructor" && !context.instructorId) return { response: error("Active instructor profile required", 403) } as const;
   return { context } as const;
 }
 type RouteContext = { params: Promise<{ lessonId: string }> };
@@ -45,12 +45,20 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   if (!isMobileBearer && auth.context.role === "instructor") {
     return error("Assigned school lessons are managed in the Android app", 403);
   }
-  const instructorId = auth.context.instructorId;
-  if (!instructorId) return error("Active instructor profile required", 403);
   const { lessonId } = await routeContext.params;
   if (!UUID.test(lessonId)) return error("Lesson not found", 404);
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
+  if (body.instructorId !== undefined && (typeof body.instructorId !== "string" || !UUID.test(body.instructorId))) {
+    return error("Invalid instructor", 400);
+  }
+  if (auth.context.role === "instructor" && body.instructorId !== undefined && body.instructorId !== auth.context.instructorId) {
+    return error("Інструктор може змінювати лише власні заняття.", 403);
+  }
+  const instructorId = auth.context.role === "instructor"
+    ? auth.context.instructorId
+    : (typeof body.instructorId === "string" ? body.instructorId : auth.context.instructorId);
+  if (!instructorId) return error("Instructor selection required", 400);
 
   const patch: Record<string, unknown> = { updatedAt: new Date() };
   if (body.schoolId !== undefined) {
@@ -163,6 +171,8 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     const nextEndsAt = patch.endsAt instanceof Date ? patch.endsAt : patch.durationMinutes !== undefined
       ? new Date(nextStartsAt.getTime() + Number(patch.durationMinutes) * 60_000)
       : current.endsAt;
+    const timeActuallyChanged = nextStartsAt.getTime() !== current.startsAt.getTime() ||
+      nextEndsAt.getTime() !== current.endsAt.getTime();
     const intervalMinutes = (nextEndsAt.getTime() - nextStartsAt.getTime()) / 60_000;
     if (!Number.isInteger(intervalMinutes) || intervalMinutes < 1 || intervalMinutes > 1440 ||
         (patch.durationMinutes !== undefined && Number(patch.durationMinutes) !== intervalMinutes)) {
@@ -328,6 +338,40 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
       eq(lessons.id, lessonId), eq(lessons.organizationId, auth.context.organizationId),
       eq(lessons.instructorId, instructorId), isNull(lessons.deletedAt),
     )).returning({ id: lessons.id, startsAt: lessons.startsAt, endsAt: lessons.endsAt, status: lessons.status, durationMinutes: lessons.durationMinutes, notes: lessons.notes, lessonNumber: lessons.lessonNumber });
+    if (lesson && timeActuallyChanged) {
+      let recipientUserIds: string[] = [];
+      if (auth.context.role === "instructor") {
+        const admins = await tx.select({ userId: organizationMembers.userId })
+          .from(organizationMembers).where(and(
+            eq(organizationMembers.organizationId, auth.context.organizationId),
+            eq(organizationMembers.status, "active"),
+            inArray(organizationMembers.role, ["owner", "admin"]),
+            sql`${organizationMembers.userId} <> ${auth.context.userId}`,
+          ));
+        recipientUserIds = admins.map(row => row.userId);
+      } else {
+        const [instructor] = await tx.select({ userId: instructors.userId }).from(instructors).where(and(
+          eq(instructors.organizationId, auth.context.organizationId),
+          eq(instructors.id, instructorId),
+        )).limit(1);
+        if (instructor?.userId && instructor.userId !== auth.context.userId) recipientUserIds = [instructor.userId];
+      }
+      if (recipientUserIds.length > 0) {
+        await tx.insert(lessonTimeChangeNotifications).values(recipientUserIds.map(recipientUserId => ({
+          organizationId: auth.context.organizationId,
+          lessonId,
+          instructorId,
+          studentId: current.studentId,
+          recipientUserId,
+          changedByUserId: auth.context.userId,
+          changedByRole: auth.context.role,
+          previousStartsAt: current.startsAt,
+          previousEndsAt: current.endsAt,
+          newStartsAt: nextStartsAt,
+          newEndsAt: nextEndsAt,
+        })));
+      }
+    }
     let responseLesson = lesson;
     if (lesson && current.studentCourseId && changesTime) {
       const courseSessions = await tx.select({ id: lessons.id, startsAt: lessons.startsAt })
