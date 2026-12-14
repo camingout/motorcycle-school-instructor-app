@@ -346,9 +346,10 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
             eq(organizationMembers.organizationId, auth.context.organizationId),
             eq(organizationMembers.status, "active"),
             inArray(organizationMembers.role, ["owner", "admin"]),
-            sql`${organizationMembers.userId} <> ${auth.context.userId}`,
           ));
-        recipientUserIds = admins.map(row => row.userId);
+        // Notify every active owner/admin, including the author when the
+        // same account also has an instructor profile in this organization.
+        recipientUserIds = [...new Set(admins.map(row => row.userId))];
       } else {
         const [instructor] = await tx.select({ userId: instructors.userId }).from(instructors).where(and(
           eq(instructors.organizationId, auth.context.organizationId),
