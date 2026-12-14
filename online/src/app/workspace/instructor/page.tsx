@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAvailableOrganizationsForCurrentUser } from "@/lib/organization-context";
-import { SignOutButton } from "@/app/workspace/sign-out-button";
-import { LessonTimeChangeNotificationsPanel } from "@/app/workspace/schedule/lesson-time-change-notifications-panel";
+import { SignOutButton } from "@/app/private-test/sign-out-button";
+import { LessonTimeChangeNotificationsPanel } from "@/app/private-test/schedule/lesson-time-change-notifications-panel";
 
 export default async function InstructorWorkspacePage() {
   const organizations = await getAvailableOrganizationsForCurrentUser();
