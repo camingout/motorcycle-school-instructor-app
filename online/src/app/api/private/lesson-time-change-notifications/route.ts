@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
 import { instructors, lessonTimeChangeNotifications, lessons, students, users } from "@/lib/db/schema";
@@ -7,6 +7,7 @@ import { instructors, lessonTimeChangeNotifications, lessons, students, users } 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function error(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers });
 }
@@ -19,6 +20,9 @@ function sameOrigin(request: Request) {
 export async function GET(request: Request) {
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
+  if (context.role !== "owner" && context.role !== "admin") {
+    return NextResponse.json({ notifications: [], unreadCount: 0 }, { headers });
+  }
   const rows = await getDb().select({
     id: lessonTimeChangeNotifications.id,
     lessonId: lessonTimeChangeNotifications.lessonId,
@@ -29,7 +33,6 @@ export async function GET(request: Request) {
     newStartsAt: lessonTimeChangeNotifications.newStartsAt,
     newEndsAt: lessonTimeChangeNotifications.newEndsAt,
     createdAt: lessonTimeChangeNotifications.createdAt,
-    readAt: lessonTimeChangeNotifications.readAt,
     studentName: students.fullName,
     instructorName: instructors.displayName,
     lessonTypeName: lessons.lessonTypeNameSnapshot,
@@ -52,13 +55,11 @@ export async function GET(request: Request) {
     .where(and(
       eq(lessonTimeChangeNotifications.organizationId, context.organizationId),
       eq(lessonTimeChangeNotifications.recipientUserId, context.userId),
+      sql.raw("lesson_time_change_notifications.acknowledged_at IS NULL"),
     ))
     .orderBy(desc(lessonTimeChangeNotifications.createdAt))
     .limit(50);
-  return NextResponse.json({
-    notifications: rows,
-    unreadCount: rows.filter(row => row.readAt === null).length,
-  }, { headers });
+  return NextResponse.json({ notifications: rows, unreadCount: rows.length }, { headers });
 }
 
 export async function POST(request: Request) {
@@ -66,25 +67,22 @@ export async function POST(request: Request) {
   if (!isMobileBearer && !sameOrigin(request)) return error("Invalid request origin", 403);
   const context = await getRequestOrganizationContext(request);
   if (!context) return error("Unauthorized", 401);
-  let body: { ids?: unknown; markAllRead?: unknown };
+  if (context.role !== "owner" && context.role !== "admin") {
+    return error("Only organization administrators can acknowledge schedule changes", 403);
+  }
+  let body: { acknowledgeId?: unknown };
   try { body = await request.json(); } catch { return error("Invalid JSON body", 400); }
-  const base = and(
-    eq(lessonTimeChangeNotifications.organizationId, context.organizationId),
-    eq(lessonTimeChangeNotifications.recipientUserId, context.userId),
-    isNull(lessonTimeChangeNotifications.readAt),
-  );
-  const now = new Date();
-  if (body.markAllRead === true) {
-    await getDb().update(lessonTimeChangeNotifications).set({ readAt: now }).where(base);
-    return NextResponse.json({ updated: true }, { headers });
+  if (typeof body.acknowledgeId !== "string" || !UUID.test(body.acknowledgeId)) {
+    return error("Provide a valid notification ID", 400);
   }
-  if (!Array.isArray(body.ids) || body.ids.length === 0 ||
-      body.ids.some(id => typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id))) {
-    return error("Provide notification IDs or markAllRead", 400);
-  }
-  await getDb().update(lessonTimeChangeNotifications).set({ readAt: now }).where(and(
-    base,
-    inArray(lessonTimeChangeNotifications.id, body.ids as string[]),
+  const now = new Date().toISOString();
+  await getDb().execute(sql.raw(
+    "UPDATE lesson_time_change_notifications SET acknowledged_at = '" + now +
+    "'::timestamptz, acknowledged_by_user_id = '" + context.userId +
+    "'::uuid WHERE id = '" + body.acknowledgeId +
+    "'::uuid AND organization_id = '" + context.organizationId +
+    "'::uuid AND recipient_user_id = '" + context.userId +
+    "'::uuid AND acknowledged_at IS NULL"
   ));
-  return NextResponse.json({ updated: true }, { headers });
+  return NextResponse.json({ acknowledged: true }, { headers });
 }

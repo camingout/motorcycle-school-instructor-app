@@ -117,7 +117,7 @@
     {
       "idx": 16,
       "version": "7",
-      "when": 1796915917482,
+      "when": 1796915917480,
       "tag": "0016_organization_calendar_changes",
       "breakpoints": true
     },
@@ -217,6 +217,13 @@
       "version": "7",
       "when": 1797279000000,
       "tag": "0030_lesson_time_change_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797279001000,
+      "tag": "0031_lesson_time_change_acknowledgements",
       "breakpoints": true
     }
   ]
