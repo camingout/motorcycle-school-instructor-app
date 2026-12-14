@@ -104,3 +104,49 @@
   .public-booking-footer { margin-top:12px; }
 }
 
+
+/* Reduce vertical scrolling in the mobile booking flow without shrinking touch targets. */
+@media (max-width:700px) {
+  .public-booking-widget { padding:14px; border-radius:14px; }
+  .public-booking-header { gap:8px; margin-bottom:10px; }
+  .public-booking-header h2 { margin-top:2px; font-size:21px; }
+  .public-booking-eyebrow { font-size:10px; }
+  .public-booking-steps { gap:8px; margin-bottom:12px; }
+  .public-booking-steps li { gap:6px; font-size:11px; }
+  .public-booking-steps li span { width:24px; height:24px; font-size:11px; }
+  .public-booking-card { padding:14px; border-radius:12px; }
+  .public-booking-card h3,.public-booking-times h3 { margin-bottom:10px; font-size:16px; }
+  .public-booking-item { gap:8px; padding:11px 0; }
+  .public-booking-item strong { font-size:14px; }
+  .public-booking-item small { font-size:12px; }
+  .public-booking-price { gap:7px; font-size:12px; }
+  .public-booking-price b { font-size:19px; }
+  .public-booking-location,.public-booking-date,.public-booking-contact>label { gap:6px; margin-bottom:12px; font-size:13px; }
+  .public-booking-location select,.public-booking-date input,.public-booking-contact input:not([type=checkbox]) { min-height:44px; padding:8px 11px; }
+  .public-booking-selected,.public-booking-summary { gap:6px; margin-bottom:12px; padding:12px; }
+  .public-booking-selected span,.public-booking-summary span { font-size:12px; }
+  .public-booking-summary strong { font-size:16px; }
+  .public-booking-summary b { font-size:20px; }
+  .public-booking-date-picker { margin:2px 0 12px; }
+  .public-booking-date-heading { margin-bottom:8px; }
+  .public-booking-date-heading h3 { font-size:16px; }
+  .public-booking-mobile-date-trigger { min-height:46px; padding:9px 12px; }
+  .public-booking-mobile-date-trigger b { font-size:18px; }
+  .public-booking-times { margin:12px 0; }
+  .public-booking-slot-grid { gap:7px; }
+  .public-booking-slot-grid button { min-height:42px; }
+  .public-booking-primary { min-height:46px; margin-top:8px; padding:10px 16px; }
+  .public-booking-footer { margin-top:12px; padding-top:10px; font-size:12px; }
+  .public-booking-modal-panel { padding:14px; }
+}
+@media (max-width:700px) and (max-height:760px) {
+  .public-booking-widget { padding:11px; }
+  .public-booking-header { margin-bottom:8px; }
+  .public-booking-steps { margin-bottom:8px; }
+  .public-booking-card { padding:11px; }
+  .public-booking-item { padding:9px 0; }
+  .public-booking-selected,.public-booking-summary { margin-bottom:9px; padding:10px; }
+  .public-booking-date-picker { margin-bottom:9px; }
+  .public-booking-times { margin:9px 0; }
+  .public-booking-footer { margin-top:9px; padding-top:8px; }
+}
