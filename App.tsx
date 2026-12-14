@@ -14,7 +14,7 @@ import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
-import { authorizeGoogleCalendar, authorizeGoogleIdentity, revokeGoogleCalendarAccess } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
+import { authorizeGoogleCalendar, authorizeGoogleIdentity } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
 import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, type InstructorDirectorySchool, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor, fetchLessonTimeChangeNotifications, markLessonTimeChangeNotificationsRead } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
@@ -1525,8 +1525,10 @@ export default function App() {
   const disconnectGoogleCalendar = async () => {
     setGoogleBusy(true);
     try {
-      const accessToken = await authorizeGoogleCalendar();
-      await revokeGoogleCalendarAccess(accessToken);
+      // Disconnect this app's calendar integration locally. Do not revoke the
+      // Google OAuth grant: the same Google account may also authenticate the
+      // Instructor Pro account, and revocation can invalidate that sign-in.
+      // Keep pending sync queues intact so they can resume after reconnecting.
       await Promise.all([
         AsyncStorage.removeItem(GOOGLE_CONNECTED_KEY),
         AsyncStorage.removeItem(GOOGLE_CALENDAR_ID_KEY),
