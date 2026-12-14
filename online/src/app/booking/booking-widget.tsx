@@ -118,7 +118,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
         const parsed = new Date(`${day}T12:00:00`);
         return {
           value: day,
-          label: new Intl.DateTimeFormat("uk-UA", { weekday: "short" }).format(parsed),
+          label: (["нед.", "пон.", "вів.", "сер.", "чет.", "п’ят.", "суб."] as const)[parsed.getDay()],
           day: new Intl.DateTimeFormat("uk-UA", { day: "numeric" }).format(parsed),
           month: new Intl.DateTimeFormat("uk-UA", { month: "short" }).format(parsed),
           slotCount: daySlots.length,
