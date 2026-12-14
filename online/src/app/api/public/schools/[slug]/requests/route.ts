@@ -225,7 +225,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       const [confirmedRequest] = await tx.select({ id: bookingRequests.id }).from(bookingRequests).where(and(
         eq(bookingRequests.organizationId, org.id), eq(bookingRequests.instructorId, instructorId),
         eq(bookingRequests.status, "confirmed"), lt(bookingRequests.startsAt, endsAt),
-        gt(sql<Date>`${bookingRequests.startsAt} + (${bookingRequests.durationMinutes} * interval '1 minute')`, startsAt),
+        gt(sql<Date>`${bookingRequests.startsAt} + (${bookingRequests.durationMinutes} * interval '1 minute')`, startsAt.toISOString()),
       )).limit(1);
       if (confirmedRequest) throw new Error("SLOT_CONFLICT");
       const [recent] = await tx.select({ count: sql<number>`count(*)::int` }).from(bookingRequests).where(and(
