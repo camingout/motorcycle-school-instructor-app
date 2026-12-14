@@ -56,11 +56,14 @@ export function BookingRequestsPanel() {
 
   async function toggleSound() {
     if (soundEnabled) {
-      const existingContext = audioContextRef.current;
-      if (existingContext && existingContext.state !== "running") {
-        try { await existingContext.resume(); } catch {}
-        if (existingContext.state === "running") return;
-      }
+      try {
+        const AudioContextConstructor = window.AudioContext;
+        if (!AudioContextConstructor) throw new Error("Audio is unavailable");
+        const audioContext = audioContextRef.current ?? new AudioContextConstructor();
+        audioContextRef.current = audioContext;
+        if (audioContext.state !== "running") await audioContext.resume();
+        if (audioContext.state === "running") return;
+      } catch {}
       soundEnabledRef.current = false;
       setSoundEnabled(false);
       try { window.localStorage.setItem("booking-request-sound", "off"); } catch {}
