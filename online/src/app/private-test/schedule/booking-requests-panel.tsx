@@ -43,7 +43,7 @@ export function BookingRequestsPanel() {
         // The first response establishes a baseline; existing requests are not marked as new.
         knownRequestIds.current = nextIds;
       } else {
-        const added = [...nextIds].filter(id => !knownRequestIds.current?.has(id));
+        const added = Array.from(nextIds).filter(id => !knownRequestIds.current?.has(id));
         if (added.length > 0) {
           setNewRequestCount(current => current + added.length);
         }
