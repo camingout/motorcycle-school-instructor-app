@@ -16,9 +16,9 @@ export const metadata: Metadata = {
     canonical: "https://motoinstructor.app/",
     languages: { uk: "https://motoinstructor.app/", en: "https://motoinstructor.app/en" },
   },
-  ...(process.env.GOOGLE_SITE_VERIFICATION
-    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
-    : {}),
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || "eTfzW9bZe3W2zXxoBLs5AuyI02iPE4VrxL95Yog0t84",
+  },
   metadataBase: new URL("https://motoinstructor.app"),
   openGraph: {
     title: "Motoinstructor.app — застосунок для мотоінструкторів і мотошкіл",
