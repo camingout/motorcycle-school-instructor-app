@@ -151,8 +151,7 @@ export function OrganizationSchools() {
                   </div>
                 </div>
               </div>
-              {true ? (
-                <button
+              <button
                   className="button secondary"
                   type="button"
                   onClick={() => void (school.isActive ? deactivateBranch(school) : activateBranch(school))}
@@ -161,8 +160,7 @@ export function OrganizationSchools() {
                   style={{ flex: "0 0 auto", whiteSpace: "nowrap", marginLeft: "auto" }}
                 >
                   {t(school.isActive ? (school.kind === "main" ? "Деактивувати головну школу" : "Деактивувати філію") : (school.kind === "main" ? "Активувати головну школу" : "Активувати філію"))}
-                </button>
-              ) : null}
+              </button>
             </div>
           ))}
           {schools.length === 0 ? <p className="status muted">{t("Школу ще не створено. Оновіть сторінку або зверніться до підтримки.")}</p> : null}
