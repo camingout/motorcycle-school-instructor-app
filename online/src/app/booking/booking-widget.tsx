@@ -208,8 +208,19 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
           consent, website: "",
         }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Не вдалося надіслати заявку.");
+      const responseText = await response.text();
+      let data: { requestId?: string; error?: string } = {};
+      try {
+        data = responseText.trim() ? JSON.parse(responseText) as { requestId?: string; error?: string } : {};
+      } catch {
+        // Handle proxy/runtime errors that return HTML or an empty body instead of JSON.
+      }
+      if (!response.ok) {
+        throw new Error(data.error ?? `Не вдалося надіслати заявку (HTTP ${response.status}). Спробуйте пізніше.`);
+      }
+      if (!data.requestId) {
+        throw new Error("Сервер не повернув підтвердження створення заявки. Щоб уникнути дублювання, перевірте статус заявки у школи перед повторним надсиланням.");
+      }
       setRequestId(data.requestId);
       setStep(4);
     } catch (cause) {
