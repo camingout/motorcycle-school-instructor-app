@@ -41,10 +41,12 @@
 .public-booking-date-option:hover,.public-booking-date-option.selected{border-color:var(--booking-accent);background:var(--booking-soft)}
 .public-booking-date-option.selected{box-shadow:inset 0 0 0 1px var(--booking-accent)}
 .public-booking-mobile-date-trigger{display:none}
-.public-booking-date-option.weekend{border-color:#e7b7b7;background:#fff5f5}
-.public-booking-date-option.weekend>span,.public-booking-date-option.weekend em{color:#bd4545}
-.public-booking-date-option.weekend.selected{border-color:var(--booking-accent);background:var(--booking-accent)}
-.public-booking-date-option.weekend.selected>span,.public-booking-date-option.weekend.selected em{color:#fff}
+.public-booking-date-option.weekend{border-color:#edcaca;background:#fff6f6}
+.public-booking-date-option.weekend>span,.public-booking-date-option.weekend em{color:#b94a4a}
+.public-booking-date-option.weekend strong{color:#a93636}
+.public-booking-date-option.weekend:hover{border-color:#d99b9b;background:#ffeded}
+.public-booking-date-option.weekend.selected{border-color:var(--booking-accent);background:#ffeaea;box-shadow:inset 0 0 0 1px var(--booking-accent)}
+.public-booking-date-option.weekend.selected>span,.public-booking-date-option.weekend.selected strong,.public-booking-date-option.weekend.selected em{color:#a93636}
 .public-booking-date-modal{display:none}
 .public-booking-date-loading,.public-booking-no-dates{padding:15px;border-radius:12px;background:var(--booking-soft);color:var(--booking-muted);font-size:14px;line-height:1.5}
 .public-booking-times{margin:20px 0}
