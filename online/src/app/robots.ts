@@ -3,11 +3,12 @@ import type { MetadataRoute } from "next";
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      // Search engines need to crawl pages to see X-Robots-Tag: noindex.
+      // Public marketing pages can be crawled; application routes return noindex headers.
       { userAgent: "Googlebot", allow: "/" },
       { userAgent: "Bingbot", allow: "/" },
-      // Block general-purpose and third-party crawlers from the site.
       { userAgent: "*", disallow: "/" },
     ],
+    sitemap: "https://motoinstructor.app/sitemap.xml",
+    host: "https://motoinstructor.app",
   };
 }
