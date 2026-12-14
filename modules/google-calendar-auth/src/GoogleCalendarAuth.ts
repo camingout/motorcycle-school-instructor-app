@@ -3,6 +3,7 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 type GoogleCalendarAuthNativeModule = {
   authorize(): Promise<string>;
   authorizeIdentity(): Promise<string>;
+  clearAuthorizationToken(token: string): Promise<void>;
 };
 
 const nativeModule = requireOptionalNativeModule<GoogleCalendarAuthNativeModule>('GoogleCalendarAuth');
@@ -12,6 +13,13 @@ export async function authorizeGoogleIdentity(): Promise<string> {
     throw new Error('google_identity_android_only');
   }
   return nativeModule.authorizeIdentity();
+}
+
+export async function clearGoogleIdentityToken(token: string): Promise<void> {
+  if (!nativeModule) {
+    throw new Error('google_identity_android_only');
+  }
+  return nativeModule.clearAuthorizationToken(token);
 }
 
 export async function authorizeGoogleCalendar(): Promise<string> {
