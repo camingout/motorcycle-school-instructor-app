@@ -20,3 +20,6 @@
 @media(max-width:640px){.booking-requests-drawer{width:100%;top:0;right:0;max-height:calc(100dvh - 12px);border:0;border-radius:0 0 16px 16px}.booking-requests-header{padding:12px 14px}.booking-requests-list{padding:10px;gap:9px}.booking-request-card{padding:11px;gap:6px}.booking-request-detail{padding:7px 0}.booking-request-actions{gap:7px}.booking-requests-close{padding:9px 11px}}
 
 .booking-requests-new{display:inline-flex;align-items:center;border-radius:999px;padding:3px 7px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;white-space:nowrap}
+
+/* Keep the student's name readable in the booking drawer's dark theme. */
+html[data-theme="dark"] .booking-request-card-top strong{color:#edf1f5}
