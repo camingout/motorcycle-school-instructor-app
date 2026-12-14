@@ -38,14 +38,14 @@ function datePlusDays(days: number) {
   return localDateString(date);
 }
 
-function money(value: string | null, currency: string) {
+function money(value: string | null, currency: string, locale = "uk-UA") {
   if (value === null) return "Уточнюється";
-  return new Intl.NumberFormat("uk-UA", { style: "currency", currency }).format(Number(value));
+  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(Number(value));
 }
 
 function Stepper({ step, t }: { step: number; t: { stepService: string; stepDate: string; stepContacts: string } }) {
   const labels = [t.stepService, t.stepDate, t.stepContacts];
-  return <ol className="public-booking-steps" aria-label="Кроки запису">
+  return <ol className="public-booking-steps" aria-label={language === "uk" ? "Кроки запису" : "Booking steps"}>
     {labels.map((label, index) => <li key={label} className={step === index + 1 ? "active" : step > index + 1 ? "done" : ""}>
       <span>{step > index + 1 ? "✓" : index + 1}</span>{label}
     </li>)}
@@ -153,7 +153,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
         const parsed = new Date(`${day}T12:00:00`);
         return {
           value: day,
-          label: (["нед.", "пон.", "вів.", "сер.", "чет.", "п’ят.", "суб."] as const)[parsed.getDay()],
+          label: new Intl.DateTimeFormat(dateLocale, { weekday: "short" }).format(parsed),
           day: new Intl.DateTimeFormat(dateLocale, { day: "numeric" }).format(parsed),
           month: new Intl.DateTimeFormat(dateLocale, { month: "short" }).format(parsed),
           slotCount: daySlots.length,
@@ -240,8 +240,8 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
       <div className="public-booking-columns">
         <section className="public-booking-card"><h3>{t.oneOff}</h3>
           {lessons.length ? lessons.map((entry) => <button type="button" className="public-booking-item" key={entry.id} onClick={() => chooseItem("lesson", entry)}>
-            <span><strong>{entry.name}</strong><small>{entry.durationMinutes ? `${entry.durationMinutes} хв` : t.durationUnknown}</small></span>
-            <span className="public-booking-price">{money(entry.priceAmount, entry.currency)} <b>›</b></span>
+            <span><strong>{entry.name}</strong><small>{entry.durationMinutes ? `${entry.durationMinutes} ${language === "uk" ? "хв" : "min"}` : t.durationUnknown}</small></span>
+            <span className="public-booking-price">{money(entry.priceAmount, entry.currency, dateLocale)} <b>›</b></span>
           </button>) : <p className="public-booking-empty">{t.noLessons}</p>}
         </section>
         <section className="public-booking-card"><h3>{t.courses}</h3>
@@ -253,7 +253,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
       </div>
     </>}
     {step === 2 && item && <>
-      <div className="public-booking-selected"><strong>{item.value.name}</strong><span>{`${item.value.durationMinutes} хв · ${item.type === "course" ? `${item.value.totalLessons} занять` : "заняття"}`} · {money(item.value.priceAmount, item.value.currency)}</span></div>
+      <div className="public-booking-selected"><strong>{item.value.name}</strong><span>{`${item.value.durationMinutes} {language === "uk" ? "хв" : "min"} · ${item.type === "course" ? `${item.value.totalLessons} занять` : "заняття"}`} · {money(item.value.priceAmount, item.value.currency, dateLocale)}</span></div>
       <section className="public-booking-date-picker" aria-label="Доступні дати">
         <div className="public-booking-date-heading"><h3>{t.selectDate}</h3><small>{t.next14}</small></div>
         {datesLoading ? <p className="public-booking-date-loading">{t.checkingDates}</p> :
