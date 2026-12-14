@@ -108,7 +108,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
     try {
       // Use the same server-side availability rules for every day in the booking window.
       const dates = Array.from({ length: 15 }, (_, index) => datePlusDays(index));
-      const results: (AvailableDate | null)[] = await Promise.all(dates.map(async (day) => {
+      const results: (AvailableDate | null)[] = await Promise.all(dates.map(async (day): Promise<AvailableDate | null> => {
         const query = new URLSearchParams({ schoolId, itemType: type, itemId: value.id, date: day });
         const response = await fetch(`/api/public/schools/${encodeURIComponent(slug)}/availability?${query}`);
         const data = await response.json();
