@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getRequestOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
-import { instructors, lessonTimeChangeNotifications, lessons, students } from "@/lib/db/schema";
+import { instructors, lessonTimeChangeNotifications, lessons, students, users } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +33,8 @@ export async function GET(request: Request) {
     studentName: students.fullName,
     instructorName: instructors.displayName,
     lessonTypeName: lessons.lessonTypeNameSnapshot,
+    changedByName: users.fullName,
+    changedByEmail: users.email,
   }).from(lessonTimeChangeNotifications)
     .innerJoin(lessons, and(
       eq(lessons.id, lessonTimeChangeNotifications.lessonId),
@@ -46,6 +48,7 @@ export async function GET(request: Request) {
       eq(instructors.id, lessonTimeChangeNotifications.instructorId),
       eq(instructors.organizationId, lessonTimeChangeNotifications.organizationId),
     ))
+    .innerJoin(users, eq(users.id, lessonTimeChangeNotifications.changedByUserId))
     .where(and(
       eq(lessonTimeChangeNotifications.organizationId, context.organizationId),
       eq(lessonTimeChangeNotifications.recipientUserId, context.userId),
