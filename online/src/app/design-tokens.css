@@ -1048,3 +1048,54 @@ html[data-theme="dark"] :where(.workspace-action-primary) {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Workspace legacy overrides use stronger selectors; restate them at the end
+   with matching specificity so the semantic palette wins consistently. */
+html[data-theme="dark"] body:has(.workspace-page),
+html[data-theme="dark"] .workspace-page { background: var(--ip-color-page); color: var(--ip-color-text); }
+html[data-theme="dark"] .workspace-context,
+html[data-theme="dark"] .workspace-action-card,
+html[data-theme="dark"] .workspace-tip,
+html[data-theme="dark"] .workspace-account,
+html[data-theme="dark"] .instructor-school-list,
+html[data-theme="dark"] .instructor-mobile-card {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  box-shadow: none;
+}
+html[data-theme="dark"] .workspace-role-pill,
+html[data-theme="dark"] .workspace-action-icon,
+html[data-theme="dark"] .workspace-tip-icon,
+html[data-theme="dark"] .instructor-school-avatar,
+html[data-theme="dark"] .instructor-access-status,
+html[data-theme="dark"] .instructor-mobile-icon,
+html[data-theme="dark"] .instructor-app-nav-link.active,
+html[data-theme="dark"] .instructor-app-nav-link:hover {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+html[data-theme="dark"] .workspace-welcome h1,
+html[data-theme="dark"] .workspace-section-heading h2,
+html[data-theme="dark"] .workspace-context > strong,
+html[data-theme="dark"] .workspace-tip strong,
+html[data-theme="dark"] .workspace-account strong,
+html[data-theme="dark"] .instructor-school-item strong,
+html[data-theme="dark"] .instructor-mobile-card h2 { color: var(--ip-color-text); }
+html[data-theme="dark"] .workspace-context-user,
+html[data-theme="dark"] .workspace-welcome > div:first-child > p,
+html[data-theme="dark"] .workspace-action-description,
+html[data-theme="dark"] .workspace-tip p,
+html[data-theme="dark"] .instructor-school-item > div span,
+html[data-theme="dark"] .workspace-instructor-footer p,
+html[data-theme="dark"] .instructor-mobile-card p { color: var(--ip-color-muted); }
+html[data-theme="dark"] .workspace-action-primary {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+}
+.organization-school-item {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+}
