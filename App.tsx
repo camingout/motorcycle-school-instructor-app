@@ -14,7 +14,7 @@ import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
-import { authorizeGoogleCalendar, authorizeGoogleIdentity } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
+import { authorizeGoogleCalendar, authorizeGoogleIdentity, clearGoogleIdentityToken } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
 import { fetchInstructorCalendarChanges, InstructorCalendarLesson, updateRemoteLesson, fetchInstructorDirectory, type InstructorDirectorySchool, fetchLessonSlotSettings, fetchRemoteLearningCatalog, updateInstructorSchoolColor, fetchLessonTimeChangeNotifications, markLessonTimeChangeNotificationsRead } from './src/instructorApi';
 import { deleteOwnedGoogleCalendarEvent, deleteRemoteGoogleCalendarEvent, getGoogleAccountEmail, listWritableGoogleCalendars, stableGoogleEventId, upsertGoogleCalendarEvent, upsertRemoteGoogleCalendarEvent } from './src/googleCalendarApi';
@@ -408,8 +408,19 @@ export default function App() {
     setMobileAuthBusy(true);
     setMobileAuthError('');
     try {
-      const googleAccessToken = await authorizeGoogleIdentity();
-      const session = await signInWithGoogleAccessToken(googleAccessToken);
+      let googleAccessToken = await authorizeGoogleIdentity();
+      let session: MobileSignInResult;
+      try {
+        session = await signInWithGoogleAccessToken(googleAccessToken);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        // Google can keep returning a locally cached token after its grant was revoked.
+        // Clear only that identity token and request a fresh one once.
+        if (!message.includes('(HTTP 400, invalid_token)')) throw error;
+        await clearGoogleIdentityToken(googleAccessToken);
+        googleAccessToken = await authorizeGoogleIdentity();
+        session = await signInWithGoogleAccessToken(googleAccessToken);
+      }
       await SecureStore.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(session));
       setMobileSession(session);
     } catch (error) {
