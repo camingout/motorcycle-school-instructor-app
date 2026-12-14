@@ -7,14 +7,12 @@ import type { AvailableOrganization } from "@/lib/organization-context";
 import { OrganizationInvitations } from "./organization-invitations";
 import { OrganizationMembers } from "./organization-members";
 import { SelfInstructorProfile } from "./self-instructor-profile";
-import { OrganizationProposals } from "./organization-proposals";
-import { OrganizationBusySlots } from "./organization-busy-slots";
 import { OrganizationSchools } from "./organization-schools";
 import { OrganizationSchoolAssignments } from "./organization-school-assignments";
 import { OrganizationWeeklyScheduleEditor } from "./schedule/organization-weekly-schedule-editor";
 import { OrganizationScheduleExceptionsEditor } from "./schedule/organization-schedule-exceptions-editor";
 
-type ManagementTab = "general" | "profile" | "team" | "rescheduling";
+type ManagementTab = "general" | "profile" | "team";
 
 export function OrganizationManagement({
   organizations,
@@ -62,7 +60,6 @@ export function OrganizationManagement({
     { id: "general", label: "Загальне" },
     { id: "profile", label: "Мій профіль" },
     { id: "team", label: "Команда" },
-    { id: "rescheduling", label: "Перенесення занять" },
   ];
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -160,14 +157,7 @@ export function OrganizationManagement({
         </>
       ) : null}
 
-      {activeTab === "rescheduling" && canManage && (actorRole === "owner" || actorRole === "admin") ? (
-        <>
-          <OrganizationProposals />
-          <OrganizationBusySlots />
-        </>
-      ) : null}
-
-      {(activeTab === "team" || activeTab === "rescheduling") && !(canManage && (actorRole === "owner" || actorRole === "admin")) ? (
+      {activeTab === "team" && !(canManage && (actorRole === "owner" || actorRole === "admin")) ? (
         <section className="panel">
           <p>{t("Цей розділ доступний власнику або адміністратору мотошколи.")}</p>
         </section>
