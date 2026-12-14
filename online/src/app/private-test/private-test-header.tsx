@@ -5,24 +5,24 @@ import { usePreferences } from "../preferences-provider";
 import { useNotificationSound } from "./notification-sound-provider";
 
 const managementLinks = [
-  { href: "/private-test", path: "/private-test", labelUk: "Огляд", labelEn: "Overview", icon: "⌂" },
-  { href: "/private-test/schedule#lessons-calendar-title", path: "/private-test/schedule", labelUk: "Розклад занять", labelEn: "Schedule", icon: "▦" },
-  { href: "/private-test/students", path: "/private-test/students", labelUk: "Учні", labelEn: "Students", icon: "♙" },
-  { href: "/private-test/learning", path: "/private-test/learning", labelUk: "Навчальні програми", labelEn: "Programs", icon: "▤" },
-  { href: "/private-test/booking-settings", path: "/private-test/booking-settings", labelUk: "Онлайн-запис", labelEn: "Online booking", icon: "↗" },
+  { href: "/workspace", path: "/workspace", labelUk: "Огляд", labelEn: "Overview", icon: "⌂" },
+  { href: "/workspace/schedule#lessons-calendar-title", path: "/workspace/schedule", labelUk: "Розклад занять", labelEn: "Schedule", icon: "▦" },
+  { href: "/workspace/students", path: "/workspace/students", labelUk: "Учні", labelEn: "Students", icon: "♙" },
+  { href: "/workspace/learning", path: "/workspace/learning", labelUk: "Навчальні програми", labelEn: "Programs", icon: "▤" },
+  { href: "/workspace/booking-settings", path: "/workspace/booking-settings", labelUk: "Онлайн-запис", labelEn: "Online booking", icon: "↗" },
 ];
 
-export function PrivateTestHeader({ showOrganizations = false, canManageLearning = false, hasMultipleOrganizations = false }: { showOrganizations?: boolean; canManageLearning?: boolean; hasMultipleOrganizations?: boolean }) {
+export function PrivateTestHeader({ showOrganizations = false, canManageLearning = false, hasMultipleOrganizations = false, hasPersonalWorkspace = false }: { showOrganizations?: boolean; canManageLearning?: boolean; hasMultipleOrganizations?: boolean; hasPersonalWorkspace?: boolean }) {
   const pathname = usePathname();
   const pageCopy = (() => {
     const pages = [
-      { path: "/private-test/schedule", uk: "Розклад занять", en: "Lesson schedule", descriptionUk: "Календар занять і робочий час філій та інструкторів", descriptionEn: "Lessons calendar and branch and instructor working hours" },
-      { path: "/private-test/students", uk: "Учні", en: "Students", descriptionUk: "Контакти, курси, оплата та історія занять", descriptionEn: "Contacts, courses, payments and lesson history" },
-      { path: "/private-test/learning", uk: "Навчальні програми", en: "Learning programs", descriptionUk: "Формати занять і навчальні курси", descriptionEn: "Lesson formats and training courses" },
-      { path: "/private-test/booking-settings", uk: "Онлайн-запис", en: "Online booking", descriptionUk: "Публічна сторінка школи та доступні послуги", descriptionEn: "Public school page and available services" },
-      { path: "/private-test/organizations", uk: "Керування школою", en: "School management", descriptionUk: "Філії, команда та налаштування мотошколи", descriptionEn: "Branches, team and motorcycle school settings" },
-      { path: "/private-test/backups", uk: "Резервні копії", en: "Backups", descriptionUk: "Створення та відновлення копій даних школи", descriptionEn: "Create and restore school data backups" },
-      { path: "/private-test/switch-organization", uk: "Робочий простір", en: "Workspace", descriptionUk: "Вибір активної організації", descriptionEn: "Choose the active organization" },
+      { path: "/workspace/schedule", uk: "Розклад занять", en: "Lesson schedule", descriptionUk: "Календар занять і робочий час філій та інструкторів", descriptionEn: "Lessons calendar and branch and instructor working hours" },
+      { path: "/workspace/students", uk: "Учні", en: "Students", descriptionUk: "Контакти, курси, оплата та історія занять", descriptionEn: "Contacts, courses, payments and lesson history" },
+      { path: "/workspace/learning", uk: "Навчальні програми", en: "Learning programs", descriptionUk: "Формати занять і навчальні курси", descriptionEn: "Lesson formats and training courses" },
+      { path: "/workspace/booking-settings", uk: "Онлайн-запис", en: "Online booking", descriptionUk: "Публічна сторінка школи та доступні послуги", descriptionEn: "Public school page and available services" },
+      { path: "/workspace/organizations", uk: "Керування школою", en: "School management", descriptionUk: "Філії, команда та налаштування мотошколи", descriptionEn: "Branches, team and motorcycle school settings" },
+      { path: "/workspace/backups", uk: "Резервні копії", en: "Backups", descriptionUk: "Створення та відновлення копій даних школи", descriptionEn: "Create and restore school data backups" },
+      { path: "/workspace/switch-organization", uk: "Робочий простір", en: "Workspace", descriptionUk: "Вибір активної організації", descriptionEn: "Choose the active organization" },
       { path: "/workspace/instructor", uk: "Простір інструктора", en: "Instructor workspace", descriptionUk: "Призначені заняття та робота в Android-застосунку", descriptionEn: "Assigned lessons and work in the Android app" },
       { path: "/workspace/personal", uk: "Особистий простір", en: "Personal workspace", descriptionUk: "Особисті заняття та календар інструктора", descriptionEn: "Personal lessons and instructor calendar" },
     ];
@@ -43,20 +43,24 @@ export function PrivateTestHeader({ showOrganizations = false, canManageLearning
   useEffect(() => setMobileMenuOpen(false), [pathname]);
   const links = canManageLearning ? [
     ...managementLinks,
-    ...(showOrganizations ? [{ href: "/private-test/organizations", path: "/private-test/organizations", labelUk: "Керування школою", labelEn: "School management", icon: "⚙" }] : []),
-    { href: "/private-test/backups", path: "/private-test/backups", labelUk: "Резервні копії", labelEn: "Backups", icon: "↥" },
-    ...(hasMultipleOrganizations ? [{ href: "/private-test/switch-organization", path: "/private-test/switch-organization", labelUk: "Змінити середовище", labelEn: "Switch workspace", icon: "⇄" }] : []),
-  ] : [{ href: "/workspace/instructor", path: "/workspace/instructor", labelUk: "Мій простір", labelEn: "My workspace", icon: "⌂" }];
+    ...(hasPersonalWorkspace ? [{ href: "/workspace/personal", path: "/workspace/personal", labelUk: "Особистий простір", labelEn: "Personal workspace", icon: "⌂" }] : []),
+    ...(showOrganizations ? [{ href: "/workspace/organizations", path: "/workspace/organizations", labelUk: "Керування школою", labelEn: "School management", icon: "⚙" }] : []),
+    { href: "/workspace/backups", path: "/workspace/backups", labelUk: "Резервні копії", labelEn: "Backups", icon: "↥" },
+    ...(hasMultipleOrganizations ? [{ href: "/workspace/switch-organization", path: "/workspace/switch-organization", labelUk: "Змінити середовище", labelEn: "Switch workspace", icon: "⇄" }] : []),
+  ] : [
+    ...(hasPersonalWorkspace ? [{ href: "/workspace/personal", path: "/workspace/personal", labelUk: "Особистий простір", labelEn: "Personal workspace", icon: "⌂" }] : []),
+    { href: "/workspace/instructor", path: "/workspace/instructor", labelUk: "Мій простір", labelEn: "My workspace", icon: "⌂" },
+  ];
   const closeMenu = () => setMobileMenuOpen(false);
   return <>
     <aside onKeyDown={event => { if (event.key === "Escape") closeMenu(); }} className={`instructor-sidebar${mobileMenuOpen ? " is-open" : ""}`} aria-label={language === "uk" ? "Бічна навігація" : "Sidebar navigation"}>
-      <a className="instructor-sidebar-brand" href={canManageLearning ? "/private-test" : "/workspace/instructor"} aria-label="Instructor Pro">
+      <a className="instructor-sidebar-brand" href={canManageLearning ? "/workspace" : "/workspace/instructor"} aria-label="Instructor Pro">
         <span className="instructor-app-brand-mark" aria-hidden="true">IP</span><span>Instructor <b>Pro</b></span>
       </a>
       <div className="instructor-sidebar-caption">{language === "uk" ? "РОБОЧИЙ ПРОСТІР" : "WORKSPACE"}</div>
       <nav className="instructor-sidebar-nav" aria-label={language === "uk" ? "Основна навігація" : "Main navigation"}>
         {links.map(link => {
-          const active = link.path === "/private-test" ? pathname === link.path : pathname === link.path || pathname.startsWith(`${link.path}/`);
+          const active = link.path === "/workspace" ? pathname === link.path : pathname === link.path || pathname.startsWith(`${link.path}/`);
           return <a key={link.href} href={link.href} className={active ? "instructor-sidebar-link active" : "instructor-sidebar-link"} aria-current={active ? "page" : undefined} onClick={closeMenu}>
             <span className="instructor-sidebar-icon" aria-hidden="true">{link.icon}</span><span>{language === "uk" ? link.labelUk : link.labelEn}</span>
           </a>;
