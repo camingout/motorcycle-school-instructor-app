@@ -156,3 +156,31 @@
 .public-booking-language { display:flex; justify-content:flex-end; gap:4px; margin-bottom:8px; }
 .public-booking-language button { min-width:38px; min-height:30px; padding:4px 9px; border:1px solid var(--booking-border, #d9dee8); border-radius:8px; background:transparent; color:inherit; font-size:12px; font-weight:700; cursor:pointer; }
 .public-booking-language button[aria-pressed="true"] { border-color:var(--booking-accent); background:var(--booking-accent); color:#fff; }
+
+
+/* Tighter mobile date picker: keep the agreed two-column layout and reduce scrolling. */
+@media (max-width:700px) {
+  .public-booking-date-modal { padding:10px; }
+  .public-booking-date-modal-panel {
+    width:min(400px,100%);
+    max-height:calc(100dvh - 20px);
+    padding:12px;
+    border-radius:14px;
+  }
+  .public-booking-date-modal-panel>header { gap:8px; margin-bottom:10px; }
+  .public-booking-date-modal-panel>header h3 { font-size:17px; }
+  .public-booking-date-modal-panel>header p { margin-top:3px; font-size:11px; }
+  .public-booking-date-modal-panel>header button { flex-basis:30px; width:30px; height:30px; font-size:21px; }
+  .public-booking-date-modal-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .public-booking-date-modal-grid .public-booking-date-option {
+    min-height:78px;
+    gap:2px;
+    padding:6px 4px;
+    border-radius:9px;
+  }
+  .public-booking-date-modal-grid .public-booking-date-option>span,
+  .public-booking-date-modal-grid .public-booking-date-option>small { font-size:10px; line-height:1.1; }
+  .public-booking-date-modal-grid .public-booking-date-option strong { font-size:19px; line-height:1; }
+  .public-booking-date-modal-grid .public-booking-date-option em { margin-top:1px; font-size:9px; line-height:1.1; }
+  .public-booking-weekend-legend { gap:6px; margin-top:9px; font-size:11px; }
+}
