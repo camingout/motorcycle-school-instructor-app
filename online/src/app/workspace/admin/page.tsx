@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAvailableOrganizationsForCurrentUser, getCurrentOrganizationContext } from "@/lib/organization-context";
-import { PrivateTestContent } from "@/app/private-test/workspace-content";
+import { PrivateTestContent } from "@/app/private-test/private-test-content";
 
 export default async function AdminWorkspacePage() {
   const [organizations, context] = await Promise.all([
