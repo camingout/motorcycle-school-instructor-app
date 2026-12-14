@@ -18,10 +18,10 @@ It is not a decorative fill for every button or card.
 
 | Role | Token | Value |
 |---|---|---|
-| Brand accent | `--ip-color-accent` | `#176B5B` |
-| Accent hover | `--ip-color-accent-hover` | `#125849` |
-| Accent pressed | `--ip-color-accent-pressed` | `#104C40` |
-| Accent soft | `--ip-color-accent-soft` | `#E8F4F0` |
+| Brand accent | `--ip-color-accent` | `#347B62` |
+| Accent hover | `--ip-color-accent-hover` | `#28664F` |
+| Accent pressed | `--ip-color-accent-pressed` | `#225640` |
+| Accent soft | `--ip-color-accent-soft` | `#E8F0EB` |
 | Page | `--ip-color-page` | `#F4F6F5` |
 | Surface | `--ip-color-surface` | `#FFFFFF` |
 | Muted surface | `--ip-color-surface-muted` | `#F8FAF9` |
@@ -33,10 +33,10 @@ It is not a decorative fill for every button or card.
 
 | Role | Token | Value |
 |---|---|---|
-| Brand accent | `--ip-color-accent` | `#55C5A5` |
-| Accent hover | `--ip-color-accent-hover` | `#70D5B8` |
+| Brand accent | `--ip-color-accent` | `#347B62` |
+| Accent hover | `--ip-color-accent-hover` | `#28664F` |
 | Accent pressed | `--ip-color-accent-pressed` | `#3EAE90` |
-| Accent soft | `--ip-color-accent-soft` | `rgba(85, 197, 165, .15)` |
+| Accent soft | `--ip-color-accent-soft` | `#20342D` |
 | Page | `--ip-color-page` | `#121A1B` |
 | Surface | `--ip-color-surface` | `#1B2526` |
 | Muted surface | `--ip-color-surface-muted` | `#222E2F` |
@@ -65,9 +65,10 @@ Never communicate status by color alone; retain a label, icon, or other cue.
 
 ## Accessibility and validation
 
-The chosen primary light-theme button pair (#FFFFFF on #176B5B) has a
+The chosen primary button pair (#FFFFFF on #347B62) has a
 contrast ratio above WCAG AA's 4.5:1 requirement for normal text. The dark
-theme accent is intended for use on dark surfaces, not as small text on white.
+theme uses the same restrained brand green (#347B62), with #79A98F reserved for
+small active indicators and icon accents.
 All final component states still require visual/automated verification,
 including hover, focus, disabled, placeholder, calendar states, and embedded
 booking on third-party sites.
