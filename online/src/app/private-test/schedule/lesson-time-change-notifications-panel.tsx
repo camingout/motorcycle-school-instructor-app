@@ -16,6 +16,8 @@ type Notification = {
   studentName: string;
   instructorName: string;
   lessonTypeName: string;
+  changedByName: string | null;
+  changedByEmail: string;
 };
 
 function dateTime(value: string) {
@@ -92,7 +94,7 @@ export function LessonTimeChangeNotificationsPanel() {
                 <b>→</b>
                 <strong>{dateTime(item.newStartsAt)} – {dateTime(item.newEndsAt)}</strong>
               </div>
-              <small>{item.changedByRole === "instructor" ? "Змінив інструктор" : "Змінив адміністратор"} · {dateTime(item.createdAt)}</small>
+              <small>{item.changedByRole === "instructor" ? "Інструктор" : "Адміністратор"}: {item.changedByName || item.changedByEmail} · {dateTime(item.createdAt)}</small>
             </article>)}
           </div>}
       </section>
