@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Interval = { startsAt: string; endsAt: string };
 type SchoolLesson = { studentId: string; startsAt: string; endsAt: string };
@@ -59,6 +59,7 @@ export function SelectedDayAvailabilityPanel({
   const [instructorLessons, setInstructorLessons] = useState<OccupiedLesson[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const loadedRequestKey = useRef("");
 
   useEffect(() => {
     if (!date || !instructorId) {
@@ -67,17 +68,24 @@ export function SelectedDayAvailabilityPanel({
       setBreaks([]);
       setSchoolLessons([]);
       setInstructorLessons([]);
+      loadedRequestKey.current = "";
+      setLoading(false);
+      setFailed(false);
       return;
     }
     let active = true;
-    setLoading(true);
-    setFailed(false);
+    const requestKey = `${date}|${instructorId}|${schoolId ?? ""}`;
+    const isFirstLoadForSelection = loadedRequestKey.current !== requestKey;
+    setLoading(isFirstLoadForSelection);
+    if (isFirstLoadForSelection) setFailed(false);
     const params = new URLSearchParams({ date, instructorId });
     if (schoolId) params.set("schoolId", schoolId);
     fetch(`/api/private/lessons/availability?${params.toString()}`, { cache: "no-store" })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("availability unavailable")))
       .then(data => {
         if (!active) return;
+        loadedRequestKey.current = requestKey;
+        setFailed(false);
         setIntervals(Array.isArray(data.intervals) ? data.intervals : data.intervals === null ? null : []);
         setSchoolWorkingIntervals(Array.isArray(data.schoolWorkingIntervals) ? data.schoolWorkingIntervals : data.schoolWorkingIntervals === null ? null : []);
         setBreaks(Array.isArray(data.breaks) ? data.breaks : []);
@@ -86,16 +94,12 @@ export function SelectedDayAvailabilityPanel({
       })
       .catch(() => {
         if (!active) return;
-        setIntervals([]);
-        setSchoolWorkingIntervals([]);
-        setBreaks([]);
-        setSchoolLessons([]);
-        setInstructorLessons([]);
-        setFailed(true);
+        // Keep the last successful schedule visible during transient background failures.
+        if (loadedRequestKey.current !== requestKey) setFailed(true);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [date, instructorId, schoolId, refreshKey, lessons]);
+  }, [date, instructorId, schoolId, refreshKey]);
 
   const dayLessons = useMemo(() => lessons
     .filter(lesson => lesson.status !== "cancelled" && new Date(lesson.startsAt).getFullYear() === Number(date.slice(0, 4))
