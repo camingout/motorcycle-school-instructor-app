@@ -81,6 +81,27 @@ export function OrganizationSchools() {
     }
   }
 
+  async function activateBranch(school: SchoolRow) {
+    if (saving || school.kind !== "branch" || school.isActive) return;
+    if (!window.confirm(`Активувати філію «${school.name}»? Вона знову зможе приймати заявки та створювати нові заняття.`)) return;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/organizations/schools", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schoolId: school.id }),
+      });
+      const result = await response.json() as { school?: SchoolRow; error?: string };
+      if (!response.ok) throw new Error(result.error || "Не вдалося активувати філію.");
+      if (result.school) setSchools(current => current.map(item => item.id === school.id ? result.school! : item));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не вдалося активувати філію.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function addBranch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || !subname.trim()) return;
@@ -126,9 +147,16 @@ export function OrganizationSchools() {
                   </div>
                 </div>
               </div>
-              {school.kind === "branch" && school.isActive ? (
-                <button className="button secondary" type="button" onClick={() => void deactivateBranch(school)} disabled={saving} aria-label={`${t("Деактивувати філію")} ${school.name}`} style={{ flex: "0 0 auto", whiteSpace: "nowrap", marginLeft: "auto" }}>
-                  {t("Деактивувати філію")}
+              {school.kind === "branch" ? (
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => void (school.isActive ? deactivateBranch(school) : activateBranch(school))}
+                  disabled={saving}
+                  aria-label={`${t(school.isActive ? "Деактивувати філію" : "Активувати філію")} ${school.name}`}
+                  style={{ flex: "0 0 auto", whiteSpace: "nowrap", marginLeft: "auto" }}
+                >
+                  {t(school.isActive ? "Деактивувати філію" : "Активувати філію")}
                 </button>
               ) : null}
             </div>
