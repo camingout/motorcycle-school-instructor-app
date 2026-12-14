@@ -201,12 +201,12 @@ export async function POST(request: Request) {
   if (kind === "course_template") {
     const totalLessons = parseOptionalInteger(body.totalLessons, 1, 100);
     const durationMinutes = parseOptionalInteger(body.durationMinutes, 1, 1440);
-    const lessonTypeId = body.lessonTypeId;
+    const lessonTypeId = typeof body.lessonTypeId === "string" && body.lessonTypeId ? body.lessonTypeId : null;
     if (totalLessons === null || totalLessons === undefined || durationMinutes === null || durationMinutes === undefined ||
-        typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)) {
-      return error("Оберіть тип заняття, тривалість одного заняття та перевірте кількість занять.", 400);
+        (lessonTypeId !== null && !UUID.test(lessonTypeId))) {
+      return error("Перевірте тривалість одного заняття та кількість занять.", 400);
     }
-    {
+    if (lessonTypeId) {
       const [type] = await db.select({ id: lessonTypes.id }).from(lessonTypes).where(and(
         eq(lessonTypes.id, lessonTypeId), eq(lessonTypes.organizationId, auth.context.organizationId),
         eq(lessonTypes.isActive, true),
@@ -376,10 +376,10 @@ export async function PUT(request: Request) {
     if (kind === "course_template") {
       const totalLessons = parseOptionalInteger(body.totalLessons, 1, 100);
       const durationMinutes = parseOptionalInteger(body.durationMinutes, 1, 1440);
-      const lessonTypeId = body.lessonTypeId;
+      const lessonTypeId = typeof body.lessonTypeId === "string" && body.lessonTypeId ? body.lessonTypeId : null;
       if (totalLessons === null || totalLessons === undefined || durationMinutes === null || durationMinutes === undefined ||
-          typeof lessonTypeId !== "string" || !UUID.test(lessonTypeId)) return error("Оберіть тип заняття, тривалість одного заняття та перевірте параметри курсу.", 400);
-      {
+          (lessonTypeId !== null && !UUID.test(lessonTypeId))) return error("Перевірте тривалість одного заняття та параметри курсу.", 400);
+      if (lessonTypeId) {
         const [type] = await db.select({ id: lessonTypes.id }).from(lessonTypes).where(and(
           eq(lessonTypes.id, lessonTypeId), eq(lessonTypes.organizationId, auth.context.organizationId),
           eq(lessonTypes.isActive, true),
