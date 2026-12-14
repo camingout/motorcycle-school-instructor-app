@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 
 type CatalogItem = {
   id: string;
@@ -24,6 +24,7 @@ type Catalog = {
   instructors: { id: string; name: string; schoolIds: string[] }[];
 };
 type Slot = { startsAt: string; time: string; instructorId: string };
+type AvailableDate = { value: string; label: string; day: string; month: string; slotCount: number };
 
 function localDateString(date: Date) {
   const year = date.getFullYear();
@@ -59,6 +60,9 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
   const [item, setItem] = useState<{ type: "lesson" | "course"; value: CatalogItem } | null>(null);
   const [schoolId, setSchoolId] = useState("");
   const [date, setDate] = useState("");
+  const [availableDates, setAvailableDates] = useState<AvailableDate[]>([]);
+  const [datesLoading, setDatesLoading] = useState(false);
+  const availabilityRequestRef = useRef(0);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -92,9 +96,42 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
   async function chooseItem(type: "lesson" | "course", value: CatalogItem) {
     setItem({ type, value });
     setDate("");
+    setAvailableDates([]);
     setSlots([]);
     setSelectedSlot(null);
     setStep(2);
+    setError("");
+    const requestId = ++availabilityRequestRef.current;
+    setDatesLoading(true);
+    try {
+      // Use the same server-side availability rules for every day in the booking window.
+      const dates = Array.from({ length: 15 }, (_, index) => datePlusDays(index));
+      const results = await Promise.all(dates.map(async (day) => {
+        const query = new URLSearchParams({ schoolId, itemType: type, itemId: value.id, date: day });
+        const response = await fetch(`/api/public/schools/${encodeURIComponent(slug)}/availability?${query}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити доступні дати.");
+        const daySlots: Slot[] = data.slots ?? [];
+        if (!daySlots.length) return null;
+        const parsed = new Date(`${day}T12:00:00`);
+        return {
+          value: day,
+          label: new Intl.DateTimeFormat("uk-UA", { weekday: "short" }).format(parsed),
+          day: new Intl.DateTimeFormat("uk-UA", { day: "numeric" }).format(parsed),
+          month: new Intl.DateTimeFormat("uk-UA", { month: "short" }).format(parsed),
+          slotCount: daySlots.length,
+        } satisfies AvailableDate;
+      }));
+      if (requestId === availabilityRequestRef.current) {
+        setAvailableDates(results.filter((entry): entry is AvailableDate => entry !== null));
+      }
+    } catch (cause) {
+      if (requestId === availabilityRequestRef.current) {
+        setError(cause instanceof Error ? cause.message : "Не вдалося завантажити доступні дати.");
+      }
+    } finally {
+      if (requestId === availabilityRequestRef.current) setDatesLoading(false);
+    }
   }
 
   async function loadSlots(nextDate: string) {
@@ -178,7 +215,18 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
     </>}
     {step === 2 && item && <>
       <div className="public-booking-selected"><strong>{item.value.name}</strong><span>{`${item.value.durationMinutes} хв · ${item.type === "course" ? `${item.value.totalLessons} занять` : "заняття"}`} · {money(item.value.priceAmount, item.value.currency)}</span></div>
-      <label className="public-booking-date">Оберіть дату<input type="date" min={localDateString(new Date())} max={datePlusDays(14)} value={date} onChange={(event) => loadSlots(event.target.value)} /><small>Запис доступний на найближчі 14 днів.</small></label>
+      <section className="public-booking-date-picker" aria-label="Доступні дати">
+        <div className="public-booking-date-heading"><h3>Оберіть дату</h3><small>Доступність на найближчі 14 днів</small></div>
+        {datesLoading ? <p className="public-booking-date-loading">Перевіряємо графіки та шукаємо вільні дати…</p> :
+          availableDates.length ? <div className="public-booking-date-grid">
+            {availableDates.map((available) => <button type="button" key={available.value}
+              className={`public-booking-date-option ${date === available.value ? "selected" : ""}`}
+              aria-pressed={date === available.value} onClick={() => loadSlots(available.value)}>
+              <span>{available.label}</span><strong>{available.day}</strong><small>{available.month}</small>
+              <em>{available.slotCount} {available.slotCount === 1 ? "час" : available.slotCount < 5 ? "часи" : "часів"}</em>
+            </button>)}
+          </div> : <p className="public-booking-no-dates">На найближчі 14 днів вільних дат немає. Спробуйте пізніше або зв’яжіться зі школою.</p>}
+      </section>
       {date && <div className="public-booking-times"><h3>Доступний час</h3>
         {slotsLoading ? <p>Шукаємо вільні години…</p> : slots.length ? <div className="public-booking-slot-grid">{slots.map((slot) => <button type="button" key={slot.startsAt + slot.instructorId} className={selectedSlot?.startsAt === slot.startsAt && selectedSlot?.instructorId === slot.instructorId ? "selected" : ""} onClick={() => setSelectedSlot(slot)}>{slot.time}</button>)}</div> : <p>На цю дату вільного часу немає. Спробуйте інший день.</p>}
       </div>}
