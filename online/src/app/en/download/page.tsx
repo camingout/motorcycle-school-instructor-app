@@ -5,8 +5,9 @@ import { getAndroidReleases } from "../../download/release-data";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Download Instructor Pro for Android | Motoinstructor.app",
-  description: "Download Instructor Pro for Android — a daily work tool for motorcycle instructors.",
+  title: "Instructor Pro — Android App for Motorcycle Instructors",
+  description: "Get Instructor Pro, an Android app for motorcycle instructors. Manage lesson schedules, student records, course progress and payments in one place.",
+  keywords: ["motorcycle instructor app", "app for motorcycle instructors", "motorcycle lesson schedule", "student management app", "Instructor Pro"],
   alternates: {
     canonical: "https://motoinstructor.app/en/download/",
     languages: {
