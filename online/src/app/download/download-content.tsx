@@ -6,7 +6,7 @@ const copy = {
   uk: {
     overviewEyebrow: "ОДИН ЗАСТОСУНОК ДЛЯ ЩОДЕННОЇ РОБОТИ",
     overviewTitle: "Менше рутини — більше уваги учням",
-    overviewLead: "Instructor Pro — мобільний застосунок для мотоінструктора, який допомагає тримати робочий день під контролем: від планування занять до обліку навчального прогресу та оплат.",
+    overviewLead: "Instructor Pro — мобільний застосунок і програма для мотоінструктора на Android, що об’єднує розклад, облік учнів, проведених занять, прогрес навчальних курсів та оплат в одному робочому просторі.",
     features: [
       ["Розклад занять", "Плануйте робочий день, переглядайте заняття за датами та керуйте записами в одному календарі."],
       ["Облік учнів", "Зберігайте інформацію про учнів і швидко повертайтеся до потрібної картки під час планування наступного заняття."],
@@ -23,6 +23,14 @@ const copy = {
       ["02", "Працюйте з карткою учня", "Перевірте інформацію про учня та його навчальний курс перед наступним уроком."],
       ["03", "Зафіксуйте результат", "Відобразіть проведене заняття, щоб зберігати актуальний прогрес навчання."],
     ],
+    valueEyebrow: "ПРОГРАМА ДЛЯ РОБОТИ ІНСТРУКТОРА",
+    valueTitle: "Не просто календар, а система обліку занять і учнів",
+    valueLead: "Звичайний календар показує, коли запланований урок. Instructor Pro допомагає бачити ширшу картину: з ким ви займаєтеся, скільки занять уже проведено та як просувається навчальний курс.",
+    valuePoints: [
+      ["Розклад мотоінструктора", "Плануйте робочий день і тримайте майбутні заняття в одному календарі."],
+      ["Облік учнів і занять", "Повертайтеся до інформації про учня та історії проведених уроків, коли плануєте подальше навчання."],
+      ["Контроль прогресу й оплат", "Відстежуйте номер заняття в курсі та ведіть облік оплат за навчання."],
+    ],
     integrationsEyebrow: "ІНТЕГРАЦІЇ ТА ЗАПИС",
     integrationsTitle: "Календар і запис учнів",
     integrationsLead: "Instructor Pro розвивається як інструмент не лише для особистого планування, а й для зручної взаємодії з учнями.",
@@ -34,6 +42,7 @@ const copy = {
     faqEyebrow: "ПОШИРЕНІ ЗАПИТАННЯ",
     faqTitle: "Що варто знати перед встановленням",
     faq: [
+      ["Чим Instructor Pro відрізняється від звичайного календаря?", "Календар допомагає планувати час, а Instructor Pro поєднує розклад із картками учнів, обліком проведених занять, прогресом навчального курсу та оплатами."],
       ["Для кого створений Instructor Pro?", "Насамперед для мотоінструкторів, яким потрібен зручний мобільний інструмент для розкладу, учнів, проведених занять і навчального прогресу. Функціональність для мотошкіл розвивається окремо."],
       ["Чи можна користуватися застосунком на Android?", "Так. Ця сторінка призначена для офіційного Android APK. Коли стабільний реліз опубліковано, тут доступні його номер версії, розмір, контрольна сума та посилання на завантаження."],
       ["Чи синхронізуються заняття з Google Calendar?", "Так, передбачена одностороння синхронізація з застосунку до Google Calendar. Зміни в Google Calendar не імпортуються назад у розклад Instructor Pro."],
@@ -64,6 +73,14 @@ const copy = {
       ["02", "Open a student profile", "Review student information and course progress before the next lesson."],
       ["03", "Record the result", "Mark the lesson as completed to keep training progress up to date."],
     ],
+    valueEyebrow: "A WORK TOOL FOR INSTRUCTORS",
+    valueTitle: "More than a calendar: lesson and student management",
+    valueLead: "A regular calendar tells you when a lesson is scheduled. Instructor Pro helps you see the bigger picture: which student you are working with, how many lessons are complete and how the training course is progressing.",
+    valuePoints: [
+      ["Motorcycle instructor schedule", "Plan your working day and keep upcoming lessons together in one calendar."],
+      ["Student and lesson records", "Return to student details and completed lesson history when planning the next training session."],
+      ["Progress and payment tracking", "Follow the current lesson number in a course and keep track of training payments."],
+    ],
     integrationsEyebrow: "CALENDAR & BOOKING",
     integrationsTitle: "Calendar sync and student booking",
     integrationsLead: "Instructor Pro is being developed as a tool for personal scheduling and smoother interaction with students.",
@@ -75,6 +92,7 @@ const copy = {
     faqEyebrow: "FREQUENTLY ASKED QUESTIONS",
     faqTitle: "Before you install",
     faq: [
+      ["How is Instructor Pro different from a regular calendar?", "A calendar helps plan time. Instructor Pro connects the schedule with student profiles, completed lesson records, course progress and payment tracking."],
       ["Who is Instructor Pro for?", "Primarily motorcycle instructors who need a mobile tool for schedules, student records, completed lessons and course progress. Motorcycle school functionality is being developed separately."],
       ["Can I use the app on Android?", "Yes. This page is the official source for the Android APK. When a stable release is published, its version, file size, checksum and download link are shown here."],
       ["Does it sync with Google Calendar?", "Yes. One-way synchronization sends lessons from the app to Google Calendar. Changes made in Google Calendar are not imported back into the Instructor Pro schedule."],
@@ -118,6 +136,23 @@ export default function DownloadContent({ locale }: Props) {
           {t.workflow.map(([number, title, description]) => (
             <article key={number}>
               <span>{number}</span>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="download-value">
+        <div className="download-content-heading">
+          <span className="mh-eyebrow">{t.valueEyebrow}</span>
+          <h2>{t.valueTitle}</h2>
+          <p>{t.valueLead}</p>
+        </div>
+        <div className="download-value-grid">
+          {t.valuePoints.map(([title, description], index) => (
+            <article key={title}>
+              <span>{String(index + 1).padStart(2, "0")}</span>
               <h3>{title}</h3>
               <p>{description}</p>
             </article>
