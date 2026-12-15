@@ -23,6 +23,15 @@ on:
       - 'android/**'
       - '.github/workflows/build-android-gradle.yml'
   workflow_dispatch:
+    inputs:
+      release_channel:
+        description: 'Choose whether this build is a testing build or the stable public release'
+        required: true
+        type: choice
+        options:
+          - testing
+          - stable
+        default: testing
 
 permissions:
   contents: read
@@ -143,6 +152,25 @@ jobs:
           grep -q 'storeFile file("instructor-pro-release.jks")' android/app/build.gradle
           grep -q 'signingConfig signingConfigs.release' android/app/build.gradle
 
+      - name: Set Android version code from GitHub run number
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
+          code = os.environ["GITHUB_RUN_NUMBER"]
+          updated, count = re.subn(r"(versionCode\s+)\d+", lambda m: m.group(1) + code, source, count=1)
+          if count == 0:
+              match = re.search(r"(defaultConfig\s*\{)", source)
+              if not match:
+                  raise SystemExit("Could not find defaultConfig block in android/app/build.gradle")
+              updated = source[:match.end()] + "\n        versionCode " + code + source[match.end():]
+          path.write_text(updated)
+          PY
+
       - name: Build APK with Gradle (retry transient repository errors)
         working-directory: android
         shell: bash
@@ -165,10 +193,109 @@ jobs:
           echo "Gradle build failed after 4 attempts."
           exit 1
 
-      - name: Upload installable APK
+      - name: Upload installable APK as a temporary CI artifact
         uses: actions/upload-artifact@v4
         with:
           name: moto-instructor-android-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish permanent APK release to Neon Object Storage
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL_S3: ${{ secrets.AWS_ENDPOINT_URL_S3 }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          RELEASE_CHANNEL: ${{ inputs.release_channel }}
+        run: |
+          set -euo pipefail
+          aws --version
+          aws configure set default.s3.addressing_style path
+
+          APP_VERSION="$(node -p "require('./app.json').expo.version")"
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          KEY="android/releases/${APP_VERSION}/${APP_VERSION}-${BUILD_NUMBER}-${SHORT_SHA}.apk"
+          META_KEY="android/releases/${APP_VERSION}/${APP_VERSION}-${BUILD_NUMBER}-${SHORT_SHA}.json"
+          PUBLIC_BASE="${AWS_ENDPOINT_URL_S3}/android-releases"
+
+          test -s "$APK"
+          SHA256="$(sha256sum "$APK" | cut -d ' ' -f 1)"
+          SIZE_BYTES="$(stat -c '%s' "$APK")"
+
+          aws s3 cp "$APK" "s3://android-releases/$KEY" \
+            --endpoint-url "$AWS_ENDPOINT_URL_S3" \
+            --region "$AWS_REGION" \
+            --content-type "application/vnd.android.package-archive" \
+            --cache-control "public, max-age=31536000, immutable"
+
+          export APP_VERSION BUILD_NUMBER SHORT_SHA APK KEY META_KEY PUBLIC_BASE SHA256 SIZE_BYTES RELEASE_CHANNEL
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          data = {
+              "appName": "Instructor Pro",
+              "packageName": "com.motoinstructor.app",
+              "version": os.environ["APP_VERSION"],
+              "versionCode": int(os.environ["BUILD_NUMBER"]),
+              "buildNumber": int(os.environ["BUILD_NUMBER"]),
+              "commit": os.environ["GITHUB_SHA"],
+              "channel": os.environ["RELEASE_CHANNEL"],
+              "publishedAt": datetime.now(timezone.utc).isoformat(),
+              "fileName": os.path.basename(os.environ["KEY"]),
+              "downloadUrl": os.environ["PUBLIC_BASE"] + "/" + os.environ["KEY"],
+              "metadataUrl": os.environ["PUBLIC_BASE"] + "/" + os.environ["META_KEY"],
+              "sha256": os.environ["SHA256"],
+              "sizeBytes": int(os.environ["SIZE_BYTES"]),
+          }
+          with open("/tmp/android-release.json", "w") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+          PY
+
+          aws s3 cp /tmp/android-release.json "s3://android-releases/$META_KEY" \
+            --endpoint-url "$AWS_ENDPOINT_URL_S3" \
+            --region "$AWS_REGION" \
+            --content-type "application/json" \
+            --cache-control "public, max-age=31536000, immutable"
+
+          mkdir -p /tmp/android-release-index
+          if aws s3 cp "s3://android-releases/android/releases/index.json" /tmp/android-release-index/index.json \
+              --endpoint-url "$AWS_ENDPOINT_URL_S3" --region "$AWS_REGION"; then
+            :
+          else
+            printf '{"releases":[]}\n' > /tmp/android-release-index/index.json
+          fi
+
+          python3 - <<'PY'
+          import json
+          with open("/tmp/android-release.json") as f:
+              release = json.load(f)
+          index_path = "/tmp/android-release-index/index.json"
+          with open(index_path) as f:
+              index = json.load(f)
+          releases = [r for r in index.get("releases", []) if r.get("metadataUrl") != release["metadataUrl"]]
+          releases.append(release)
+          releases.sort(key=lambda r: (r["versionCode"], r["publishedAt"]), reverse=True)
+          with open(index_path, "w") as f:
+              json.dump({"releases": releases}, f, ensure_ascii=False, indent=2)
+          PY
+
+          aws s3 cp /tmp/android-release-index/index.json "s3://android-releases/android/releases/index.json" \
+            --endpoint-url "$AWS_ENDPOINT_URL_S3" \
+            --region "$AWS_REGION" \
+            --content-type "application/json" \
+            --cache-control "public, max-age=60"
+
+          if [ "$RELEASE_CHANNEL" = "stable" ]; then
+            aws s3 cp /tmp/android-release.json "s3://android-releases/android/stable/latest.json" \
+              --endpoint-url "$AWS_ENDPOINT_URL_S3" \
+              --region "$AWS_REGION" \
+              --content-type "application/json" \
+              --cache-control "public, max-age=60"
+          fi
+
+          echo "Published ${RELEASE_CHANNEL} release: ${APP_VERSION} build ${BUILD_NUMBER}"
