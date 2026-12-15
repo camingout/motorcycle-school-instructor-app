@@ -6,8 +6,8 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Instructor Pro — Android App for Motorcycle Instructors",
-  description: "Get Instructor Pro, an Android app for motorcycle instructors. Manage lesson schedules, student records, course progress and payments in one place.",
-  keywords: ["motorcycle instructor app", "app for motorcycle instructors", "motorcycle lesson schedule", "student management app", "Instructor Pro"],
+  description: "Download Instructor Pro for Android: a motorcycle instructor app for lesson scheduling, student and lesson records, course progress and payment tracking.",
+  keywords: ["motorcycle instructor app", "Android app for motorcycle instructors", "motorcycle instructor software", "motorcycle lesson schedule", "student management app", "lesson tracking", "Instructor Pro"],
   alternates: {
     canonical: "https://motoinstructor.app/en/download/",
     languages: {
