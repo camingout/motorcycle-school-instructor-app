@@ -55,8 +55,9 @@ export default function HomePage() {
           <h1>Усе для роботи мотоінструктора — <em>в одному застосунку</em></h1>
           <p className="mh-hero-lead">Android-застосунок допомагає планувати заняття, вести учнів, контролювати робочий графік та оплати. Працюйте самостійно або разом із мотошколою — Motoinstructor.app допомагає тримати все під контролем.</p>
           <div className="mh-hero-actions">
-            <a className="mh-button" href="/sign-in">Почати користуватися <span>↗</span></a>
-            <a className="mh-text-link" href="#possibilities">Переглянути можливості <span>↓</span></a>
+            <a className="mh-button" href="/download">Завантажити додаток <span>↓</span></a>
+            <a className="mh-text-link" href="/sign-in">Почати користуватися <span>↗</span></a>
+            <a className="mh-text-link" href="#possibilities">Можливості сервісу <span>↓</span></a>
           </div>
           <div className="mh-hero-note"><span>✓</span> Для приватних мотоінструкторів і команд мотошкіл</div>
         </div>
