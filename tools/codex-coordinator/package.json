@@ -1,0 +1,17 @@
+{
+  "name": "codex-coordinator",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:codex": "node test-codex.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@openai/codex-sdk": "^0.178.0"
+  }
+}

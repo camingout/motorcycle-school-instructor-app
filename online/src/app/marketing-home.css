@@ -32,6 +32,22 @@
   .mh-button-small>span:last-child{display:none}
 }
 
+@media(min-width:681px) and (max-width:900px){
+  .mh-header{width:calc(100% - 40px);gap:12px}
+  .mh-nav{display:none}
+  .mh-nav.is-open{display:flex;position:absolute;top:calc(100% + 1px);left:0;right:0;z-index:40;flex-direction:column;align-items:stretch;gap:0;padding:8px 14px;border:1px solid var(--mh-line);border-radius:0 0 12px 12px;background:var(--mh-surface);box-shadow:0 16px 30px #101a1720}
+  .mh-nav.is-open a{display:block;padding:13px 5px;border-bottom:1px solid var(--mh-line);color:var(--mh-text);font-size:14px}
+  .mh-nav.is-open a:last-child{border-bottom:0}
+  .mh-mobile-nav-login{display:block!important}
+  .mh-login{display:none}
+  .mh-mobile-menu-toggle{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border:1px solid var(--mh-line);border-radius:9px;background:transparent;color:var(--mh-text);font-size:20px;line-height:1;cursor:pointer}
+  .mh-mobile-cta-label{display:inline}
+  .mh-desktop-cta-label{display:none}
+  .mh-header-actions{gap:8px}
+  .mh-theme-toggle{flex:0 0 34px}
+  .mh-button-small{min-height:40px;padding:0 12px;gap:7px}
+}
+
 
 /* Android download and stable release page */
 .download-page{min-height:100vh}

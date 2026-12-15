@@ -1,0 +1,227 @@
+.phoneRoot { position: relative; z-index: 3; display: grid; justify-items: center; gap: 14px; width: 286px; transform: perspective(1100px) rotateY(-7deg) rotateZ(1deg); transform-origin: center center; transition: transform .36s cubic-bezier(.2,.8,.2,1); }
+.expanded { z-index: 10; transform: perspective(1400px) rotateY(-4deg) rotateZ(.5deg) scale(1.38); }
+.deviceFrame { position: relative; display: block; width: 286px; height: 480px; padding: 8px; overflow: hidden; border: 1px solid #59625f; border-radius: 38px; background: linear-gradient(130deg,#454c4a,#111715 28%,#252c2a 78%,#59615f); box-shadow: 0 34px 75px #0a171340, inset 0 0 0 1px #ffffff20; }
+.camera { position: absolute; z-index: 2; top: 12px; left: 50%; width: 76px; height: 16px; border-radius: 10px; background: #080c0b; transform: translateX(-50%); box-shadow: inset 0 1px 3px #000; }
+.screenFrame { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 28px 15px 12px; overflow: hidden; border-radius: 30px; background: radial-gradient(ellipse at 100% 0%,#173c36 0,transparent 44%),#101916; color: #f3f8f5; text-align: left; }
+.phoneTrigger { position: absolute; z-index: 5; inset: 0; width: 100%; height: 480px; padding: 0; border: 0; border-radius: 38px; background: transparent; cursor: pointer; }
+.expanded .phoneTrigger { display: none; }
+.phoneTrigger:focus-visible { outline: 3px solid #45c9b0; outline-offset: 6px; }
+.tapHint { display: flex; align-items: center; gap: 8px; color: #eef5f0; font-size: 11px; font-weight: 750; text-shadow: 0 2px 10px #0a1713; }
+.tapHint span { color: #71d4b8; font-size: 15px; }
+.expanded .tapHint { visibility: hidden; }
+.mobileTop,.mobileDisclaimer { display: none; }
+.closeButton { position: absolute; z-index: 8; top: 2px; right: -58px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #728078; border-radius: 50%; background: #1b2822; color: #f0f7f2; font-size: 25px; line-height: 1; cursor: pointer; box-shadow: 0 5px 20px #07100d55; }
+.closeButton:hover { background: #2a4034; }
+.closeButton:focus-visible,.mobileTop button:focus-visible { outline: 3px solid #5bd5b4; outline-offset: 3px; }
+.app { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; overflow: hidden; background: radial-gradient(ellipse at 100% 0%,#173c36 0,transparent 42%),#101916; color: #f2f7f3; }
+.statusBar { display: flex; flex: 0 0 auto; justify-content: space-between; align-items: center; min-height: 27px; padding: 5px 19px 3px; color: #d1ded7; font-size: 10px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.systemIcons { display: flex; align-items: center; gap: 5px; color: #d6e3dc; }
+.systemIcons svg { display: block; width: 15px; height: 13px; }
+.systemIcons svg:last-child { width: 19px; height: 14px; }
+.appHeader { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; min-height: 54px; padding: 5px 18px 8px; border-bottom: 1px solid #293831; }
+.appHeader>div { display: flex; align-items: center; gap: 9px; }
+.headerActions { display: flex; align-items: center; gap: 9px; }
+.brand { color: #f2f7f3; font-size: 11px; font-weight: 900; letter-spacing: .12em; }
+.brand span { color: #74d7bc; }
+.demoTag { padding: 4px 6px; border: 1px solid #377c68; border-radius: 5px; color: #81dfc2; font-size: 8px; font-weight: 850; letter-spacing: .08em; }
+.themeButton { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #3b4b43; border-radius: 50%; background: #1a2620; color: #b6d6c5; cursor: pointer; }
+.themeButton svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.themeButton:hover { border-color: #70cba8; color: #8ce2bf; }
+.avatar { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #47876e; border-radius: 50%; background: #254b3b; color: #d9f8e8; font-size: 10px; font-weight: 850; cursor: pointer; }
+.appContent { flex: 1 1 auto; min-height: 0; padding: 17px 18px 20px; overflow-y: auto; scrollbar-color: #466256 transparent; animation: screen-enter .28s ease both; }
+@keyframes screen-enter { from { opacity: .55; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.dateLabel { color: #77d8ba; font-size: 9px; font-weight: 850; letter-spacing: .12em; }
+.appContent h2 { margin: 5px 0 0; color: #f5faf6; font-size: clamp(25px,4vw,31px); font-weight: 850; letter-spacing: -.045em; }
+.appContent:has(.settingRow) > h2,.appContent:has(.helpCard) > h2 { max-width: 100%; font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; }
+.welcome { margin: 3px 0 15px; color: #aabbb1; font-size: 12px; }
+.stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 18px; }
+.stats>div { padding: 10px 9px; border: 1px solid #2c3b35; border-radius: 11px; background: linear-gradient(145deg,#1c2a23,#17211d); }
+.stats strong,.stats span { display: block; }
+.stats strong { color: #f4faf5; font-size: 21px; }
+.stats span { margin-top: 3px; color: #a5b6ad; font-size: 9px; }
+.sectionHeading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; }
+.sectionHeading h3 { margin: 0; color: #e9f1ec; font-size: 14px; }
+.sectionHeading span { color: #91a69a; font-size: 10px; }
+.lessonList { display: grid; gap: 8px; }
+.lesson { position: relative; display: grid; grid-template-columns: 43px 4px 1fr 10px; align-items: center; gap: 0 8px; width: 100%; min-height: 62px; padding: 9px; border: 1px solid #2c3a34; border-radius: 12px; background: #18221e; color: inherit; text-align: left; cursor: pointer; transition: border-color .2s, background .2s; }
+.lesson:hover,.lesson[aria-expanded="true"] { border-color: #548b73; background: #1c2c24; }
+.lesson time { grid-row: span 2; color: #aabbb1; font-size: 10px; font-weight: 850; }
+.lessonMark { grid-row: span 2; width: 4px; height: 34px; border-radius: 4px; background: #62c69e; }
+.blue .lessonMark { background: #69b8e8; }
+.orange .lessonMark { background: #efa964; }
+.lessonInfo b,.lessonInfo small { display: block; }
+.lessonInfo b { color: #eff6f0; font-size: 11px; }
+.lessonInfo small { margin-top: 4px; color: #9eafa5; font-size: 9px; }
+.lessonInfo .nextLabel { margin: 0 0 4px; color: #76d8b8; font-size: 8px; font-weight: 850; letter-spacing: .09em; }
+.lessonInfo .lessonExtra { color: #80d8b7; }
+.chevron { grid-row: span 2; color: #91a79b; font-size: 20px; }
+.nextLesson { border-color: #3c745b; background: linear-gradient(115deg,#21392d,#18251f 72%); box-shadow: inset 0 0 0 1px #69c99a12; animation: next-glow 4.5s ease-in-out infinite; }
+.breakRow { display: grid; grid-template-columns: 45px 1fr auto; gap: 10px; align-items: center; margin: 10px 0 16px; padding: 8px 9px; border: 1px dashed #58452f; border-radius: 9px; color: #daa96f; font-size: 10px; }
+.breakRow small { color: #a58b69; }
+.tip { display: flex; align-items: center; gap: 11px; padding: 12px; border: 1px solid #31533f; border-radius: 10px; background: #192b21; }
+.tip>span { color: #86e0b1; font-size: 20px; }
+.tip p { margin: 0; color: #a9bbb0; font-size: 10px; line-height: 1.6; }
+.tip b { color: #dff3e5; }
+.studentRow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 65px; padding: 10px 2px; border: 0; border-bottom: 1px solid #293831; background: transparent; color: #eff6f0; text-align: left; cursor: pointer; }
+.studentRow>span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #294a3b; color: #9de2c1; font-size: 10px; font-weight: 850; }
+.studentRow>b { flex: 1; font-size: 12px; }
+.studentRow small { display: none; margin-top: 5px; color: #97afa2; font-size: 10px; font-weight: 500; }
+.studentRow small.show { display: block; }
+.studentRow i { color: #78d4b5; font-size: 21px; font-style: normal; }
+.scheduleCard { display: grid; gap: 6px; margin-top: 10px; padding: 14px; border: 1px solid #2b3b34; border-radius: 11px; background: #19241f; }
+.scheduleCard strong { color: #e9f3eb; font-size: 12px; }
+.scheduleCard span { color: #9bada3; font-size: 10px; }
+.scheduleCard i { color: #e79797; font-size: 9px; font-style: normal; }
+.scheduleCard .available { color: #74d5a8; }
+.scheduleCard .pause { color: #efb36c; }
+.profileCard { margin-top: 22px; padding: 18px; border: 1px solid #2d4037; border-radius: 14px; background: #19241f; text-align: center; }
+.profileAvatar { display: grid; place-items: center; width: 62px; height: 62px; margin: auto; border-radius: 50%; background: #28513e; color: #a5e3c3; font-size: 17px; font-weight: 850; }
+.profileCard h3 { margin: 12px 0 4px; font-size: 16px; }
+.profileCard p { margin: 0 0 18px; color: #98ada1; font-size: 10px; }
+.profileCard>div:not(.profileAvatar) { display: flex; justify-content: space-between; padding: 11px 0; border-top: 1px solid #2c3a33; color: #a8b8ae; font-size: 10px; text-align: left; }
+.profileCard>div b { color: #eff7f1; }
+.localNote { margin-top: 18px; color: #91a79a; font-size: 10px; text-align: center; }
+.moreList { display: grid; gap: 8px; margin-top: 22px; }
+.moreList button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 67px; padding: 10px 12px; border: 1px solid #2c3b34; border-radius: 12px; background: #19241f; color: #eff6f0; text-align: left; cursor: pointer; }
+.moreList button:hover { border-color: #4e856b; background: #1d2c24; }
+.moreList button>span:nth-child(2) { flex: 1; }
+.moreList b,.moreList small { display: block; }
+.moreList b { font-size: 12px; }
+.moreList small { margin-top: 4px; color: #9eafa5; font-size: 9px; }
+.moreList i { color: #81d8b8; font-size: 21px; font-style: normal; }
+.moreIcon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #203a2b; color: #85d8ad; }
+.moreIcon svg { width: 20px; height: 20px; }
+.backButton { margin: 0 0 14px; padding: 7px 0; border: 0; background: transparent; color: #7ad6b4; font: inherit; font-size: 10px; font-weight: 750; cursor: pointer; }
+.settingRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 22px; padding: 14px 12px; border: 1px solid #2c3b34; border-radius: 12px; background: #19241f; }
+.settingRow b,.settingRow small { display: block; }
+.settingRow b { font-size: 11px; }
+.settingRow small { margin-top: 4px; color: #9eafa5; font-size: 9px; }
+.settingRow button,.helpCard button { min-height: 36px; padding: 0 11px; border: 1px solid #468466; border-radius: 9px; background: #203a2b; color: #a6e5c5; font: inherit; font-size: 10px; font-weight: 750; cursor: pointer; }
+.helpCard { margin-top: 22px; padding: 15px; border: 1px solid #2c3b34; border-radius: 12px; background: #19241f; }
+.helpCard h3 { margin: 0; font-size: 13px; }
+.helpCard p { color: #a8b9af; font-size: 10px; line-height: 1.65; }
+.voicePanel { display: grid; gap: 13px; padding-bottom: 4px; }
+.voiceHeading h2 { margin-top: 5px; font-size: 25px; }
+.voiceHeading p { margin: 5px 0 0; color: #9eafa5; font-size: 10px; }
+.voiceMicArea { position: relative; display: grid; justify-items: center; gap: 7px; padding: 9px 10px 10px; border: 1px solid #2a3d34; border-radius: 14px; background: linear-gradient(145deg,#18261f,#14201a); text-align: center; }
+.largeMic { position: relative; z-index: 1; display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid #62c69e; border-radius: 50%; background: linear-gradient(145deg,#286548,#174732); color: #d7f8e7; box-shadow: 0 8px 24px #071b104d, inset 0 0 0 5px #ffffff0b; }
+.recording .largeMic { animation: mic-breathe 1.8s ease-in-out infinite; }
+.voicePulse { position: absolute; top: 13px; width: 56px; height: 56px; border: 1px solid #53ca9a; border-radius: 50%; opacity: 0; }
+.recording .voicePulse { animation: voice-pulse 1.8s ease-out infinite; }
+.voiceMicArea p { margin: 0; color: #9fd9bb; font-size: 9px; font-weight: 750; }
+.voiceStop { min-height: 32px; padding: 0 16px; border: 1px solid #7e5554; border-radius: 9px; background: #3a2423; color: #f2c3be; font: inherit; font-size: 10px; font-weight: 750; cursor: pointer; }
+.voiceNotice { padding: 8px 10px; border-left: 2px solid #4ea884; background: #17231d; color: #91a89a; font-size: 9px; line-height: 1.45; }
+.transcriptCard,.voicePreview { padding: 11px; border: 1px solid #2d3b34; border-radius: 11px; background: #18231e; }
+.transcriptCard h3,.voicePreview h3 { margin: 0 0 7px; color: #a7b9ad; font-size: 9px; font-weight: 750; }
+.transcriptCard p { margin: 0; color: #f0f6f1; font-size: 11px; line-height: 1.5; }
+.transcriptCard textarea { width: 100%; resize: vertical; padding: 8px; border: 1px solid #426b55; border-radius: 8px; background: #101916; color: #f0f6f1; font: inherit; font-size: 11px; }
+.voicePreview { display: grid; gap: 7px; }
+.voicePreview h3 { margin-bottom: 0; }
+.voicePreview>div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 6px; border-top: 1px solid #2b3932; font-size: 9px; }
+.voicePreview>div span { color: #8fa398; }
+.voicePreview>div b { color: #d7e9dd; text-align: right; font-size: 9px; }
+.voiceActions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.voiceActions button { min-height: 38px; border-radius: 9px; font: inherit; font-size: 10px; font-weight: 750; cursor: pointer; }
+.secondaryAction { border: 1px solid #468466; background: #203a2b; color: #a6e5c5; }
+.cancelAction { border: 1px solid #3a4a41; background: transparent; color: #bdc9c1; }
+.bottomNav { display: grid; flex: 0 0 auto; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; padding: 7px 7px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid #293831; background: #121b17; }
+.bottomNav button { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 50px; padding: 4px 2px; border: 0; border-radius: 11px; background: transparent; color: #899b90; font-size: 9px; font-weight: 600; cursor: pointer; transition: color .16s, background .16s; }
+.bottomNav button svg { display: block; width: 19px; height: 19px; }
+.bottomNav button span { font-size: 9px; line-height: 1.1; }
+.bottomNav button:hover { background: #1c2b23; }
+.bottomNav .activeNav { background: #1c3328; color: #83e1bf; font-weight: 750; }
+.bottomNav .voiceNav { position: relative; gap: 2px; overflow: visible; color: #9baca2; }
+.bottomNav .voiceNavIcon { display: grid; place-items: center; width: 39px; height: 39px; margin-top: -19px; margin-bottom: -13px; border: 1px solid #77e1b3; border-radius: 50%; background: linear-gradient(145deg,#2c8158,#145138); color: #edfff4; box-shadow: 0 5px 15px #071c1166, 0 0 0 4px #121b17; }
+.bottomNav .voiceNavIcon svg { width: 21px; height: 21px; }
+.bottomNav .voiceNavActive .voiceNavIcon { background: linear-gradient(145deg,#3a9a6d,#1d6548); box-shadow: 0 0 0 4px #234633, 0 0 18px #59d99c55; }
+.bottomNav .voiceNavActive { color: #8ae3bd; }
+.bottomNav button:focus-visible { outline: 2px solid #7ed8b6; outline-offset: 1px; }
+.mobileTop { display: none; }
+.mobileDisclaimer { display: none; }
+
+@keyframes next-glow { 0%,100% { box-shadow: 0 0 0 0 #55c49e00; } 50% { box-shadow: 0 0 0 2px #55c49e3b, 0 0 20px #55c49e12; } }
+@keyframes voice-pulse { 0% { transform: scale(.85); opacity: .6; } 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes mic-breathe { 0%,100% { box-shadow: 0 8px 24px #071b104d, inset 0 0 0 5px #ffffff0b; } 50% { box-shadow: 0 8px 28px #36b77b66, inset 0 0 0 5px #ffffff12; } }
+
+.appLight { background: radial-gradient(ellipse at 100% 0%,#dcefe4 0,transparent 42%),#f3f7f4; color: #1b2a21; }
+.appLight .statusBar { color: #34483c; }
+.appLight .systemIcons { color: #34483c; }
+.appLight .appHeader { border-bottom-color: #dce6df; }
+.appLight .brand { color: #1c3024; }
+.appLight .demoTag { border-color: #78ad8b; color: #327650; }
+.appLight .themeButton { border-color: #d3dfd6; background: #fff; color: #347954; }
+.appLight .avatar { border-color: #a9ccb5; background: #deeee3; color: #2c7049; }
+.appLight .appContent h2 { color: #1c2b22; }
+.appLight .dateLabel,.appLight .backButton { color: #2f7852; }
+.appLight .welcome,.appLight .sectionHeading span { color: #5d7063; }
+.appLight .stats>div { border-color: #dce6df; background: linear-gradient(145deg,#fff,#f4f8f5); }
+.appLight .stats strong,.appLight .sectionHeading h3 { color: #22352a; }
+.appLight .stats span { color: #5d7063; }
+.appLight .lesson { border-color: #d9e4dc; background: #fff; color: #203128; }
+.appLight .lesson:hover,.appLight .lesson[aria-expanded="true"] { border-color: #81b598; background: #eef7f0; }
+.appLight .nextLesson { border-color: #78ae8d; background: linear-gradient(115deg,#e5f4e9,#f9fcf9 72%); }
+.appLight .lesson time,.appLight .lessonInfo small,.appLight .moreList small,.appLight .settingRow small { color: #61756a; }
+.appLight .lessonInfo b { color: #263a2d; }
+.appLight .lessonInfo .nextLabel { color: #2f7852; }
+.appLight .chevron,.appLight .studentRow i { color: #41885f; }
+.appLight .breakRow { border-color: #e5c99d; background: #fffaf1; color: #986b2d; }
+.appLight .breakRow small { color: #92784f; }
+.appLight .tip,.appLight .moreList button,.appLight .settingRow,.appLight .helpCard,.appLight .transcriptCard,.appLight .voicePreview { border-color: #dce6df; background: #fff; }
+.appLight .tip p,.appLight .helpCard p { color: #5f7166; }
+.appLight .tip b,.appLight .moreList b,.appLight .settingRow b { color: #263b2d; }
+.appLight .moreList button { color: #263b2d; }
+.appLight .moreList button:hover { border-color: #84b696; background: #f1f8f3; }
+.appLight .moreIcon { background: #e5f2e9; color: #32865c; }
+.appLight .profileCard { border-color: #dce6df; background: #fff; }
+.appLight .profileCard h3 { color: #22352a; }
+.appLight .profileCard p,.appLight .localNote { color: #697b70; }
+.appLight .profileCard>div:not(.profileAvatar) { border-top-color: #e3ebe5; color: #586d60; }
+.appLight .profileCard>div b { color: #293e31; }
+.appLight .scheduleCard { border-color: #dce6df; background: #fff; }
+.appLight .scheduleCard strong { color: #293e31; }
+.appLight .scheduleCard span { color: #64776a; }
+.appLight .bottomNav { border-top-color: #dce6df; background: #f8fbf9; }
+.appLight .bottomNav button { color: #67796e; }
+.appLight .bottomNav button:hover { background: #eaf3ed; }
+.appLight .bottomNav .activeNav { background: #e3f2e8; color: #27774c; }
+.appLight .bottomNav .voiceNav { color: #63786a; }
+.appLight .bottomNav .voiceNavIcon { border-color: #68bd8c; background: linear-gradient(145deg,#399263,#216e49); color: white; box-shadow: 0 5px 15px #365e4433,0 0 0 4px #f8fbf9; }
+.appLight .bottomNav .voiceNavActive .voiceNavIcon { box-shadow: 0 0 0 4px #deefe3,0 0 18px #59a97855; }
+.appLight .voiceMicArea { border-color: #d9e7dd; background: linear-gradient(145deg,#fff,#f0f7f2); }
+.appLight .voiceMicArea p,.appLight .voicePreview>div b { color: #327650; }
+.appLight .voiceNotice { border-left-color: #65a780; background: #eaf4ed; color: #5c7063; }
+.appLight .transcriptCard h3,.appLight .voicePreview h3 { color: #52675a; }
+.appLight .transcriptCard p { color: #273b2e; }
+.appLight .transcriptCard textarea { border-color: #a9cbb5; background: #fff; color: #263a2d; }
+.appLight .voicePreview>div { border-top-color: #e2ebe4; }
+.appLight .voicePreview>div span { color: #65796b; }
+.appLight .cancelAction { border-color: #d6e1d9; color: #53675a; }
+.appLight .secondaryAction,.appLight .settingRow button,.appLight .helpCard button { border-color: #89b99a; background: #eaf5ed; color: #2d764a; }
+
+@media (max-width: 680px) {
+  .phoneRoot { position: fixed; z-index: 1000; inset: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 100vw; height: 100dvh; padding-top: env(safe-area-inset-top); overflow: hidden; background: #101916; transform: none; }
+  .mobileTop { display: flex; flex: 0 0 auto; justify-content: space-between; align-items: center; min-height: 52px; padding: 5px 16px; border-bottom: 1px solid #293831; background: #101916; color: #91a99b; font-size: 11px; }
+  .mobileTop button { min-height: 42px; padding: 0 10px; border: 1px solid #426a56; border-radius: 9px; background: #1a2b22; color: #c6ebd4; font: inherit; font-weight: 750; cursor: pointer; }
+  .phoneRoot .deviceFrame { display: flex; flex: 1 1 auto; width: 100%; height: auto; min-height: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .phoneRoot .camera,.phoneRoot .tapHint,.phoneRoot .closeButton { display: none; }
+  .phoneRoot .phoneTrigger { display: none; }
+  .phoneRoot .mobileDisclaimer { display: block; position: absolute; right: 0; bottom: calc(65px + env(safe-area-inset-bottom)); left: 0; margin: 0; color: #71877a; font-size: 8px; text-align: center; pointer-events: none; }
+  .phoneRoot .screenFrame { height: 100%; padding: 0; border-radius: 0; }
+  .phoneRoot .app { flex: 1 1 auto; min-height: 0; }
+  .phoneRoot .appContent { padding: 18px 17px 22px; }
+  .phoneRoot .bottomNav button { min-height: 54px; font-size: 10px; }
+  .phoneRoot.mobileClosed { position: relative; z-index: 3; inset: auto; display: grid; justify-items: center; width: 100%; height: auto; min-height: 0; padding: 20px 0; overflow: visible; background: transparent; transform: none; }
+  .mobileClosed .mobileTop { display: none; }
+  .mobileClosed .deviceFrame { flex: none; width: 286px; height: 480px; min-height: 480px; padding: 8px; border: 1px solid #59625f; border-radius: 38px; background: linear-gradient(130deg,#454c4a,#111715 28%,#252c2a 78%,#59615f); box-shadow: 0 34px 75px #0a171340, inset 0 0 0 1px #ffffff20; }
+  .mobileClosed .camera { display: block; }
+  .mobileClosed .screenFrame { height: 100%; padding: 28px 15px 12px; border-radius: 30px; }
+  .mobileClosed .phoneTrigger { display: block; }
+  .mobileClosed .tapHint { visibility: visible; }
+  .mobileClosed .mobileDisclaimer { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phoneRoot { transition: none; }
+  .appContent { animation: none; }
+  .nextLesson,.recording .largeMic,.recording .voicePulse { animation: none; }
+}
