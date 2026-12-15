@@ -113,6 +113,20 @@ export default function HomePage() {
         <div className="mh-mobile-visual"><div className="mh-phone"><div className="mh-phone-notch" /><div className="mh-phone-label">MOTOINSTRUCTOR.APP</div><div className="mh-phone-title">Мої учні</div><div className="mh-student"><span>АК</span><div><b>Андрій К.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-student"><span>ОМ</span><div><b>Олена М.</b><small>Курс · 4/10 занять</small></div><i>›</i></div><div className="mh-student"><span>МВ</span><div><b>Максим В.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-phone-bottom"><span>⌂</span><span>▦</span><span>◎</span><span>☰</span></div></div></div>
       </section>
 
+      <section className="mh-app-download">
+        <div className="mh-app-download-copy">
+          <span className="mh-eyebrow">МОБІЛЬНИЙ ЗАСТОСУНОК</span>
+          <h2>Ваш робочий день — <em>завжди під рукою.</em></h2>
+          <p>Встановіть Instructor Pro на Android, щоб керувати розкладом, учнями та заняттями просто зі смартфона — на майданчику, між уроками або в дорозі.</p>
+          <a className="mh-button" href="/download">Завантажити додаток <span>↓</span></a>
+          <span className="mh-app-download-note">Офіційна сторінка Android-застосунку та актуальної версії APK</span>
+        </div>
+        <div className="mh-app-download-mark" aria-hidden="true">
+          <div className="mh-app-download-phone"><span className="mh-app-phone-notch" /><span className="mh-app-phone-brand">INSTRUCTOR PRO</span><b>Мій день</b><div><strong>4</strong><span>заняття сьогодні</span></div><i>09:00&nbsp;&nbsp; Практичне заняття</i><i>11:00&nbsp;&nbsp; Практичне заняття</i><i>15:00&nbsp;&nbsp; Практичне заняття</i></div>
+          <span className="mh-app-download-orbit">ANDROID</span>
+        </div>
+      </section>
+
       <section className="mh-school-section" id="schools">
         <div className="mh-school-visual"><div className="mh-admin-card"><div className="mh-admin-top"><span>МОТОШКОЛА · РОБОЧИЙ ПРОСТІР</span><span>● АКТИВНО</span></div><h3>Команда та навчання</h3><div className="mh-admin-stats"><div><b>Інструктори</b><strong>Команда</strong></div><div><b>Учні</b><strong>Навчальні групи</strong></div><div><b>Розклад</b><strong>Заняття</strong></div></div><div className="mh-admin-line"><span>Інструктор</span><span>Призначені заняття</span><span>Статус</span></div><div className="mh-admin-row"><b>Інструктор 01</b><span>За розкладом</span><i>Активний</i></div><div className="mh-admin-row"><b>Інструктор 02</b><span>За розкладом</span><i>Активний</i></div></div></div>
         <div className="mh-school-copy">
