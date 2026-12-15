@@ -34,6 +34,7 @@ export default function HomePage() {
           <a href="#instructors">Інструкторам</a>
           <a href="#schools">Мотошколам</a>
           <a href="#faq">FAQ</a>
+          <a href="/download">Завантажити</a>
           <a href="/en" lang="en" aria-label="English version">EN</a>
           <a className="mh-mobile-nav-login" href="/sign-in">Вхід</a>
         </nav>
