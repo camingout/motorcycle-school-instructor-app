@@ -27,7 +27,7 @@ export default function EnglishHomeClient() {
       <header className="mh-header">
         <a className="mh-brand" href="/"><span className="mh-brand-mark">M</span><span>motoinstructor<span className="mh-brand-dot">.app</span></span></a>
         <nav className={`mh-nav${mobileMenuOpen ? " is-open" : ""}`} id="mh-mobile-navigation" aria-label="Main navigation">
-          <a href="#features">Features</a><a href="#instructors">Instructors</a><a href="#schools">Motorcycle schools</a><a href="#faq">FAQ</a><a className="mh-mobile-nav-login" href="/">Українська</a><a className="mh-mobile-nav-login" href="/sign-in">Sign in</a>
+          <a href="#features">Features</a><a href="#instructors">Instructors</a><a href="#schools">Motorcycle schools</a><a href="#faq">FAQ</a><a href="/en/download">Download</a><a className="mh-mobile-nav-login" href="/">Українська</a><a className="mh-mobile-nav-login" href="/sign-in">Sign in</a>
         </nav>
         <div className="mh-header-actions">
           <button className="mh-theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>{theme === "dark" ? "☀" : "☾"}</button>
