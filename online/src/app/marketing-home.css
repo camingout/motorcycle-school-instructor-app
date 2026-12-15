@@ -21,3 +21,13 @@
   .mh-header-actions{gap:8px}
   .mh-button-small{min-height:40px;padding:0 12px;gap:7px}
 }
+
+@media(max-width:680px){
+  .mh-brand{font-size:14px;gap:7px}
+  .mh-brand-mark{width:30px;height:30px;font-size:17px}
+  .mh-header-actions{gap:6px}
+  .mh-theme-toggle{width:34px;height:34px;flex:0 0 34px}
+  .mh-mobile-menu-toggle{width:36px;height:36px;flex:0 0 36px}
+  .mh-button-small{padding:0 8px;gap:5px}
+  .mh-button-small>span:last-child{display:none}
+}
