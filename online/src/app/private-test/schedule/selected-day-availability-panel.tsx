@@ -144,11 +144,11 @@ export function SelectedDayAvailabilityPanel({
       start: localMinutes(lesson.startsAt),
       end: localMinutes(lesson.endsAt),
     }));
-    // When working hours exist, keep the timeline strictly inside the
-    // effective school/instructor schedule for this date (including overrides).
-    // If there are no working intervals, show only actual lessons rather than
-    // rendering an empty 00:00–24:00 day.
-    const bounds = scheduleRanges.length ? scheduleRanges : lessonRanges;
+    // Show the full span covered by either the effective working schedule or
+    // actual lessons. A lesson may intentionally be scheduled outside working
+    // hours, and must remain visible as busy rather than being clipped away.
+    // With no working intervals, actual lessons still define the visible range.
+    const bounds = [...scheduleRanges, ...lessonRanges];
     if (!bounds.length) return [];
     const start = Math.floor(Math.min(...bounds.map(item => item.start)) / 60) * 60;
     const end = Math.max(start + 60, Math.ceil(Math.max(...bounds.map(item => item.end)) / 60) * 60);
