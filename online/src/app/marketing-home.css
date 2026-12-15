@@ -104,3 +104,48 @@
 [data-theme="dark"] .download-phone-line{
   border-bottom-color:#33413b;
 }
+
+/* SEO presentation sections on the Android download page */
+.download-content-heading{max-width:720px;margin:0 auto 38px;text-align:center}
+.download-content-heading h2{margin:15px 0 13px;font-size:clamp(32px,4vw,46px);line-height:1.08;letter-spacing:-.05em}
+.download-content-heading>p{margin:0 auto;color:var(--mh-muted);font-size:14px;line-height:1.8}
+.download-overview,.download-workflow,.download-integrations,.download-faq{width:min(1120px,calc(100% - 56px));margin:0 auto;padding:78px 0}
+.download-feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.download-feature-card{min-height:190px;padding:23px;border:1px solid var(--mh-line);border-radius:13px;background:var(--mh-surface)}
+.download-feature-number{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--mh-soft);color:var(--mh-accent);font-size:10px;font-weight:900}
+.download-feature-card h3,.download-workflow-grid h3,.download-integration-grid h3{margin:19px 0 8px;font-size:16px;letter-spacing:-.02em}
+.download-feature-card p,.download-workflow-grid p,.download-integration-grid p{margin:0;color:var(--mh-muted);font-size:12px;line-height:1.75}
+.download-workflow{padding-top:65px;padding-bottom:85px}
+.download-workflow-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.download-workflow-grid article{padding:22px 0 0;border-top:1px solid var(--mh-line)}
+.download-workflow-grid article>span{color:var(--mh-accent);font-size:12px;font-weight:900;letter-spacing:.1em}
+.download-workflow-grid h3{margin-top:17px}
+.download-integrations{width:100%;padding:82px max(28px,calc((100% - 1120px)/2));background:var(--mh-soft)}
+.download-integration-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.download-integration-grid article{padding:23px;border:1px solid var(--mh-line);border-radius:13px;background:var(--mh-surface)}
+.download-integration-grid h3{margin-top:0}
+.download-faq{padding-top:85px;padding-bottom:75px}
+.download-faq-list{border-top:1px solid var(--mh-line)}
+.download-faq-list details{padding:19px 2px;border-bottom:1px solid var(--mh-line)}
+.download-faq-list summary{display:flex;justify-content:space-between;align-items:center;gap:20px;cursor:pointer;list-style:none;font-size:14px;font-weight:750}
+.download-faq-list summary::-webkit-details-marker{display:none}
+.download-faq-list summary span{color:var(--mh-accent);font-size:20px;transition:transform .18s}
+.download-faq-list details[open] summary span{transform:rotate(45deg)}
+.download-faq-list details p{max-width:800px;margin:13px 0 0;color:var(--mh-muted);font-size:13px;line-height:1.8}
+.download-final-cta{padding:70px 24px;text-align:center;background:var(--mh-soft)}
+.download-final-cta h2{max-width:700px;margin:0 auto 14px;font-size:clamp(30px,4vw,43px);line-height:1.1;letter-spacing:-.05em}
+.download-final-cta p{max-width:600px;margin:0 auto 23px;color:var(--mh-muted);font-size:13px;line-height:1.7}
+.download-final-cta .mh-button{gap:12px}
+@media(max-width:760px){
+  .download-overview,.download-workflow,.download-faq{width:calc(100% - 36px);padding:58px 0}
+  .download-content-heading{margin-bottom:27px;text-align:left}
+  .download-content-heading h2{font-size:34px}
+  .download-feature-grid,.download-workflow-grid,.download-integration-grid{grid-template-columns:1fr;gap:10px}
+  .download-feature-card{min-height:0;padding:19px}
+  .download-feature-card h3{margin-top:15px}
+  .download-workflow-grid{gap:20px}
+  .download-workflow-grid article{padding-top:17px}
+  .download-integrations{padding:60px 18px}
+  .download-faq-list summary{font-size:13px}
+  .download-final-cta{padding:58px 20px}
+}
