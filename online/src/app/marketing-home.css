@@ -159,3 +159,25 @@
 .download-value-grid h3{margin:17px 0 8px;font-size:16px;letter-spacing:-.02em}
 .download-value-grid p{margin:0;color:var(--mh-muted);font-size:12px;line-height:1.75}
 @media(max-width:760px){.download-value{width:calc(100% - 36px);padding:58px 0}.download-value-grid{grid-template-columns:1fr;gap:10px}.download-value-grid article{padding:19px}}
+
+
+/* Alternating visual feature showcase for the Android app */
+.download-showcase-list{display:grid;gap:54px}
+.download-showcase-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.82fr);align-items:center;gap:clamp(36px,7vw,100px);padding:34px 5%;border:1px solid var(--mh-line);border-radius:20px;background:var(--mh-surface)}
+.download-showcase-item.is-reversed .download-showcase-copy{order:2}
+.download-showcase-item.is-reversed .download-showcase-image{order:1}
+.download-showcase-copy{max-width:480px}
+.download-showcase-number{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--mh-soft);color:var(--mh-accent);font-size:12px;font-weight:900}
+.download-showcase-copy h3{margin:22px 0 13px;font-size:clamp(25px,3vw,36px);line-height:1.12;letter-spacing:-.045em}
+.download-showcase-copy p{margin:0;color:var(--mh-muted);font-size:14px;line-height:1.85}
+.download-showcase-image{display:flex;justify-content:center;align-items:center;min-height:400px;margin:0;padding:20px;border-radius:17px;background:radial-gradient(ellipse,var(--mh-soft),transparent 72%)}
+.download-showcase-image img{display:block;width:auto;height:auto;max-width:100%;max-height:510px;object-fit:contain;border-radius:22px;filter:drop-shadow(0 20px 30px #0002)}
+@media(max-width:760px){
+ .download-showcase-list{gap:18px}
+ .download-showcase-item{grid-template-columns:1fr;gap:10px;padding:22px 18px}
+ .download-showcase-item.is-reversed .download-showcase-copy,.download-showcase-item.is-reversed .download-showcase-image{order:initial}
+ .download-showcase-copy h3{margin:15px 0 9px;font-size:27px}
+ .download-showcase-copy p{font-size:13px}
+ .download-showcase-image{min-height:0;padding:12px}
+ .download-showcase-image img{max-height:430px}
+}
