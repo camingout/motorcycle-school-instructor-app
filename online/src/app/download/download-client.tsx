@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePreferences } from "../preferences-provider";
 import type { AndroidRelease } from "./release-data";
+import DownloadContent from "./download-content";
 
 type Props = {
   locale: "uk" | "en";
@@ -30,8 +31,8 @@ export default function DownloadClient({ locale, latest, history }: Props) {
 
   const text = en ? {
     eyebrow: "ANDROID APP · OFFICIAL RELEASE",
-    title: "Instructor Pro for Android",
-    lead: "Your everyday work tool for lesson scheduling, student management and tracking completed lessons.",
+    title: "Instructor Pro — Android app for motorcycle instructors",
+    lead: "A mobile work app for motorcycle instructors: plan lessons, manage student records, track course progress and keep your daily schedule organized.",
     stable: "Latest stable version",
     download: "Download APK",
     unavailable: "The first public stable release is being prepared. Please check back soon.",
@@ -53,8 +54,8 @@ export default function DownloadClient({ locale, latest, history }: Props) {
     light: "Switch to dark theme",
   } : {
     eyebrow: "ANDROID-ЗАСТОСУНОК · ОФІЦІЙНИЙ РЕЛІЗ",
-    title: "Instructor Pro для Android",
-    lead: "Ваш щоденний робочий інструмент для планування занять, ведення учнів та обліку проведених уроків.",
+    title: "Instructor Pro — застосунок для мотоінструктора",
+    lead: "Мобільний застосунок для мотоінструктора: плануйте розклад занять, ведіть облік учнів і проведених уроків, контролюйте прогрес курсів та організовуйте робочий день.",
     stable: "Остання стабільна версія",
     download: "Завантажити APK",
     unavailable: "Перший публічний стабільний реліз готується. Завітайте трохи пізніше.",
@@ -100,7 +101,7 @@ export default function DownloadClient({ locale, latest, history }: Props) {
           <h1>{text.title}</h1>
           <p className="download-lead">{text.lead}</p>
           {latest ? (
-            <div className="download-release-card">
+            <div className="download-release-card" id="download-release">
               <div className="download-app-icon">M</div>
               <div className="download-release-main">
                 <span className="download-stable-label">● {text.stable}</span>
@@ -113,7 +114,7 @@ export default function DownloadClient({ locale, latest, history }: Props) {
               </a>
             </div>
           ) : (
-            <div className="download-empty-state"><span className="download-empty-icon">↻</span><p>{text.unavailable}</p></div>
+            <div className="download-empty-state" id="download-release"><span className="download-empty-icon">↻</span><p>{text.unavailable}</p></div>
           )}
         </div>
         <div className="download-visual" aria-hidden="true">
@@ -129,6 +130,8 @@ export default function DownloadClient({ locale, latest, history }: Props) {
           </div>
         </div>
       </section>
+
+      <DownloadContent locale={locale} />
 
       {latest && (
         <section className="download-details">
