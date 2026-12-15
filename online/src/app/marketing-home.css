@@ -84,3 +84,23 @@
 .download-history-item>a{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:var(--mh-soft);color:var(--mh-accent);font-size:20px;font-weight:900}
 .download-no-history{color:var(--mh-muted);font-size:13px}
 @media(max-width:760px){.download-hero{width:calc(100% - 36px);grid-template-columns:1fr;gap:25px;padding:58px 0 45px}.download-hero h1{font-size:43px}.download-lead{font-size:14px}.download-visual{min-height:390px}.download-phone{transform:scale(.92) rotate(2deg)}.download-details{width:calc(100% - 36px);grid-template-columns:1fr;gap:28px;padding:22px}.download-metadata{grid-template-columns:repeat(3,1fr);gap:7px}.download-metadata div{padding:10px}.download-metadata dt{font-size:9px}.download-metadata dd{font-size:11px}.download-history{width:calc(100% - 36px);padding:45px 0 65px}}
+
+
+/* Match the Android app preview to the active site theme. */
+[data-theme="dark"] .download-phone{
+  border-color:#26312d;
+  background:#172321;
+  color:#edf4ef;
+  box-shadow:0 28px 70px #00000055;
+}
+[data-theme="dark"] .download-phone-brand,
+[data-theme="dark"] .download-phone-stat b{color:#79a98f}
+[data-theme="dark"] .download-phone-date,
+[data-theme="dark"] .download-phone-line span{color:#a5b4ac}
+[data-theme="dark"] .download-phone-stat,
+[data-theme="dark"] .download-phone-line.is-active{
+  background:#20342d;
+}
+[data-theme="dark"] .download-phone-line{
+  border-bottom-color:#33413b;
+}
