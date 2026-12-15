@@ -162,12 +162,12 @@ jobs:
           path = Path("android/app/build.gradle")
           source = path.read_text()
           code = os.environ["GITHUB_RUN_NUMBER"]
-          updated, count = re.subn(r"(versionCode\\s+)\\d+", lambda m: m.group(1) + code, source, count=1)
+          updated, count = re.subn(r"(versionCode\s+)\d+", lambda m: m.group(1) + code, source, count=1)
           if count == 0:
-              match = re.search(r"(defaultConfig\\s*\\{)", source)
+              match = re.search(r"(defaultConfig\s*\{)", source)
               if not match:
                   raise SystemExit("Could not find defaultConfig block in android/app/build.gradle")
-              updated = source[:match.end()] + "\\n        versionCode " + code + source[match.end():]
+              updated = source[:match.end()] + "\n        versionCode " + code + source[match.end():]
           path.write_text(updated)
           PY
 
@@ -227,7 +227,11 @@ jobs:
           SHA256="$(sha256sum "$APK" | cut -d ' ' -f 1)"
           SIZE_BYTES="$(stat -c '%s' "$APK")"
 
-          aws s3 cp "$APK" "s3://android-releases/$KEY"             --endpoint-url "$AWS_ENDPOINT_URL_S3"             --region "$AWS_REGION"             --content-type "application/vnd.android.package-archive"             --cache-control "public, max-age=31536000, immutable"
+          aws s3 cp "$APK" "s3://android-releases/$KEY" \
+            --endpoint-url "$AWS_ENDPOINT_URL_S3" \
+            --region "$AWS_REGION" \
+            --content-type "application/vnd.android.package-archive" \
+            --cache-control "public, max-age=31536000, immutable"
 
           export APP_VERSION BUILD_NUMBER SHORT_SHA APK KEY META_KEY PUBLIC_BASE SHA256 SIZE_BYTES RELEASE_CHANNEL
           python3 - <<'PY'
@@ -252,13 +256,18 @@ jobs:
               json.dump(data, f, ensure_ascii=False, indent=2)
           PY
 
-          aws s3 cp /tmp/android-release.json "s3://android-releases/$META_KEY"             --endpoint-url "$AWS_ENDPOINT_URL_S3"             --region "$AWS_REGION"             --content-type "application/json"             --cache-control "public, max-age=31536000, immutable"
+          aws s3 cp /tmp/android-release.json "s3://android-releases/$META_KEY" \
+            --endpoint-url "$AWS_ENDPOINT_URL_S3" \
+            --region "$AWS_REGION" \
+            --content-type "application/json" \
+            --cache-control "public, max-age=31536000, immutable"
 
           mkdir -p /tmp/android-release-index
-          if aws s3 cp "s3://android-releases/android/releases/index.json" /tmp/android-release-index/index.json               --endpoint-url "$AWS_ENDPOINT_URL_S3" --region "$AWS_REGION"; then
+          if aws s3 cp "s3://android-releases/android/releases/index.json" /tmp/android-release-index/index.json \
+              --endpoint-url "$AWS_ENDPOINT_URL_S3" --region "$AWS_REGION"; then
             :
           else
-            printf '{"releases":[]}\\n' > /tmp/android-release-index/index.json
+            printf '{"releases":[]}\n' > /tmp/android-release-index/index.json
           fi
 
           python3 - <<'PY'
@@ -275,10 +284,18 @@ jobs:
               json.dump({"releases": releases}, f, ensure_ascii=False, indent=2)
           PY
 
-          aws s3 cp /tmp/android-release-index/index.json "s3://android-releases/android/releases/index.json"             --endpoint-url "$AWS_ENDPOINT_URL_S3"             --region "$AWS_REGION"             --content-type "application/json"             --cache-control "public, max-age=60"
+          aws s3 cp /tmp/android-release-index/index.json "s3://android-releases/android/releases/index.json" \
+            --endpoint-url "$AWS_ENDPOINT_URL_S3" \
+            --region "$AWS_REGION" \
+            --content-type "application/json" \
+            --cache-control "public, max-age=60"
 
           if [ "$RELEASE_CHANNEL" = "stable" ]; then
-            aws s3 cp /tmp/android-release.json "s3://android-releases/android/stable/latest.json"               --endpoint-url "$AWS_ENDPOINT_URL_S3"               --region "$AWS_REGION"               --content-type "application/json"               --cache-control "public, max-age=60"
+            aws s3 cp /tmp/android-release.json "s3://android-releases/android/stable/latest.json" \
+              --endpoint-url "$AWS_ENDPOINT_URL_S3" \
+              --region "$AWS_REGION" \
+              --content-type "application/json" \
+              --cache-control "public, max-age=60"
           fi
 
           echo "Published ${RELEASE_CHANNEL} release: ${APP_VERSION} build ${BUILD_NUMBER}"
