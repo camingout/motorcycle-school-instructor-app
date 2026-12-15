@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { usePreferences } from "./preferences-provider";
 
 const instructorTools = [
@@ -19,6 +20,7 @@ const faqs = [
 
 export default function HomePage() {
   const { theme, setTheme } = usePreferences();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
     <main className="marketing-home">
@@ -27,12 +29,13 @@ export default function HomePage() {
           <span className="mh-brand-mark">M</span>
           <span>motoinstructor<span className="mh-brand-dot">.app</span></span>
         </a>
-        <nav className="mh-nav" aria-label="Головна навігація">
+        <nav className={`mh-nav${mobileMenuOpen ? " is-open" : ""}`} id="mh-mobile-navigation" aria-label="Головна навігація">
           <a href="#possibilities">Можливості</a>
           <a href="#instructors">Інструкторам</a>
           <a href="#schools">Мотошколам</a>
           <a href="#faq">FAQ</a>
           <a href="/en" lang="en" aria-label="English version">EN</a>
+          <a className="mh-mobile-nav-login" href="/sign-in">Вхід</a>
         </nav>
         <div className="mh-header-actions">
           <button className="mh-theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Увімкнути світлу тему" : "Увімкнути темну тему"}>
@@ -40,7 +43,8 @@ export default function HomePage() {
           </button>
           <a className="mh-login" href="/en" lang="en">EN</a>
           <a className="mh-login" href="/sign-in">Увійти</a>
-          <a className="mh-button mh-button-small" href="/sign-in">Почати роботу <span>↗</span></a>
+          <a className="mh-button mh-button-small" href="/sign-in"><span className="mh-desktop-cta-label">Почати роботу</span><span className="mh-mobile-cta-label">Вхід</span><span>↗</span></a>
+          <button className="mh-mobile-menu-toggle" type="button" aria-label={mobileMenuOpen ? "Закрити меню" : "Відкрити меню"} aria-expanded={mobileMenuOpen} aria-controls="mh-mobile-navigation" onClick={() => setMobileMenuOpen((open) => !open)}><span>{mobileMenuOpen ? "×" : "☰"}</span></button>
         </div>
       </header>
 
