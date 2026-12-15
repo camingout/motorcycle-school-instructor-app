@@ -8,12 +8,12 @@ const copy = {
     overviewTitle: "Менше рутини — більше уваги учням",
     overviewLead: "Instructor Pro — мобільний застосунок і програма для мотоінструктора на Android, що об’єднує розклад, облік учнів, проведених занять, прогрес навчальних курсів та оплат в одному робочому просторі.",
     features: [
-      ["Розклад занять", "Плануйте робочий день, переглядайте заняття за датами та керуйте записами в одному календарі."],
-      ["Облік учнів", "Зберігайте інформацію про учнів і швидко повертайтеся до потрібної картки під час планування наступного заняття."],
-      ["Облік проведених занять", "Фіксуйте проведені уроки та відстежуйте послідовність занять у межах навчального курсу."],
-      ["Прогрес курсу", "Бачте номер поточного заняття в курсі — наприклад, 4 із 10 — і розумійте, скільки занять уже пройдено."],
-      ["Облік оплат", "Ведіть облік оплат за навчання та пов'язуйте фінансову інформацію з роботою з учнями."],
-      ["Зручність у смартфоні", "Мобільний формат дає змогу перевірити розклад і потрібні дані між заняттями, не повертаючись до комп'ютера."],
+      ["Розклад мотоінструктора", "Плануйте робочий день, переглядайте заняття за датами та одразу бачте, хто і коли чекає на практику."],
+      ["Облік учнів і картки", "Зберігайте контакти, курс і навчальну інформацію в картці учня, щоб не шукати дані в різних таблицях."],
+      ["Історія проведених занять", "Фіксуйте уроки та повертайтеся до історії навчання, коли потрібно спланувати наступний етап."],
+      ["Прогрес курсу 1/10 або 1/15", "Контролюйте номер поточного заняття та бачте, скільки уроків уже пройдено в межах курсу."],
+      ["Облік оплат за навчання", "Тримайте інформацію про оплати поруч із навчальним процесом і контролюйте розрахунки з учнями."],
+      ["Синхронізація з Google Calendar", "Передавайте заняття з Instructor Pro до підключеного Google Calendar та переглядайте свій графік у звичному календарі."],
     ],
     workflowEyebrow: "РОБОЧИЙ ПРОЦЕС",
     workflowTitle: "Усе важливе — в одному робочому просторі",
@@ -23,13 +23,16 @@ const copy = {
       ["02", "Працюйте з карткою учня", "Перевірте інформацію про учня та його навчальний курс перед наступним уроком."],
       ["03", "Зафіксуйте результат", "Відобразіть проведене заняття, щоб зберігати актуальний прогрес навчання."],
     ],
-    valueEyebrow: "ПРОГРАМА ДЛЯ РОБОТИ ІНСТРУКТОРА",
-    valueTitle: "Не просто календар, а система обліку занять і учнів",
-    valueLead: "Звичайний календар показує, коли запланований урок. Instructor Pro допомагає бачити ширшу картину: з ким ви займаєтеся, скільки занять уже проведено та як просувається навчальний курс.",
+    valueEyebrow: "ОДИН ЗАСТОСУНОК ДЛЯ ЩОДЕННОЇ РОБОТИ",
+    valueTitle: "Усі ключові процеси мотоінструктора — в одному місці",
+    valueLead: "Від першого запису в календарі до завершення навчального курсу: Instructor Pro допомагає організувати щоденну роботу, зберігати історію занять і не губити важливу інформацію про учнів.",
     valuePoints: [
-      ["Розклад мотоінструктора", "Плануйте робочий день і тримайте майбутні заняття в одному календарі."],
-      ["Облік учнів і занять", "Повертайтеся до інформації про учня та історії проведених уроків, коли плануєте подальше навчання."],
-      ["Контроль прогресу й оплат", "Відстежуйте номер заняття в курсі та ведіть облік оплат за навчання."],
+      ["Розклад занять мотоінструктора", "Плануйте практичні уроки, контролюйте завантаженість і швидко знаходьте потрібне заняття.", "/download/screens/schedule.webp", "Розклад занять мотоінструктора в Instructor Pro"],
+      ["Учні та особисті картки", "Переглядайте список учнів, контакти, навчальні курси й потрібну інформацію перед заняттям.", "/download/screens/students.webp", "Список учнів у мобільному застосунку Instructor Pro"],
+      ["Історія занять та навчання", "Зберігайте послідовність проведених уроків і повертайтеся до попередніх занять у картці учня.", "/download/screens/student-profile.webp", "Картка учня з прогресом та історією занять"],
+      ["Контроль прогресу курсу 1/10 і 1/15", "Бачте, яке заняття за рахунком проходить учень, скільки уроків уже завершено та скільки ще попереду.", "/download/screens/course-progress.webp", "Прогрес навчального курсу в Instructor Pro"],
+      ["Облік оплат за заняття", "Перевіряйте фінансовий стан навчання та переглядайте оплачені й очікувані платежі в одному розділі.", "/download/screens/payments.webp", "Облік оплат за навчання в Instructor Pro"],
+      ["Google Calendar для розкладу", "Синхронізуйте заняття з застосунку до Google Calendar. Це одностороння синхронізація: календар отримує події з Instructor Pro.", "/download/screens/google-calendar.webp", "Підключення Google Calendar до Instructor Pro"],
     ],
     integrationsEyebrow: "ІНТЕГРАЦІЇ ТА ЗАПИС",
     integrationsTitle: "Календар і запис учнів",
@@ -58,12 +61,12 @@ const copy = {
     overviewTitle: "Less admin. More time for students.",
     overviewLead: "Instructor Pro is a mobile app for motorcycle instructors that helps keep the working day organized — from scheduling lessons to tracking student progress and payments.",
     features: [
-      ["Lesson schedule", "Plan your working day, browse lessons by date and manage bookings in one calendar."],
-      ["Student records", "Keep student information organized and quickly return to the right profile when planning the next lesson."],
-      ["Completed lesson tracking", "Record completed lessons and follow their sequence within a training course."],
-      ["Course progress", "See the current lesson number in a course — for example, 4 of 10 — and understand how much training is complete."],
-      ["Payment tracking", "Keep track of lesson payments and connect financial records with your student workflow."],
-      ["Made for your phone", "Check your schedule and important student details between lessons without returning to your computer."],
+      ["Motorcycle instructor schedule", "Plan your working day, browse lessons by date and see who is scheduled for practical training."],
+      ["Student records and profiles", "Keep contact details, course information and learning records together in each student profile."],
+      ["Completed lesson history", "Record completed sessions and review training history when planning the next stage."],
+      ["Course progress: 1/10 or 1/15", "Track the current lesson number and see how many sessions have been completed in the course."],
+      ["Lesson payment tracking", "Keep payment information close to the training workflow and monitor student balances."],
+      ["Google Calendar synchronization", "Send lessons from Instructor Pro to your connected Google Calendar and view your schedule in the calendar you already use."],
     ],
     workflowEyebrow: "DAILY WORKFLOW",
     workflowTitle: "The essentials in one workspace",
@@ -73,13 +76,16 @@ const copy = {
       ["02", "Open a student profile", "Review student information and course progress before the next lesson."],
       ["03", "Record the result", "Mark the lesson as completed to keep training progress up to date."],
     ],
-    valueEyebrow: "A WORK TOOL FOR INSTRUCTORS",
-    valueTitle: "More than a calendar: lesson and student management",
-    valueLead: "A regular calendar tells you when a lesson is scheduled. Instructor Pro helps you see the bigger picture: which student you are working with, how many lessons are complete and how the training course is progressing.",
+    valueEyebrow: "ONE APP FOR YOUR DAILY WORK",
+    valueTitle: "The essential tools for motorcycle instructors, in one place",
+    valueLead: "From the first calendar entry to course completion, Instructor Pro helps organize daily work, preserve lesson history and keep important student information close at hand.",
     valuePoints: [
-      ["Motorcycle instructor schedule", "Plan your working day and keep upcoming lessons together in one calendar."],
-      ["Student and lesson records", "Return to student details and completed lesson history when planning the next training session."],
-      ["Progress and payment tracking", "Follow the current lesson number in a course and keep track of training payments."],
+      ["Motorcycle instructor schedule", "Plan practical lessons, manage your availability and quickly find the session you need.", "/download/screens/schedule.webp", "Motorcycle instructor lesson schedule in Instructor Pro"],
+      ["Students and profiles", "Browse student records, contact details and course information before each lesson.", "/download/screens/students.webp", "Student list in the Instructor Pro mobile app"],
+      ["Lesson history and records", "Keep a sequence of completed sessions and review previous lessons in each student profile.", "/download/screens/student-profile.webp", "Student profile with course progress and lesson history"],
+      ["Course progress tracking", "See the current lesson number, completed sessions and how many lessons remain in a course.", "/download/screens/course-progress.webp", "Training course progress in Instructor Pro"],
+      ["Lesson payment tracking", "Review payment status and see paid or outstanding lesson payments in one place.", "/download/screens/payments.webp", "Lesson payment tracking in Instructor Pro"],
+      ["Google Calendar for instructors", "Sync lessons from the app to Google Calendar. Synchronization is one-way: calendar events are sent from Instructor Pro.", "/download/screens/google-calendar.webp", "Google Calendar connection in Instructor Pro"],
     ],
     integrationsEyebrow: "CALENDAR & BOOKING",
     integrationsTitle: "Calendar sync and student booking",
@@ -109,52 +115,23 @@ export default function DownloadContent({ locale }: Props) {
   const t = copy[locale];
   return (
     <>
-      <section className="download-overview">
-        <div className="download-content-heading">
-          <span className="mh-eyebrow">{t.overviewEyebrow}</span>
-          <h2>{t.overviewTitle}</h2>
-          <p>{t.overviewLead}</p>
-        </div>
-        <div className="download-feature-grid">
-          {t.features.map(([title, description], index) => (
-            <article className="download-feature-card" key={title}>
-              <span className="download-feature-number">{String(index + 1).padStart(2, "0")}</span>
-              <h3>{title}</h3>
-              <p>{description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="download-workflow">
-        <div className="download-content-heading">
-          <span className="mh-eyebrow">{t.workflowEyebrow}</span>
-          <h2>{t.workflowTitle}</h2>
-          <p>{t.workflowLead}</p>
-        </div>
-        <div className="download-workflow-grid">
-          {t.workflow.map(([number, title, description]) => (
-            <article key={number}>
-              <span>{number}</span>
-              <h3>{title}</h3>
-              <p>{description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="download-value">
+      <section className="download-overview download-showcase">
         <div className="download-content-heading">
           <span className="mh-eyebrow">{t.valueEyebrow}</span>
           <h2>{t.valueTitle}</h2>
           <p>{t.valueLead}</p>
         </div>
-        <div className="download-value-grid">
-          {t.valuePoints.map(([title, description], index) => (
-            <article key={title}>
-              <span>{String(index + 1).padStart(2, "0")}</span>
-              <h3>{title}</h3>
-              <p>{description}</p>
+        <div className="download-showcase-list">
+          {t.valuePoints.map(([title, description, image, alt], index) => (
+            <article className={index % 2 ? "download-showcase-item is-reversed" : "download-showcase-item"} key={title}>
+              <div className="download-showcase-copy">
+                <span className="download-showcase-number">{String(index + 1).padStart(2, "0")}</span>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </div>
+              <figure className="download-showcase-image">
+                <img src={image} alt={alt} loading="lazy" width="380" height="620" />
+              </figure>
             </article>
           ))}
         </div>
