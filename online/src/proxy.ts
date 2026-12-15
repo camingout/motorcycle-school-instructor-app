@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * Keep the public landing page indexable, but tell crawlers not to index
- * any other route. Search crawlers must still be able to fetch those routes
- * so they can observe the X-Robots-Tag and remove existing URLs from indexes.
+ * Only the Ukrainian and English marketing landing pages are indexable.
+ * All application/workspace routes remain excluded from search engines.
  */
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === "/") {
+  const pathname = request.nextUrl.pathname.replace(/\/$/, "") || "/";
+  if (pathname === "/" || pathname === "/en") {
     return NextResponse.next();
   }
 
@@ -19,5 +19,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)"],
 };

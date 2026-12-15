@@ -1,5 +1,5 @@
-/* Instructor Pro shared design tokens and cross-page primitives.
-   Page-specific layouts stay in globals.css; these tokens keep their visual language aligned. */
+/* Instructor Pro — Graphite & Deep Teal design system.
+   Semantic tokens are the single source of truth for light and dark themes. */
 :root {
   color-scheme: light;
   --ip-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -7,21 +7,46 @@
   --ip-radius-md: 12px;
   --ip-radius-lg: 16px;
   --ip-space-card: 20px;
-  --ip-color-accent: #5969c7;
-  --ip-color-accent-hover: #4c5bb2;
-  --ip-color-accent-soft: #eef0fa;
-  --ip-color-focus: rgba(89, 105, 199, .34);
-  --ip-color-success: #25835b;
-  --ip-color-warning: #a86d22;
-  --ip-color-danger: #c44f59;
-  --ip-color-page: #f5f6f8;
-  --ip-color-surface: #ffffff;
-  --ip-color-surface-muted: #f8f9fb;
-  --ip-color-border: #e0e4eb;
-  --ip-color-text: #202633;
-  --ip-color-muted: #667085;
-  --ip-color-subtle: #8992a2;
-  /* Backward-compatible aliases used by older page components. */
+  --ip-control-height: 44px;
+  --ip-shadow-card: 0 8px 24px rgba(22, 43, 37, .06);
+
+  /* Brand and interaction */
+  --ip-color-accent: #347B62;
+  --ip-color-accent-hover: #28664F;
+  --ip-color-accent-pressed: #225640;
+  --ip-color-accent-soft: #E8F0EB;
+  --ip-color-focus: rgba(52, 123, 98, .34);
+
+  /* Semantic states */
+  --ip-color-success: #1D7A52;
+  --ip-color-success-soft: #EAF5EF;
+  --ip-color-warning: #98631C;
+  --ip-color-warning-soft: #FBF3E5;
+  --ip-color-danger: #B93845;
+  --ip-color-danger-soft: #FBECEE;
+  --ip-color-info: #286C9B;
+  --ip-color-info-soft: #EAF3F9;
+
+  /* Neutral surfaces */
+  --ip-color-page: #F4F6F5;
+  --ip-color-surface: #FFFFFF;
+  --ip-color-surface-muted: #F8FAF9;
+  --ip-color-surface-raised: #FFFFFF;
+  --ip-color-border: #DCE4E1;
+  --ip-color-text: #1D2927;
+  --ip-color-muted: #5D6B68;
+  --ip-color-subtle: #778580;
+
+  /* Legacy aliases: old page styles resolve to the same palette. */
+  --ip-action: var(--ip-color-accent);
+  --ip-action-hover: var(--ip-color-accent-hover);
+  --ip-action-pressed: var(--ip-color-accent-pressed);
+  --ip-action-soft: var(--ip-color-accent-soft);
+  --ip-action-ring: var(--ip-color-focus);
+  --ip-focus: var(--ip-color-focus);
+  --ip-success: var(--ip-color-success);
+  --ip-warning: var(--ip-color-warning);
+  --ip-danger: var(--ip-color-danger);
   --border: var(--ip-color-border);
   --muted: var(--ip-color-muted);
   --surface: var(--ip-color-surface);
@@ -29,20 +54,36 @@
 }
 html[data-theme="dark"] {
   color-scheme: dark;
-  --ip-color-accent: #8998ed;
-  --ip-color-accent-hover: #a5b0ff;
-  --ip-color-accent-soft: rgba(137, 152, 237, .16);
-  --ip-color-focus: rgba(137, 152, 237, .4);
-  --ip-color-success: #78c99c;
-  --ip-color-warning: #e0b36e;
-  --ip-color-danger: #ed9298;
-  --ip-color-page: #15171c;
-  --ip-color-surface: #1e2128;
-  --ip-color-surface-muted: #242832;
-  --ip-color-border: #303540;
-  --ip-color-text: #e9ebf0;
-  --ip-color-muted: #a4aab6;
-  --ip-color-subtle: #858d9b;
+  --ip-color-accent: #347B62;
+  --ip-color-accent-hover: #28664F;
+  --ip-color-accent-pressed: #225640;
+  --ip-color-accent-soft: rgba(52, 123, 98, .20);
+  --ip-color-focus: rgba(121, 169, 143, .48);
+  --ip-color-success: #8ED6B4;
+  --ip-color-success-soft: rgba(142, 214, 180, .13);
+  --ip-color-warning: #F0C477;
+  --ip-color-warning-soft: rgba(240, 196, 119, .13);
+  --ip-color-danger: #F19AA0;
+  --ip-color-danger-soft: rgba(241, 154, 160, .13);
+  --ip-color-info: #82BDE8;
+  --ip-color-info-soft: rgba(130, 189, 232, .13);
+  --ip-color-page: #121A1B;
+  --ip-color-surface: #1B2526;
+  --ip-color-surface-muted: #222E2F;
+  --ip-color-surface-raised: #263333;
+  --ip-color-border: #334240;
+  --ip-color-text: #EAF0ED;
+  --ip-color-muted: #A9B8B4;
+  --ip-color-subtle: #879994;
+  --ip-action: var(--ip-color-accent);
+  --ip-action-hover: var(--ip-color-accent-hover);
+  --ip-action-pressed: var(--ip-color-accent-pressed);
+  --ip-action-soft: var(--ip-color-accent-soft);
+  --ip-action-ring: var(--ip-color-focus);
+  --ip-focus: var(--ip-color-focus);
+  --ip-success: var(--ip-color-success);
+  --ip-warning: var(--ip-color-warning);
+  --ip-danger: var(--ip-color-danger);
   --border: var(--ip-color-border);
   --muted: var(--ip-color-muted);
   --surface: var(--ip-color-surface);
@@ -908,3 +949,178 @@ html[data-theme="dark"] .platform-admin-panel section div[style*="color: #64748b
     width: calc(100% - 24px);
   }
 }
+
+
+/* Final semantic pass: align legacy page families with the shared palette. */
+:where(body:not(:has(.home-page))) {
+  background: var(--ip-color-page);
+  color: var(--ip-color-text);
+}
+:where(.panel, .feature, .schedule-card, .booking-form, .workspace-context,
+  .workspace-action-card, .workspace-tip, .workspace-account, .instructor-school-list,
+  .instructor-mobile-card, .student-directory-entry, .learning-catalog-entry,
+  .lessons-create-form, .organization-school-item, .lesson-entry-card) {
+  border-color: var(--ip-color-border);
+}
+:where(.button, .booking-submit, .schedule-page .button, .panel .button,
+  .platform-admin-panel button) {
+  border-color: var(--ip-color-accent);
+  background: var(--ip-color-accent);
+  color: #fff;
+}
+:where(.button, .booking-submit, .schedule-page .button, .panel .button,
+  .platform-admin-panel button):hover:not(:disabled) {
+  border-color: var(--ip-color-accent-hover);
+  background: var(--ip-color-accent-hover);
+}
+:where(.button.secondary, .reset-cancel, .lessons-view-tabs .button.secondary,
+  .student-edit-actions .button.secondary) {
+  border-color: var(--ip-color-border);
+  background: var(--ip-color-surface-muted);
+  color: var(--ip-color-text);
+}
+:where(input, select, textarea, .field-control, .google-calendar-select) {
+  accent-color: var(--ip-color-accent);
+}
+:where(.status.success, .status.is-success, [data-status="success"]) {
+  border-color: color-mix(in srgb, var(--ip-color-success) 35%, transparent);
+  background: var(--ip-color-success-soft);
+  color: var(--ip-color-success);
+}
+:where(.status.warning, .status.is-warning, [data-status="warning"]) {
+  border-color: color-mix(in srgb, var(--ip-color-warning) 35%, transparent);
+  background: var(--ip-color-warning-soft);
+  color: var(--ip-color-warning);
+}
+:where(.status.error, .status.danger, .status.is-error, [data-status="error"]) {
+  border-color: color-mix(in srgb, var(--ip-color-danger) 35%, transparent);
+  background: var(--ip-color-danger-soft);
+  color: var(--ip-color-danger);
+}
+:where(.status.info, [data-status="info"]) {
+  border-color: color-mix(in srgb, var(--ip-color-info) 35%, transparent);
+  background: var(--ip-color-info-soft);
+  color: var(--ip-color-info);
+}
+:where(a, .text-link, .workspace-text-link, .workspace-action-link) {
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ip-color-focus);
+  outline-offset: 2px;
+}
+html[data-theme="dark"] :where(.workspace-page, .workspace-page *) {
+  --workspace-legacy-bg: var(--ip-color-page);
+}
+html[data-theme="dark"] :where(.workspace-page, body:has(.workspace-page)) {
+  background: var(--ip-color-page);
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :where(.workspace-context, .workspace-action-card,
+  .workspace-tip, .workspace-account, .instructor-school-list, .instructor-mobile-card) {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  box-shadow: none;
+}
+html[data-theme="dark"] :where(.workspace-role-pill, .workspace-action-icon,
+  .workspace-tip-icon, .instructor-school-avatar, .instructor-access-status,
+  .instructor-mobile-icon, .instructor-app-nav-link.active,
+  .instructor-app-nav-link:hover) {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+html[data-theme="dark"] :where(.workspace-welcome h1, .workspace-section-heading h2,
+  .workspace-context > strong, .workspace-tip strong, .workspace-account strong,
+  .instructor-school-item strong, .instructor-mobile-card h2) {
+  color: var(--ip-color-text);
+}
+html[data-theme="dark"] :where(.workspace-welcome p, .workspace-context-user,
+  .workspace-action-description, .workspace-tip p, .instructor-school-item > div span,
+  .workspace-instructor-footer p, .instructor-mobile-card p) {
+  color: var(--ip-color-muted);
+}
+html[data-theme="dark"] :where(.workspace-action-primary) {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+
+/* Workspace legacy overrides use stronger selectors; restate them at the end
+   with matching specificity so the semantic palette wins consistently. */
+html[data-theme="dark"] body:has(.workspace-page),
+html[data-theme="dark"] .workspace-page { background: var(--ip-color-page); color: var(--ip-color-text); }
+html[data-theme="dark"] .workspace-context,
+html[data-theme="dark"] .workspace-action-card,
+html[data-theme="dark"] .workspace-tip,
+html[data-theme="dark"] .workspace-account,
+html[data-theme="dark"] .instructor-school-list,
+html[data-theme="dark"] .instructor-mobile-card {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+  color: var(--ip-color-text);
+  box-shadow: none;
+}
+html[data-theme="dark"] .workspace-role-pill,
+html[data-theme="dark"] .workspace-action-icon,
+html[data-theme="dark"] .workspace-tip-icon,
+html[data-theme="dark"] .instructor-school-avatar,
+html[data-theme="dark"] .instructor-access-status,
+html[data-theme="dark"] .instructor-mobile-icon,
+html[data-theme="dark"] .instructor-app-nav-link.active,
+html[data-theme="dark"] .instructor-app-nav-link:hover {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+  color: var(--ip-color-accent);
+}
+html[data-theme="dark"] .workspace-welcome h1,
+html[data-theme="dark"] .workspace-section-heading h2,
+html[data-theme="dark"] .workspace-context > strong,
+html[data-theme="dark"] .workspace-tip strong,
+html[data-theme="dark"] .workspace-account strong,
+html[data-theme="dark"] .instructor-school-item strong,
+html[data-theme="dark"] .instructor-mobile-card h2 { color: var(--ip-color-text); }
+html[data-theme="dark"] .workspace-context-user,
+html[data-theme="dark"] .workspace-welcome > div:first-child > p,
+html[data-theme="dark"] .workspace-action-description,
+html[data-theme="dark"] .workspace-tip p,
+html[data-theme="dark"] .instructor-school-item > div span,
+html[data-theme="dark"] .workspace-instructor-footer p,
+html[data-theme="dark"] .instructor-mobile-card p { color: var(--ip-color-muted); }
+html[data-theme="dark"] .workspace-action-primary {
+  background: var(--ip-color-accent-soft);
+  border-color: var(--ip-color-accent);
+}
+.organization-school-item {
+  background: var(--ip-color-surface);
+  border-color: var(--ip-color-border);
+}
+
+
+/* Brand alignment: restrained forest green in both themes. */
+html[data-theme="dark"] {
+  --ip-color-accent: #347B62;
+  --ip-color-accent-hover: #28664F;
+  --ip-color-accent-pressed: #225640;
+  --ip-color-accent-soft: #20342D;
+  --ip-color-focus: rgba(121, 169, 143, .48);
+}
+/* Legacy workspace styles inherit the same restrained brand accent. */
+html[data-theme="dark"] :is(.workspace-eyebrow, .workspace-action-link,
+  .workspace-text-link, .workspace-tip > a) { color: #79A98F; }
+html[data-theme="dark"] :is(.workspace-role-pill, .workspace-action-icon,
+  .workspace-tip-icon, .instructor-school-avatar, .instructor-access-status,
+  .instructor-mobile-icon) {
+  background: #20342D;
+  color: #79A98F;
+}
+html[data-theme="dark"] .workspace-action-primary,
+html[data-theme="dark"] .instructor-mobile-card {
+  background: linear-gradient(145deg, #1A3028, #1B2526);
+  border-color: #426B57;
+}
+html[data-theme="dark"] .workspace-action-card:hover { border-color: #648A73; }

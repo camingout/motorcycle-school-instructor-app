@@ -139,7 +139,7 @@ export function OrganizationSchools() {
             <div
               key={school.id}
               className="organization-school-item"
-              style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, padding: 14, border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, marginBottom: 10, background: "var(--panel, transparent)" }}
+              style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, padding: 14, border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, marginBottom: 10, background: "var(--ip-color-surface, transparent)" }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 180px" }}>
                 <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 99, background: school.color, flex: "0 0 auto" }} />
