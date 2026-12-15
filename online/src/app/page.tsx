@@ -55,8 +55,9 @@ export default function HomePage() {
           <h1>Усе для роботи мотоінструктора — <em>в одному застосунку</em></h1>
           <p className="mh-hero-lead">Android-застосунок допомагає планувати заняття, вести учнів, контролювати робочий графік та оплати. Працюйте самостійно або разом із мотошколою — Motoinstructor.app допомагає тримати все під контролем.</p>
           <div className="mh-hero-actions">
-            <a className="mh-button" href="/sign-in">Почати користуватися <span>↗</span></a>
-            <a className="mh-text-link" href="#possibilities">Переглянути можливості <span>↓</span></a>
+            <a className="mh-button" href="/download">Завантажити додаток <span>↓</span></a>
+            <a className="mh-text-link" href="/sign-in">Почати користуватися <span>↗</span></a>
+            <a className="mh-text-link" href="#possibilities">Можливості сервісу <span>↓</span></a>
           </div>
           <div className="mh-hero-note"><span>✓</span> Для приватних мотоінструкторів і команд мотошкіл</div>
         </div>
@@ -110,6 +111,20 @@ export default function HomePage() {
           <a className="mh-text-link" href="/sign-in">Створити робочий простір <span>↗</span></a>
         </div>
         <div className="mh-mobile-visual"><div className="mh-phone"><div className="mh-phone-notch" /><div className="mh-phone-label">MOTOINSTRUCTOR.APP</div><div className="mh-phone-title">Мої учні</div><div className="mh-student"><span>АК</span><div><b>Андрій К.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-student"><span>ОМ</span><div><b>Олена М.</b><small>Курс · 4/10 занять</small></div><i>›</i></div><div className="mh-student"><span>МВ</span><div><b>Максим В.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-phone-bottom"><span>⌂</span><span>▦</span><span>◎</span><span>☰</span></div></div></div>
+      </section>
+
+      <section className="mh-app-download">
+        <div className="mh-app-download-copy">
+          <span className="mh-eyebrow">МОБІЛЬНИЙ ЗАСТОСУНОК</span>
+          <h2>Ваш робочий день — <em>завжди під рукою.</em></h2>
+          <p>Встановіть Instructor Pro на Android, щоб керувати розкладом, учнями та заняттями просто зі смартфона — на майданчику, між уроками або в дорозі.</p>
+          <a className="mh-button" href="/download">Завантажити додаток <span>↓</span></a>
+          <span className="mh-app-download-note">Офіційна сторінка Android-застосунку та актуальної версії APK</span>
+        </div>
+        <div className="mh-app-download-mark" aria-hidden="true">
+          <div className="mh-app-download-phone"><span className="mh-app-phone-notch" /><span className="mh-app-phone-brand">INSTRUCTOR PRO</span><b>Мій день</b><div><strong>4</strong><span>заняття сьогодні</span></div><i>09:00&nbsp;&nbsp; Практичне заняття</i><i>11:00&nbsp;&nbsp; Практичне заняття</i><i>15:00&nbsp;&nbsp; Практичне заняття</i></div>
+          <span className="mh-app-download-orbit">ANDROID</span>
+        </div>
       </section>
 
       <section className="mh-school-section" id="schools">

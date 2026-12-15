@@ -181,3 +181,27 @@
  .download-showcase-image{min-height:0;padding:12px}
  .download-showcase-image img{max-height:430px}
 }
+
+
+/* In-page Android app download callout */
+.mh-app-download{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:55px;width:min(1120px,calc(100% - 56px));margin:35px auto;padding:54px 6%;border:1px solid var(--mh-line);border-radius:20px;background:var(--mh-surface)}
+.mh-app-download-copy{max-width:570px}
+.mh-app-download-copy h2{margin:17px 0 14px;font-size:clamp(32px,4vw,47px);line-height:1.08;letter-spacing:-.05em}
+.mh-app-download-copy h2 em{font-style:normal;color:var(--mh-accent)}
+.mh-app-download-copy p{max-width:540px;margin:0 0 24px;color:var(--mh-muted);font-size:14px;line-height:1.8}
+.mh-app-download-note{display:block;margin-top:13px;color:var(--mh-muted);font-size:10px;line-height:1.5}
+.mh-app-download-mark{position:relative;display:grid;place-items:center;min-height:310px;border-radius:16px;background:radial-gradient(circle,var(--mh-soft),transparent 70%)}
+.mh-app-download-phone{position:relative;display:flex;flex-direction:column;gap:13px;width:205px;min-height:270px;padding:35px 17px 18px;border:7px solid #26312d;border-radius:30px;background:#fbfcfa;color:#17221e;box-shadow:0 24px 55px #101a1726;transform:rotate(3deg)}
+.mh-app-phone-notch{position:absolute;top:7px;left:50%;width:65px;height:11px;transform:translateX(-50%);border-radius:0 0 8px 8px;background:#26312d}
+.mh-app-phone-brand{color:#347B62;font-size:7px;font-weight:900;letter-spacing:.12em}
+.mh-app-download-phone>b{font-size:21px;letter-spacing:-.04em}
+.mh-app-download-phone>div{display:flex;align-items:center;gap:10px;padding:12px;border-radius:9px;background:#e8f0eb}
+.mh-app-download-phone>div strong{color:#347B62;font-size:25px}
+.mh-app-download-phone>div span{font-size:9px;font-weight:750}
+.mh-app-download-phone>i{padding:9px 7px;border-bottom:1px solid #e5ebe6;font-size:8px;font-style:normal;font-weight:700}
+.mh-app-download-orbit{position:absolute;right:4%;bottom:24px;padding:9px 13px;border:1px solid var(--mh-line);border-radius:999px;background:var(--mh-surface);color:var(--mh-accent);font-size:9px;font-weight:900;letter-spacing:.12em}
+@media(max-width:680px){.mh-app-download{width:calc(100% - 36px);grid-template-columns:1fr;gap:16px;margin:15px auto;padding:30px 22px}.mh-app-download-copy h2{font-size:34px}.mh-app-download-copy p{font-size:13px}.mh-app-download-mark{min-height:285px}.mh-app-download-orbit{right:2%;bottom:15px}}
+[data-theme="dark"] .mh-app-download-phone{border-color:#26312d;background:#172321;color:#edf4ef}
+[data-theme="dark"] .mh-app-phone-brand,[data-theme="dark"] .mh-app-download-phone>div strong{color:#79a98f}
+[data-theme="dark"] .mh-app-download-phone>div{background:#20342d}
+[data-theme="dark"] .mh-app-download-phone>i{border-bottom-color:#33413b}
