@@ -246,7 +246,7 @@ jobs:
               "commit": os.environ["GITHUB_SHA"],
               "channel": os.environ["RELEASE_CHANNEL"],
               "publishedAt": datetime.now(timezone.utc).isoformat(),
-              "fileName": os.path.basename(os.environ["APK"]),
+              "fileName": os.path.basename(os.environ["KEY"]),
               "downloadUrl": os.environ["PUBLIC_BASE"] + "/" + os.environ["KEY"],
               "metadataUrl": os.environ["PUBLIC_BASE"] + "/" + os.environ["META_KEY"],
               "sha256": os.environ["SHA256"],
