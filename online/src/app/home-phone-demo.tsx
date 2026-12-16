@@ -232,7 +232,7 @@ function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInte
 export default function HomePhoneDemo() {
   const { theme, setTheme } = usePreferences();
   const [screen, setScreen] = useState<Screen>("day");
-  const [mobileOpen, setMobileOpen] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [autoPlaying, setAutoPlaying] = useState(false);
