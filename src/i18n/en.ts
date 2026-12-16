@@ -169,7 +169,7 @@ const en = {
   "Перетин із заняттям о ": "Overlaps with a lesson at ",
   "У цього учня вже є активний курс «": "This student already has an active course “",
   "Немає дозволу на мікрофон або розпізнавання мовлення. Перевір дозволи Android.": "Microphone or speech recognition permission is missing. Check Android permissions.",
-  "Сервіс розпізнавання не підтримує українську або мовний пакет не встановлений. Перевір оновлення сервісу Google та українську мову в його налаштуваннях.": "Speech recognition does not support Ukrainian or the language pack is not installed. Update Google speech services and check Ukrainian in its settings.",
+  "Сервіс розпізнавання не підтримує вибрану мову або мовний пакет не встановлений. Перевір налаштування та мовні пакети служби розпізнавання.": "Speech recognition does not support the selected language or its language pack is not installed. Check the recognition service settings and language packs.": "Speech recognition does not support Ukrainian or the language pack is not installed. Update Google speech services and check Ukrainian in its settings.",
   "Сервіс розпізнавання не зміг з’єднатися з мережею. Перевір інтернет і повтори спробу.": "Speech recognition could not connect to the network. Check your internet and try again.",
   "Не почули мовлення. Натисни кнопку, зачекай сигналу запуску й говори поруч із телефоном.": "No speech detected. Tap the button, wait for the start signal, and speak near the phone.",
   "Не почули мовлення. Натисни кнопку та почни говорити одразу після запуску.": "No speech detected. Tap the button and start speaking as soon as recognition starts.",
