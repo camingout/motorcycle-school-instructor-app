@@ -2794,6 +2794,7 @@ export default function App() {
         <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>{serverCalendarError ? 'Помилка синхронізації шкіл' : mobileSession ? 'Єдиний календар: пристрій + школи' : 'Дані зберігаються на цьому пристрої'}</Text></View>
           </>
         ) : null}
+        {Platform.OS !== 'web' && (activeTab === 'students' || activeTab === 'more') ? <View style={{flex:1}} /> : null}
         {Platform.OS !== 'web' ? (
           <View style={[styles.bottomNav,{backgroundColor:palette.panel,borderTopColor:palette.border}]}>
             <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'home'}} onPress={() => setActiveTab('home')} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'home'?'#176B55':palette.muted}]}>⌂</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'home'?'#176B55':palette.muted}]}>Головна</Text></Pressable>
