@@ -583,7 +583,7 @@ export default function App() {
   const [voiceFinal, setVoiceFinal] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const [voiceServiceDiagnostics, setVoiceServiceDiagnostics] = useState('');
-  const [voskModelInstalled, setVoskModelInstalled] = useState(false);
+  const [, setVoskModelInstalled] = useState(false);
   const [voskDownloading, setVoskDownloading] = useState(false);
   const [voskDownloadProgress, setVoskDownloadProgress] = useState(0);
   const voiceEngineRef = useRef<'system' | 'vosk'>('system');
