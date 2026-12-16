@@ -581,6 +581,7 @@ export default function App() {
   const [voiceStarting, setVoiceStarting] = useState(false);
   const [voiceFinal, setVoiceFinal] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  const [voiceServiceDiagnostics, setVoiceServiceDiagnostics] = useState('');
   useSpeechRecognitionEvent('start', () => { setVoiceStarting(false); setVoiceRecognizing(true); setVoiceError(''); });
   useSpeechRecognitionEvent('end', () => { setVoiceStarting(false); setVoiceRecognizing(false); });
   useSpeechRecognitionEvent('result', event => {
@@ -595,7 +596,7 @@ export default function App() {
     const messages: Record<string, string> = {
       'not-allowed': 'Немає дозволу на мікрофон або розпізнавання мовлення. Перевір дозволи Android.',
       'service-not-allowed': 'На телефоні не активний сервіс розпізнавання. Увімкни «Розпізнавання мовлення та синтез мовлення» від Google (Android 13+) або застосунок Google (Android 12 і нижче).',
-      'language-not-supported': 'Сервіс розпізнавання не підтримує українську або мовний пакет не встановлений. Перевір оновлення сервісу Google та українську мову в його налаштуваннях.',
+      'language-not-supported': 'Сервіс розпізнавання не підтримує вибрану мову або мовний пакет не встановлений. Перевір налаштування та мовні пакети служби розпізнавання.',
       'network': 'Сервіс розпізнавання не зміг з’єднатися з мережею. Перевір інтернет і повтори спробу.',
       'no-speech': 'Не почули мовлення. Натисни кнопку, зачекай сигналу запуску й говори поруч із телефоном.',
       'speech-timeout': 'Не почули мовлення. Натисни кнопку та почни говорити одразу після запуску.',
@@ -2291,6 +2292,7 @@ export default function App() {
     if (voiceStarting || voiceRecognizing) return;
     setVoiceStarting(true);
     setVoiceError('');
+    setVoiceServiceDiagnostics('');
     try {
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
         setVoiceStarting(false);
@@ -2306,8 +2308,34 @@ export default function App() {
       setVoiceTranscript('');
       setVoiceFinal(false);
       setVoiceError('');
+      let androidRecognitionServicePackage: string | undefined;
+      if (Platform.OS === 'android') {
+        try {
+          const availableServices = ExpoSpeechRecognitionModule.getSpeechRecognitionServices();
+          const defaultService = ExpoSpeechRecognitionModule.getDefaultRecognitionService().packageName || 'unknown';
+          androidRecognitionServicePackage = [
+            'com.google.android.tts',
+            'com.google.android.googlequicksearchbox',
+          ].find(packageName => availableServices.includes(packageName));
+          if (!androidRecognitionServicePackage && availableServices.includes(defaultService)) {
+            androidRecognitionServicePackage = defaultService;
+          }
+          setVoiceServiceDiagnostics(`default=${defaultService}; available=${availableServices.join(', ') || 'none'}; selected=${androidRecognitionServicePackage || 'system default'}`);
+        } catch (diagnosticError) {
+          const detail = diagnosticError instanceof Error ? diagnosticError.message : String(diagnosticError || '');
+          setVoiceServiceDiagnostics(`service-diagnostics-unavailable${detail ? `=${detail}` : ''}`);
+        }
+      }
       const contextualStrings = [...students.map(item => item.name), ...schools.map(item => item.name), ...lessonTypes.map(item => item.name)].slice(0,100);
-      ExpoSpeechRecognitionModule.start({ lang: 'uk-UA', interimResults: true, maxAlternatives: 1, continuous: false, addsPunctuation: false, contextualStrings });
+      ExpoSpeechRecognitionModule.start({
+        lang: getLocale(),
+        ...(Platform.OS === 'android' && androidRecognitionServicePackage ? { androidRecognitionServicePackage } : {}),
+        interimResults: true,
+        maxAlternatives: 1,
+        continuous: false,
+        addsPunctuation: false,
+        contextualStrings,
+      });
     } catch (error) {
       setVoiceStarting(false);
       setVoiceRecognizing(false);
@@ -3197,6 +3225,7 @@ export default function App() {
             </View>
             {!editing && voiceTranscript ? <Text style={[styles.voiceTranscript,{color:palette.text}]}>Розпізнано: {voiceTranscript}</Text> : null}
             {!editing && voiceError ? <Text style={[styles.voiceMessage,{color:voiceError.startsWith('Розпізнані')?'#176B55':'#B42318'}]}>{voiceError}</Text> : null}
+            {!editing && voiceError && voiceServiceDiagnostics ? <Text style={[styles.voiceMessage,{color:palette.muted,fontSize:10}]}>{voiceServiceDiagnostics}</Text> : null}
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
             {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
