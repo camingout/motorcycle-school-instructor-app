@@ -354,6 +354,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, la
 
 export default function App() {
   const systemColorScheme = useColorScheme();
+  const [activeTab, setActiveTab] = useState<'home' | 'schedule' | 'students' | 'more'>(() => Platform.OS === 'web' ? 'schedule' : 'home');
   const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>('system');
   const isDark = themeMode === 'dark' || (themeMode === 'system' && systemColorScheme === 'dark');
   const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
@@ -2547,7 +2548,47 @@ export default function App() {
           <Text style={[styles.homeVoiceStatusText,{color:palette.text}]}>{voiceError || (voiceRecognizing?'Говори зараз, описуючи заняття. Після розпізнавання відкриється форма для перевірки.':'Зачекай сигналу запуску мікрофона.')}</Text>
         </View> : null}
 
-        <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+        {Platform.OS !== 'web' && activeTab === 'home' ? (
+          <ScrollView style={styles.homeDashboard} contentContainerStyle={styles.homeDashboardContent} showsVerticalScrollIndicator={false}>
+            <View style={[styles.homeGreeting,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+              <Text style={[styles.homeEyebrow,{color:palette.muted}]}>{selectedDate.toLocaleDateString(getLocale(),{weekday:'long',day:'numeric',month:'long'})}</Text>
+              <Text style={[styles.homeTitle,{color:palette.text}]}>Твій робочий день</Text>
+              <Text style={[styles.homeSubtitle,{color:palette.muted}]}>Занять сьогодні: {dayLessons.length} · Проведено: {dayLessons.filter(item => item.status === 'completed').length}</Text>
+              <View style={styles.homeQuickActions}>
+                {canCreateLocalLessons ? <Pressable onPress={openNextAvailableLesson} style={styles.homePrimaryAction}><Text style={styles.homePrimaryActionText}>＋ Додати заняття</Text></Pressable> : null}
+                <Pressable onPress={() => setActiveTab('schedule')} style={[styles.homeSecondaryAction,{borderColor:palette.border,backgroundColor:palette.button}]}><Text style={[styles.homeSecondaryActionText,{color:palette.text}]}>Відкрити розклад</Text></Pressable>
+              </View>
+            </View>
+            <View style={styles.homeMetricRow}>
+              <View style={[styles.homeMetric,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+                <Text style={[styles.homeMetricLabel,{color:palette.muted}]}>ЗАПЛАНОВАНО</Text>
+                <Text style={[styles.homeMetricValue,{color:palette.text}]}>{dayLessons.filter(item => !['completed','cancelled','no_show'].includes(item.status || 'scheduled')).length}</Text>
+              </View>
+              <View style={[styles.homeMetric,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+                <Text style={[styles.homeMetricLabel,{color:palette.muted}]}>ДОХІД ЗА МІСЯЦЬ</Text>
+                <Text style={[styles.homeMetricValue,{color:'#0F9D78'}]}>{money(String(monthIncome))} ₴</Text>
+              </View>
+            </View>
+            <View style={[styles.homeUpcoming,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+              <View style={styles.homeSectionHeading}>
+                <Text style={[styles.homeSectionTitle,{color:palette.text}]}>Заняття на день</Text>
+                <Pressable onPress={() => setActiveTab('schedule')}><Text style={styles.homeLink}>Увесь розклад →</Text></Pressable>
+              </View>
+              {dayLessons.length ? dayLessons.slice().sort((a,b) => a.time.localeCompare(b.time)).slice(0,5).map(item => (
+                <Pressable key={item.id} onPress={() => item.isServer ? openRemoteEdit(item) : openEdit(item)} style={[styles.homeLessonRow,{borderTopColor:palette.border}]}>
+                  <View style={[styles.homeLessonTime,{backgroundColor:palette.button}]}><Text style={[styles.homeLessonTimeText,{color:palette.text}]}>{item.time}</Text></View>
+                  <View style={{flex:1,minWidth:0}}>
+                    <Text numberOfLines={1} style={[styles.homeLessonStudent,{color:palette.text}]}>{item.student}</Text>
+                    <Text numberOfLines={1} style={[styles.homeLessonMeta,{color:palette.muted}]}>{item.type} · {item.duration} хв</Text>
+                  </View>
+                  <View style={[styles.homeLessonDot,{backgroundColor:item.color || '#176B55'}]} />
+                </Pressable>
+              )) : <Text style={[styles.homeEmpty,{color:palette.muted}]}>На цю дату занять поки немає. Можна запланувати перше.</Text>}
+            </View>
+          </ScrollView>
+        ) : null}
+
+        <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border,display:activeTab === 'schedule' || Platform.OS === 'web' ? 'flex' : 'none'}]}>
           <View style={styles.dateControls}>
             <Pressable style={[styles.arrowButton,{backgroundColor:palette.button}]} onPress={() => changeDay(-1)}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
             <Pressable style={styles.dateTextWrap} onPress={openDatePicker} accessibilityRole="button" accessibilityLabel={t('Відкрити календар вибору дати')}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}  ▦</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length} · Обрати дату</Text></Pressable>
@@ -2644,6 +2685,8 @@ export default function App() {
           </View>
         </Modal>
 
+        {(activeTab === 'schedule' || Platform.OS === 'web') ? (
+          <>
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття для деталей</Text></View>
         <Animated.View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border,transform:[{translateX:swipeX}]}]}>
           <ScrollView style={styles.timelineScroll} scrollEnabled={!lessonDragging} contentContainerStyle={{height:(timelineEndHour-timelineStartHour)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
@@ -2722,6 +2765,17 @@ export default function App() {
           </ScrollView>
         </Animated.View>
         <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>{serverCalendarError ? 'Помилка синхронізації шкіл' : mobileSession ? 'Єдиний календар: пристрій + школи' : 'Дані зберігаються на цьому пристрої'}</Text></View>
+          </>
+        ) : null}
+        {Platform.OS !== 'web' ? (
+          <View style={[styles.bottomNav,{backgroundColor:palette.panel,borderTopColor:palette.border}]}>
+            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'home'}} onPress={() => setActiveTab('home')} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'home'?'#176B55':palette.muted}]}>⌂</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'home'?'#176B55':palette.muted}]}>Головна</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'schedule'}} onPress={() => setActiveTab('schedule')} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'schedule'?'#176B55':palette.muted}]}>▦</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'schedule'?'#176B55':palette.muted}]}>Розклад</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Голосове введення" onPress={() => { setActiveTab('home'); if (canCreateLocalLessons) void startVoiceRecognition(); }} style={styles.bottomNavVoiceWrap}><View style={[styles.bottomNavVoice,{backgroundColor:voiceRecognizing?'#B42318':'#176B55'}]}><Text style={styles.bottomNavVoiceIcon}>{voiceRecognizing?'●':'🎙'}</Text></View><Text style={[styles.bottomNavLabel,{color:voiceRecognizing?'#B42318':'#176B55'}]}>Голос</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'students'}} onPress={() => { setActiveTab('students'); setStudentsListVisible(true); }} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'students'?'#176B55':palette.muted}]}>♙</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'students'?'#176B55':palette.muted}]}>Учні</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'more'}} onPress={() => { setActiveTab('more'); setSettingsVisible(true); }} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'more'?'#176B55':palette.muted}]}>•••</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'more'?'#176B55':palette.muted}]}>Ще</Text></Pressable>
+          </View>
+        ) : null}
       </View>
 
       <Modal visible={studentsListVisible} transparent animationType="fade" onRequestClose={() => setStudentsListVisible(false)}>
@@ -3292,6 +3346,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe:{flex:1,height:'100%',backgroundColor:'#F4F6FA',overflow:'hidden'}, page:{flex:1,minHeight:0,overflow:'hidden',paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
+  homeDashboard:{flex:1,minHeight:0},homeDashboardContent:{paddingBottom:16,gap:12},homeGreeting:{borderWidth:1,borderRadius:18,padding:18},homeEyebrow:{fontSize:11,fontWeight:'700',textTransform:'capitalize'},homeTitle:{fontSize:24,fontWeight:'900',marginTop:7},homeSubtitle:{fontSize:12,marginTop:6},homeQuickActions:{flexDirection:'row',alignItems:'center',gap:8,marginTop:16,flexWrap:'wrap'},homePrimaryAction:{backgroundColor:'#176B55',borderRadius:11,paddingHorizontal:14,paddingVertical:11},homePrimaryActionText:{color:'#fff',fontSize:12,fontWeight:'900'},homeSecondaryAction:{borderWidth:1,borderRadius:11,paddingHorizontal:12,paddingVertical:11},homeSecondaryActionText:{fontSize:12,fontWeight:'800'},homeMetricRow:{flexDirection:'row',gap:10},homeMetric:{flex:1,minWidth:0,borderWidth:1,borderRadius:14,padding:14},homeMetricLabel:{fontSize:9,fontWeight:'800',letterSpacing:0.7},homeMetricValue:{fontSize:20,fontWeight:'900',marginTop:8},homeUpcoming:{borderWidth:1,borderRadius:16,padding:14},homeSectionHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:8},homeSectionTitle:{fontSize:15,fontWeight:'900'},homeLink:{fontSize:11,fontWeight:'800',color:'#176B55'},homeLessonRow:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:11,borderTopWidth:1},homeLessonTime:{minWidth:52,borderRadius:8,paddingVertical:8,alignItems:'center'},homeLessonTimeText:{fontSize:12,fontWeight:'900'},homeLessonStudent:{fontSize:13,fontWeight:'800'},homeLessonMeta:{fontSize:10,marginTop:3},homeLessonDot:{width:8,height:8,borderRadius:4},homeEmpty:{fontSize:12,lineHeight:18,paddingVertical:18,textAlign:'center'},bottomNav:{height:66,flexDirection:'row',alignItems:'center',justifyContent:'space-around',borderTopWidth:1,marginHorizontal:-22,paddingHorizontal:8,paddingBottom:Platform.OS === 'android'?4:0},bottomNavItem:{flex:1,height:60,alignItems:'center',justifyContent:'center',gap:2},bottomNavIcon:{fontSize:23,lineHeight:27,fontWeight:'800'},bottomNavLabel:{fontSize:9,fontWeight:'800'},bottomNavVoiceWrap:{flex:1,height:64,alignItems:'center',justifyContent:'center',marginTop:-13},bottomNavVoice:{width:48,height:48,borderRadius:18,alignItems:'center',justifyContent:'center',borderWidth:3,borderColor:'#F4F6FA',elevation:5},bottomNavVoiceIcon:{fontSize:21,color:'#fff'},
   header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center'},
   logo:{width:42,height:42,borderRadius:13,overflow:'hidden',backgroundColor:'#0D1B2A',alignItems:'center',justifyContent:'center'},logoImage:{width:42,height:42},
   primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},homeVoiceButton:{width:46,height:46,justifyContent:'center',alignItems:'center',backgroundColor:'#176B55',borderRadius:23},homeVoiceButtonText:{color:'#fff',fontSize:23,fontWeight:'900'},homeVoiceStatus:{borderWidth:1,borderRadius:10,paddingHorizontal:12,paddingVertical:10,marginBottom:10},homeVoiceStatusTitle:{fontSize:13,fontWeight:'900'},homeVoiceStatusText:{fontSize:12,lineHeight:17,marginTop:3},
