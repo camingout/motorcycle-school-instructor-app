@@ -23,6 +23,50 @@ export type CourseProgressLessonType = {
 export const normalizeStudentName = (name: string) =>
   name.trim().replace(/\s+/g, ' ').toLowerCase();
 
+
+/** Resolve a spoken Ukrainian first-name case form to one directory entry. */
+export function matchStudentNameInTranscript(
+  transcript: string,
+  students: Array<{ name: string }>
+): string | undefined {
+  const tokenize = (value: string) =>
+    value.toLowerCase().match(/[а-яіїєґa-z]+(?:['’ʼ-][а-яіїєґa-z]+)*/gu) || [];
+  const transcriptTokens = tokenize(transcript);
+  const containsSequence = (sequence: string[]) =>
+    sequence.length > 0 && transcriptTokens.some((_, index) =>
+      sequence.every((token, offset) => transcriptTokens[index + offset] === token)
+    );
+
+  const matches = students.flatMap(student => {
+    const nameTokens = tokenize(student.name);
+    if (!nameTokens.length) return [];
+    const first = nameTokens[0];
+    const forms = new Set([first]);
+    if (first.endsWith('ія')) {
+      const stem = first.slice(0, -2);
+      [stem + 'ію', stem + 'ії', stem + 'іє'].forEach(form => forms.add(form));
+    } else if (first.endsWith('я')) {
+      const stem = first.slice(0, -1);
+      [stem + 'ю', stem + 'ї', stem + 'є'].forEach(form => forms.add(form));
+    } else if (first.endsWith('а')) {
+      const stem = first.slice(0, -1);
+      [stem + 'у', stem + 'и', stem + 'о'].forEach(form => forms.add(form));
+    }
+    const matchedLengths = Array.from(forms)
+      .map(form => [form, ...nameTokens.slice(1)])
+      .filter(sequence => containsSequence(sequence))
+      .map(sequence => sequence.length);
+    return matchedLengths.length
+      ? [{ name: student.name, length: Math.max(...matchedLengths) }]
+      : [];
+  });
+
+  if (!matches.length) return undefined;
+  const longest = Math.max(...matches.map(match => match.length));
+  const best = Array.from(new Set(matches.filter(match => match.length === longest).map(match => match.name)));
+  return best.length === 1 ? best[0] : undefined;
+}
+
 export const lessonProgressUnits = (lesson: CourseProgressLesson) =>
   Math.round((lesson.duration / 60) * 10) / 10;
 
