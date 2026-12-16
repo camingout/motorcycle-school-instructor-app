@@ -219,13 +219,13 @@ class VoskSpeechModule : Module(), RecognitionListener {
     endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
     endOfSpeechRunnable = null
     val text = parseText(hypothesis)
-    if (text.isNotBlank()) sendEvent("onPartialResult", mapOf("text" to text))
+    if (text.isNotBlank()) mainHandler.post { sendEvent("onPartialResult", mapOf("text" to text)) }
   }
 
   override fun onResult(hypothesis: String?) {
     Log.d(TAG, "RecognitionListener.onResult received; payloadLength=${hypothesis?.length ?: 0}")
     val text = parseText(hypothesis)
-    if (text.isNotBlank()) sendEvent("onResult", mapOf("text" to text))
+    if (text.isNotBlank()) mainHandler.post { sendEvent("onResult", mapOf("text" to text)) }
     endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
     val finishAfterSilence = Runnable { stopService() }
     endOfSpeechRunnable = finishAfterSilence
@@ -237,19 +237,19 @@ class VoskSpeechModule : Module(), RecognitionListener {
     endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
     endOfSpeechRunnable = null
     val text = parseText(hypothesis)
-    if (text.isNotBlank()) sendEvent("onFinalResult", mapOf("text" to text))
+    if (text.isNotBlank()) mainHandler.post { sendEvent("onFinalResult", mapOf("text" to text)) }
     stopService()
   }
 
   override fun onError(exception: Exception?) {
     Log.e(TAG, "RecognitionListener.onError", exception)
-    sendEvent("onRecognitionError", mapOf("message" to (exception?.message ?: "Vosk recognition failed")))
+    mainHandler.post { sendEvent("onRecognitionError", mapOf("message" to (exception?.message ?: "Vosk recognition failed"))) }
     stopService()
   }
 
   override fun onTimeout() {
     Log.w(TAG, "RecognitionListener.onTimeout")
-    sendEvent("onRecognitionTimeout", emptyMap())
+    mainHandler.post { sendEvent("onRecognitionTimeout", emptyMap()) }
     stopService()
   }
 
