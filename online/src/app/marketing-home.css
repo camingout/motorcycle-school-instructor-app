@@ -221,3 +221,47 @@
 [data-theme="dark"] .mh-app-phone-brand,[data-theme="dark"] .mh-app-download-phone>div strong{color:#79a98f}
 [data-theme="dark"] .mh-app-download-phone>div{background:#20342d}
 [data-theme="dark"] .mh-app-download-phone>i{border-bottom-color:#33413b}
+
+/* Motorcycle school demo showcase */
+.mh-demo-monitor{width:100%;max-width:590px;position:relative;padding:12px 12px 0;border-radius:15px 15px 9px 9px;background:linear-gradient(145deg,#303b37,#101816);box-shadow:0 30px 65px #14251b25}
+.mh-demo-screen{overflow:hidden;aspect-ratio:1.52;border:5px solid #18211e;border-radius:8px 8px 3px 3px;background:#f4f7f5;color:#182321}
+.mh-demo-browser{height:25px;display:flex;align-items:center;gap:5px;padding:0 9px;background:#e8eeea;border-bottom:1px solid #dce5df}
+.mh-demo-browser>span{width:5px;height:5px;border-radius:50%;background:#aab8b0}
+.mh-demo-browser>div{height:15px;flex:1;max-width:190px;margin:auto;border-radius:4px;background:#f9fbfa;color:#89978f;text-align:center;font-size:7px;line-height:15px}
+.mh-demo-app{height:calc(100% - 25px);display:grid;grid-template-columns:25% 1fr}
+.mh-demo-sidebar{display:flex;flex-direction:column;gap:8px;padding:12px 9px;background:#172522;color:#e9f2ed;font-size:clamp(5px,.75vw,9px)}
+.mh-demo-sidebar>b{display:flex;align-items:center;gap:5px;font-size:clamp(6px,.9vw,10px);white-space:nowrap}
+.mh-demo-sidebar>b i{display:grid;place-items:center;width:17px;height:17px;border-radius:5px;background:#347B62;color:white;font-size:9px;font-style:normal}
+.mh-demo-sidebar>small{margin:8px 0 2px;color:#86a398;font-size:6px;letter-spacing:.12em}
+.mh-demo-sidebar>span,.mh-demo-sidebar>strong{display:block;padding:6px 5px;border-radius:4px;white-space:nowrap}
+.mh-demo-sidebar>strong{background:#2b493d;color:#a8e0c1}
+.mh-demo-sidebar>em{margin-top:auto;color:#83c6a2;font-size:6px;font-style:normal;letter-spacing:.1em}
+.mh-demo-dashboard{min-width:0;padding:13px 14px;background:#f7faf8}
+.mh-demo-dashboard-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mh-demo-dashboard-top small,.mh-demo-dashboard-top b{display:block}
+.mh-demo-dashboard-top small{color:#718078;font-size:6px;letter-spacing:.1em}
+.mh-demo-dashboard-top b{margin-top:4px;font-size:clamp(9px,1.25vw,15px)}
+.mh-demo-dashboard-top>span{color:#347B62;font-size:7px;white-space:nowrap}
+.mh-demo-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.mh-demo-metrics>div{padding:8px;border:1px solid #e1e9e3;border-radius:5px;background:white}
+.mh-demo-metrics small,.mh-demo-metrics b{display:block}
+.mh-demo-metrics small{color:#74837a;font-size:6px}
+.mh-demo-metrics b{margin-top:4px;font-size:clamp(10px,1.5vw,17px)}
+.mh-demo-table{padding:9px;border:1px solid #e1e9e3;border-radius:6px;background:#fff}
+.mh-demo-table>div{display:flex;justify-content:space-between;gap:5px;margin-bottom:5px}
+.mh-demo-table>div b{font-size:clamp(7px,.9vw,10px)}
+.mh-demo-table>div small{color:#829087;font-size:6px}
+.mh-demo-table p{display:grid;grid-template-columns:35px 1fr 1fr auto;align-items:center;gap:5px;margin:0;padding:8px 0;border-top:1px solid #edf1ee;font-size:clamp(5px,.7vw,8px)}
+.mh-demo-table time{color:#347B62;font-weight:800}
+.mh-demo-table p strong{font-size:inherit}
+.mh-demo-table p span{color:#74837a}
+.mh-demo-table p i{padding:3px 4px;border-radius:3px;background:#e8f0eb;color:#347B62;font-size:6px;font-style:normal;white-space:nowrap}
+.mh-demo-monitor-neck{width:16%;height:22px;margin:0 auto;background:linear-gradient(90deg,#1b2521,#3c4741,#1b2521);clip-path:polygon(17% 0,83% 0,100% 100%,0 100%)}
+.mh-demo-monitor-base{width:36%;height:9px;margin:0 auto;border-radius:50% 50% 4px 4px;background:linear-gradient(#4a554f,#202a25);box-shadow:0 5px 12px #14251b20}
+.mh-school-demo-cta{margin:27px 0 18px;padding:19px 20px;border:1px solid var(--mh-line);border-radius:12px;background:var(--mh-surface)}
+.mh-school-demo-cta>b{display:block;font-size:15px}
+.mh-school-demo-cta>p{margin:8px 0 15px;color:var(--mh-muted);font-size:12px;line-height:1.65}
+.mh-school-demo-cta .mh-button{min-height:46px}
+.mh-school-create-link{display:inline-flex}
+@media(max-width:900px){.mh-school-section{gap:45px}.mh-demo-table p{grid-template-columns:32px 1fr auto}.mh-demo-table p span{display:none}}
+@media(max-width:650px){.mh-demo-monitor{max-width:520px;padding:8px 8px 0}.mh-demo-dashboard{padding:9px 8px}.mh-demo-sidebar{padding:8px 5px;gap:5px}.mh-demo-sidebar>span,.mh-demo-sidebar>strong{padding:5px 3px}.mh-demo-metrics{gap:4px;margin:8px 0}.mh-demo-metrics>div{padding:6px 5px}.mh-demo-table{padding:6px}.mh-demo-table p{padding:6px 0}.mh-school-demo-cta{padding:17px}.mh-school-section{padding-top:72px;padding-bottom:72px}}
