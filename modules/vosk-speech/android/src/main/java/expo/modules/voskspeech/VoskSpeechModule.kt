@@ -32,6 +32,8 @@ class VoskSpeechModule : Module(), RecognitionListener {
   private val mainHandler = Handler(Looper.getMainLooper())
   @Volatile private var speechService: SpeechService? = null
   @Volatile private var model: Model? = null
+  @Volatile private var recognizer: Recognizer? = null
+  @Volatile private var endOfSpeechRunnable: Runnable? = null
   @Volatile private var isDownloading = false
 
   private fun appFilesDir(): File {
@@ -173,14 +175,30 @@ class VoskSpeechModule : Module(), RecognitionListener {
   }
 
   private fun stopService() {
+    endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
+    endOfSpeechRunnable = null
+    val service = speechService
+    speechService = null
+    if (service != null) {
+      try {
+        service.stop()
+      } catch (_: Exception) {
+      }
+      try {
+        service.shutdown()
+      } catch (_: Exception) {
+      }
+    }
     try {
-      speechService?.stop()
+      recognizer?.close()
     } catch (_: Exception) {
     }
-    speechService = null
+    recognizer = null
   }
 
   override fun onPartialResult(hypothesis: String?) {
+    endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
+    endOfSpeechRunnable = null
     val text = parseText(hypothesis)
     if (text.isNotBlank()) sendEvent("onPartialResult", mapOf("text" to text))
   }
@@ -188,12 +206,23 @@ class VoskSpeechModule : Module(), RecognitionListener {
   override fun onResult(hypothesis: String?) {
     val text = parseText(hypothesis)
     if (text.isNotBlank()) sendEvent("onResult", mapOf("text" to text))
+    endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
+    val finishAfterSilence = Runnable { stopService() }
+    endOfSpeechRunnable = finishAfterSilence
+    mainHandler.postDelayed(finishAfterSilence, 1400)
   }
 
   override fun onFinalResult(hypothesis: String?) {
+    endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
+    endOfSpeechRunnable = null
     val text = parseText(hypothesis)
     if (text.isNotBlank()) sendEvent("onFinalResult", mapOf("text" to text))
-    stopService()
+    speechService = null
+    try {
+      recognizer?.close()
+    } catch (_: Exception) {
+    }
+    recognizer = null
   }
 
   override fun onError(exception: Exception?) {
@@ -229,7 +258,9 @@ class VoskSpeechModule : Module(), RecognitionListener {
         val context: Context = appContext.reactContext ?: throw IllegalStateException("Android context is unavailable")
         val loadedModel = Model(installedModelDir().absolutePath)
         model = loadedModel
-        val service = SpeechService(loadedModel, SAMPLE_RATE)
+        val loadedRecognizer = Recognizer(loadedModel, SAMPLE_RATE)
+        recognizer = loadedRecognizer
+        val service = SpeechService(loadedRecognizer, SAMPLE_RATE)
         speechService = service
         service.startListening(this)
         promise.resolve(null)
