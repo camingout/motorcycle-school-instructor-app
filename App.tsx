@@ -1759,6 +1759,7 @@ export default function App() {
     if (!canCreateLocalLessons) return;
     const activeCourse = getCourseCycles(lessons, lessonTypes, student.name).find(course => course.active && coursePayments[course.id]?.closed !== true);
     setStudentsListVisible(false);
+    setActiveTab('home');
     openNew();
     setPhoneCountry(findPhoneCountry(student.phone));
     setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone, ...(activeCourse ? { type: activeCourse.type } : {}) }));
@@ -2536,10 +2537,7 @@ export default function App() {
             {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={t('Обліковий запис і підключення')} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => setCalendarModalVisible(true)} disabled={googleBusy}>
               {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <><Text style={styles.googleHeaderIcon}>G</Text><View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} /></>}
             </Pressable> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Налаштування довідників')} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
-            {canCreateLocalLessons ? <Pressable accessibilityRole="button" accessibilityLabel={t(voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом')} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Відкрити список учнів')} style={{width:36,height:36,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}} onPress={() => setStudentsListVisible(true)}><Text style={{fontSize:19}}>📖</Text></Pressable>
             {canCreateLocalLessons ? <Pressable accessibilityRole="button" accessibilityLabel={t('Додати заняття')} style={{width:42,height:42,borderRadius:11,backgroundColor:'#176B55',alignItems:'center',justifyContent:'center'}} onPress={openNextAvailableLesson}><Text style={{color:'#fff',fontSize:30,fontWeight:'900',lineHeight:34}}>+</Text></Pressable> : null}
           </View>
         </View>
@@ -2778,12 +2776,12 @@ export default function App() {
         ) : null}
       </View>
 
-      <Modal visible={studentsListVisible} transparent animationType="fade" onRequestClose={() => setStudentsListVisible(false)}>
+      <Modal visible={studentsListVisible} transparent animationType="fade" onRequestClose={() => { setStudentsListVisible(false); setActiveTab('home'); }}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.settingsModalCard,{backgroundColor:palette.panel,maxHeight:'85%'}]}>
             <View style={styles.modalHeader}>
               <View style={{flex:1}}><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Учні ({students.length})</Text></View>
-              <Pressable onPress={() => setStudentsListVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+              <Pressable onPress={() => { setStudentsListVisible(false); setActiveTab('home'); }}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
               {students.slice().sort((a,b)=>a.name.localeCompare(b.name,getLocale())).map(student => {
@@ -2986,9 +2984,9 @@ export default function App() {
         </View>
       </Modal>
 
-      <Modal visible={settingsVisible} transparent animationType="fade" onRequestClose={() => setSettingsVisible(false)}>
+      <Modal visible={settingsVisible} transparent animationType="fade" onRequestClose={() => { setSettingsVisible(false); setActiveTab('home'); }}>
         <View style={styles.modalBackdrop}><View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
-          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИКИ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Налаштування</Text></View><Pressable onPress={() => setSettingsVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
+          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИКИ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Налаштування</Text></View><Pressable onPress={() => { setSettingsVisible(false); setActiveTab('home'); }}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мова інтерфейсу</Text>
             <View style={styles.directoryChoices}>
