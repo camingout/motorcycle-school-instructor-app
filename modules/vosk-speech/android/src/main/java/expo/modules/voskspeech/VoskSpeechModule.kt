@@ -264,7 +264,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         recognizer = loadedRecognizer
         val service = SpeechService(loadedRecognizer, SAMPLE_RATE)
         speechService = service
-        service.startListening(this)
+        service.startListening(this@VoskSpeechModule)
         promise.resolve(null)
       } catch (error: Exception) {
         stopService()
