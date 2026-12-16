@@ -1,7 +1,11 @@
 package expo.modules.voskspeech
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.AudioRecord
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
@@ -25,6 +29,7 @@ private const val MODEL_URL = "https://huggingface.co/Yehor/vosk-uk/resolve/28be
 private const val MODEL_SHA256 = "547a9a8226d12a8244260b9fc48d0fdcb67435eb197444bd047549ab20406410"
 private const val MODEL_FOLDER = "vosk-uk-v3-nano"
 private const val SAMPLE_RATE = 16000.0f
+private const val TAG = "VoskSpeech"
 
 class VoskSpeechModule : Module(), RecognitionListener {
   private val executor = Executors.newSingleThreadExecutor()
@@ -178,6 +183,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
 
   @Synchronized
   private fun stopService() {
+    Log.i(TAG, "stopService requested; serviceActive=${speechService != null}, recognizerActive=${recognizer != null}")
     endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
     endOfSpeechRunnable = null
 
@@ -187,11 +193,15 @@ class VoskSpeechModule : Module(), RecognitionListener {
     speechService = null
     if (service != null) {
       try {
+        Log.i(TAG, "Calling SpeechService.stop()")
         service.stop()
+        Log.i(TAG, "SpeechService.stop() completed")
       } catch (_: Exception) {
       }
       try {
+        Log.i(TAG, "Calling SpeechService.shutdown()")
         service.shutdown()
+        Log.i(TAG, "SpeechService.shutdown() completed")
       } catch (_: Exception) {
       }
     }
@@ -205,6 +215,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
   }
 
   override fun onPartialResult(hypothesis: String?) {
+    Log.d(TAG, "RecognitionListener.onPartialResult received; payloadLength=${hypothesis?.length ?: 0}")
     endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
     endOfSpeechRunnable = null
     val text = parseText(hypothesis)
@@ -212,6 +223,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
   }
 
   override fun onResult(hypothesis: String?) {
+    Log.d(TAG, "RecognitionListener.onResult received; payloadLength=${hypothesis?.length ?: 0}")
     val text = parseText(hypothesis)
     if (text.isNotBlank()) sendEvent("onResult", mapOf("text" to text))
     endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -221,6 +233,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
   }
 
   override fun onFinalResult(hypothesis: String?) {
+    Log.i(TAG, "RecognitionListener.onFinalResult received; payloadLength=${hypothesis?.length ?: 0}")
     endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
     endOfSpeechRunnable = null
     val text = parseText(hypothesis)
@@ -229,11 +242,13 @@ class VoskSpeechModule : Module(), RecognitionListener {
   }
 
   override fun onError(exception: Exception?) {
+    Log.e(TAG, "RecognitionListener.onError", exception)
     sendEvent("onRecognitionError", mapOf("message" to (exception?.message ?: "Vosk recognition failed")))
     stopService()
   }
 
   override fun onTimeout() {
+    Log.w(TAG, "RecognitionListener.onTimeout")
     sendEvent("onRecognitionTimeout", emptyMap())
     stopService()
   }
@@ -259,16 +274,34 @@ class VoskSpeechModule : Module(), RecognitionListener {
         stopService()
         model?.close()
         if (appContext.reactContext == null) throw IllegalStateException("Android context is unavailable")
+        Log.i(TAG, "Loading Vosk model from ${installedModelDir().absolutePath}")
         val loadedModel = Model(installedModelDir().absolutePath)
+        Log.i(TAG, "Vosk model loaded successfully")
         model = loadedModel
         val loadedRecognizer = Recognizer(loadedModel, SAMPLE_RATE)
+        Log.i(TAG, "Recognizer created; sampleRate=$SAMPLE_RATE")
         recognizer = loadedRecognizer
+        val context = appContext.reactContext ?: throw IllegalStateException("Android context is unavailable")
+        val hasMicPermission = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val minBufferBytes = AudioRecord.getMinBufferSize(
+          SAMPLE_RATE.toInt(),
+          android.media.AudioFormat.CHANNEL_IN_MONO,
+          android.media.AudioFormat.ENCODING_PCM_16BIT
+        )
+        Log.i(TAG, "Audio diagnostics: RECORD_AUDIO granted=$hasMicPermission, minBufferBytes=$minBufferBytes, audioSource=SpeechService default")
+        if (!hasMicPermission) throw SecurityException("RECORD_AUDIO permission is not granted")
         val service = SpeechService(loadedRecognizer, SAMPLE_RATE)
         speechService = service
+        Log.i(TAG, "Calling SpeechService.startListening()")
         service.startListening(this@VoskSpeechModule)
-        mainHandler.post { sendEvent("onRecognitionStarted", emptyMap()) }
+        Log.i(TAG, "SpeechService.startListening() returned without exception")
+        mainHandler.post {
+          Log.i(TAG, "Emitting onRecognitionStarted")
+          sendEvent("onRecognitionStarted", emptyMap())
+        }
         promise.resolve(null)
       } catch (error: Exception) {
+        Log.e(TAG, "startRecognition failed", error)
         stopService()
         model?.close()
         model = null
