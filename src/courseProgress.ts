@@ -50,7 +50,7 @@ export function matchStudentNameInTranscript(
       [stem + 'ю', stem + 'ї', stem + 'є'].forEach(form => forms.add(form));
     } else if (first.endsWith('а')) {
       const stem = first.slice(0, -1);
-      [stem + 'у', stem + 'и', stem + 'о'].forEach(form => forms.add(form));
+      [stem + 'у', stem + 'и', stem + 'і', stem + 'о'].forEach(form => forms.add(form));
     }
     const matchedLengths = Array.from(forms)
       .flatMap(form => [[form, ...nameTokens.slice(1)], [form]])
