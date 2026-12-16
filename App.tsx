@@ -2582,7 +2582,7 @@ export default function App() {
       </View>
       <View style={styles.settingsItemDivider} />
       <View style={styles.settingsItemActions}>
-        {item.organizationId ? <Text style={{fontSize:11,color:palette.muted,fontWeight:'700'}}>Керується вебкабінетом</Text> : editingTypeId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {t('Змінити')}</Text></Pressable>}
+        {item.organizationId ? null : editingTypeId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {t('Змінити')}</Text></Pressable>}
         {!item.organizationId ? <><Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteLessonType(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  {t('Видалити')}</Text></Pressable>
         <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setLessonTypes(prev => prev.map(type => type.id === item.id ? { ...type, active: !type.active } : type))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? `⏻  ${t('Вимкнути')}` : `✓  ${t('Увімкнути')}`}</Text></Pressable></> : null}
       </View>
@@ -3213,17 +3213,22 @@ export default function App() {
 
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:22}]}>Підключені мотошколи</Text>
             <Text style={{fontSize:11,color:palette.muted,lineHeight:16,marginBottom:8}}>Школи, доступні через підключений обліковий запис. Їхні каталоги керуються організацією.</Text>
-            {schools.filter(item => item.source === 'organization').map(item => <View key={'connected:'+item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input,paddingVertical:9}]}>
-              <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-                <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
+            {schools.filter(item => item.source === 'organization').map(item => <View key={'connected:'+item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input,paddingVertical:12}]}>
+              <View style={{flexDirection:'row',alignItems:'flex-start',gap:9}}>
+                <View style={[styles.schoolColorDot,{backgroundColor:item.color,marginTop:5}]} />
                 <View style={{flex:1,minWidth:0}}>
-                  <Text style={{fontSize:13,fontWeight:'800',color:item.active?palette.text:palette.muted}}>{item.name}</Text>
-                  <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.active?'Підключена · активна':'Підключена · вимкнена'}</Text>
+                  <Text style={{fontSize:13,fontWeight:'800',color:item.active?palette.text:palette.muted,flexShrink:1}}>{item.name}</Text>
+                  <Text style={{fontSize:10,color:palette.muted,marginTop:3}}>{item.active?'Підключена · активна':'Підключена · вимкнена'}</Text>
                 </View>
-                {editingSchoolId === item.id ? <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" onPress={() => setSchoolColorDraft(color)} style={{width:22,height:22,borderRadius:11,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:palette.border}} />)}<Pressable style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓</Text></Pressable></View> : <Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => {setEditingSchoolId(item.id);setSchoolDraft(item.name);setSchoolColorDraft(item.color);}}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>Колір</Text></Pressable>}
-                <Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => refreshSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>↻</Text></Pressable>
-                <Pressable style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => clearSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫</Text></Pressable>
-                <Pressable style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? {...school,active:!school.active}:school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active?'Вимкнути':'Увімкнути'}</Text></Pressable>
+              </View>
+              <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:7,marginTop:10}}>
+                {editingSchoolId === item.id ? <>
+                  {SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" onPress={() => setSchoolColorDraft(color)} style={{width:24,height:24,borderRadius:12,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:palette.border}} />)}
+                  <Pressable style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  Зберегти</Text></Pressable>
+                </> : <Pressable style={[styles.settingsActionButton,{minWidth:92,borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => {setEditingSchoolId(item.id);setSchoolDraft(item.name);setSchoolColorDraft(item.color);}}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>Колір</Text></Pressable>}
+                <Pressable style={[styles.settingsActionButton,{minWidth:92,borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => refreshSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>↻  Оновити</Text></Pressable>
+                <Pressable style={[styles.settingsActionButton,{minWidth:92,borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => clearSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  Очистити</Text></Pressable>
+                <Pressable style={[styles.settingsActionButton,{minWidth:110,backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? {...school,active:!school.active}:school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active?'Вимкнути':'Увімкнути'}</Text></Pressable>
               </View>
             </View>)}
             {schools.some(isOrganizationSchool) ? <>
@@ -3242,7 +3247,7 @@ export default function App() {
                   <Text style={{color:palette.text,fontSize:13,fontWeight:'900',flex:1}}>{school.name}</Text>
                 </View>
                 <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginBottom:3}}>КУРСИ</Text>
-                {schoolCourses.length ? <Text style={{color:palette.muted,fontSize:10,marginBottom:6}}>Редагування програм доступне у вебкабінеті.</Text> : null}
+                {schoolCourses.length ? <Text style={{color:palette.muted,fontSize:10,marginBottom:6}}>Каталог школи доступний лише для перегляду. Керування — у вебкабінеті.</Text> : null}
                 {schoolCourses.map(item => renderCourseTemplateItem(item, school.id))}
                 {courseTypes.map(item => renderLessonTypeItem(item, school.id))}
                 <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginTop:8,marginBottom:5}}>РАЗОВІ ЗАНЯТТЯ</Text>
