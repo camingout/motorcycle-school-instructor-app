@@ -1,21 +1,50 @@
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
   return [
     {
       url: "https://motoinstructor.app/",
-      lastModified,
       changeFrequency: "monthly",
       priority: 1,
-      alternates: { languages: { uk: "https://motoinstructor.app/", en: "https://motoinstructor.app/en" } },
+      alternates: {
+        languages: {
+          uk: "https://motoinstructor.app/",
+          en: "https://motoinstructor.app/en",
+        },
+      },
     },
     {
       url: "https://motoinstructor.app/en",
-      lastModified,
       changeFrequency: "monthly",
       priority: 0.9,
-      alternates: { languages: { uk: "https://motoinstructor.app/", en: "https://motoinstructor.app/en" } },
+      alternates: {
+        languages: {
+          uk: "https://motoinstructor.app/",
+          en: "https://motoinstructor.app/en",
+        },
+      },
+    },
+    {
+      url: "https://motoinstructor.app/download/",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: {
+        languages: {
+          uk: "https://motoinstructor.app/download/",
+          en: "https://motoinstructor.app/en/download/",
+        },
+      },
+    },
+    {
+      url: "https://motoinstructor.app/en/download/",
+      changeFrequency: "monthly",
+      priority: 0.8,
+      alternates: {
+        languages: {
+          uk: "https://motoinstructor.app/download/",
+          en: "https://motoinstructor.app/en/download/",
+        },
+      },
     },
   ];
 }
