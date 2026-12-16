@@ -2428,15 +2428,18 @@ export default function App() {
 
   const stopVoiceRecognition = () => {
     const engine = voiceEngineRef.current;
-    voiceEngineRef.current = 'system';
     voiceFallbackPromptShownRef.current = false;
-    if (engine === 'vosk') stopVoskRecognition();
-    else {
-      try { ExpoSpeechRecognitionModule.stop(); } catch (_) {}
+    setVoiceError('');
+    if (engine === 'vosk') {
+      // Keep the Vosk engine selected until its final-result event arrives.
+      // SpeechService.stop() flushes the recognizer and emits onFinalResult.
+      stopVoskRecognition();
+      return;
     }
+    voiceEngineRef.current = 'system';
+    try { ExpoSpeechRecognitionModule.stop(); } catch (_) {}
     setVoiceStarting(false);
     setVoiceRecognizing(false);
-    setVoiceError('');
   };
 
   const startVoiceRecognition = async () => {
