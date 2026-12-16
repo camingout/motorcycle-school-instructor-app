@@ -11,7 +11,7 @@ type VoskEventPayload = {
 type VoskSpeechNativeModule = {
   isModelInstalled(): Promise<boolean>;
   downloadModel(): Promise<{ installed: boolean; sizeBytes: number }>;
-  startRecognition(): Promise<void>;
+  startRecognition(audioSource?: 'mic' | 'voice_recognition'): Promise<void>;
   stopRecognition(): void;
   unloadModel(): Promise<boolean>;
   addListener(
@@ -31,9 +31,9 @@ export function downloadVoskModel(): Promise<{ installed: boolean; sizeBytes: nu
   return nativeModule.downloadModel();
 }
 
-export function startVoskRecognition(): Promise<void> {
+export function startVoskRecognition(audioSource: 'mic' | 'voice_recognition' = 'mic'): Promise<void> {
   if (!nativeModule) return Promise.reject(new Error('vosk_native_module_unavailable'));
-  return nativeModule.startRecognition();
+  return nativeModule.startRecognition(audioSource);
 }
 
 export function stopVoskRecognition(): void {
