@@ -203,6 +203,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         Log.i(TAG, "Calling SpeechService.stop()")
         service.stop()
         Log.i(TAG, "SpeechService.stop() completed")
+        logAudioRouteOnce()
       } catch (_: Exception) {
       }
       try {
