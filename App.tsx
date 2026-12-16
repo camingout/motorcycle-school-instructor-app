@@ -2572,6 +2572,7 @@ export default function App() {
         {(voiceStarting || voiceRecognizing || voiceError) ? <View accessibilityLiveRegion="polite" style={[styles.homeVoiceStatus,{backgroundColor:voiceError?(isDark?'#3A2022':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:voiceError?'#D98B8B':'#9CCDB8'}]}>
           <Text style={[styles.homeVoiceStatusTitle,{color:voiceError?'#B42318':'#176B55'}]}>{voiceError?'Не вдалося розпізнати мовлення':voiceRecognizing?'Слухаю…':'Запускаю розпізнавання…'}</Text>
           <Text style={[styles.homeVoiceStatusText,{color:palette.text}]}>{voiceError || (voiceRecognizing?'Говори зараз, описуючи заняття. Після розпізнавання відкриється форма для перевірки.':'Зачекай сигналу запуску мікрофона.')}</Text>
+          {voiceError && voiceServiceDiagnostics ? <Text style={[styles.homeVoiceStatusText,{color:palette.muted,fontSize:10}]}>{voiceServiceDiagnostics}</Text> : null}
         </View> : null}
 
         {Platform.OS !== 'web' && activeTab === 'home' ? (
