@@ -179,10 +179,10 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
     const nameMatch = text.match(/(?:учень|учениця|учня|ученицю)\s+([А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*(?:\s+[А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*){0,2})(?=\s+(?:сьогодні|завтра|післязавтра|о|об|на|тривалістю|вартість|ціна|оренда|мотошкола|школа|тип|курс)(?=\s|$)|[,.;]|$)/i);
     if (nameMatch) fields.student = nameMatch[1].trim();
   }
-  const activeSchools = schools.filter(item => item.active);
-  const matchedSchool = activeSchools.find(item => lower.includes(item.name.toLowerCase()));
+  const activeLocalSchools = schools.filter(item => item.active && item.source === 'manual');
+  const matchedSchool = activeLocalSchools.find(item => lower.includes(item.name.toLowerCase()));
   if (matchedSchool) fields.school = matchedSchool.name;
-  else if (activeSchools.length === 1) fields.school = activeSchools[0].name;
+  else if (activeLocalSchools.length === 1) fields.school = activeLocalSchools[0].name;
   const activeTypes = lessonTypes.filter(item => item.active);
   const matchedType = activeTypes.slice().sort((a,b) => b.name.length-a.name.length).find(item => lower.includes(item.name.toLowerCase()));
   if (matchedType) fields.type = matchedType.name;
