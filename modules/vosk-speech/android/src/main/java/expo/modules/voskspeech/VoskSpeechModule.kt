@@ -216,8 +216,9 @@ class VoskSpeechModule : Module(), RecognitionListener {
 
   override fun onPartialResult(hypothesis: String?) {
     Log.d(TAG, "RecognitionListener.onPartialResult received; payloadLength=${hypothesis?.length ?: 0}")
-    endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
-    endOfSpeechRunnable = null
+    // Partial hypotheses are not evidence of continued speech. In particular,
+    // Vosk can keep emitting empty/unchanged partials after a completed phrase.
+    // Do not cancel the end-of-speech timer here.
     val text = parseText(hypothesis)
     if (text.isNotBlank()) mainHandler.post { sendEvent("onPartialResult", mapOf("text" to text)) }
   }
