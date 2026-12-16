@@ -1,8 +1,17 @@
 package expo.modules.voskspeech
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
+import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -35,6 +44,8 @@ class VoskSpeechModule : Module(), RecognitionListener {
   private val executor = Executors.newSingleThreadExecutor()
   private val mainHandler = Handler(Looper.getMainLooper())
   @Volatile private var speechService: SpeechService? = null
+  @Volatile private var audioRecord: AudioRecord? = null
+  @Volatile private var audioRouteLogged = false
   @Volatile private var model: Model? = null
   @Volatile private var recognizer: Recognizer? = null
   @Volatile private var isDownloading = false
@@ -203,6 +214,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
       }
     }
 
+    audioRecord = null // SpeechService.shutdown() releases the supplied AudioRecord.
     val activeRecognizer = recognizer
     recognizer = null
     try {
@@ -211,7 +223,18 @@ class VoskSpeechModule : Module(), RecognitionListener {
     }
   }
 
+  private fun logAudioRouteOnce() {
+    if (audioRouteLogged) return
+    audioRouteLogged = true
+    val recorder = audioRecord
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      val routed = recorder?.routedDevice
+      Log.i(TAG, "Audio route after capture start: routedDevice=${routed?.let { "id=${it.id},type=${it.type},source=${it.productName}" } ?: "unavailable"}")
+    }
+  }
+
   override fun onPartialResult(hypothesis: String?) {
+    logAudioRouteOnce()
     Log.d(TAG, "RecognitionListener.onPartialResult received; payloadLength=${hypothesis?.length ?: 0}")
     // Partial hypotheses are not evidence of continued speech. In particular,
     // Vosk can keep emitting empty/unchanged partials after a completed phrase.
@@ -221,12 +244,14 @@ class VoskSpeechModule : Module(), RecognitionListener {
   }
 
   override fun onResult(hypothesis: String?) {
+    logAudioRouteOnce()
     Log.d(TAG, "RecognitionListener.onResult received; payloadLength=${hypothesis?.length ?: 0}")
     val text = parseText(hypothesis)
     if (text.isNotBlank()) mainHandler.post { sendEvent("onResult", mapOf("text" to text)) }
   }
 
   override fun onFinalResult(hypothesis: String?) {
+    logAudioRouteOnce()
     Log.i(TAG, "RecognitionListener.onFinalResult received; payloadLength=${hypothesis?.length ?: 0}")
     val text = parseText(hypothesis)
     if (text.isNotBlank()) mainHandler.post { sendEvent("onFinalResult", mapOf("text" to text)) }
@@ -277,12 +302,45 @@ class VoskSpeechModule : Module(), RecognitionListener {
         val hasMicPermission = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val minBufferBytes = AudioRecord.getMinBufferSize(
           SAMPLE_RATE.toInt(),
-          android.media.AudioFormat.CHANNEL_IN_MONO,
-          android.media.AudioFormat.ENCODING_PCM_16BIT
+          AudioFormat.CHANNEL_IN_MONO,
+          AudioFormat.ENCODING_PCM_16BIT
         )
-        Log.i(TAG, "Audio diagnostics: RECORD_AUDIO granted=$hasMicPermission, minBufferBytes=$minBufferBytes, audioSource=SpeechService default")
+        Log.i(TAG, "Audio diagnostics: RECORD_AUDIO granted=$hasMicPermission, minBufferBytes=$minBufferBytes, requestedSource=MIC, channels=MONO, encoding=PCM_16BIT, sampleRate=$SAMPLE_RATE")
         if (!hasMicPermission) throw SecurityException("RECORD_AUDIO permission is not granted")
-        val service = SpeechService(loadedRecognizer, SAMPLE_RATE)
+        if (minBufferBytes <= 0) throw IllegalStateException("Unsupported AudioRecord format: minBufferBytes=$minBufferBytes")
+
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+          val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).joinToString { device ->
+            "id=${device.id},type=${device.type},channels=${device.channelCounts.joinToString(\"/\")},rates=${device.sampleRates.joinToString(\"/\")}"
+          }
+          Log.i(TAG, "Available audio inputs: ${if (inputs.isBlank()) "none" else inputs}")
+        }
+        Log.i(TAG, "Audio effects capability: noiseSuppressor=${NoiseSuppressor.isAvailable()}, automaticGainControl=${AutomaticGainControl.isAvailable()}, echoCanceler=${AcousticEchoCanceler.isAvailable()}")
+
+        // Use MIC instead of Vosk SpeechService's default VOICE_RECOGNITION source
+        // for a controlled A/B test on devices with aggressive voice processing.
+        val recorder = AudioRecord(
+          MediaRecorder.AudioSource.MIC,
+          SAMPLE_RATE.toInt(),
+          AudioFormat.CHANNEL_IN_MONO,
+          AudioFormat.ENCODING_PCM_16BIT,
+          maxOf(minBufferBytes, SAMPLE_RATE.toInt() * 2 / 5)
+        )
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+          recorder.release()
+          throw IllegalStateException("AudioRecord(MIC) could not be initialized")
+        }
+        audioRecord = recorder
+        audioRouteLogged = false
+        Log.i(TAG, "Created AudioRecord: source=MIC, state=${recorder.state}, sessionId=${recorder.audioSessionId}, bufferBytes=${maxOf(minBufferBytes, SAMPLE_RATE.toInt() * 2 / 5)}")
+        val service = try {
+          SpeechService(loadedRecognizer, SAMPLE_RATE, recorder)
+        } catch (error: Exception) {
+          audioRecord = null
+          recorder.release()
+          throw error
+        }
         speechService = service
         Log.i(TAG, "Calling SpeechService.startListening()")
         service.startListening(this@VoskSpeechModule)
