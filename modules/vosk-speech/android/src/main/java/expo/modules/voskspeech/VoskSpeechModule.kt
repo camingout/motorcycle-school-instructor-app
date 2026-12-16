@@ -239,7 +239,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
 
   override fun definition() = ModuleDefinition {
     Name("VoskSpeech")
-    Events("onDownloadProgress", "onPartialResult", "onResult", "onFinalResult", "onRecognitionError", "onRecognitionTimeout")
+    Events("onDownloadProgress", "onRecognitionStarted", "onPartialResult", "onResult", "onFinalResult", "onRecognitionError", "onRecognitionTimeout")
 
     AsyncFunction("isModelInstalled") {
       isInstalled()
@@ -265,6 +265,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         val service = SpeechService(loadedRecognizer, SAMPLE_RATE)
         speechService = service
         service.startListening(this@VoskSpeechModule)
+        mainHandler.post { sendEvent("onRecognitionStarted", emptyMap()) }
         promise.resolve(null)
       } catch (error: Exception) {
         stopService()
