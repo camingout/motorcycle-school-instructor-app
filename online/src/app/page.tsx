@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePreferences } from "./preferences-provider";
+import HomePhoneDemo from "./home-phone-demo";
 
 const instructorTools = [
   { number: "01", icon: "▦", title: "Розклад занять", text: "Плануйте робочий день, переглядайте заняття та тримайте графік під контролем." },
@@ -24,7 +25,7 @@ export default function HomePage() {
 
   return (
     <main className="marketing-home">
-      <header className="mh-header">
+      <header className="mh-header" id="home-top">
         <a className="mh-brand" href="/" aria-label="Motoinstructor.app — головна">
           <span className="mh-brand-mark">M</span>
           <span>motoinstructor<span className="mh-brand-dot">.app</span></span>
@@ -63,19 +64,7 @@ export default function HomePage() {
         </div>
         <div className="mh-hero-visual" aria-label="Інтерфейс робочого простору Motoinstructor.app">
           <div className="mh-visual-glow" />
-          <div className="mh-device">
-            <div className="mh-device-top"><span>ІЛЮСТРАТИВНИЙ ПРИКЛАД ІНТЕРФЕЙСУ</span><span className="mh-live-dot" /></div>
-            <div className="mh-device-date">СЬОГОДНІ · РОЗКЛАД</div>
-            <div className="mh-device-heading">Мій день</div>
-            <div className="mh-device-summary"><div><b>4</b><span>заняття</span></div><div><b>2</b><span>учні</span></div><div><b>1</b><span>вільне вікно</span></div></div>
-            <div className="mh-timeline">
-              <div className="mh-time-row"><time>09:00</time><div className="mh-lesson-card"><b>Практичне заняття</b><span>Андрій · Майданчик</span></div></div>
-              <div className="mh-time-row"><time>11:00</time><div className="mh-lesson-card is-active"><b>Практичне заняття</b><span>Олена · Місто</span></div></div>
-              <div className="mh-time-row"><time>13:00</time><div className="mh-free-slot">Вільний час</div></div>
-              <div className="mh-time-row"><time>15:00</time><div className="mh-lesson-card"><b>Практичне заняття</b><span>Максим · Майданчик</span></div></div>
-            </div>
-            <div className="mh-device-bottom"><span>motoinstructor.app</span><span>● Синхронізація</span></div>
-          </div>
+          <HomePhoneDemo />
           <div className="mh-float-card"><span className="mh-float-icon">✓</span><div><b>Усе за планом</b><small>Робочий день під контролем</small></div></div>
         </div>
       </section>

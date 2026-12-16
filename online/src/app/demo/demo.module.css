@@ -1,0 +1,193 @@
+.topbarActions{display:flex;align-items:center;gap:9px;margin-left:auto}
+.branchSelect{display:grid;gap:3px;min-width:150px}
+.branchSelect>span{color:var(--ip-color-subtle);font-size:8px;font-weight:850;letter-spacing:.12em}
+.branchSelect select{width:100%;height:36px;padding:0 9px;border:1px solid var(--ip-color-border);border-radius:8px;background:var(--ip-color-surface);color:var(--ip-color-text);font:inherit;font-size:11px}
+.topbarButton{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;border:1px solid var(--ip-color-border);border-radius:9px;background:var(--ip-color-surface);color:var(--ip-color-text);font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.topbarButton span{display:grid;min-width:19px;height:19px;place-items:center;border-radius:99px;background:var(--ip-color-accent-soft);color:var(--ip-color-accent);font-size:10px}
+.readOnlyNote{margin:0;padding:0 8px 4px;color:var(--ip-color-muted);font-size:10px;line-height:1.5}
+.calendarPage{width:min(1160px,calc(100% - 68px));margin:0 auto;padding:28px 0 40px}
+.calendarContent{display:grid;gap:16px;min-width:0}
+.lessonsWorkspaceGrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start;gap:14px;min-width:0}
+.lessonCreateCard,.dayScheduleCard,.calendarPanel{min-width:0;padding:18px;border:1px solid var(--ip-color-border);border-radius:15px;background:var(--ip-color-surface);color:var(--ip-color-text)}
+.lessonCreateHeading{margin-bottom:14px}
+.lessonCreateHeading h2,.dayScheduleHeader h2{margin:5px 0;color:var(--ip-color-text);font-size:18px;letter-spacing:-.025em}
+.lessonCreateForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:11px}
+.lessonCreateForm label,.inlineStudentForm label{display:grid;min-width:0;align-content:start;gap:5px;color:var(--ip-color-muted);font-size:11px;font-weight:700}
+.lessonCreateForm label>span,.inlineStudentForm label>span{color:var(--ip-color-muted)}
+.lessonCreateForm input,.lessonCreateForm select,.lessonCreateForm textarea,.inlineStudentForm input{width:100%;min-width:0;min-height:42px;padding:8px 9px;border:1px solid var(--ip-color-border);border-radius:8px;background:var(--ip-color-surface);color:var(--ip-color-text);font:inherit;font-size:12px}
+.lessonCreateForm textarea{resize:vertical}
+.lessonCreateForm :is(input,select,textarea):focus-visible,.inlineStudentForm input:focus-visible{outline:3px solid var(--ip-color-focus);outline-offset:1px}
+.formWide{grid-column:1/-1}
+.studentSelectField{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.studentSelectField>label{min-width:0}
+.studentSelectField>.button{min-height:42px;padding:0 11px;white-space:nowrap}
+.timeFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.inlineStudentForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:11px;border:1px solid var(--ip-color-border);border-radius:10px;background:var(--ip-color-surface-muted)}
+.inlineStudentForm>div{grid-column:1/-1;display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.inlineStudentForm .button{min-height:40px;padding:0 12px;font-size:11px}
+.formError{margin:0;color:var(--ip-color-danger)!important;font-size:11px!important;line-height:1.45}
+.lessonCreateForm small{color:var(--ip-color-muted);font-size:10px;line-height:1.4}
+.lessonCreateForm>button[type=submit]{min-height:46px}
+.dayScheduleCard{display:grid;gap:11px}
+.dayScheduleHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.dayScheduleHeader h2{margin:4px 0}
+.dayScheduleHeader p{margin:0;color:var(--ip-color-muted);font-size:12px;line-height:1.5;text-transform:capitalize}
+.dayScheduleHeader>.button{min-height:40px;padding:0 12px;white-space:nowrap}
+.dayScheduleInstructor{margin:0;padding-bottom:9px;border-bottom:1px solid var(--ip-color-border);color:var(--ip-color-muted);font-size:11px;font-weight:700}
+.daySlots{display:grid;gap:5px;max-height:430px;margin:0;padding:0 3px 0 0;overflow-y:auto;overscroll-behavior:contain;list-style:none}
+.daySlots li{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:8px;min-width:0}
+.daySlots time{color:var(--ip-color-muted);font-size:11px;font-variant-numeric:tabular-nums}
+.daySlot{display:flex;min-width:0;min-height:38px;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;border:1px solid var(--ip-color-border);border-radius:8px;background:var(--ip-color-success-soft);color:var(--ip-color-success);font:inherit;font-size:11px;font-weight:750;text-align:left;cursor:pointer}
+.daySlot small{font-size:9px;font-weight:600}
+.daySlot:disabled{cursor:not-allowed;opacity:.8}
+.slot_busy{background:var(--ip-color-danger-soft);color:var(--ip-color-danger)}
+.slot_break{background:var(--ip-color-warning-soft);color:var(--ip-color-warning)}
+.slot_off{background:var(--ip-color-surface-muted);color:var(--ip-color-subtle)}
+.dayScheduleLegend{display:flex;flex-wrap:wrap;gap:7px}
+.dayScheduleLegend span{padding:4px 7px;border-radius:99px;font-size:9px;font-weight:750}
+.dayScheduleLegend .slot_free{background:var(--ip-color-success-soft);color:var(--ip-color-success)}
+.dayScheduleLegend .slot_busy{background:var(--ip-color-danger-soft);color:var(--ip-color-danger)}
+.dayScheduleLegend .slot_break{background:var(--ip-color-warning-soft);color:var(--ip-color-warning)}
+.dayScheduleLegend .slot_off{background:var(--ip-color-surface-muted);color:var(--ip-color-subtle)}
+.outsideSchedule{display:flex;align-items:center;gap:7px;margin:0;color:var(--ip-color-subtle);font-size:10px}
+.outsideSchedule span{width:9px;height:9px;border-radius:3px;background:var(--ip-color-subtle)}
+.calendarPanel{display:grid;gap:12px}
+.calendarPanel :global(.month-toolbar){margin:0;padding:9px 12px;border:1px solid var(--ip-color-border);border-radius:11px;background:var(--ip-color-surface-muted)}
+.calendarPanel :global(.month-toolbar strong){min-width:0;color:var(--ip-color-text)}
+.calendarPanel :global(.lessons-month-toolbar){gap:8px}
+.calendarPanel :global(.lessons-month-toolbar strong){flex:1;min-width:0}
+.lessonList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));align-items:start;gap:10px}
+.lessonCard{display:grid;min-width:0;gap:8px;padding:13px;border:1px solid var(--ip-color-border);border-radius:11px;background:var(--ip-color-surface-muted);color:var(--ip-color-muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.lessonCardHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lessonCardHeading strong{color:var(--ip-color-text);font-size:13px}
+.lessonCardHeading>span{font-weight:750}
+.monthLoad{display:grid;gap:11px;min-width:0}
+.monthGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.monthGrid>strong{padding:5px 0;color:var(--ip-color-muted);font-size:10px;text-align:center}
+.monthDay{display:flex;min-width:0;min-height:76px;flex-direction:column;gap:5px;padding:6px;border:1px solid var(--ip-color-border);border-radius:8px;background:var(--ip-color-surface-muted);color:var(--ip-color-muted);font-size:9px}
+.monthDay>strong{color:var(--ip-color-text);font-size:12px}
+.monthDay>span{font-size:8px}
+.monthMarkers{display:flex;gap:2px;height:10px;overflow:hidden;border-radius:4px}
+.courseSummary,.statusLegend{display:flex;flex-wrap:wrap;gap:7px 13px;color:var(--ip-color-muted);font-size:10px;line-height:1.5}
+.statusLegend span{display:flex;align-items:center;gap:5px}
+.statusLegend i{width:8px;height:8px;border-radius:3px}
+.localDataNote{margin:0;color:var(--ip-color-subtle);font-size:10px;line-height:1.45}
+.notice{width:min(1160px,calc(100% - 68px));margin:14px auto 0;padding:10px 13px;border:1px solid var(--ip-color-border);border-radius:10px;background:var(--ip-color-surface);color:var(--ip-color-muted);font-size:12px}
+.drawerBackdrop{position:fixed;inset:0;z-index:150;border:0;background:rgba(8,15,25,.25)}
+.drawer{position:fixed;inset:0 0 0 auto;z-index:151;display:flex;width:min(440px,94vw);flex-direction:column;background:var(--ip-color-surface);color:var(--ip-color-text);box-shadow:-16px 12px 40px rgba(15,23,42,.16)}
+.drawerHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:19px;border-bottom:1px solid var(--ip-color-border)}
+.drawerHeader h2{margin:0 0 5px;font-size:18px}
+.drawerHeader p{margin:0;color:var(--ip-color-muted);font-size:11px}
+.drawerClose{flex:none;padding:8px 10px;border:1px solid var(--ip-color-border);border-radius:8px;background:var(--ip-color-surface);color:var(--ip-color-text);font:inherit;font-size:11px;cursor:pointer}
+.drawerList{display:grid;align-content:start;gap:10px;overflow:auto;padding:14px}
+.drawerCard{display:grid;gap:8px;padding:14px;border:1px solid var(--ip-color-border);border-radius:12px;background:var(--ip-color-surface)}
+.drawerCard strong{font-size:14px}
+.drawerCard>span{color:var(--ip-color-muted);font-size:12px}
+.drawerCard button{justify-self:start}
+.drawerEmpty{padding:18px;color:var(--ip-color-muted);font-size:13px;text-align:center}
+.dataGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.dataCard{display:grid;gap:9px;padding:17px;border:1px solid var(--ip-color-border);border-radius:15px;background:var(--ip-color-surface)}
+.dataCard h2,.dataCard h3{margin:0;color:var(--ip-color-text);font-size:16px}
+.dataCard p{margin:0;color:var(--ip-color-muted);font-size:12px;line-height:1.55}
+.dataMeta{display:flex;flex-wrap:wrap;gap:8px;color:var(--ip-color-muted);font-size:11px}
+.progressTrack{height:8px;overflow:hidden;border-radius:99px;background:var(--ip-color-surface-muted)}
+.progressTrack span{display:block;height:100%;border-radius:inherit;background:var(--ip-color-accent)}
+.panelHeading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:8px 0 22px;padding-bottom:20px;border-bottom:1px solid var(--ip-color-border)}
+.panelHeading h1{margin:8px 0 6px;color:var(--ip-color-text);font-size:clamp(28px,3vw,38px);letter-spacing:-.05em}
+.panelHeading p{margin:0;color:var(--ip-color-muted);font-size:13px}
+.eyebrow{color:var(--ip-color-subtle);font-size:9px;font-weight:900;letter-spacing:.15em}
+.countBadge{display:grid;min-width:58px;height:58px;place-items:center;border:1px solid var(--ip-color-border);border-radius:13px;background:var(--ip-color-surface);color:var(--ip-color-accent);font-size:22px;font-weight:850}
+.courseStudent{color:var(--ip-color-muted);font-size:11px}
+.lessonCard{appearance:none;color:var(--ip-color-text);font:inherit;text-align:left;cursor:pointer;transition:border-color .16s,box-shadow .16s,transform .16s}
+.lessonCard:hover{border-color:var(--ip-color-accent)!important;box-shadow:var(--ip-shadow-card);transform:translateY(-1px)}
+.lessonCard:focus-visible,.lessonMarker:focus-visible,.dialogIconButton:focus-visible{outline:3px solid var(--ip-color-focus);outline-offset:2px}
+.lessonMarker{display:block;min-height:10px;padding:0;border:0;border-radius:4px;cursor:pointer}
+.lessonDialog{width:min(560px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);margin:auto;padding:0;overflow:auto;border:1px solid var(--ip-color-border);border-radius:16px;background:var(--ip-color-surface);color:var(--ip-color-text);box-shadow:0 24px 70px rgba(12,24,21,.24)}
+.lessonDialog::backdrop{background:rgba(8,15,25,.54);backdrop-filter:blur(2px)}
+.lessonDialogHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 24px 17px;border-bottom:1px solid var(--ip-color-border)}
+.lessonDialogHeader h2{margin:7px 0 0;color:var(--ip-color-text);font-size:22px;letter-spacing:-.04em}
+.dialogEyebrow{color:var(--ip-color-subtle);font-size:9px;font-weight:900;letter-spacing:.13em}
+.dialogIconButton{display:grid;flex:0 0 36px;width:36px;height:36px;place-items:center;border:1px solid var(--ip-color-border);border-radius:9px;background:var(--ip-color-surface);color:var(--ip-color-muted);font:inherit;font-size:25px;line-height:1;cursor:pointer}
+.lessonDetails{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:0;padding:8px 24px}
+.lessonDetails>div{min-width:0;padding:13px 8px;border-bottom:1px solid var(--ip-color-border)}
+.lessonDetails dt{margin-bottom:5px;color:var(--ip-color-subtle);font-size:10px;font-weight:750}
+.lessonDetails dd{margin:0;color:var(--ip-color-text);font-size:13px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
+.lessonDetails .dialogNote{grid-column:1/-1}
+.dialogStatus{font-weight:800}
+.lessonDialogFooter{display:flex;justify-content:flex-end;padding:12px 24px 20px}
+.lessonStatusActions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;padding:12px 24px;border-top:1px solid var(--ip-color-border)}
+.moveDialog{width:min(440px,calc(100vw - 32px))}
+.moveForm{display:grid;gap:14px;padding:18px 24px 8px}
+.moveForm label{display:grid;gap:6px;color:var(--ip-color-muted);font-size:11px;font-weight:750}
+.moveForm input{width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--ip-color-border);border-radius:8px;background:var(--ip-color-surface);color:var(--ip-color-text);font:inherit;font-size:14px}
+.moveForm input:focus-visible{outline:3px solid var(--ip-color-focus);outline-offset:1px}
+.moveForm .lessonDialogFooter{gap:9px;padding:4px 0 14px}
+.calendarActions{display:flex;justify-content:flex-end;margin:-7px 0 15px}
+.createDialog{width:min(680px,calc(100vw - 32px))}
+.createForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px 24px 8px}
+.createForm label{display:grid;align-content:start;gap:6px;color:var(--ip-color-text);font-size:11px;font-weight:750}
+.createForm label>span{color:var(--ip-color-muted)}
+.readOnlyField{display:flex;align-items:center;min-height:40px;padding:8px 10px;border:1px solid var(--ip-color-border);border-radius:8px;background:var(--ip-color-surface-muted);color:var(--ip-color-muted);font-size:12px;font-weight:500}
+.createForm input,.createForm select,.createForm textarea{width:100%;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--ip-color-border);border-radius:8px;background:var(--ip-color-surface);color:var(--ip-color-text);font:inherit;font-size:12px}
+.createForm textarea{resize:vertical}
+.createForm input:focus-visible,.createForm select:focus-visible,.createForm textarea:focus-visible{outline:3px solid var(--ip-color-focus);outline-offset:1px}
+.createForm small{color:var(--ip-color-muted);font-size:10px;font-weight:500;line-height:1.45}
+.formWide{grid-column:1/-1}
+.formError{margin:0;color:var(--ip-color-danger)!important;font-size:11px!important;line-height:1.5}
+.createForm .lessonDialogFooter{gap:9px;margin-top:0;padding:4px 0 14px}
+
+@media(max-width:850px){
+ .calendarPage{width:calc(100% - 40px);padding-top:23px}
+ .lessonsWorkspaceGrid{grid-template-columns:minmax(0,1fr)}
+ .topbarActions{gap:6px}
+ .branchSelect{min-width:120px}
+ .topbarButton{min-height:34px;padding-inline:8px;font-size:10px}
+ .notice{width:calc(100% - 40px)}
+}
+@media(max-width:600px){
+ .calendarPage{width:calc(100% - 32px);padding-top:18px}
+ .lessonCreateCard,.dayScheduleCard,.calendarPanel{padding:13px}
+ .lessonCreateForm{grid-template-columns:minmax(0,1fr);gap:10px}
+ .formWide{grid-column:1}
+ .studentSelectField{grid-template-columns:minmax(0,1fr) auto}
+ .studentSelectField>.button{padding-inline:9px}
+ .inlineStudentForm{grid-template-columns:minmax(0,1fr)}
+ .inlineStudentForm>div{grid-column:1}
+ .daySlots{max-height:390px}
+ .calendarPanel :global(.lessons-month-toolbar){gap:5px;padding:7px}
+ .monthGrid{gap:3px}
+ .monthDay{min-height:65px;padding:4px}
+ .monthDay>span{font-size:7px}
+ .topbarActions{gap:5px}
+ .branchSelect{min-width:0;width:105px}
+ .branchSelect>span{display:none}
+ .branchSelect select{height:32px;padding-inline:5px;font-size:9px}
+ .topbarButton{width:34px;min-width:34px;height:34px;justify-content:center;overflow:hidden;padding:0;font-size:0}
+ .topbarButton span{font-size:10px}
+ .topbarActions :global(.instructor-topbar-status){display:none}
+ .notice{width:calc(100% - 32px)}
+ .drawer{width:100%;max-height:100dvh}
+ .lessonDialog{width:calc(100vw - 20px);max-height:calc(100dvh - 20px);border-radius:13px}
+ .lessonDialogHeader{padding:17px 17px 14px}
+ .lessonDialogHeader h2{font-size:20px}
+ .lessonDetails{gap:0;padding:6px 12px}
+ .lessonDetails>div{padding:11px 6px}
+ .lessonDetails dt{font-size:9px}
+ .lessonDetails dd{font-size:12px}
+ .lessonDialogFooter{padding:10px 17px max(16px,env(safe-area-inset-bottom))}
+ .lessonStatusActions{gap:7px;padding:11px 17px}
+ .lessonStatusActions button{flex:1 1 100%}
+ .moveForm{gap:12px;padding:15px 17px 5px}
+ .moveForm .lessonDialogFooter{justify-content:stretch;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+ .moveForm .lessonDialogFooter button{flex:1;min-height:44px}
+ .calendarActions{margin:0 0 12px}
+ .createDialog{width:calc(100vw - 20px)}
+ .createForm{grid-template-columns:1fr;gap:12px;padding:15px 17px 5px}
+ .formWide{grid-column:1}
+ .createForm .lessonDialogFooter{justify-content:stretch;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+ .createForm .lessonDialogFooter button{flex:1}
+ .panelHeading{align-items:flex-start;margin-top:3px;padding-bottom:18px}
+ .panelHeading h1{font-size:29px}
+ .dataGrid{grid-template-columns:1fr;gap:9px}
+ .dataCard{padding:14px}
+}
