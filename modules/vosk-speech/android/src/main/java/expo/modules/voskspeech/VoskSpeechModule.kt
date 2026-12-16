@@ -1,6 +1,5 @@
 package expo.modules.voskspeech
 
-import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONObject
@@ -51,7 +50,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
   private fun parseText(raw: String?): String {
     if (raw.isNullOrBlank()) return ""
     return try {
-      JSONObject(raw).optString("text", "")
+      JSONObject(raw).let { it.optString("text", it.optString("partial", "")) }
     } catch (_: Exception) {
       raw
     }
@@ -106,7 +105,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         digest.update(buffer, 0, count)
       }
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
   }
 
   private fun downloadAndInstall(promise: Promise) {
@@ -162,7 +161,9 @@ class VoskSpeechModule : Module(), RecognitionListener {
           staging.deleteRecursively()
         }
         if (!isInstalled()) throw IllegalStateException("The installed Vosk model is incomplete")
-        mainHandler.post { promise.resolve(mapOf("installed" to true, "sizeBytes" to zipFile.length())) }
+        val archiveSize = zipFile.length()
+        zipFile.delete()
+        mainHandler.post { promise.resolve(mapOf("installed" to true, "sizeBytes" to archiveSize)) }
       } catch (error: Exception) {
         zipFile.delete()
         staging.deleteRecursively()
@@ -255,7 +256,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         }
         stopService()
         model?.close()
-        val context: Context = appContext.reactContext ?: throw IllegalStateException("Android context is unavailable")
+        if (appContext.reactContext == null) throw IllegalStateException("Android context is unavailable")
         val loadedModel = Model(installedModelDir().absolutePath)
         model = loadedModel
         val loadedRecognizer = Recognizer(loadedModel, SAMPLE_RATE)
