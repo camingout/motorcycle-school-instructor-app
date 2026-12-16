@@ -2,6 +2,7 @@
   lessonProgressUnits,
   formatCourseUnits,
   normalizeStudentName,
+  matchStudentNameInTranscript,
   getCourseCycles,
   renumberLocalCourseLessons,
   getChronologicalOneOffLessonNumbers,
@@ -57,6 +58,44 @@ describe('normalizeStudentName', () => {
     expect(normalizeStudentName('  Іван   Петренко ')).toBe(
       normalizeStudentName('іван петренко')
     );
+  });
+});
+
+
+describe('matchStudentNameInTranscript', () => {
+  const students = [
+    { name: 'Олена Коваль' },
+    { name: 'Марія Шевченко' },
+  ];
+
+  test.each([
+    ['запиши Олена', 'Олена Коваль'],
+    ['запиши Олену на завтра', 'Олена Коваль'],
+    ['заняття для Олени', 'Олена Коваль'],
+    ['запиши Марія', 'Марія Шевченко'],
+    ['запиши Марію', 'Марія Шевченко'],
+  ])('resolves "%s" to the canonical directory name', (transcript, expected) => {
+    expect(matchStudentNameInTranscript(transcript, students)).toBe(expected);
+  });
+
+  test('uses a full name to disambiguate students with the same first name', () => {
+    expect(matchStudentNameInTranscript('запиши Олену Іваненко', [
+      { name: 'Олена Петренко' },
+      { name: 'Олена Іваненко' },
+    ])).toBe('Олена Іваненко');
+  });
+
+  test('does not guess when only an ambiguous first name is spoken', () => {
+    expect(matchStudentNameInTranscript('запиши Олену', [
+      { name: 'Олена Петренко' },
+      { name: 'Олена Іваненко' },
+    ])).toBeUndefined();
+  });
+
+  test('does not match a similar but different name by prefix', () => {
+    expect(matchStudentNameInTranscript('запиши Оленко', [
+      { name: 'Олена Коваль' },
+    ])).toBeUndefined();
   });
 });
 
