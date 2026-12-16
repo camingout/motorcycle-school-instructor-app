@@ -598,6 +598,12 @@ export default function App() {
       addVoskListener('onDownloadProgress', event => {
         setVoskDownloadProgress(Math.max(0, Math.min(100, Number(event.progress) || 0)));
       }),
+      addVoskListener('onRecognitionStarted', () => {
+        if (voiceEngineRef.current !== 'vosk') return;
+        setVoiceStarting(false);
+        setVoiceRecognizing(true);
+        setVoiceError('');
+      }),
       addVoskListener('onPartialResult', event => {
         if (voiceEngineRef.current !== 'vosk') return;
         const partial = String(event.text || '').trim();
@@ -2367,8 +2373,6 @@ export default function App() {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) throw new Error('Немає дозволу на мікрофон.');
       await startVoskRecognition();
-      setVoiceStarting(false);
-      setVoiceRecognizing(true);
     } catch (error) {
       voiceEngineRef.current = 'system';
       setVoiceStarting(false);
@@ -2421,6 +2425,19 @@ export default function App() {
       setVoskDownloading(false);
     }
   }
+
+  const stopVoiceRecognition = () => {
+    const engine = voiceEngineRef.current;
+    voiceEngineRef.current = 'system';
+    voiceFallbackPromptShownRef.current = false;
+    if (engine === 'vosk') stopVoskRecognition();
+    else {
+      try { ExpoSpeechRecognitionModule.stop(); } catch (_) {}
+    }
+    setVoiceStarting(false);
+    setVoiceRecognizing(false);
+    setVoiceError('');
+  };
 
   const startVoiceRecognition = async () => {
     if (!canCreateLocalLessons) return;
@@ -2935,7 +2952,7 @@ export default function App() {
           <View style={[styles.bottomNav,{backgroundColor:palette.panel,borderTopColor:palette.border}]}>
             <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'home'}} onPress={() => setActiveTab('home')} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'home'?'#176B55':palette.muted}]}>⌂</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'home'?'#176B55':palette.muted}]}>Головна</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'schedule'}} onPress={() => setActiveTab('schedule')} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'schedule'?'#176B55':palette.muted}]}>▦</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'schedule'?'#176B55':palette.muted}]}>Розклад</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Голосове введення" onPress={() => { setActiveTab('home'); if (canCreateLocalLessons) void startVoiceRecognition(); }} style={styles.bottomNavVoiceWrap}><View style={[styles.bottomNavVoice,{backgroundColor:voiceRecognizing?'#B42318':'#176B55'}]}><Text style={styles.bottomNavVoiceIcon}>{voiceRecognizing?'●':'🎙'}</Text></View><Text style={[styles.bottomNavLabel,{color:voiceRecognizing?'#B42318':'#176B55'}]}>Голос</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Голосове введення" onPress={() => { setActiveTab('home'); if (voiceStarting || voiceRecognizing) stopVoiceRecognition(); else if (canCreateLocalLessons) void startVoiceRecognition(); }} style={styles.bottomNavVoiceWrap}><View style={[styles.bottomNavVoice,{backgroundColor:voiceRecognizing?'#B42318':'#176B55'}]}><Text style={styles.bottomNavVoiceIcon}>{voiceRecognizing?'■':voiceStarting?'×':'🎙'}</Text></View><Text style={[styles.bottomNavLabel,{color:voiceRecognizing?'#B42318':'#176B55'}]}>Голос</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'students'}} onPress={() => { setActiveTab('students'); setStudentsListVisible(true); }} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'students'?'#176B55':palette.muted}]}>♙</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'students'?'#176B55':palette.muted}]}>Учні</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'more'}} onPress={() => { setActiveTab('more'); setSettingsVisible(true); }} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'more'?'#176B55':palette.muted}]}>•••</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'more'?'#176B55':palette.muted}]}>Ще</Text></Pressable>
           </View>
