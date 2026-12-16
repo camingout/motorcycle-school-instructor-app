@@ -146,13 +146,13 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
   if (/(?:^|\s)(сьогодні|завтра|післязавтра)(?=\s|$|[,.;])/.test(lower) || /\b\d{1,2}[./]\d{1,2}/.test(lower) || /\b\d{1,2}\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)(?=\s|$|[,.;])/.test(lower)) {
     date = `${nextDate.getFullYear()}-${String(nextDate.getMonth()+1).padStart(2,'0')}-${String(nextDate.getDate()).padStart(2,'0')}`;
   }
-  const timePattern = /(?:^|\s)(?:о|об)\s*([01]?\d|2[0-3])(?:(?:[:.])([0-5]\d)|\s+([0-5]\d))?\s*(ранку|дня|вечора)?(?!\s*(?:занять|хв|год|днів)(?:\s|$))/;
+  const timePattern = /(?:^|\s)(?:(?:о|об)\s*([01]?\d|2[0-3])(?:(?:[:.])([0-5]\d)|\s+([0-5]\d))?|([01]?\d|2[0-3]):([0-5]\d))\s*(ранку|дня|вечора)?(?!\s*(?:занять|хв|год|днів)(?:\s|$))/;
   const timeMatch = lower.match(timePattern);
   if (timeMatch) {
-    let hour = Number(timeMatch[1]);
-    const minute = Number(timeMatch[2] || timeMatch[3] || 0);
-    if (timeMatch[4] === 'вечора' && hour < 12) hour += 12;
-    if (timeMatch[4] === 'ранку' && hour === 12) hour = 0;
+    let hour = Number(timeMatch[1] || timeMatch[4]);
+    const minute = Number(timeMatch[2] || timeMatch[3] || timeMatch[5] || 0);
+    if (timeMatch[6] === 'вечора' && hour < 12) hour += 12;
+    if (timeMatch[6] === 'ранку' && hour === 12) hour = 0;
     if (hour >= 7 && hour <= 21 && minute % 15 === 0) fields.time = `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
   }
   let duration: number | undefined;
