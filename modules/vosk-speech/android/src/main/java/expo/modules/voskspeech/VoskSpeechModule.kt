@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
-import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
@@ -224,8 +223,10 @@ class VoskSpeechModule : Module(), RecognitionListener {
   private fun logAudioRouteOnce() {
     if (audioRouteLogged) return
     audioRouteLogged = true
-    val sessionId = try { speechService?.audioSessionId } catch (_: Exception) { null }
-    Log.i(TAG, "Audio route details are not exposed by SpeechService 0.3.75; audioSessionId=${sessionId ?: "unavailable"}")
+    // Vosk Android 0.3.75 does not expose its internal AudioRecord or audio
+    // session through SpeechService. The available input devices, format,
+    // and audio-effect capabilities are logged when recognition starts.
+    Log.i(TAG, "Detailed AudioRecord route/session is not exposed by Vosk Android 0.3.75 SpeechService API")
   }
 
   override fun onPartialResult(hypothesis: String?) {
