@@ -2422,15 +2422,13 @@ export default function App() {
     );
   };
   const renderCourseTemplateItem = (item: CourseTemplateCache, keyPrefix: string) => (
-    <View key={keyPrefix + ':course:' + item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
-      <View style={styles.settingsItemHeader}>
-        <View style={{flex:1,minWidth:0,gap:4}}>
-          <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>
-          <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>Курс · {item.totalLessons} занять{item.active ? '' : ' · Неактивний'}</Text></View>
-        </View>
+    <View key={keyPrefix + ':course:' + item.id} style={{borderWidth:1,borderColor:palette.border,borderRadius:9,backgroundColor:palette.input,paddingHorizontal:10,paddingVertical:7,marginBottom:6,opacity:item.active?1:0.65}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+        <View style={{width:7,height:7,borderRadius:4,backgroundColor:item.active?'#16A34A':palette.muted}} />
+        <Text numberOfLines={1} style={{flex:1,minWidth:0,fontSize:12,fontWeight:'800',color:item.active?palette.text:palette.muted}}>{item.name}</Text>
+        <Text style={{fontSize:10,fontWeight:'700',color:palette.muted}}>{item.totalLessons} занять</Text>
+        {!item.active ? <Text style={{fontSize:9,fontWeight:'700',color:palette.muted}}>Неактивний</Text> : null}
       </View>
-      <View style={styles.settingsItemDivider} />
-      <View style={styles.settingsItemActions}><Text style={{fontSize:11,color:palette.muted,fontWeight:'700'}}>Керується вебкабінетом</Text></View>
     </View>
   );
 
@@ -3081,7 +3079,8 @@ export default function App() {
                   <View style={[styles.schoolColorDot,{backgroundColor:school.color}]} />
                   <Text style={{color:palette.text,fontSize:13,fontWeight:'900',flex:1}}>{school.name}</Text>
                 </View>
-                <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginBottom:5}}>КУРСИ</Text>
+                <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginBottom:3}}>КУРСИ</Text>
+                {schoolCourses.length ? <Text style={{color:palette.muted,fontSize:10,marginBottom:6}}>Редагування програм доступне у вебкабінеті.</Text> : null}
                 {schoolCourses.map(item => renderCourseTemplateItem(item, school.id))}
                 {courseTypes.map(item => renderLessonTypeItem(item, school.id))}
                 <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginTop:8,marginBottom:5}}>РАЗОВІ ЗАНЯТТЯ</Text>
