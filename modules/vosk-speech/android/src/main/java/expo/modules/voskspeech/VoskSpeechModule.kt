@@ -37,7 +37,6 @@ class VoskSpeechModule : Module(), RecognitionListener {
   @Volatile private var speechService: SpeechService? = null
   @Volatile private var model: Model? = null
   @Volatile private var recognizer: Recognizer? = null
-  @Volatile private var endOfSpeechRunnable: Runnable? = null
   @Volatile private var isDownloading = false
 
   private fun appFilesDir(): File {
@@ -184,8 +183,6 @@ class VoskSpeechModule : Module(), RecognitionListener {
   @Synchronized
   private fun stopService() {
     Log.i(TAG, "stopService requested; serviceActive=${speechService != null}, recognizerActive=${recognizer != null}")
-    endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
-    endOfSpeechRunnable = null
 
     // Stop and join the audio-recognition thread before releasing its native
     // Recognizer. All teardown paths go through this synchronized method.
@@ -227,16 +224,10 @@ class VoskSpeechModule : Module(), RecognitionListener {
     Log.d(TAG, "RecognitionListener.onResult received; payloadLength=${hypothesis?.length ?: 0}")
     val text = parseText(hypothesis)
     if (text.isNotBlank()) mainHandler.post { sendEvent("onResult", mapOf("text" to text)) }
-    endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
-    val finishAfterSilence = Runnable { stopService() }
-    endOfSpeechRunnable = finishAfterSilence
-    mainHandler.postDelayed(finishAfterSilence, 1400)
   }
 
   override fun onFinalResult(hypothesis: String?) {
     Log.i(TAG, "RecognitionListener.onFinalResult received; payloadLength=${hypothesis?.length ?: 0}")
-    endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
-    endOfSpeechRunnable = null
     val text = parseText(hypothesis)
     if (text.isNotBlank()) mainHandler.post { sendEvent("onFinalResult", mapOf("text" to text)) }
     stopService()
