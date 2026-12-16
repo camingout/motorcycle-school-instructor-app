@@ -131,7 +131,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         connection.connect()
         val status = connection.responseCode
         if (status !in 200..299) throw IllegalStateException("Model download failed with HTTP $status")
-        val total = connection.contentLengthLong
+        val total = connection.contentLength.toLong()
         var downloaded = 0L
         connection.inputStream.use { input ->
           FileOutputStream(zipFile).use { output ->
