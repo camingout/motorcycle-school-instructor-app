@@ -58,6 +58,7 @@ export default function HomePage() {
           <div className="mh-hero-actions">
             <a className="mh-button" href="/download">Завантажити додаток <span>↓</span></a>
             <a className="mh-text-link" href="/sign-in">Почати користуватися <span>↗</span></a>
+            <a className="mh-text-link" href="/demo">Переглянути демо <span>↗</span></a>
             <a className="mh-text-link" href="#possibilities">Можливості сервісу <span>↓</span></a>
           </div>
           <div className="mh-hero-note"><span>✓</span> Для приватних мотоінструкторів і команд мотошкіл</div>
