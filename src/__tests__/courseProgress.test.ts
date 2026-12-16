@@ -85,6 +85,26 @@ describe('matchStudentNameInTranscript', () => {
     ])).toBe('Олена Іваненко');
   });
 
+  test.each([
+    ['запиши Коваль Олену', 'Олена Коваль'],
+    ['запиши Коваль Олену на завтра', 'Олена Коваль'],
+    ['заняття для Шевченко Марії', 'Марія Шевченко'],
+  ])('matches a full name in reverse order: "%s"', (transcript, expected) => {
+    expect(matchStudentNameInTranscript(transcript, students)).toBe(expected);
+  });
+
+  test('does not fall back to a first name when a different surname was spoken', () => {
+    expect(matchStudentNameInTranscript('запиши Олену Іваненко', [
+      { name: 'Олена Коваль' },
+    ])).toBeUndefined();
+  });
+
+  test('does not fall back to a first name when a reversed surname does not match', () => {
+    expect(matchStudentNameInTranscript('запиши Петренко Олену', [
+      { name: 'Олена Коваль' },
+    ])).toBeUndefined();
+  });
+
   test('does not guess when only an ambiguous first name is spoken', () => {
     expect(matchStudentNameInTranscript('запиши Олену', [
       { name: 'Олена Петренко' },
