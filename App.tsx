@@ -2300,7 +2300,7 @@ export default function App() {
           const availableServices = ExpoSpeechRecognitionModule.getSpeechRecognitionServices();
           const defaultService = ExpoSpeechRecognitionModule.getDefaultRecognitionService().packageName || 'unknown';
           androidRecognitionServicePackage = [
-            'com.google.android.tts',
+            'com.google.android.as',
             'com.google.android.googlequicksearchbox',
           ].find(packageName => availableServices.includes(packageName));
           if (!androidRecognitionServicePackage && availableServices.includes(defaultService)) {
