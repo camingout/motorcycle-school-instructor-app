@@ -176,9 +176,13 @@ class VoskSpeechModule : Module(), RecognitionListener {
     }
   }
 
+  @Synchronized
   private fun stopService() {
     endOfSpeechRunnable?.let { mainHandler.removeCallbacks(it) }
     endOfSpeechRunnable = null
+
+    // Stop and join the audio-recognition thread before releasing its native
+    // Recognizer. All teardown paths go through this synchronized method.
     val service = speechService
     speechService = null
     if (service != null) {
@@ -191,11 +195,13 @@ class VoskSpeechModule : Module(), RecognitionListener {
       } catch (_: Exception) {
       }
     }
+
+    val activeRecognizer = recognizer
+    recognizer = null
     try {
-      recognizer?.close()
+      activeRecognizer?.close()
     } catch (_: Exception) {
     }
-    recognizer = null
   }
 
   override fun onPartialResult(hypothesis: String?) {
@@ -219,12 +225,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
     endOfSpeechRunnable = null
     val text = parseText(hypothesis)
     if (text.isNotBlank()) sendEvent("onFinalResult", mapOf("text" to text))
-    speechService = null
-    try {
-      recognizer?.close()
-    } catch (_: Exception) {
-    }
-    recognizer = null
+    stopService()
   }
 
   override fun onError(exception: Exception?) {
