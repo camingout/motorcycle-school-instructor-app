@@ -629,6 +629,7 @@ export default function App() {
         setVoiceStarting(false);
         setVoiceRecognizing(false);
         voiceEngineRef.current = 'system';
+        voiceFallbackPromptShownRef.current = false;
         setVoiceError(`Офлайн-розпізнавання завершилося з помилкою: ${event.message || 'невідома помилка'}`);
       }),
       addVoskListener('onRecognitionTimeout', () => {
@@ -636,6 +637,7 @@ export default function App() {
         setVoiceStarting(false);
         setVoiceRecognizing(false);
         voiceEngineRef.current = 'system';
+        voiceFallbackPromptShownRef.current = false;
         setVoiceError('Час очікування мовлення завершився. Спробуй ще раз.');
       }),
     ];
@@ -2379,19 +2381,24 @@ export default function App() {
   function offerOfflineFallback() {
     if (voiceFallbackPromptShownRef.current) return;
     voiceFallbackPromptShownRef.current = true;
-    if (voskModelInstalled) {
-      Alert.alert('Системне розпізнавання недоступне', 'Перемикаємо голосове введення на офлайн-модуль Vosk Nano.');
-      void startOfflineRecognition();
-      return;
-    }
-    Alert.alert(
-      'Українське розпізнавання недоступне',
-      'Системний сервіс телефона не підтримує українську мову або не може виконати розпізнавання. Можна завантажити офлайн-модуль Vosk Nano (76 МБ). Після цього голосове введення працюватиме без інтернету.',
-      [
-        { text: 'Не зараз', style: 'cancel', onPress: () => { voiceFallbackPromptShownRef.current = false; } },
-        { text: 'Завантажити 76 МБ', onPress: () => { void downloadAndStartVosk(); } },
-      ]
-    );
+    void isVoskModelInstalled().then(installed => {
+      setVoskModelInstalled(installed);
+      if (installed) {
+        Alert.alert('Системне розпізнавання недоступне', 'Перемикаємо голосове введення на офлайн-модуль Vosk Nano.');
+        void startOfflineRecognition();
+        return;
+      }
+      Alert.alert(
+        'Українське розпізнавання недоступне',
+        'Системний сервіс телефона не підтримує українську мову або не може виконати розпізнавання. Можна завантажити офлайн-модуль Vosk Nano (76 МБ). Після цього голосове введення працюватиме без інтернету.',
+        [
+          { text: 'Не зараз', style: 'cancel', onPress: () => { voiceFallbackPromptShownRef.current = false; } },
+          { text: 'Завантажити 76 МБ', onPress: () => { void downloadAndStartVosk(); } },
+        ]
+      );
+    }).catch(() => {
+      voiceFallbackPromptShownRef.current = false;
+    });
   }
 
   async function downloadAndStartVosk() {
@@ -2419,6 +2426,7 @@ export default function App() {
     if (!canCreateLocalLessons) return;
     if (voiceStarting || voiceRecognizing) return;
     voiceEngineRef.current = 'system';
+    voiceFallbackPromptShownRef.current = false;
     setVoiceStarting(true);
     setVoiceError('');
     setVoiceServiceDiagnostics('');
