@@ -2551,7 +2551,7 @@ export default function App() {
             <View style={[styles.homeGreeting,{backgroundColor:palette.panel,borderColor:palette.border}]}>
               <Text style={[styles.homeEyebrow,{color:palette.muted}]}>{selectedDate.toLocaleDateString(getLocale(),{weekday:'long',day:'numeric',month:'long'})}</Text>
               <Text style={[styles.homeTitle,{color:palette.text}]}>Твій робочий день</Text>
-              <Text style={[styles.homeSubtitle,{color:palette.muted}]}>Занять сьогодні: {dayLessons.length} · Проведено: {dayLessons.filter(item => item.status === 'completed').length}</Text>
+              <Text style={[styles.homeSubtitle,{color:palette.muted}]}>Занять на цю дату: {dayLessons.length} · Проведено: {dayLessons.filter(item => item.status === 'completed').length}</Text>
               <View style={styles.homeQuickActions}>
                 {canCreateLocalLessons ? <Pressable onPress={openNextAvailableLesson} style={styles.homePrimaryAction}><Text style={styles.homePrimaryActionText}>＋ Додати заняття</Text></Pressable> : null}
                 <Pressable onPress={() => setActiveTab('schedule')} style={[styles.homeSecondaryAction,{borderColor:palette.border,backgroundColor:palette.button}]}><Text style={[styles.homeSecondaryActionText,{color:palette.text}]}>Відкрити розклад</Text></Pressable>
