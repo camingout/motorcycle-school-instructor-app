@@ -13,7 +13,6 @@ import {
 import * as Notifications from 'expo-notifications';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
-import { addVoskListener, downloadVoskModel, isVoskModelInstalled, startVoskRecognition, stopVoskRecognition } from './modules/vosk-speech/src/VoskSpeech';
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
 import { authorizeGoogleCalendar, authorizeGoogleIdentity, clearGoogleIdentityToken } from './modules/google-calendar-auth/src/GoogleCalendarAuth';
 import { signInWithGoogleAccessToken, MobileSignInResult } from './src/mobileAuth';
@@ -581,105 +580,30 @@ export default function App() {
   const [voiceRecognizing, setVoiceRecognizing] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
   const [voiceFinal, setVoiceFinal] = useState(false);
-  const [voiceError, setVoiceError] = useState('');
-  const [voiceServiceDiagnostics, setVoiceServiceDiagnostics] = useState('');
-  const [, setVoskModelInstalled] = useState(false);
-  const [voskDownloading, setVoskDownloading] = useState(false);
-  const [voskDownloadProgress, setVoskDownloadProgress] = useState(0);
-  const voiceEngineRef = useRef<'system' | 'vosk'>('system');
-  const voskSegmentsRef = useRef<string[]>([]);
-  const voiceFallbackPromptShownRef = useRef(false);
-  useEffect(() => {
-    let mounted = true;
-    void isVoskModelInstalled().then(installed => {
-      if (mounted) setVoskModelInstalled(installed);
-    }).catch(() => {});
-    const subscriptions = [
-      addVoskListener('onDownloadProgress', event => {
-        setVoskDownloadProgress(Math.max(0, Math.min(100, Number(event.progress) || 0)));
-      }),
-      addVoskListener('onRecognitionStarted', () => {
-        if (voiceEngineRef.current !== 'vosk') return;
-        setVoiceStarting(false);
-        setVoiceRecognizing(true);
-        setVoiceError('');
-      }),
-      addVoskListener('onPartialResult', event => {
-        if (voiceEngineRef.current !== 'vosk') return;
-        const partial = String(event.text || '').trim();
-        const completed = voskSegmentsRef.current.join(' ').trim();
-        setVoiceTranscript([completed, partial].filter(Boolean).join(' '));
-      }),
-      addVoskListener('onResult', event => {
-        if (voiceEngineRef.current !== 'vosk') return;
-        const segment = String(event.text || '').trim();
-        if (!segment) return;
-        voskSegmentsRef.current.push(segment);
-        setVoiceTranscript(voskSegmentsRef.current.join(' '));
-      }),
-      addVoskListener('onFinalResult', event => {
-        if (voiceEngineRef.current !== 'vosk') return;
-        const finalSegment = String(event.text || '').trim();
-        if (finalSegment) voskSegmentsRef.current.push(finalSegment);
-        const transcript = voskSegmentsRef.current.join(' ').trim();
-        setVoiceTranscript(transcript);
-        setVoiceStarting(false);
-        setVoiceRecognizing(false);
-        voiceEngineRef.current = 'system';
-        voiceFallbackPromptShownRef.current = false;
-        if (transcript) setVoiceFinal(true);
-        else setVoiceError('Не вдалося розпізнати мовлення. Спробуй ще раз, говори трохи повільніше.');
-      }),
-      addVoskListener('onRecognitionError', event => {
-        if (voiceEngineRef.current !== 'vosk') return;
-        setVoiceStarting(false);
-        setVoiceRecognizing(false);
-        voiceEngineRef.current = 'system';
-        voiceFallbackPromptShownRef.current = false;
-        setVoiceError(`Офлайн-розпізнавання завершилося з помилкою: ${event.message || 'невідома помилка'}`);
-      }),
-      addVoskListener('onRecognitionTimeout', () => {
-        if (voiceEngineRef.current !== 'vosk') return;
-        setVoiceStarting(false);
-        setVoiceRecognizing(false);
-        voiceEngineRef.current = 'system';
-        voiceFallbackPromptShownRef.current = false;
-        setVoiceError('Час очікування мовлення завершився. Спробуй ще раз.');
-      }),
-    ];
-    return () => {
-      mounted = false;
-      subscriptions.forEach(subscription => subscription.remove());
-      stopVoskRecognition();
-    };
-  }, []);
-  useSpeechRecognitionEvent('start', () => { setVoiceStarting(false); setVoiceRecognizing(true); setVoiceError(''); });
-  useSpeechRecognitionEvent('end', () => { setVoiceStarting(false); setVoiceRecognizing(false); });
+  const voiceFailureAlertShownRef = useRef(false);
+  const showVoiceFailure = () => {
+    if (voiceFailureAlertShownRef.current) return;
+    voiceFailureAlertShownRef.current = true;
+    setVoiceStarting(false);
+    setVoiceRecognizing(false);
+    Alert.alert('Голосовий набір', 'Голосовий набір не працює.', [
+      { text: 'Закрити', onPress: () => { voiceFailureAlertShownRef.current = false; } },
+    ]);
+  };
+  useSpeechRecognitionEvent('start', () => { setVoiceStarting(false); setVoiceRecognizing(true); });
+  useSpeechRecognitionEvent('end', () => {
+    setVoiceStarting(false);
+    setVoiceRecognizing(false);
+    if (!voiceFinal && !voiceTranscript.trim()) showVoiceFailure();
+  });
   useSpeechRecognitionEvent('result', event => {
     const recognized = event.results?.[0]?.transcript || '';
     if (recognized) setVoiceTranscript(recognized);
     if (event.isFinal) setVoiceFinal(true);
   });
   useSpeechRecognitionEvent('error', event => {
-    setVoiceStarting(false);
-    setVoiceRecognizing(false);
     if (event.error === 'aborted') return;
-    const messages: Record<string, string> = {
-      'not-allowed': 'Немає дозволу на мікрофон або розпізнавання мовлення. Перевір дозволи Android.',
-      'service-not-allowed': 'На телефоні не активний сервіс розпізнавання. Увімкни «Розпізнавання мовлення та синтез мовлення» від Google (Android 13+) або застосунок Google (Android 12 і нижче).',
-      'language-not-supported': 'Сервіс розпізнавання не підтримує вибрану мову або мовний пакет не встановлений. Перевір налаштування та мовні пакети служби розпізнавання.',
-      'network': 'Сервіс розпізнавання не зміг з’єднатися з мережею. Перевір інтернет і повтори спробу.',
-      'no-speech': 'Не почули мовлення. Натисни кнопку, зачекай сигналу запуску й говори поруч із телефоном.',
-      'speech-timeout': 'Не почули мовлення. Натисни кнопку та почни говорити одразу після запуску.',
-      'busy': 'Сервіс розпізнавання зайнятий. Зачекай кілька секунд і повтори.',
-      'audio-capture': 'Не вдалося отримати звук із мікрофона. Перевір, чи не використовує його інша програма.',
-      'too-many-requests': 'Забагато запитів до сервісу розпізнавання. Зачекай хвилину й повтори.',
-    };
-    const code = String(event.error || 'unknown');
-    setVoiceError(`${t(messages[code] || 'Не вдалося розпізнати мовлення. Перевір сервіс розпізнавання та повтори.')} (${uiLanguage === 'ru' ? 'код' : uiLanguage === 'en' ? 'code' : 'код'}: ${code})`);
-    if (Platform.OS === 'android' && ['language-not-supported', 'service-not-allowed', 'network', 'recognizer-unavailable'].includes(code)) {
-      offerOfflineFallback();
-    }
+    showVoiceFailure();
   });
   const [pendingNotificationAction, setPendingNotificationAction] = useState<{lessonId:string; action:string} | null>(null);
   const notificationSyncRef = useRef<Promise<void>>(Promise.resolve());
@@ -1999,7 +1923,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
+    setVoiceTranscript(''); setVoiceFinal(false);
     const activeSchools = creatableSchools;
     const activeTypes = lessonTypes.filter(item => item.active);
     setPhoneCountry(PHONE_COUNTRIES[0]);
@@ -2361,144 +2285,33 @@ export default function App() {
       Animated.spring(swipeX, { toValue: 0, useNativeDriver: true }).start();
     },
   }), []);
-  async function startOfflineRecognition() {
-    voiceEngineRef.current = 'vosk';
-    voskSegmentsRef.current = [];
-    setVoiceTranscript('');
-    setVoiceFinal(false);
-    setVoiceError('');
-    setVoiceStarting(true);
-    setVoiceRecognizing(false);
-    try {
-      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if (!permission.granted) throw new Error('Немає дозволу на мікрофон.');
-      await startVoskRecognition();
-    } catch (error) {
-      voiceEngineRef.current = 'system';
-      setVoiceStarting(false);
-      setVoiceRecognizing(false);
-      const detail = error instanceof Error ? error.message : String(error || '');
-      setVoiceError(`Не вдалося запустити офлайн-розпізнавання.${detail ? ` (${detail})` : ''}`);
-    }
-  }
-
-  function offerOfflineFallback() {
-    if (voiceFallbackPromptShownRef.current) return;
-    voiceFallbackPromptShownRef.current = true;
-    void isVoskModelInstalled().then(installed => {
-      setVoskModelInstalled(installed);
-      if (installed) {
-        setVoiceError('Системне розпізнавання недоступне. Запускаємо офлайн-модуль Vosk Nano…');
-        void startOfflineRecognition();
-        return;
-      }
-      Alert.alert(
-        'Українське розпізнавання недоступне',
-        'Системний сервіс телефона не підтримує українську мову або не може виконати розпізнавання. Можна завантажити офлайн-модуль Vosk Nano (76 МБ). Після цього голосове введення працюватиме без інтернету.',
-        [
-          { text: 'Не зараз', style: 'cancel', onPress: () => { voiceFallbackPromptShownRef.current = false; } },
-          { text: 'Завантажити 76 МБ', onPress: () => { void downloadAndStartVosk(); } },
-        ]
-      );
-    }).catch(() => {
-      voiceFallbackPromptShownRef.current = false;
-    });
-  }
-
-  async function downloadAndStartVosk() {
-    setVoskDownloading(true);
-    setVoskDownloadProgress(0);
-    setVoiceError('');
-    setVoiceStarting(true);
-    try {
-      const result = await downloadVoskModel();
-      setVoskModelInstalled(result.installed);
-      setVoskDownloading(false);
-      await startOfflineRecognition();
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error || '');
-      setVoiceStarting(false);
-      setVoiceRecognizing(false);
-      setVoiceError(`Не вдалося завантажити офлайн-модель. Перевір інтернет і повтори спробу.${detail ? ` (${detail})` : ''}`);
-      voiceFallbackPromptShownRef.current = false;
-    } finally {
-      setVoskDownloading(false);
-    }
-  }
-
-  const stopVoiceRecognition = () => {
-    const engine = voiceEngineRef.current;
-    voiceFallbackPromptShownRef.current = false;
-    setVoiceError('');
-    if (engine === 'vosk') {
-      // Keep the Vosk engine selected until its final-result event arrives.
-      // SpeechService.stop() flushes the recognizer and emits onFinalResult.
-      stopVoskRecognition();
-      return;
-    }
-    voiceEngineRef.current = 'system';
-    try { ExpoSpeechRecognitionModule.stop(); } catch (_) {}
-    setVoiceStarting(false);
-    setVoiceRecognizing(false);
-  };
-
   const startVoiceRecognition = async () => {
-    if (!canCreateLocalLessons) return;
-    if (voiceStarting || voiceRecognizing) return;
-    voiceEngineRef.current = 'system';
-    voiceFallbackPromptShownRef.current = false;
+    if (!canCreateLocalLessons || voiceStarting || voiceRecognizing) return;
+    voiceFailureAlertShownRef.current = false;
     setVoiceStarting(true);
-    setVoiceError('');
-    setVoiceServiceDiagnostics('');
     try {
-      let androidRecognitionServicePackage: string | undefined;
-      if (Platform.OS === 'android') {
-        try {
-          const availableServices = ExpoSpeechRecognitionModule.getSpeechRecognitionServices();
-          const defaultService = ExpoSpeechRecognitionModule.getDefaultRecognitionService().packageName || 'unknown';
-          androidRecognitionServicePackage = [
-            'com.google.android.as',
-            'com.google.android.googlequicksearchbox',
-          ].find(packageName => availableServices.includes(packageName));
-          if (!androidRecognitionServicePackage && availableServices.includes(defaultService)) {
-            androidRecognitionServicePackage = defaultService;
-          }
-          setVoiceServiceDiagnostics(`default=${defaultService}; available=${availableServices.join(', ') || 'none'}; selected=${androidRecognitionServicePackage || 'system default'}`);
-        } catch (diagnosticError) {
-          const detail = diagnosticError instanceof Error ? diagnosticError.message : String(diagnosticError || '');
-          setVoiceServiceDiagnostics(`service-diagnostics-unavailable${detail ? `=${detail}` : ''}`);
-        }
-      }
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
-        setVoiceStarting(false);
-        setVoiceError('На пристрої не знайдено системний сервіс розпізнавання мовлення.');
-        if (Platform.OS === 'android') offerOfflineFallback();
+        showVoiceFailure();
         return;
       }
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
-        setVoiceStarting(false);
-        setVoiceError('Немає дозволу на мікрофон. Дозволь доступ у налаштуваннях Android і повтори спробу.');
+        showVoiceFailure();
         return;
       }
       setVoiceTranscript('');
       setVoiceFinal(false);
-      setVoiceError('');
       const contextualStrings = [...students.map(item => item.name), ...schools.map(item => item.name), ...lessonTypes.map(item => item.name)].slice(0,100);
       ExpoSpeechRecognitionModule.start({
         lang: getLocale(),
-        ...(Platform.OS === 'android' && androidRecognitionServicePackage ? { androidRecognitionServicePackage } : {}),
         interimResults: true,
         maxAlternatives: 1,
         continuous: false,
         addsPunctuation: false,
         contextualStrings,
       });
-    } catch (error) {
-      setVoiceStarting(false);
-      setVoiceRecognizing(false);
-      const detail = error instanceof Error ? error.message : String(error || '');
-      setVoiceError(`${t('Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.')}${detail ? ` (${detail})` : ''}`);
+    } catch (_) {
+      showVoiceFailure();
     }
   };
   useEffect(() => {
@@ -2518,9 +2331,6 @@ export default function App() {
       schoolId: schools.filter(item => item.name === (recognizedCourses.length === 1 ? recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' : parsed.fields.school || '')).length === 1 ? schools.find(item => item.name === (recognizedCourses.length === 1 ? recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' : parsed.fields.school || ''))?.id || '' : '',
       ...(recognizedStudent ? { studentPhone: recognizedStudent.phone } : {}),
     });
-    setVoiceError(Object.keys(parsed.fields).length
-      ? 'Розпізнані дані перенесено у форму. Перевір їх перед збереженням.'
-      : 'Текст розпізнано, але не вдалося визначити поля автоматично. Заповни їх вручну.');
     setModalVisible(true);
     setVoiceFinal(false);
   }, [voiceFinal, voiceTranscript, students, schools, lessonTypes, lessons, coursePayments]);
@@ -2725,10 +2535,9 @@ export default function App() {
             {canCreateLocalLessons ? <Pressable accessibilityRole="button" accessibilityLabel={t('Додати заняття')} style={{width:42,height:42,borderRadius:11,backgroundColor:'#176B55',alignItems:'center',justifyContent:'center'}} onPress={openNextAvailableLesson}><Text style={{color:'#fff',fontSize:30,fontWeight:'900',lineHeight:34}}>+</Text></Pressable> : null}
           </View>
         </View>
-        {(voiceStarting || voiceRecognizing || voiceError || voskDownloading) ? <View accessibilityLiveRegion="polite" style={[styles.homeVoiceStatus,{backgroundColor:voiceError && !voskDownloading?(isDark?'#3A2022':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:voiceError && !voskDownloading?'#D98B8B':'#9CCDB8'}]}>
-          <Text style={[styles.homeVoiceStatusTitle,{color:voiceError && !voskDownloading?'#B42318':'#176B55'}]}>{voskDownloading?'Завантаження офлайн-модуля':voiceError?'Не вдалося розпізнати мовлення':voiceRecognizing?'Слухаю…':'Запускаю розпізнавання…'}</Text>
-          <Text style={[styles.homeVoiceStatusText,{color:palette.text}]}>{voskDownloading?`Завантажуємо українську модель Vosk Nano: ${voskDownloadProgress}%`:voiceError || (voiceRecognizing?'Говори зараз, описуючи заняття. Після розпізнавання відкриється форма для перевірки.':'Зачекай сигналу запуску мікрофона.')}</Text>
-          {voiceError && voiceServiceDiagnostics ? <Text style={[styles.homeVoiceStatusText,{color:palette.muted,fontSize:10}]}>{voiceServiceDiagnostics}</Text> : null}
+        {(voiceStarting || voiceRecognizing) ? <View accessibilityLiveRegion="polite" style={[styles.homeVoiceStatus,{backgroundColor:isDark?'#18372F':'#EAF5F0',borderColor:'#9CCDB8'}]}>
+          <Text style={[styles.homeVoiceStatusTitle,{color:'#176B55'}]}>{voiceRecognizing?'Слухаю…':'Запускаю розпізнавання…'}</Text>
+          <Text style={[styles.homeVoiceStatusText,{color:palette.text}]}>{voiceRecognizing?'Говори зараз, описуючи заняття. Після розпізнавання відкриється форма для перевірки.':'Зачекай сигналу запуску мікрофона.'}</Text>
         </View> : null}
 
         {Platform.OS !== 'web' && activeTab === 'home' ? (
@@ -3420,8 +3229,6 @@ export default function App() {
               <Pressable style={[styles.copyDateButton,{backgroundColor:palette.button}]} onPress={() => changeDay(1)}><Text style={[styles.copyDateButtonText,{color:palette.text}]}>›</Text></Pressable>
             </View>
             {!editing && voiceTranscript ? <Text style={[styles.voiceTranscript,{color:palette.text}]}>Розпізнано: {voiceTranscript}</Text> : null}
-            {!editing && voiceError ? <Text style={[styles.voiceMessage,{color:voiceError.startsWith('Розпізнані')?'#176B55':'#B42318'}]}>{voiceError}</Text> : null}
-            {!editing && voiceError && voiceServiceDiagnostics ? <Text style={[styles.voiceMessage,{color:palette.muted,fontSize:10}]}>{voiceServiceDiagnostics}</Text> : null}
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
             {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>

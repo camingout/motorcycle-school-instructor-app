@@ -32,11 +32,7 @@
         "expo-speech-recognition",
         {
           "microphonePermission": "Дозвольте Instructor Pro використовувати мікрофон для голосового введення.",
-          "speechRecognitionPermission": "Дозвольте Instructor Pro розпізнавати мовлення.",
-          "androidSpeechServicePackages": [
-            "com.google.android.googlequicksearchbox",
-            "com.google.android.tts"
-          ]
+          "speechRecognitionPermission": "Дозвольте Instructor Pro розпізнавати мовлення."
         }
       ]
     ]
