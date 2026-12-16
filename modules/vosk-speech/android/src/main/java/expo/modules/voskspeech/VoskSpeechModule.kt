@@ -312,7 +312,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
           val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).joinToString { device ->
-            "id=${device.id},type=${device.type},channels=${device.channelCounts.joinToString("/")},rates=${device.sampleRates.joinToString(\"/\")}"
+            "id=${device.id},type=${device.type},channels=${device.channelCounts.joinToString("/")},rates=${device.sampleRates.joinToString("/")}"
           }
           Log.i(TAG, "Available audio inputs: ${if (inputs.isBlank()) "none" else inputs}")
         }
