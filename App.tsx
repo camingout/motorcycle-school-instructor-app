@@ -2388,7 +2388,7 @@ export default function App() {
     void isVoskModelInstalled().then(installed => {
       setVoskModelInstalled(installed);
       if (installed) {
-        Alert.alert('Системне розпізнавання недоступне', 'Перемикаємо голосове введення на офлайн-модуль Vosk Nano.');
+        setVoiceError('Системне розпізнавання недоступне. Запускаємо офлайн-модуль Vosk Nano…');
         void startOfflineRecognition();
         return;
       }
