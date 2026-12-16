@@ -141,8 +141,9 @@ class VoskSpeechModule : Module(), RecognitionListener {
               if (count < 0) break
               output.write(buffer, 0, count)
               downloaded += count
-              val percent = if (total > 0) ((downloaded * 100) / total).toInt() else 0
-              mainHandler.post { sendEvent("onDownloadProgress", mapOf("downloadedBytes" to downloaded, "totalBytes" to total, "progress" to percent)) }
+              val currentDownloaded = downloaded
+              val percent = if (total > 0) ((currentDownloaded * 100) / total).toInt() else 0
+              mainHandler.post { sendEvent("onDownloadProgress", mapOf("downloadedBytes" to currentDownloaded, "totalBytes" to total, "progress" to percent)) }
             }
           }
         }
