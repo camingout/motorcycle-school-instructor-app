@@ -24,7 +24,7 @@ export const normalizeStudentName = (name: string) =>
   name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 
-/** Resolve a spoken Ukrainian first-name case form to one directory entry. */
+/** Resolve a spoken Ukrainian student name, allowing the first and last names in either order. */
 export function matchStudentNameInTranscript(
   transcript: string,
   students: Array<{ name: string }>
@@ -37,10 +37,7 @@ export function matchStudentNameInTranscript(
       sequence.every((token, offset) => transcriptTokens[index + offset] === token)
     );
 
-  const matches = students.flatMap(student => {
-    const nameTokens = tokenize(student.name);
-    if (!nameTokens.length) return [];
-    const first = nameTokens[0];
+  const firstNameForms = (first: string) => {
     const forms = new Set([first]);
     if (first.endsWith('ія')) {
       const stem = first.slice(0, -2);
@@ -52,19 +49,57 @@ export function matchStudentNameInTranscript(
       const stem = first.slice(0, -1);
       [stem + 'у', stem + 'и', stem + 'і', stem + 'о'].forEach(form => forms.add(form));
     }
-    const matchedLengths = Array.from(forms)
-      .flatMap(form => [[form, ...nameTokens.slice(1)], [form]])
-      .filter(sequence => containsSequence(sequence))
-      .map(sequence => sequence.length);
-    return matchedLengths.length
-      ? [{ name: student.name, length: Math.max(...matchedLengths) }]
+    return Array.from(forms);
+  };
+
+  const directoryEntries = students.flatMap(student => {
+    const nameTokens = tokenize(student.name);
+    if (!nameTokens.length) return [];
+    const forms = firstNameForms(nameTokens[0]);
+    const surnames = nameTokens.slice(1);
+    const fullNameSequences = surnames.length
+      ? forms.flatMap(form => [[form, ...surnames], [...surnames, form]])
       : [];
+    const fullNameMatched = fullNameSequences.some(containsSequence);
+    const firstNameMatched = forms.some(form => containsSequence([form]));
+    return [{ name: student.name, forms, fullNameMatched, firstNameMatched }];
   });
 
-  if (!matches.length) return undefined;
-  const longest = Math.max(...matches.map(match => match.length));
-  const best = Array.from(new Set(matches.filter(match => match.length === longest).map(match => match.name)));
-  return best.length === 1 ? best[0] : undefined;
+  // A full two-part match always wins; never fall back to a first-name-only
+  // match when a different surname was spoken.
+  const fullMatches = Array.from(new Set(
+    directoryEntries.filter(entry => entry.fullNameMatched).map(entry => entry.name)
+  ));
+  if (fullMatches.length === 1) return fullMatches[0];
+  if (fullMatches.length > 1) return undefined;
+
+  const matchedFirstForms = new Set(
+    directoryEntries.filter(entry => entry.firstNameMatched).flatMap(entry => entry.forms)
+  );
+  if (!matchedFirstForms.size) return undefined;
+
+  // If a first-name form is immediately next to another non-command word,
+  // treat that word as an attempted surname. In that case, do not silently
+  // select a student using only the first name.
+  const connectorWords = new Set([
+    'запиши', 'записати', 'додай', 'додати', 'створи', 'створити',
+    'заняття', 'урок', 'для', 'учень', 'учениця', 'учня', 'ученицю',
+    'на', 'до', 'у', 'в', 'і', 'та', 'будь', 'ласка',
+    'сьогодні', 'завтра', 'післязавтра', 'о', 'об', 'ранку', 'дня', 'вечора',
+    'тривалістю', 'година', 'години', 'годин', 'годину', 'хвилин', 'хвилини', 'хвилину',
+    'вартість', 'ціна', 'оплата', 'оренда', 'мотошкола', 'школа', 'тип', 'курс'
+  ]);
+  const hasAdjacentSecondNamePart = transcriptTokens.some((token, index) => {
+    if (!matchedFirstForms.has(token)) return false;
+    return [transcriptTokens[index - 1], transcriptTokens[index + 1]]
+      .some(neighbor => neighbor !== undefined && !connectorWords.has(neighbor));
+  });
+  if (hasAdjacentSecondNamePart) return undefined;
+
+  const firstNameMatches = Array.from(new Set(
+    directoryEntries.filter(entry => entry.firstNameMatched).map(entry => entry.name)
+  ));
+  return firstNameMatches.length === 1 ? firstNameMatches[0] : undefined;
 }
 
 export const lessonProgressUnits = (lesson: CourseProgressLesson) =>
