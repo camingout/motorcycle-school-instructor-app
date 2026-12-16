@@ -1,4 +1,4 @@
-import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles, renumberLocalCourseLessons, getChronologicalOneOffLessonNumbers } from './src/courseProgress';
+import { normalizeStudentName, matchStudentNameInTranscript, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles, renumberLocalCourseLessons, getChronologicalOneOffLessonNumbers } from './src/courseProgress';
 import { findOverlappingLessons } from './src/schedulingConflicts';
 import { snapCalendarTapTime } from './src/calendarTime';
 import { getSchoolScheduleBounds } from './src/schoolScheduleRange';
@@ -172,8 +172,8 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
   if (rentMatch) fields.rent = rentMatch[1].replace(/\s/g,'');
   const priceMatch = lower.match(/(?:вартість|ціна|оплата|за заняття)\s*(?:[-:]|становить)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
   if (priceMatch) fields.price = priceMatch[1].replace(/\s/g,'');
-  const matchedStudent = students.find(item => lower.includes(item.name.toLowerCase()));
-  if (matchedStudent) fields.student = matchedStudent.name;
+  const matchedStudentName = matchStudentNameInTranscript(text, students);
+  if (matchedStudentName) fields.student = matchedStudentName;
   else {
     const nameMatch = text.match(/(?:учень|учениця|учня|ученицю)\s+([А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*(?:\s+[А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*){0,2})(?=\s+(?:сьогодні|завтра|післязавтра|о|об|на|тривалістю|вартість|ціна|оренда|мотошкола|школа|тип|курс)(?=\s|$)|[,.;]|$)/i);
     if (nameMatch) fields.student = nameMatch[1].trim();
