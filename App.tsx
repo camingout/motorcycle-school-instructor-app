@@ -580,6 +580,7 @@ export default function App() {
   const [voiceRecognizing, setVoiceRecognizing] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
   const [voiceFinal, setVoiceFinal] = useState(false);
+  const voiceFinalReceivedRef = useRef(false);
   const voiceFailureAlertShownRef = useRef(false);
   const showVoiceFailure = () => {
     if (voiceFailureAlertShownRef.current) return;
@@ -594,12 +595,15 @@ export default function App() {
   useSpeechRecognitionEvent('end', () => {
     setVoiceStarting(false);
     setVoiceRecognizing(false);
-    if (!voiceFinal) showVoiceFailure();
+    if (!voiceFinalReceivedRef.current) showVoiceFailure();
   });
   useSpeechRecognitionEvent('result', event => {
     const recognized = event.results?.[0]?.transcript || '';
     if (recognized) setVoiceTranscript(recognized);
-    if (event.isFinal) setVoiceFinal(true);
+    if (event.isFinal) {
+      voiceFinalReceivedRef.current = true;
+      setVoiceFinal(true);
+    }
   });
   useSpeechRecognitionEvent('error', event => {
     if (event.error === 'aborted') return;
@@ -2288,6 +2292,7 @@ export default function App() {
   const startVoiceRecognition = async () => {
     if (!canCreateLocalLessons || voiceStarting || voiceRecognizing) return;
     voiceFailureAlertShownRef.current = false;
+    voiceFinalReceivedRef.current = false;
     setVoiceStarting(true);
     try {
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
