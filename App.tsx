@@ -587,14 +587,14 @@ export default function App() {
     setVoiceStarting(false);
     setVoiceRecognizing(false);
     Alert.alert('Голосовий набір', 'Голосовий набір не працює.', [
-      { text: 'Закрити', onPress: () => { voiceFailureAlertShownRef.current = false; } },
+      { text: 'Закрити' },
     ]);
   };
   useSpeechRecognitionEvent('start', () => { setVoiceStarting(false); setVoiceRecognizing(true); });
   useSpeechRecognitionEvent('end', () => {
     setVoiceStarting(false);
     setVoiceRecognizing(false);
-    if (!voiceFinal && !voiceTranscript.trim()) showVoiceFailure();
+    if (!voiceFinal) showVoiceFailure();
   });
   useSpeechRecognitionEvent('result', event => {
     const recognized = event.results?.[0]?.transcript || '';
