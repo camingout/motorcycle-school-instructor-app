@@ -282,7 +282,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
       downloadAndInstall(promise)
     }
 
-    AsyncFunction("startRecognition") { promise: Promise ->
+    AsyncFunction("startRecognition") { audioSource: String?, promise: Promise ->
       try {
         if (!isInstalled()) {
           promise.reject("VOSK_MODEL_MISSING", "The Ukrainian offline model is not installed", null)
@@ -305,7 +305,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
           AudioFormat.CHANNEL_IN_MONO,
           AudioFormat.ENCODING_PCM_16BIT
         )
-        Log.i(TAG, "Audio diagnostics: RECORD_AUDIO granted=$hasMicPermission, minBufferBytes=$minBufferBytes, requestedSource=MIC, channels=MONO, encoding=PCM_16BIT, sampleRate=$SAMPLE_RATE")
+        Log.i(TAG, "Audio diagnostics: RECORD_AUDIO granted=$hasMicPermission, minBufferBytes=$minBufferBytes, requestedSource=${audioSource ?: "mic"}, channels=MONO, encoding=PCM_16BIT, sampleRate=$SAMPLE_RATE")
         if (!hasMicPermission) throw SecurityException("RECORD_AUDIO permission is not granted")
         if (minBufferBytes <= 0) throw IllegalStateException("Unsupported AudioRecord format: minBufferBytes=$minBufferBytes")
 
@@ -318,10 +318,15 @@ class VoskSpeechModule : Module(), RecognitionListener {
         }
         Log.i(TAG, "Audio effects capability: noiseSuppressor=${NoiseSuppressor.isAvailable()}, automaticGainControl=${AutomaticGainControl.isAvailable()}, echoCanceler=${AcousticEchoCanceler.isAvailable()}")
 
-        // Use MIC instead of Vosk SpeechService's default VOICE_RECOGNITION source
-        // for a controlled A/B test on devices with aggressive voice processing.
+        // MIC is the diagnostic default; VOICE_RECOGNITION remains selectable for A/B testing.
+        val source = if (audioSource?.lowercase() == "voice_recognition") {
+          MediaRecorder.AudioSource.VOICE_RECOGNITION
+        } else {
+          MediaRecorder.AudioSource.MIC
+        }
+        val sourceLabel = if (source == MediaRecorder.AudioSource.MIC) "MIC" else "VOICE_RECOGNITION"
         val recorder = AudioRecord(
-          MediaRecorder.AudioSource.MIC,
+          source,
           SAMPLE_RATE.toInt(),
           AudioFormat.CHANNEL_IN_MONO,
           AudioFormat.ENCODING_PCM_16BIT,
@@ -333,7 +338,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         }
         audioRecord = recorder
         audioRouteLogged = false
-        Log.i(TAG, "Created AudioRecord: source=MIC, state=${recorder.state}, sessionId=${recorder.audioSessionId}, bufferBytes=${maxOf(minBufferBytes, SAMPLE_RATE.toInt() * 2 / 5)}")
+        Log.i(TAG, "Created AudioRecord: source=$sourceLabel, state=${recorder.state}, sessionId=${recorder.audioSessionId}, bufferBytes=${maxOf(minBufferBytes, SAMPLE_RATE.toInt() * 2 / 5)}")
         val service = try {
           SpeechService(loadedRecognizer, SAMPLE_RATE, recorder)
         } catch (error: Exception) {
