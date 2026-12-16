@@ -3185,7 +3185,7 @@ export default function App() {
             </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мотошколи</Text>
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewSchoolName(''); setSchoolColorDraft(SCHOOL_COLORS[0]); setSchoolEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ {t('Додати мотошколу')}</Text></Pressable>
-            {schools.map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
+            {schools.filter(item => item.source === 'manual').map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
               <View style={styles.settingsItemHeader}>
                 <View style={{flex:1,minWidth:0,gap:4}}><View style={{flexDirection:'row',alignItems:'center',gap:8}}>
                   <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
@@ -3204,6 +3204,30 @@ export default function App() {
             </View>)}
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:20}]}>Типи занять</Text>
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ {t('Створити тип заняття')}</Text></Pressable>
+            {lessonTypes.filter(item => !item.organizationId && !item.archived).length > 0 ? <>
+              <Text style={{color:palette.text,fontSize:13,fontWeight:'900',marginTop:8,marginBottom:7}}>Особисті типи занять</Text>
+              {lessonTypes.filter(item => !item.organizationId && !item.archived).map(item => renderLessonTypeItem(item, 'personal'))}
+            </> : null}
+            {lessonTypes.filter(item => !item.archived).length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : null}
+            <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
+
+            <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:22}]}>Підключені мотошколи</Text>
+            <Text style={{fontSize:11,color:palette.muted,lineHeight:16,marginBottom:8}}>Школи, доступні через підключений обліковий запис. Їхні каталоги керуються організацією.</Text>
+            {schools.filter(item => item.source === 'organization').map(item => <View key={'connected:'+item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input,paddingVertical:9}]}>
+              <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+                <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
+                <View style={{flex:1,minWidth:0}}>
+                  <Text style={{fontSize:13,fontWeight:'800',color:item.active?palette.text:palette.muted}}>{item.name}</Text>
+                  <Text style={{fontSize:10,color:palette.muted,marginTop:2}}>{item.active?'Підключена · активна':'Підключена · вимкнена'}</Text>
+                </View>
+                {editingSchoolId === item.id ? <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>{SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" onPress={() => setSchoolColorDraft(color)} style={{width:22,height:22,borderRadius:11,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:palette.border}} />)}<Pressable style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓</Text></Pressable></View> : <Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => {setEditingSchoolId(item.id);setSchoolDraft(item.name);setSchoolColorDraft(item.color);}}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>Колір</Text></Pressable>}
+                <Pressable style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => refreshSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>↻</Text></Pressable>
+                <Pressable style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => clearSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫</Text></Pressable>
+                <Pressable style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? {...school,active:!school.active}:school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active?'Вимкнути':'Увімкнути'}</Text></Pressable>
+              </View>
+            </View>)}
+            {schools.some(isOrganizationSchool) ? <>
+              <Text style={{color:palette.text,fontSize:13,fontWeight:'900',marginTop:12,marginBottom:7}}>Навчальні програми підключених шкіл</Text>
             {schools.filter(isOrganizationSchool).map(school => {
               const schoolCourses = courseTemplates.filter(item => item.organizationId === school.organizationId &&
                 item.schoolIds.includes(school.schoolId));
@@ -3226,12 +3250,7 @@ export default function App() {
                 {!schoolCourses.length && !courseTypes.length && !oneOffTypes.length ? <Text style={[styles.settingsHint,{color:palette.muted,marginBottom:6}]}>Для цієї школи курси й разові заняття не налаштовані.</Text> : null}
               </View>;
             })}
-            {lessonTypes.filter(item => !item.organizationId && !item.archived).length > 0 ? <>
-              <Text style={{color:palette.text,fontSize:13,fontWeight:'900',marginTop:8,marginBottom:7}}>Особисті типи занять</Text>
-              {lessonTypes.filter(item => !item.organizationId && !item.archived).map(item => renderLessonTypeItem(item, 'personal'))}
             </> : null}
-            {lessonTypes.filter(item => !item.archived).length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : null}
-            <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
           </ScrollView>
         </View></View>
       </Modal>
