@@ -2294,20 +2294,6 @@ export default function App() {
     setVoiceError('');
     setVoiceServiceDiagnostics('');
     try {
-      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
-        setVoiceStarting(false);
-        setVoiceError('На пристрої не знайдено сервіс розпізнавання мовлення. Перевір, чи встановлено й увімкнено Google Speech Services.');
-        return;
-      }
-      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if (!permission.granted) {
-        setVoiceStarting(false);
-        setVoiceError('Немає дозволу на мікрофон. Дозволь доступ у налаштуваннях Android і повтори спробу.');
-        return;
-      }
-      setVoiceTranscript('');
-      setVoiceFinal(false);
-      setVoiceError('');
       let androidRecognitionServicePackage: string | undefined;
       if (Platform.OS === 'android') {
         try {
@@ -2326,6 +2312,20 @@ export default function App() {
           setVoiceServiceDiagnostics(`service-diagnostics-unavailable${detail ? `=${detail}` : ''}`);
         }
       }
+      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+        setVoiceStarting(false);
+        setVoiceError('На пристрої не знайдено сервіс розпізнавання мовлення. Перевір, чи встановлено й увімкнено Google Speech Services.');
+        return;
+      }
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceStarting(false);
+        setVoiceError('Немає дозволу на мікрофон. Дозволь доступ у налаштуваннях Android і повтори спробу.');
+        return;
+      }
+      setVoiceTranscript('');
+      setVoiceFinal(false);
+      setVoiceError('');
       const contextualStrings = [...students.map(item => item.name), ...schools.map(item => item.name), ...lessonTypes.map(item => item.name)].slice(0,100);
       ExpoSpeechRecognitionModule.start({
         lang: getLocale(),
