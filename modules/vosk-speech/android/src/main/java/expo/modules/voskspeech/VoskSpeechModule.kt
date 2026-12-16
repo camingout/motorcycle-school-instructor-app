@@ -3,7 +3,6 @@ package expo.modules.voskspeech
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -229,7 +228,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
     val recorder = audioRecord
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
       val routed = recorder?.routedDevice
-      Log.i(TAG, "Audio route after capture start: routedDevice=${routed?.let { "id=${it.id},type=${it.type},source=${it.productName}" } ?: "unavailable"}")
+      Log.i(TAG, "Audio route after capture start: routedDevice=${routed?.let { "id=${it.id},type=${it.type}" } ?: "unavailable"}")
     }
   }
 
@@ -312,7 +311,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
           val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).joinToString { device ->
-            "id=${device.id},type=${device.type},channels=${device.channelCounts.joinToString(\"/\")},rates=${device.sampleRates.joinToString(\"/\")}"
+            "id=${device.id},type=${device.type},channels=${device.channelCounts.joinToString("/")},rates=${device.sampleRates.joinToString(\"/\")}"
           }
           Log.i(TAG, "Available audio inputs: ${if (inputs.isBlank()) "none" else inputs}")
         }
@@ -334,7 +333,7 @@ class VoskSpeechModule : Module(), RecognitionListener {
         )
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
           recorder.release()
-          throw IllegalStateException("AudioRecord(MIC) could not be initialized")
+          throw IllegalStateException("AudioRecord($sourceLabel) could not be initialized")
         }
         audioRecord = recorder
         audioRouteLogged = false
