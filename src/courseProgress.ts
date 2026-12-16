@@ -53,7 +53,7 @@ export function matchStudentNameInTranscript(
       [stem + 'у', stem + 'и', stem + 'о'].forEach(form => forms.add(form));
     }
     const matchedLengths = Array.from(forms)
-      .map(form => [form, ...nameTokens.slice(1)])
+      .flatMap(form => [[form, ...nameTokens.slice(1)], [form]])
       .filter(sequence => containsSequence(sequence))
       .map(sequence => sequence.length);
     return matchedLengths.length
