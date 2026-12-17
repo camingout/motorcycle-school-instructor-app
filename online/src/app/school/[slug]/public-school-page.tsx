@@ -47,7 +47,8 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     return () => media.removeEventListener("change", update);
   }, []);
 
-  const activeTheme = themeOverride ?? (school.theme === "system" ? (systemPrefersDark ? "dark" : "light") : school.theme);
+  const schoolTheme: "light" | "dark" = school.theme === "dark" ? "dark" : school.theme === "light" ? "light" : systemPrefersDark ? "dark" : "light";
+  const activeTheme: "light" | "dark" = themeOverride ?? schoolTheme;
   const toggleTheme = () => setThemeOverride(activeTheme === "dark" ? "light" : "dark");
   const bookingButton = school.bookingEnabled && school.bookingHeaderEnabled;
   const bookingInline = school.bookingEnabled && school.bookingInlineEnabled;
