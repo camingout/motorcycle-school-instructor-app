@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     enabled: organizations.publicBookingEnabled,
     bookingHeaderEnabled: organizations.publicBookingHeaderEnabled,
     bookingInlineEnabled: organizations.publicBookingInlineEnabled,
-    description: organizations.publicDescription, phone: organizations.publicPhone, email: organizations.publicEmail,
+    description: organizations.publicDescription, phone: organizations.publicPhone, instagram: organizations.publicInstagram,
     privacyPolicyUrl: organizations.publicPrivacyPolicyUrl, accentColor: organizations.publicAccentColor,
     theme: organizations.publicTheme,
   }).from(organizations).where(eq(organizations.id, auth.context.organizationId)).limit(1);
@@ -55,7 +55,7 @@ export async function PATCH(request: Request) {
   const bookingInlineEnabled = body.bookingInlineEnabled === true;
   const description = typeof body.description === "string" ? body.description.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
-  const email = typeof body.email === "string" ? body.email.trim() : "";
+  const instagram = typeof body.instagram === "string" ? body.instagram.trim() : "";
   const privacy = typeof body.privacyPolicyUrl === "string" ? body.privacyPolicyUrl.trim() : "";
   const accentColor = typeof body.accentColor === "string" ? body.accentColor : "#2563eb";
   const theme = body.theme;
@@ -80,7 +80,7 @@ export async function PATCH(request: Request) {
         publicBookingEnabled: enabled,
         publicBookingHeaderEnabled: bookingHeaderEnabled,
         publicBookingInlineEnabled: bookingInlineEnabled,
-        publicDescription: description || null, publicPhone: phone || null, publicEmail: email || null,
+        publicDescription: description || null, publicPhone: phone || null, publicInstagram: instagram || null,
         publicPrivacyPolicyUrl: privacy || null, publicAccentColor: accentColor, publicTheme: String(theme),
         updatedAt: new Date(),
       }).where(eq(organizations.id, auth.context.organizationId));
