@@ -70,7 +70,6 @@ export async function PATCH(request: Request) {
     try { if (new URL(privacy).protocol !== "https:") return fail("Посилання на політику має починатися з https://"); }
     catch { return fail("Вкажіть коректне посилання на політику конфіденційності."); }
   }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Перевірте email.");
   if (!/^#[0-9a-f]{6}$/i.test(accentColor) || !["system", "light", "dark"].includes(String(theme))) return fail("Перевірте колір або тему.");
   const db = getDb();
   try {
