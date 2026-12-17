@@ -145,6 +145,9 @@ export async function getPublicSchoolProfile(slug: string): Promise<PublicSchool
 
   const groupedInstructors = new Map<string, { id: string; name: string; schoolIds: string[] }>();
   for (const row of instructorRows) {
+    // Some legacy instructor records use an email as displayName. Do not expose
+    // an email address as a public instructor name on the school profile.
+    if (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(row.name.trim())) continue;
     const current = groupedInstructors.get(row.id);
     if (current) current.schoolIds.push(row.schoolId);
     else groupedInstructors.set(row.id, { id: row.id, name: row.name, schoolIds: [row.schoolId] });
