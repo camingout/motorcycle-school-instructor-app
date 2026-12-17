@@ -35,7 +35,10 @@ export const organizations = pgTable("organizations", {
   publicSlug: text("public_slug"),
   publicPagePublished: boolean("public_page_published").notNull().default(false),
   publicBookingEnabled: boolean("public_booking_enabled").notNull().default(false),
+  /** @deprecated Legacy single-placement setting retained for backward compatibility. */
   publicBookingMode: text("public_booking_mode").notNull().default("none"),
+  publicBookingHeaderEnabled: boolean("public_booking_header_enabled").notNull().default(false),
+  publicBookingInlineEnabled: boolean("public_booking_inline_enabled").notNull().default(false),
   publicDescription: text("public_description"),
   publicPhone: text("public_phone"),
   publicEmail: text("public_email"),
