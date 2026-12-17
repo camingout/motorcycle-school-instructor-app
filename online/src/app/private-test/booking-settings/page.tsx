@@ -71,7 +71,7 @@ export default function BookingSettingsPage() {
       <p>Лаконічна сторінка школи з основною інформацією, адресами та навчальними програмами. Публікація сторінки не вимагає підключення онлайн-запису.</p>
       <label className="field-label" htmlFor="booking-slug">Адреса сторінки</label>
       <div className="booking-slug-field"><span>motoinstructor.app/school/</span><input id="booking-slug" className="field-control" value={slug} onChange={e => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="nazva-motoshkoly" maxLength={60} /></div>
-      {publicUrl && <p><a href={publicUrl} target="_blank" rel="noreferrer">{publicUrl}</a></p>}
+      {pagePublished && publicUrl && <p><a href={publicUrl} target="_blank" rel="noreferrer">{publicUrl}</a></p>}
       <label className="field-label" htmlFor="booking-description">Опис мотошколи</label><textarea id="booking-description" className="field-control" value={description} onChange={e => setDescription(e.target.value)} rows={3} maxLength={2000} />
       <div className="booking-settings-grid">
         <label><span className="field-label">Телефон для учнів</span><input className="field-control" value={phone} onChange={e => setPhone(e.target.value)} maxLength={32} /></label>
