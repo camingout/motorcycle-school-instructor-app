@@ -43,7 +43,7 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
   const showCourses = courses.length > 0;
   const showInstructors = instructors.length > 0;
 
-  return <main className="shell public-school-page" style={{ "--school-accent": school.accentColor } as React.CSSProperties}>
+  return <main className={`shell public-school-page theme-${school.theme}`} style={{ "--school-accent": school.accentColor } as React.CSSProperties} data-theme={school.theme}>
     <header className="school-page-header">
       <a className="school-page-brand" href="/">MOTOINSTRUCTOR</a>
       {(locations.length > 0 || showLessons || showCourses || bookingButton) && <nav aria-label="Навігація сторінки">
