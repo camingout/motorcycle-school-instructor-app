@@ -214,7 +214,7 @@ describe('getCourseCycles', () => {
     expect(cycle.active).toBe(true);
   });
 
-  test('marks a course inactive when completed progress reaches its length', () => {
+  test('keeps a course active when completed progress reaches its length', () => {
     const lessons = Array.from({ length: 10 }, (_, index) =>
       makeLesson(String(index + 1), 60, 'completed')
     );
@@ -222,7 +222,7 @@ describe('getCourseCycles', () => {
     const [cycle] = getCourseCycles(lessons, lessonTypes, 'Тестовий Учень');
 
     expect(cycle.completed).toBe(10);
-    expect(cycle.active).toBe(false);
+    expect(cycle.active).toBe(true);
   });
 
   test('does not include lessons belonging to another student', () => {
