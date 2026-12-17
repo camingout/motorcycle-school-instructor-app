@@ -232,6 +232,13 @@
       "when": 1797471000000,
       "tag": "0032_public_school_profile_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797472000000,
+      "tag": "0033_independent_school_booking_placement",
+      "breakpoints": true
     }
   ]
 }
