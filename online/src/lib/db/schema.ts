@@ -51,6 +51,7 @@ export const organizations = pgTable("organizations", {
   uniqueIndex("organizations_public_slug_unique_idx").on(t.publicSlug).where(sql`${t.publicSlug} is not null`),
   check("organizations_public_accent_color_check", sql`${t.publicAccentColor} ~ '^#[0-9A-Fa-f]{6}$'`),
   check("organizations_public_theme_check", sql`${t.publicTheme} in ('system', 'light', 'dark')`),
+  check("organizations_public_booking_mode_check", sql`${t.publicBookingMode} in ('none', 'header', 'inline')`),
 ]);
 
 export const users = pgTable("users", {
