@@ -34,6 +34,7 @@ export default async function SchoolPage({ params }: Props) {
     url: `https://motoinstructor.app/school/${slug}`,
     description: profile.school.description || undefined,
     telephone: profile.school.phone || undefined,
+    contactPoint: profile.school.contactName ? { "@type": "ContactPoint", name: profile.school.contactName } : undefined,
     sameAs: profile.school.instagram ? [profile.school.instagram.startsWith("https://") ? profile.school.instagram : `https://www.instagram.com/${profile.school.instagram.replace(/^@/, "")}/`] : undefined,
     address: profile.locations.length ? profile.locations.map((location) => ({
       "@type": "PostalAddress",
