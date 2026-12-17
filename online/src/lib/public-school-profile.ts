@@ -18,6 +18,7 @@ export type PublicSchoolProfile = {
     name: string;
     description: string | null;
     phone: string | null;
+    contactName: string | null;
     instagram: string | null;
     privacyPolicyUrl: string | null;
     accentColor: string;
@@ -42,6 +43,7 @@ export async function getPublicSchoolProfile(slug: string): Promise<PublicSchool
     name: organizations.name,
     description: organizations.publicDescription,
     phone: organizations.publicPhone,
+    contactName: organizations.publicContactName,
     instagram: organizations.publicInstagram,
     privacyPolicyUrl: organizations.publicPrivacyPolicyUrl,
     accentColor: organizations.publicAccentColor,
@@ -160,6 +162,7 @@ export async function getPublicSchoolProfile(slug: string): Promise<PublicSchool
       name: organization.name,
       description: organization.description,
       phone: organization.phone,
+      contactName: organization.contactName,
       instagram: organization.instagram,
       privacyPolicyUrl: organization.privacyPolicyUrl,
       accentColor: organization.accentColor,
