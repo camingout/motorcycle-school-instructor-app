@@ -120,6 +120,12 @@ describe('matchStudentNameInTranscript', () => {
     ])).toBeUndefined();
   });
 
+  test('does not treat a surname as a first name in a surname-first directory entry', () => {
+    expect(matchStudentNameInTranscript('Запиши Коваль', [
+      { name: 'Коваль Олена' },
+    ])).toBeUndefined();
+  });
+
   test('does not fall back to a first name when a different surname was spoken', () => {
     expect(matchStudentNameInTranscript('запиши Олену Іваненко', [
       { name: 'Олена Коваль' },
