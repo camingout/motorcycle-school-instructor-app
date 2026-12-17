@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 type ToggleItem = { id: string; name: string; active: boolean; public: boolean };
 type Data = {
-  settings: { name: string; slug: string | null; pagePublished: boolean; enabled: boolean; bookingHeaderEnabled: boolean; bookingInlineEnabled: boolean; description: string | null; phone: string | null; instagram: string | null; privacyPolicyUrl: string | null; accentColor: string; theme: "system" | "light" | "dark" };
+  settings: { name: string; slug: string | null; pagePublished: boolean; enabled: boolean; bookingHeaderEnabled: boolean; bookingInlineEnabled: boolean; description: string | null; phone: string | null; contactName: string | null; instagram: string | null; privacyPolicyUrl: string | null; accentColor: string; theme: "system" | "light" | "dark" };
   lessons: ToggleItem[]; courses: ToggleItem[]; instructors: ToggleItem[];
 };
 
@@ -19,6 +19,7 @@ export function SchoolSiteSettings() {
   const [bookingInlineEnabled, setBookingInlineEnabled] = useState(false);
   const [description, setDescription] = useState("");
   const [phone, setPhone] = useState("");
+  const [contactName, setContactName] = useState("");
   const [instagram, setInstagram] = useState("");
   const [privacy, setPrivacy] = useState("");
   const [accentColor, setAccentColor] = useState("#2563eb");
@@ -39,6 +40,7 @@ export function SchoolSiteSettings() {
       const d = json as Data;
       setData(d); setSlug(d.settings.slug ?? ""); setPagePublished(d.settings.pagePublished); setEnabled(d.settings.enabled); setBookingHeaderEnabled(d.settings.bookingHeaderEnabled); setBookingInlineEnabled(d.settings.bookingInlineEnabled);
       setDescription(d.settings.description ?? ""); setPhone(d.settings.phone ?? "");
+      setContactName(d.settings.contactName ?? "");
       setInstagram(d.settings.instagram ?? ""); setPrivacy(d.settings.privacyPolicyUrl ?? "");
       setAccentColor(d.settings.accentColor); setTheme(d.settings.theme);
       setLessons(d.lessons); setCourses(d.courses); setInstructors(d.instructors);
@@ -54,7 +56,7 @@ export function SchoolSiteSettings() {
     setSaving(true); setError(""); setSaved(false);
     try {
       const response = await fetch("/api/private/booking-settings", { method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, pagePublished, enabled, bookingHeaderEnabled, bookingInlineEnabled, description, phone, instagram, privacyPolicyUrl: privacy, accentColor, theme, lessons, courses, instructors }) });
+        body: JSON.stringify({ slug, pagePublished, enabled, bookingHeaderEnabled, bookingInlineEnabled, description, phone, contactName, instagram, privacyPolicyUrl: privacy, accentColor, theme, lessons, courses, instructors }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Не вдалося зберегти налаштування.");
       setSaved(true);
@@ -89,7 +91,8 @@ export function SchoolSiteSettings() {
       <label className="field-label" htmlFor="booking-description">Опис мотошколи</label><textarea id="booking-description" className="field-control" value={description} onChange={e => setDescription(e.target.value)} rows={3} maxLength={2000} />
       <div className="booking-settings-grid">
         <label><span className="field-label">Телефон для учнів</span><input className="field-control" value={phone} onChange={e => setPhone(e.target.value)} maxLength={32} /></label>
-        <label><span className="field-label">Instagram (ім’я або посилання на профіль)</span><input className="field-control" value={instagram} onChange={e => setInstagram(e.target.value)} placeholder="@назва_профілю або https://instagram.com/..." maxLength={255} /></label>
+        <label><span className="field-label">Контактна особа (ім’я та прізвище)</span><input className="field-control" value={contactName} onChange={e => setContactName(e.target.value)} placeholder="Микола Степаненко" maxLength={120} /></label>
+        <label><span className="field-label">Профіль Instagram</span><input className="field-control" value={instagram} onChange={e => setInstagram(e.target.value)} placeholder="@назва_профілю або https://instagram.com/..." maxLength={255} /></label>
       </div>
       <label className="field-label" htmlFor="booking-privacy">Політика конфіденційності (обов’язково для онлайн-запису)</label>
       <input id="booking-privacy" className="field-control" type="url" placeholder="https://" value={privacy} onChange={e => setPrivacy(e.target.value)} />
