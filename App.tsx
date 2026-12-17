@@ -1713,8 +1713,9 @@ export default function App() {
     return getCourseCycles(lessons, lessonTypes, selectedStudentName).map(course => ({
       ...course,
       paidLessons: Math.min(course.length, Math.max(0, coursePayments[course.id]?.paidLessons ?? 0)),
-      closed: coursePayments[course.id]?.closed === true || course.completed >= course.length,
-      active: !(coursePayments[course.id]?.closed === true || course.completed >= course.length),
+      // Reaching the package limit does not close a local course; only the instructor can close it.
+      closed: coursePayments[course.id]?.closed === true,
+      active: coursePayments[course.id]?.closed !== true,
       isServer: false,
     }));
   }, [lessons, lessonTypes, selectedStudentName, coursePayments, selectedServerStudentContext, selectedStudentLessons]);
@@ -2798,7 +2799,7 @@ export default function App() {
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
               {students.slice().sort((a,b)=>a.name.localeCompare(b.name,getLocale())).map(student => {
-                const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true||course.completed>=course.length}));
+                const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true}));
                 const active=cycles.filter(course=>!course.closed);
                 const oneOffLessons=lessons.filter(item=>normalizeStudentName(item.student)===normalizeStudentName(student.name)&&!getLessonTypeForLesson(item,lessonTypes)?.courseLength&&getLessonTypeForLesson(item,lessonTypes)?.id!=='trial'&&item.type!=='Пробне заняття'&&!['cancelled','no_show'].includes(item.status||'scheduled')).sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time));
                 const getStatusColor=(item:Lesson,paidInAdvance=false)=>item.status==='completed'?(item.paymentReceived===true?'#16A36A':'#B42318'):item.status==='cancelled'?palette.muted:item.status==='no_show'?'#B42318':item.status==='needs_confirmation'?'#D97706':(paidInAdvance||item.paymentReceived===true)?'#2563EB':'#D97706';
