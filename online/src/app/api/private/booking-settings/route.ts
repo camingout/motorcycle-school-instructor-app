@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     enabled: organizations.publicBookingEnabled,
     bookingHeaderEnabled: organizations.publicBookingHeaderEnabled,
     bookingInlineEnabled: organizations.publicBookingInlineEnabled,
-    description: organizations.publicDescription, phone: organizations.publicPhone, email: organizations.publicEmail,
+    description: organizations.publicDescription, phone: organizations.publicPhone, contactName: organizations.publicContactName, instagram: organizations.publicInstagram,
     privacyPolicyUrl: organizations.publicPrivacyPolicyUrl, accentColor: organizations.publicAccentColor,
     theme: organizations.publicTheme,
   }).from(organizations).where(eq(organizations.id, auth.context.organizationId)).limit(1);
@@ -55,7 +55,10 @@ export async function PATCH(request: Request) {
   const bookingInlineEnabled = body.bookingInlineEnabled === true;
   const description = typeof body.description === "string" ? body.description.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
-  const email = typeof body.email === "string" ? body.email.trim() : "";
+  const contactName = typeof body.contactName === "string" ? body.contactName.trim() : "";
+  if (contactName.length > 120) return fail("Ім’я контактної особи має містити не більше 120 символів.");
+  const instagram = typeof body.instagram === "string" ? body.instagram.trim() : "";
+  if (instagram && !/^(?:@?[A-Za-z0-9._]{1,30}|https:\/\/(?:www\.)?instagram\.com\/[A-Za-z0-9._]{1,30}\/?(?:\?.*)?)$/.test(instagram)) return fail("Вкажіть Instagram-ім’я або посилання на профіль Instagram.");
   const privacy = typeof body.privacyPolicyUrl === "string" ? body.privacyPolicyUrl.trim() : "";
   const accentColor = typeof body.accentColor === "string" ? body.accentColor : "#2563eb";
   const theme = body.theme;
@@ -67,7 +70,6 @@ export async function PATCH(request: Request) {
     try { if (new URL(privacy).protocol !== "https:") return fail("Посилання на політику має починатися з https://"); }
     catch { return fail("Вкажіть коректне посилання на політику конфіденційності."); }
   }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Перевірте email.");
   if (!/^#[0-9a-f]{6}$/i.test(accentColor) || !["system", "light", "dark"].includes(String(theme))) return fail("Перевірте колір або тему.");
   const db = getDb();
   try {
@@ -80,7 +82,7 @@ export async function PATCH(request: Request) {
         publicBookingEnabled: enabled,
         publicBookingHeaderEnabled: bookingHeaderEnabled,
         publicBookingInlineEnabled: bookingInlineEnabled,
-        publicDescription: description || null, publicPhone: phone || null, publicEmail: email || null,
+        publicDescription: description || null, publicPhone: phone || null, publicContactName: contactName || null, publicInstagram: instagram || null,
         publicPrivacyPolicyUrl: privacy || null, publicAccentColor: accentColor, publicTheme: String(theme),
         updatedAt: new Date(),
       }).where(eq(organizations.id, auth.context.organizationId));

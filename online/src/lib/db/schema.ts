@@ -42,6 +42,8 @@ export const organizations = pgTable("organizations", {
   publicDescription: text("public_description"),
   publicPhone: text("public_phone"),
   publicEmail: text("public_email"),
+  publicInstagram: text("public_instagram"),
+  publicContactName: text("public_contact_name"),
   publicPrivacyPolicyUrl: text("public_privacy_policy_url"),
   publicAccentColor: text("public_accent_color").notNull().default("#2563eb"),
   publicTheme: text("public_theme").notNull().default("system"),
