@@ -10,3 +10,6 @@
 .booking-setting-row input,.booking-publish-toggle input { width:20px; height:20px; flex:0 0 auto; }
 .booking-settings-page code { overflow-wrap:anywhere; white-space:normal; }
 @media(max-width:640px){.booking-settings-grid{grid-template-columns:1fr}.booking-slug-field{grid-template-columns:1fr}.booking-slug-field>span{white-space:normal}}
+
+.booking-settings-warning { display:grid; gap:6px; padding:14px 16px; border:1px solid #d97706; border-left-width:4px; border-radius:10px; background:#fffbeb; color:#78350f; }
+.booking-settings-warning span { font-size:13px; line-height:1.5; }
