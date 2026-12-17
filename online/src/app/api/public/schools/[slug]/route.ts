@@ -123,6 +123,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
       .where(and(
         eq(instructors.organizationId, organization.id),
         eq(instructors.isActive, true),
+        eq(instructors.publicBookingEnabled, true),
       )).orderBy(asc(instructors.displayName)),
   ]);
 
