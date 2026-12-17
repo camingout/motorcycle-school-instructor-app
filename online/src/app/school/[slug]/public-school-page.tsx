@@ -58,11 +58,12 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
   return <main className={`shell public-school-page theme-${activeTheme}`} style={{ "--school-accent": school.accentColor } as React.CSSProperties} data-theme={activeTheme}>
     <header className="school-page-header">
       <a className="school-page-brand" href="/">MOTOINSTRUCTOR</a>
-      {(locations.length > 0 || showLessons || showCourses || bookingButton) && <nav aria-label="Навігація сторінки">
+      <nav aria-label="Навігація сторінки">
         {locations.length > 0 && <a href="#locations">Адреси</a>}
         {(showLessons || showCourses) && <a href="#programs">Навчання</a>}
+        <button type="button" className="school-page-theme-toggle" onClick={toggleTheme} aria-label={activeTheme === "dark" ? "Увімкнути світлу тему" : "Увімкнути темну тему"} title={activeTheme === "dark" ? "Світла тема" : "Темна тема"}>{activeTheme === "dark" ? "☀ Світла" : "☾ Темна"}</button>
         {bookingButton && <button type="button" onClick={() => setOpen(true)}>Записатися</button>}
-      </nav>}
+      </nav>
     </header>
     <section className="school-page-intro">
       <p className="school-page-eyebrow">МОТОШКОЛА</p>
@@ -107,7 +108,7 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     {bookingButton && open && <div className="school-booking-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
       <div ref={modalRef} className="school-booking-modal-panel" role="dialog" aria-modal="true" aria-labelledby="school-booking-title">
         <button type="button" className="school-booking-modal-close" aria-label="Закрити" onClick={() => setOpen(false)}>×</button>
-        <h2 id="school-booking-title">Онлайн-запис</h2><BookingWidget slug={slug} />
+        <h2 id="school-booking-title">Онлайн-запис</h2><BookingWidget slug={slug} themeOverride={activeTheme} />
       </div>
     </div>}
   </main>;
