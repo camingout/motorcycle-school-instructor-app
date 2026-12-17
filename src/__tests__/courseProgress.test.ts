@@ -93,6 +93,33 @@ describe('matchStudentNameInTranscript', () => {
     expect(matchStudentNameInTranscript(transcript, students)).toBe(expected);
   });
 
+  test('matches an inflected first name when the directory stores surname first', () => {
+    expect(matchStudentNameInTranscript('Запиши Коваль Олену', [
+      { name: 'Коваль Олена' },
+    ])).toBe('Коваль Олена');
+  });
+
+  test('matches both directory orders for the same spoken full name', () => {
+    expect(matchStudentNameInTranscript('Запиши Коваль Олену', [
+      { name: 'Олена Коваль' },
+    ])).toBe('Олена Коваль');
+    expect(matchStudentNameInTranscript('Запиши Коваль Олену', [
+      { name: 'Коваль Олена' },
+    ])).toBe('Коваль Олена');
+  });
+
+  test('matches a reversed directory entry with a different inflected first name', () => {
+    expect(matchStudentNameInTranscript('Заняття для Шевченко Марії', [
+      { name: 'Шевченко Марія' },
+    ])).toBe('Шевченко Марія');
+  });
+
+  test('does not match a different surname when the directory stores surname first', () => {
+    expect(matchStudentNameInTranscript('Запиши Іваненко Олену', [
+      { name: 'Коваль Олена' },
+    ])).toBeUndefined();
+  });
+
   test('does not fall back to a first name when a different surname was spoken', () => {
     expect(matchStudentNameInTranscript('запиши Олену Іваненко', [
       { name: 'Олена Коваль' },
