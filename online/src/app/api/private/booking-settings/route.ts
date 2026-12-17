@@ -25,7 +25,9 @@ export async function GET(request: Request) {
   const db = getDb();
   const [org] = await db.select({
     name: organizations.name, slug: organizations.publicSlug, pagePublished: organizations.publicPagePublished,
-    enabled: organizations.publicBookingEnabled, bookingMode: organizations.publicBookingMode,
+    enabled: organizations.publicBookingEnabled,
+    bookingHeaderEnabled: organizations.publicBookingHeaderEnabled,
+    bookingInlineEnabled: organizations.publicBookingInlineEnabled,
     description: organizations.publicDescription, phone: organizations.publicPhone, email: organizations.publicEmail,
     privacyPolicyUrl: organizations.publicPrivacyPolicyUrl, accentColor: organizations.publicAccentColor,
     theme: organizations.publicTheme,
@@ -49,7 +51,8 @@ export async function PATCH(request: Request) {
   const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
   const enabled = body.enabled === true;
   const pagePublished = body.pagePublished === true;
-  const bookingMode = typeof body.bookingMode === "string" ? body.bookingMode : (enabled ? "header" : "none");
+  const bookingHeaderEnabled = body.bookingHeaderEnabled === true;
+  const bookingInlineEnabled = body.bookingInlineEnabled === true;
   const description = typeof body.description === "string" ? body.description.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
@@ -59,7 +62,7 @@ export async function PATCH(request: Request) {
   if (slug && !/^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])?$/.test(slug)) return fail("Адреса має містити 3–60 символів: латинські літери, цифри та дефіс.");
   if ((enabled || pagePublished) && !slug) return fail("Для публікації сторінки або онлайн-запису вкажіть адресу сторінки.");
   if (enabled && !privacy) return fail("Для онлайн-запису вкажіть політику конфіденційності.");
-  if (!["none", "header", "inline"].includes(bookingMode) || (!enabled && bookingMode !== "none")) return fail("Режим віджета має відповідати налаштуванню онлайн-запису.");
+  if (typeof body.bookingHeaderEnabled !== "boolean" || typeof body.bookingInlineEnabled !== "boolean") return fail("Перевірте налаштування розміщення онлайн-запису.");
   if (privacy) {
     try { if (new URL(privacy).protocol !== "https:") return fail("Посилання на політику має починатися з https://"); }
     catch { return fail("Вкажіть коректне посилання на політику конфіденційності."); }
@@ -74,7 +77,9 @@ export async function PATCH(request: Request) {
       if (duplicate && duplicate.id !== auth.context.organizationId) throw new Error("Ця адреса вже використовується іншою школою.");
       await tx.update(organizations).set({
         publicSlug: slug || null, publicPagePublished: pagePublished,
-        publicBookingEnabled: enabled, publicBookingMode: bookingMode,
+        publicBookingEnabled: enabled,
+        publicBookingHeaderEnabled: bookingHeaderEnabled,
+        publicBookingInlineEnabled: bookingInlineEnabled,
         publicDescription: description || null, publicPhone: phone || null, publicEmail: email || null,
         publicPrivacyPolicyUrl: privacy || null, publicAccentColor: accentColor, publicTheme: String(theme),
         updatedAt: new Date(),
