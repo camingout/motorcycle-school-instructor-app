@@ -277,7 +277,8 @@ export function getCourseCycles(
       validLessons,
       completed: Math.round(completed * 10) / 10,
       planned: Math.round(planned * 10) / 10,
-      active: completed < group.length
+      // Completion of the initial package limit is not a closure; local courses stay active until manually closed.
+      active: true
     };
   });
 }
