@@ -89,7 +89,7 @@ export default function BookingSettingsPage() {
     </section>
     {renderList("Разові заняття", "Виберіть послуги, які будуть доступні у формі запису.", lessons, setLessons)}
     {renderList("Навчальні курси", "Курс створює заявку на перше заняття курсу.", courses, setCourses)}
-    {renderList("Інструктори", "У записі беруть участь лише активні інструктори з призначенням до відповідної філії.", instructors, setInstructors)}
+    {renderList("Інструктори", "Позначте активних інструкторів, яких можна показувати на сторінці та залучати до онлайн-запису.", instructors, setInstructors)}
     {error && <p role="alert" className="form-error">{error}</p>}
     {saved && <p role="status">Налаштування збережено.</p>}
     <button className="button" type="button" onClick={save} disabled={saving}>{saving ? "Зберігаємо…" : "Зберегти налаштування"}</button>
