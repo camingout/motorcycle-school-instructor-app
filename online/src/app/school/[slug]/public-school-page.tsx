@@ -15,6 +15,8 @@ function money(amount: string | null, currency: string) {
 export default function PublicSchoolPage({ slug, profile }: { slug: string; profile: PublicSchoolProfile }) {
   const { school, locations, lessons, courses, instructors } = profile;
   const [open, setOpen] = useState(false);
+  const [themeOverride, setThemeOverride] = useState<"light" | "dark" | null>(null);
+  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,13 +39,23 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     return () => { document.removeEventListener("keydown", onKeyDown); document.body.style.overflow = ""; previousFocus?.focus(); };
   }, [open]);
 
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setSystemPrefersDark(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  const activeTheme = themeOverride ?? (school.theme === "system" ? (systemPrefersDark ? "dark" : "light") : school.theme);
+  const toggleTheme = () => setThemeOverride(activeTheme === "dark" ? "light" : "dark");
   const bookingButton = school.bookingEnabled && school.bookingHeaderEnabled;
   const bookingInline = school.bookingEnabled && school.bookingInlineEnabled;
   const showLessons = lessons.length > 0;
   const showCourses = courses.length > 0;
   const showInstructors = instructors.length > 0;
 
-  return <main className={`shell public-school-page theme-${school.theme}`} style={{ "--school-accent": school.accentColor } as React.CSSProperties} data-theme={school.theme}>
+  return <main className={`shell public-school-page theme-${activeTheme}`} style={{ "--school-accent": school.accentColor } as React.CSSProperties} data-theme={activeTheme}>
     <header className="school-page-header">
       <a className="school-page-brand" href="/">MOTOINSTRUCTOR</a>
       {(locations.length > 0 || showLessons || showCourses || bookingButton) && <nav aria-label="Навігація сторінки">
@@ -85,7 +97,7 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
       </article>)}</div>
     </section>}
     {bookingInline && <section className="school-page-section" id="online-booking">
-      <div className="school-page-section-heading"><h2>Онлайн-запис</h2></div><BookingWidget slug={slug} />
+      <div className="school-page-section-heading"><h2>Онлайн-запис</h2></div><BookingWidget slug={slug} themeOverride={activeTheme} />
     </section>}
     {(school.phone || school.email || locations.length > 0 || school.privacyPolicyUrl) && <footer className="school-page-footer">
       <div><strong>{school.name}</strong>{school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`}>{school.phone}</a>}{school.email && <a href={`mailto:${school.email}`}>{school.email}</a>}</div>
