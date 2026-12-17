@@ -11,8 +11,9 @@ import { OrganizationSchools } from "./organization-schools";
 import { OrganizationSchoolAssignments } from "./organization-school-assignments";
 import { OrganizationWeeklyScheduleEditor } from "./schedule/organization-weekly-schedule-editor";
 import { OrganizationScheduleExceptionsEditor } from "./schedule/organization-schedule-exceptions-editor";
+import { SchoolSiteSettings } from "./organization-school-site";
 
-type ManagementTab = "general" | "profile" | "team";
+type ManagementTab = "general" | "profile" | "team" | "site";
 
 export function OrganizationManagement({
   organizations,
@@ -60,6 +61,7 @@ export function OrganizationManagement({
     { id: "general", label: "Загальне" },
     { id: "profile", label: "Мій профіль" },
     { id: "team", label: "Команда" },
+    { id: "site", label: "Сайт школи" },
   ];
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -160,6 +162,16 @@ export function OrganizationManagement({
       {activeTab === "team" && !(canManage && (actorRole === "owner" || actorRole === "admin")) ? (
         <section className="panel">
           <p>{t("Цей розділ доступний власнику або адміністратору мотошколи.")}</p>
+        </section>
+      ) : null}
+
+      {activeTab === "site" && canManage && (actorRole === "owner" || actorRole === "admin") ? (
+        <SchoolSiteSettings />
+      ) : null}
+
+      {activeTab === "site" && !(canManage && (actorRole === "owner" || actorRole === "admin")) ? (
+        <section className="panel">
+          <p>{t("Керування сайтом школи доступне власнику або адміністратору мотошколи.")}</p>
         </section>
       ) : null}
       </div>
