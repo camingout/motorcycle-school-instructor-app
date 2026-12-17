@@ -70,9 +70,9 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
       <p className="school-page-eyebrow">МОТОШКОЛА</p>
       <h1>{school.name}</h1>
       {school.description?.trim() && <p className="school-page-description">{school.description.trim()}</p>}
-      {(school.phone || school.email) && <div className="school-page-contacts">
-        {school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`}>{school.phone}</a>}
-        {school.email && <a href={`mailto:${school.email}`}>{school.email}</a>}
+      {(school.phone || school.instagram) && <div className="school-page-contacts">
+        {school.phone && <a href={`tel:${school.phone.replace(/[^+\\d]/g, "")}`}>{school.phone}</a>}
+        {school.instagram && <a href={school.instagram.startsWith("https://") ? school.instagram : `https://www.instagram.com/${school.instagram.replace(/^@/, "")}/`} target="_blank" rel="noreferrer">{school.instagram}</a>}
       </div>}
     </section>
     {(showLessons || showCourses) && <section className="school-page-section" id="programs">
@@ -101,8 +101,8 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     {bookingInline && <section className="school-page-section" id="online-booking">
       <div className="school-page-section-heading"><h2>Онлайн-запис</h2></div><BookingWidget slug={slug} themeOverride={activeTheme} />
     </section>}
-    {(school.phone || school.email || locations.length > 0 || school.privacyPolicyUrl) && <footer className="school-page-footer">
-      <div><strong>{school.name}</strong>{school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`}>{school.phone}</a>}{school.email && <a href={`mailto:${school.email}`}>{school.email}</a>}</div>
+    {(school.phone || school.instagram || locations.length > 0 || school.privacyPolicyUrl) && <footer className="school-page-footer">
+      <div><strong>{school.name}</strong>{school.phone && <a href={`tel:${school.phone.replace(/[^+\\d]/g, "")}`}>{school.phone}</a>}{school.instagram && <a href={school.instagram.startsWith("https://") ? school.instagram : `https://www.instagram.com/${school.instagram.replace(/^@/, "")}/`} target="_blank" rel="noreferrer">{school.instagram}</a>}</div>
       {school.privacyPolicyUrl && <a href={school.privacyPolicyUrl} target="_blank" rel="noreferrer">Політика конфіденційності</a>}
       <small>Сторінка школи на Motoinstructor.app</small>
     </footer>}
