@@ -56,7 +56,7 @@ export function matchStudentNameInTranscript(
   const likelySurnameEndings = [
     'енко', 'єнко', 'ко', 'ук', 'юк', 'чук', 'чак', 'як',
     'ов', 'ова', 'ев', 'єв', 'єва', 'ін', 'іна', 'ський',
-    'цький', 'зький', 'ий', 'а'
+    'цький', 'зький', 'ий'
   ];
   const looksLikeSurname = (token: string) =>
     likelySurnameEndings.some(ending => token.endsWith(ending));
@@ -71,7 +71,7 @@ export function matchStudentNameInTranscript(
     if (nameTokens.length === 1) {
       givenNameIndexes.add(0);
     } else {
-      if (hasInflectableEnding(nameTokens[0]) || looksLikeSurname(nameTokens[1])) {
+      if (hasInflectableEnding(nameTokens[0]) || (!hasInflectableEnding(nameTokens[1]) && looksLikeSurname(nameTokens[1]))) {
         givenNameIndexes.add(0);
       }
       if (hasInflectableEnding(nameTokens[1])) {
