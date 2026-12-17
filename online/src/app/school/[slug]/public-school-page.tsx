@@ -55,7 +55,7 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     <section className="school-page-intro">
       <p className="school-page-eyebrow">МОТОШКОЛА</p>
       <h1>{school.name}</h1>
-      {school.description && <p className="school-page-description">{school.description}</p>}
+      {school.description?.trim() && <p className="school-page-description">{school.description.trim()}</p>}
       {(school.phone || school.email) && <div className="school-page-contacts">
         {school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`}>{school.phone}</a>}
         {school.email && <a href={`mailto:${school.email}`}>{school.email}</a>}
@@ -65,11 +65,11 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     {(showLessons || showCourses) && <section className="school-page-section" id="programs">
       <div className="school-page-section-heading"><h2>Навчання</h2></div>
       {showLessons && <div className="school-page-catalog">{lessons.map((lesson) => <article className="school-page-card" key={lesson.id}>
-        <h3>{lesson.name}</h3>{lesson.description && <p>{lesson.description}</p>}
+        <h3>{lesson.name}</h3>{lesson.description?.trim() && <p>{lesson.description.trim()}</p>}
         <div className="school-page-card-meta"><span>{lesson.durationMinutes} хв</span>{money(lesson.priceAmount, lesson.currency) && <strong>{money(lesson.priceAmount, lesson.currency)}</strong>}</div>
       </article>)}</div>}
       {showCourses && <div className="school-page-catalog">{courses.map((course) => <article className="school-page-card" key={course.id}>
-        <h3>{course.name}</h3>{course.description && <p>{course.description}</p>}
+        <h3>{course.name}</h3>{course.description?.trim() && <p>{course.description.trim()}</p>}
         <div className="school-page-card-meta"><span>{course.totalLessons} занять · {course.durationMinutes} хв</span>{money(course.priceAmount, course.currency) && <strong>{money(course.priceAmount, course.currency)}</strong>}</div>
       </article>)}</div>}
     </section>}
@@ -82,7 +82,7 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     {locations.length > 0 && <section className="school-page-section" id="locations">
       <div className="school-page-section-heading"><h2>Адреси</h2></div>
       <div className="school-page-locations">{locations.map((location) => <article className="school-page-location" key={location.id}>
-        <strong>{location.name}</strong>{location.address && <p>{location.address}</p>}
+        <strong>{location.name}</strong>{location.address?.trim() && <p>{location.address.trim()}</p>}
       </article>)}</div>
     </section>}
     {hasBooking && school.bookingMode === "inline" && <section className="school-page-section" id="online-booking">
