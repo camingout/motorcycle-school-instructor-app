@@ -2,84 +2,101 @@
 
 import { useEffect, useRef, useState } from "react";
 import BookingWidget from "@/app/booking/booking-widget";
+import type { PublicSchoolProfile } from "@/lib/public-school-profile";
+import "./public-school-page.css";
 
-type SchoolProfile = {
-  school: { name: string; description: string | null; phone: string | null; email: string | null };
-  locations: { id: string; name: string; address: string | null; isMain: boolean }[];
-};
+function money(amount: string | null, currency: string) {
+  if (amount === null) return null;
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return null;
+  return new Intl.NumberFormat("uk-UA", { style: "currency", currency }).format(value);
+}
 
-export default function PublicSchoolPage({ slug }: { slug: string }) {
-  const [profile, setProfile] = useState<SchoolProfile | null>(null);
-  const [error, setError] = useState("");
+export default function PublicSchoolPage({ slug, profile }: { slug: string; profile: PublicSchoolProfile }) {
+  const { school, locations, lessons, courses, instructors } = profile;
   const [open, setOpen] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/public/schools/${encodeURIComponent(slug)}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Публічну сторінку школи не знайдено.");
-        return response.json();
-      })
-      .then((data) => { if (active) setProfile(data); })
-      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Помилка завантаження."); });
-    return () => { active = false; };
-  }, [slug]);
-
 
   useEffect(() => {
     if (!open) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const panel = modalRef.current;
-    const focusable = () => panel?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    ) ?? [];
+    const focusable = () => panel?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? [];
     focusable()[0]?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const elements = Array.from(focusable());
-      if (!elements.length) return;
-      const first = elements[0];
-      const last = elements[elements.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
+      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Tab") {
+        const elements = Array.from(focusable());
+        if (!elements.length) return;
+        if (event.shiftKey && document.activeElement === elements[0]) { event.preventDefault(); elements[elements.length - 1].focus(); }
+        else if (!event.shiftKey && document.activeElement === elements[elements.length - 1]) { event.preventDefault(); elements[0].focus(); }
       }
     };
     document.addEventListener("keydown", onKeyDown);
     document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = "";
-      previousFocus?.focus();
-    };
+    return () => { document.removeEventListener("keydown", onKeyDown); document.body.style.overflow = ""; previousFocus?.focus(); };
   }, [open]);
 
-  if (error) return <main className="shell"><p role="alert">{error}</p></main>;
-  if (!profile) return <main className="shell">Завантажуємо сторінку школи…</main>;
+  const hasBooking = school.bookingEnabled && school.bookingMode !== "none";
+  const bookingButton = hasBooking && school.bookingMode === "header";
+  const showLessons = lessons.length > 0;
+  const showCourses = courses.length > 0;
+  const showInstructors = instructors.length > 0;
 
-  return <main className="shell public-school-page">
-    <a className="back" href="/">← Instructor Pro</a>
-    <section className="booking-intro">
-      <span className="eyebrow">МОТОШКОЛА • INSTRUCTOR PRO</span>
-      <h1>{profile.school.name}</h1>
-      {profile.school.description && <p>{profile.school.description}</p>}
-      {profile.locations.map((location) => <p key={location.id}>{location.name}{location.address ? ` · ${location.address}` : ""}</p>)}
-      {(profile.school.phone || profile.school.email) && <p>{[profile.school.phone, profile.school.email].filter(Boolean).join(" · ")}</p>}
-      <button className="button" type="button" onClick={() => setOpen(true)}>Записатися</button>
+  return <main className="shell public-school-page" style={{ "--school-accent": school.accentColor } as React.CSSProperties}>
+    <header className="school-page-header">
+      <a className="school-page-brand" href="/">MOTOINSTRUCTOR</a>
+      {(locations.length > 0 || showLessons || showCourses || bookingButton) && <nav aria-label="Навігація сторінки">
+        {locations.length > 0 && <a href="#locations">Адреси</a>}
+        {(showLessons || showCourses) && <a href="#programs">Навчання</a>}
+        {bookingButton && <button type="button" onClick={() => setOpen(true)}>Записатися</button>}
+      </nav>}
+    </header>
+    <section className="school-page-intro">
+      <p className="school-page-eyebrow">МОТОШКОЛА</p>
+      <h1>{school.name}</h1>
+      {school.description?.trim() && <p className="school-page-description">{school.description.trim()}</p>}
+      {(school.phone || school.email) && <div className="school-page-contacts">
+        {school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`}>{school.phone}</a>}
+        {school.email && <a href={`mailto:${school.email}`}>{school.email}</a>}
+      </div>}
+      {bookingButton && <button className="school-page-primary" type="button" onClick={() => setOpen(true)}>Записатися на заняття</button>}
     </section>
-    {open && <div className="public-booking-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-      <div ref={modalRef} className="public-booking-modal-panel" role="dialog" aria-modal="true" aria-labelledby="public-booking-modal-title">
-        <button type="button" className="public-booking-modal-close" aria-label="Закрити" onClick={() => setOpen(false)}>×</button>
-        <h2 id="public-booking-modal-title" className="public-booking-modal-title">Онлайн-запис</h2>
-        <BookingWidget slug={slug} />
+    {(showLessons || showCourses) && <section className="school-page-section" id="programs">
+      <div className="school-page-section-heading"><h2>Навчання</h2></div>
+      {showLessons && <div className="school-page-catalog">{lessons.map((lesson) => <article className="school-page-card" key={lesson.id}>
+        <h3>{lesson.name}</h3>{lesson.description?.trim() && <p>{lesson.description.trim()}</p>}
+        <div className="school-page-card-meta"><span>{lesson.durationMinutes} хв</span>{money(lesson.priceAmount, lesson.currency) && <strong>{money(lesson.priceAmount, lesson.currency)}</strong>}</div>
+      </article>)}</div>}
+      {showCourses && <div className="school-page-catalog">{courses.map((course) => <article className="school-page-card" key={course.id}>
+        <h3>{course.name}</h3>{course.description?.trim() && <p>{course.description.trim()}</p>}
+        <div className="school-page-card-meta"><span>{course.totalLessons} занять · {course.durationMinutes} хв</span>{money(course.priceAmount, course.currency) && <strong>{money(course.priceAmount, course.currency)}</strong>}</div>
+      </article>)}</div>}
+    </section>}
+    {showInstructors && <section className="school-page-section">
+      <div className="school-page-section-heading"><h2>Інструктори</h2></div>
+      <div className="school-page-instructors">{instructors.map((instructor) => <article className="school-page-instructor" key={instructor.id}>
+        <span aria-hidden="true">{instructor.name.trim().charAt(0).toLocaleUpperCase("uk-UA")}</span><strong>{instructor.name}</strong>
+      </article>)}</div>
+    </section>}
+    {locations.length > 0 && <section className="school-page-section" id="locations">
+      <div className="school-page-section-heading"><h2>Адреси</h2></div>
+      <div className="school-page-locations">{locations.map((location) => <article className="school-page-location" key={location.id}>
+        <strong>{location.name}</strong>{location.address?.trim() && <p>{location.address.trim()}</p>}
+      </article>)}</div>
+    </section>}
+    {hasBooking && school.bookingMode === "inline" && <section className="school-page-section" id="online-booking">
+      <div className="school-page-section-heading"><h2>Онлайн-запис</h2></div><BookingWidget slug={slug} />
+    </section>}
+    {(school.phone || school.email || locations.length > 0 || school.privacyPolicyUrl) && <footer className="school-page-footer">
+      <div><strong>{school.name}</strong>{school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`}>{school.phone}</a>}{school.email && <a href={`mailto:${school.email}`}>{school.email}</a>}</div>
+      {school.privacyPolicyUrl && <a href={school.privacyPolicyUrl} target="_blank" rel="noreferrer">Політика конфіденційності</a>}
+      <small>Сторінка школи на Motoinstructor.app</small>
+    </footer>}
+    {bookingButton && open && <div className="school-booking-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+      <div ref={modalRef} className="school-booking-modal-panel" role="dialog" aria-modal="true" aria-labelledby="school-booking-title">
+        <button type="button" className="school-booking-modal-close" aria-label="Закрити" onClick={() => setOpen(false)}>×</button>
+        <h2 id="school-booking-title">Онлайн-запис</h2><BookingWidget slug={slug} />
       </div>
     </div>}
   </main>;

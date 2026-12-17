@@ -33,7 +33,9 @@ export const organizations = pgTable("organizations", {
   timezone: text("timezone").notNull().default("Europe/Kyiv"),
   // Public school profile and booking entry point. Disabled until an owner publishes it.
   publicSlug: text("public_slug"),
+  publicPagePublished: boolean("public_page_published").notNull().default(false),
   publicBookingEnabled: boolean("public_booking_enabled").notNull().default(false),
+  publicBookingMode: text("public_booking_mode").notNull().default("none"),
   publicDescription: text("public_description"),
   publicPhone: text("public_phone"),
   publicEmail: text("public_email"),
@@ -49,6 +51,7 @@ export const organizations = pgTable("organizations", {
   uniqueIndex("organizations_public_slug_unique_idx").on(t.publicSlug).where(sql`${t.publicSlug} is not null`),
   check("organizations_public_accent_color_check", sql`${t.publicAccentColor} ~ '^#[0-9A-Fa-f]{6}$'`),
   check("organizations_public_theme_check", sql`${t.publicTheme} in ('system', 'light', 'dark')`),
+  check("organizations_public_booking_mode_check", sql`${t.publicBookingMode} in ('none', 'header', 'inline')`),
 ]);
 
 export const users = pgTable("users", {

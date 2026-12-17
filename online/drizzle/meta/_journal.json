@@ -225,6 +225,13 @@
       "when": 1797279001000,
       "tag": "0031_lesson_time_change_acknowledgements",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797471000000,
+      "tag": "0032_public_school_profile_publication",
+      "breakpoints": true
     }
   ]
 }
