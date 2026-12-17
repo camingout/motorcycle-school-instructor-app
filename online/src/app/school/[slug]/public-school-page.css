@@ -50,3 +50,7 @@
 .public-school-page .school-booking-modal-close{background:var(--school-card-bg);color:var(--school-page-text);border-color:var(--school-page-border)}
 .public-school-page.theme-dark{--school-page-bg:#111b1a;--school-page-text:#eaf0ed;--school-page-muted:#a9b8b4;--school-page-border:#334240;--school-card-bg:#1b2526;--school-card-border:#334240}
 @media(prefers-color-scheme:dark){.public-school-page.theme-system{--school-page-bg:#111b1a;--school-page-text:#eaf0ed;--school-page-muted:#a9b8b4;--school-page-border:#334240;--school-card-bg:#1b2526;--school-card-border:#334240}}
+
+
+.school-page-header nav .school-page-theme-toggle{border:1px solid var(--school-page-border);border-radius:8px;padding:9px 12px;background:var(--school-card-bg);color:var(--school-page-text);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.school-page-header nav .school-page-theme-toggle:hover{border-color:var(--school-accent)}
