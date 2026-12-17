@@ -46,11 +46,11 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
   return <main className="shell public-school-page" style={{ "--school-accent": school.accentColor } as React.CSSProperties}>
     <header className="school-page-header">
       <a className="school-page-brand" href="/">MOTOINSTRUCTOR</a>
-      <nav aria-label="Навігація сторінки">
+      {(locations.length > 0 || showLessons || showCourses || bookingButton) && <nav aria-label="Навігація сторінки">
         {locations.length > 0 && <a href="#locations">Адреси</a>}
         {(showLessons || showCourses) && <a href="#programs">Навчання</a>}
         {bookingButton && <button type="button" onClick={() => setOpen(true)}>Записатися</button>}
-      </nav>
+      </nav>}
     </header>
     <section className="school-page-intro">
       <p className="school-page-eyebrow">МОТОШКОЛА</p>
