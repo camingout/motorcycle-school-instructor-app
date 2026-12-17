@@ -56,6 +56,7 @@ export async function PATCH(request: Request) {
   const description = typeof body.description === "string" ? body.description.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const instagram = typeof body.instagram === "string" ? body.instagram.trim() : "";
+  if (instagram && !/^(?:@?[A-Za-z0-9._]{1,30}|https:\/\/(?:www\.)?instagram\.com\/[A-Za-z0-9._]{1,30}\/?(?:\?.*)?)$/.test(instagram)) return fail("Вкажіть Instagram-ім’я або посилання на профіль Instagram.");
   const privacy = typeof body.privacyPolicyUrl === "string" ? body.privacyPolicyUrl.trim() : "";
   const accentColor = typeof body.accentColor === "string" ? body.accentColor : "#2563eb";
   const theme = body.theme;
