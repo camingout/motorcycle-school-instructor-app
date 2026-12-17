@@ -23,7 +23,8 @@ export type PublicSchoolProfile = {
     accentColor: string;
     theme: string;
     bookingEnabled: boolean;
-    bookingMode: "none" | "header" | "inline";
+    bookingHeaderEnabled: boolean;
+    bookingInlineEnabled: boolean;
   };
   locations: { id: string; name: string; address: string | null; isMain: boolean }[];
   lessons: { id: string; name: string; description: string | null; durationMinutes: number; priceAmount: string | null; currency: string; schoolIds: string[] }[];
@@ -46,7 +47,8 @@ export async function getPublicSchoolProfile(slug: string): Promise<PublicSchool
     accentColor: organizations.publicAccentColor,
     theme: organizations.publicTheme,
     bookingEnabled: organizations.publicBookingEnabled,
-    bookingMode: organizations.publicBookingMode,
+    bookingHeaderEnabled: organizations.publicBookingHeaderEnabled,
+    bookingInlineEnabled: organizations.publicBookingInlineEnabled,
   }).from(organizations).where(and(
     eq(organizations.publicSlug, slug),
     eq(organizations.publicPagePublished, true),
@@ -163,7 +165,8 @@ export async function getPublicSchoolProfile(slug: string): Promise<PublicSchool
       accentColor: organization.accentColor,
       theme: organization.theme,
       bookingEnabled: organization.bookingEnabled,
-      bookingMode: organization.bookingMode as PublicSchoolProfile["school"]["bookingMode"],
+      bookingHeaderEnabled: organization.bookingHeaderEnabled,
+      bookingInlineEnabled: organization.bookingInlineEnabled,
     },
     locations,
     lessons: groupByItem(lessonRows),

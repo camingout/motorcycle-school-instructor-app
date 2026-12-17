@@ -37,8 +37,8 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     return () => { document.removeEventListener("keydown", onKeyDown); document.body.style.overflow = ""; previousFocus?.focus(); };
   }, [open]);
 
-  const hasBooking = school.bookingEnabled && school.bookingMode !== "none";
-  const bookingButton = hasBooking && school.bookingMode === "header";
+  const bookingButton = school.bookingEnabled && school.bookingHeaderEnabled;
+  const bookingInline = school.bookingEnabled && school.bookingInlineEnabled;
   const showLessons = lessons.length > 0;
   const showCourses = courses.length > 0;
   const showInstructors = instructors.length > 0;
@@ -60,7 +60,6 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
         {school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`}>{school.phone}</a>}
         {school.email && <a href={`mailto:${school.email}`}>{school.email}</a>}
       </div>}
-      {bookingButton && <button className="school-page-primary" type="button" onClick={() => setOpen(true)}>Записатися на заняття</button>}
     </section>
     {(showLessons || showCourses) && <section className="school-page-section" id="programs">
       <div className="school-page-section-heading"><h2>Навчання</h2></div>
@@ -85,7 +84,7 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
         <strong>{location.name}</strong>{location.address?.trim() && <p>{location.address.trim()}</p>}
       </article>)}</div>
     </section>}
-    {hasBooking && school.bookingMode === "inline" && <section className="school-page-section" id="online-booking">
+    {bookingInline && <section className="school-page-section" id="online-booking">
       <div className="school-page-section-heading"><h2>Онлайн-запис</h2></div><BookingWidget slug={slug} />
     </section>}
     {(school.phone || school.email || locations.length > 0 || school.privacyPolicyUrl) && <footer className="school-page-footer">
