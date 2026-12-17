@@ -9,7 +9,7 @@ export default async function PersonalWorkspacePage() {
   if (!session?.user?.id) redirect("/sign-in");
   const organizations = await getAvailableOrganizationsForCurrentUser();
   const hasPersonalProfile = organizations.some((organization) => organization.organizationType === "private_instructor");
-  if (!hasPersonalProfile) redirect("/private-test");
+  if (!hasPersonalProfile) redirect("/workspace");
   const schoolsCount = organizations.filter((organization) => organization.organizationType === "school").length;
   const hasOwnedSchool = organizations.some((organization) => organization.organizationType === "school" && organization.role === "owner");
 
@@ -22,7 +22,7 @@ export default async function PersonalWorkspacePage() {
         {hasOwnedSchool
           ? <p>Ви вже створили власну мотошколу. Другу мотошколу з цього акаунта створити не можна.</p>
           : <a className="button" href="/onboarding/create-school">Створити власну мотошколу</a>}
-        {organizations.length > 1 ? <p><a className="text-link" href="/private-test/switch-organization">Перемкнути робоче середовище</a></p> : null}
+        {organizations.length > 1 ? <p><a className="text-link" href="/workspace/switch-organization">Перемкнути робоче середовище</a></p> : null}
         <p>Особисті дані та профіль інструктора залишаються окремими від даних мотошколи.</p>
         <SignOutButton />
       </section>

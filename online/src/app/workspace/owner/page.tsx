@@ -7,7 +7,7 @@ export default async function OwnerWorkspacePage() {
     getAvailableOrganizationsForCurrentUser(),
     getCurrentOrganizationContext(),
   ]);
-  if (!context || context.role !== "owner") redirect("/private-test");
+  if (!context || context.role !== "owner") redirect("/workspace");
   if (context.organizationType === "private_instructor") redirect("/workspace/personal");
   return <PrivateTestContent email={context.email} organizationName={context.organizationName} role={context.role} organizationsCount={organizations.length} />;
 }

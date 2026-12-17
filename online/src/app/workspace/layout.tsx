@@ -12,7 +12,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
     <NotificationSoundProvider>
       <SchoolContextProvider organizationId={context?.organizationId ?? ""}>
         <div className="instructor-app-shell">
-          <PrivateTestHeader showOrganizations={showOrganizations} canManageLearning={canManageWorkspace} hasMultipleOrganizations={canManageWorkspace && organizations.length > 1} />
+          <PrivateTestHeader showOrganizations={showOrganizations} canManageLearning={canManageWorkspace} hasMultipleOrganizations={canManageWorkspace && organizations.length > 1} hasPersonalWorkspace={organizations.some((organization) => organization.organizationType === "private_instructor")} />
           <div className="instructor-app-main">{children}</div>
         </div>
       </SchoolContextProvider>

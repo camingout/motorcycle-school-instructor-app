@@ -2,6 +2,7 @@
   lessonProgressUnits,
   formatCourseUnits,
   normalizeStudentName,
+  matchStudentNameInTranscript,
   getCourseCycles,
   renumberLocalCourseLessons,
   getChronologicalOneOffLessonNumbers,
@@ -57,6 +58,97 @@ describe('normalizeStudentName', () => {
     expect(normalizeStudentName('  Іван   Петренко ')).toBe(
       normalizeStudentName('іван петренко')
     );
+  });
+});
+
+
+describe('matchStudentNameInTranscript', () => {
+  const students = [
+    { name: 'Олена Коваль' },
+    { name: 'Марія Шевченко' },
+  ];
+
+  test.each([
+    ['запиши Олена', 'Олена Коваль'],
+    ['запиши Олену на завтра', 'Олена Коваль'],
+    ['заняття для Олени', 'Олена Коваль'],
+    ['запиши Марія', 'Марія Шевченко'],
+    ['запиши Марію', 'Марія Шевченко'],
+  ])('resolves "%s" to the canonical directory name', (transcript, expected) => {
+    expect(matchStudentNameInTranscript(transcript, students)).toBe(expected);
+  });
+
+  test('uses a full name to disambiguate students with the same first name', () => {
+    expect(matchStudentNameInTranscript('запиши Олену Іваненко', [
+      { name: 'Олена Петренко' },
+      { name: 'Олена Іваненко' },
+    ])).toBe('Олена Іваненко');
+  });
+
+  test.each([
+    ['запиши Коваль Олену', 'Олена Коваль'],
+    ['запиши Коваль Олену на завтра', 'Олена Коваль'],
+    ['заняття для Шевченко Марії', 'Марія Шевченко'],
+  ])('matches a full name in reverse order: "%s"', (transcript, expected) => {
+    expect(matchStudentNameInTranscript(transcript, students)).toBe(expected);
+  });
+
+  test('matches an inflected first name when the directory stores surname first', () => {
+    expect(matchStudentNameInTranscript('Запиши Коваль Олену', [
+      { name: 'Коваль Олена' },
+    ])).toBe('Коваль Олена');
+  });
+
+  test('matches both directory orders for the same spoken full name', () => {
+    expect(matchStudentNameInTranscript('Запиши Коваль Олену', [
+      { name: 'Олена Коваль' },
+    ])).toBe('Олена Коваль');
+    expect(matchStudentNameInTranscript('Запиши Коваль Олену', [
+      { name: 'Коваль Олена' },
+    ])).toBe('Коваль Олена');
+  });
+
+  test('matches a reversed directory entry with a different inflected first name', () => {
+    expect(matchStudentNameInTranscript('Заняття для Шевченко Марії', [
+      { name: 'Шевченко Марія' },
+    ])).toBe('Шевченко Марія');
+  });
+
+  test('does not match a different surname when the directory stores surname first', () => {
+    expect(matchStudentNameInTranscript('Запиши Іваненко Олену', [
+      { name: 'Коваль Олена' },
+    ])).toBeUndefined();
+  });
+
+  test('does not treat a surname as a first name in a surname-first directory entry', () => {
+    expect(matchStudentNameInTranscript('Запиши Коваль', [
+      { name: 'Коваль Олена' },
+    ])).toBeUndefined();
+  });
+
+  test('does not fall back to a first name when a different surname was spoken', () => {
+    expect(matchStudentNameInTranscript('запиши Олену Іваненко', [
+      { name: 'Олена Коваль' },
+    ])).toBeUndefined();
+  });
+
+  test('does not fall back to a first name when a reversed surname does not match', () => {
+    expect(matchStudentNameInTranscript('запиши Петренко Олену', [
+      { name: 'Олена Коваль' },
+    ])).toBeUndefined();
+  });
+
+  test('does not guess when only an ambiguous first name is spoken', () => {
+    expect(matchStudentNameInTranscript('запиши Олену', [
+      { name: 'Олена Петренко' },
+      { name: 'Олена Іваненко' },
+    ])).toBeUndefined();
+  });
+
+  test('does not match a similar but different name by prefix', () => {
+    expect(matchStudentNameInTranscript('запиши Оленко', [
+      { name: 'Олена Коваль' },
+    ])).toBeUndefined();
   });
 });
 
@@ -122,7 +214,7 @@ describe('getCourseCycles', () => {
     expect(cycle.active).toBe(true);
   });
 
-  test('marks a course inactive when completed progress reaches its length', () => {
+  test('keeps a course active when completed progress reaches its length', () => {
     const lessons = Array.from({ length: 10 }, (_, index) =>
       makeLesson(String(index + 1), 60, 'completed')
     );
@@ -130,7 +222,7 @@ describe('getCourseCycles', () => {
     const [cycle] = getCourseCycles(lessons, lessonTypes, 'Тестовий Учень');
 
     expect(cycle.completed).toBe(10);
-    expect(cycle.active).toBe(false);
+    expect(cycle.active).toBe(true);
   });
 
   test('does not include lessons belonging to another student', () => {

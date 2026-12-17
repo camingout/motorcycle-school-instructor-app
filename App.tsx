@@ -1,4 +1,4 @@
-import { normalizeStudentName, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles, renumberLocalCourseLessons, getChronologicalOneOffLessonNumbers } from './src/courseProgress';
+import { normalizeStudentName, matchStudentNameInTranscript, lessonProgressUnits, formatCourseUnits, getLessonTypeForLesson, getCourseCycles, renumberLocalCourseLessons, getChronologicalOneOffLessonNumbers } from './src/courseProgress';
 import { findOverlappingLessons } from './src/schedulingConflicts';
 import { snapCalendarTapTime } from './src/calendarTime';
 import { getSchoolScheduleBounds } from './src/schoolScheduleRange';
@@ -146,13 +146,13 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
   if (/(?:^|\s)(сьогодні|завтра|післязавтра)(?=\s|$|[,.;])/.test(lower) || /\b\d{1,2}[./]\d{1,2}/.test(lower) || /\b\d{1,2}\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)(?=\s|$|[,.;])/.test(lower)) {
     date = `${nextDate.getFullYear()}-${String(nextDate.getMonth()+1).padStart(2,'0')}-${String(nextDate.getDate()).padStart(2,'0')}`;
   }
-  const timePattern = /(?:^|\s)(?:о|об)\s*([01]?\d|2[0-3])(?:(?:[:.])([0-5]\d)|\s+([0-5]\d))?\s*(ранку|дня|вечора)?(?!\s*(?:занять|хв|год|днів)(?:\s|$))/;
+  const timePattern = /(?:^|\s)(?:(?:о|об)\s*([01]?\d|2[0-3])(?:(?:[:.])([0-5]\d)|\s+([0-5]\d))?|([01]?\d|2[0-3]):([0-5]\d))\s*(ранку|дня|вечора)?(?!\s*(?:занять|хв|год|днів)(?:\s|$))/;
   const timeMatch = lower.match(timePattern);
   if (timeMatch) {
-    let hour = Number(timeMatch[1]);
-    const minute = Number(timeMatch[2] || timeMatch[3] || 0);
-    if (timeMatch[4] === 'вечора' && hour < 12) hour += 12;
-    if (timeMatch[4] === 'ранку' && hour === 12) hour = 0;
+    let hour = Number(timeMatch[1] || timeMatch[4]);
+    const minute = Number(timeMatch[2] || timeMatch[3] || timeMatch[5] || 0);
+    if (timeMatch[6] === 'вечора' && hour < 12) hour += 12;
+    if (timeMatch[6] === 'ранку' && hour === 12) hour = 0;
     if (hour >= 7 && hour <= 21 && minute % 15 === 0) fields.time = `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
   }
   let duration: number | undefined;
@@ -172,16 +172,16 @@ function parseVoiceLessonTranscript(transcript: string, students: Student[], sch
   if (rentMatch) fields.rent = rentMatch[1].replace(/\s/g,'');
   const priceMatch = lower.match(/(?:вартість|ціна|оплата|за заняття)\s*(?:[-:]|становить)?\s*(\d[\d\s]{0,7})\s*(?:грн|гривень|гривні|₴)?/);
   if (priceMatch) fields.price = priceMatch[1].replace(/\s/g,'');
-  const matchedStudent = students.find(item => lower.includes(item.name.toLowerCase()));
-  if (matchedStudent) fields.student = matchedStudent.name;
+  const matchedStudentName = matchStudentNameInTranscript(text, students);
+  if (matchedStudentName) fields.student = matchedStudentName;
   else {
     const nameMatch = text.match(/(?:учень|учениця|учня|ученицю)\s+([А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*(?:\s+[А-ЯІЇЄҐA-Z][а-яіїєґА-ЯІЇЄҐa-zA-Z'’ʼ-]*){0,2})(?=\s+(?:сьогодні|завтра|післязавтра|о|об|на|тривалістю|вартість|ціна|оренда|мотошкола|школа|тип|курс)(?=\s|$)|[,.;]|$)/i);
     if (nameMatch) fields.student = nameMatch[1].trim();
   }
-  const activeSchools = schools.filter(item => item.active);
-  const matchedSchool = activeSchools.find(item => lower.includes(item.name.toLowerCase()));
+  const activeLocalSchools = schools.filter(item => item.active && item.source === 'manual');
+  const matchedSchool = activeLocalSchools.find(item => lower.includes(item.name.toLowerCase()));
   if (matchedSchool) fields.school = matchedSchool.name;
-  else if (activeSchools.length === 1) fields.school = activeSchools[0].name;
+  else if (activeLocalSchools.length === 1) fields.school = activeLocalSchools[0].name;
   const activeTypes = lessonTypes.filter(item => item.active);
   const matchedType = activeTypes.slice().sort((a,b) => b.name.length-a.name.length).find(item => lower.includes(item.name.toLowerCase()));
   if (matchedType) fields.type = matchedType.name;
@@ -354,6 +354,7 @@ function DraggableLessonCard({ lesson, lessonTypes, numberLabel, top, height, la
 
 export default function App() {
   const systemColorScheme = useColorScheme();
+  const [activeTab, setActiveTab] = useState<'home' | 'schedule' | 'students' | 'more'>(() => Platform.OS === 'web' ? 'schedule' : 'home');
   const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>('system');
   const isDark = themeMode === 'dark' || (themeMode === 'system' && systemColorScheme === 'dark');
   const palette = isDark ? { page:'#101820', panel:'#18232E', border:'#2B3947', text:'#E7EEF5', muted:'#9AA9B8', subtle:'#738395', input:'#121D27', line:'#2B3947', slot:'#202D39', button:'#263442' } : { page:'#F4F6FA', panel:'#FFFFFF', border:'#E7EBF1', text:'#172438', muted:'#8A96A6', subtle:'#929EAD', input:'#FBFCFD', line:'#EDF0F4', slot:'#F5F6F8', button:'#F1F4F8' };
@@ -579,31 +580,34 @@ export default function App() {
   const [voiceRecognizing, setVoiceRecognizing] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
   const [voiceFinal, setVoiceFinal] = useState(false);
-  const [voiceError, setVoiceError] = useState('');
-  useSpeechRecognitionEvent('start', () => { setVoiceStarting(false); setVoiceRecognizing(true); setVoiceError(''); });
-  useSpeechRecognitionEvent('end', () => { setVoiceStarting(false); setVoiceRecognizing(false); });
+  const voiceFinalReceivedRef = useRef(false);
+  const voiceFailureAlertShownRef = useRef(false);
+  const showVoiceFailure = () => {
+    if (voiceFailureAlertShownRef.current) return;
+    voiceFailureAlertShownRef.current = true;
+    setVoiceStarting(false);
+    setVoiceRecognizing(false);
+    Alert.alert('Голосовий набір', 'Голосовий набір не працює.', [
+      { text: 'Закрити' },
+    ]);
+  };
+  useSpeechRecognitionEvent('start', () => { setVoiceStarting(false); setVoiceRecognizing(true); });
+  useSpeechRecognitionEvent('end', () => {
+    setVoiceStarting(false);
+    setVoiceRecognizing(false);
+    if (!voiceFinalReceivedRef.current) showVoiceFailure();
+  });
   useSpeechRecognitionEvent('result', event => {
     const recognized = event.results?.[0]?.transcript || '';
     if (recognized) setVoiceTranscript(recognized);
-    if (event.isFinal) setVoiceFinal(true);
+    if (event.isFinal) {
+      voiceFinalReceivedRef.current = true;
+      setVoiceFinal(true);
+    }
   });
   useSpeechRecognitionEvent('error', event => {
-    setVoiceStarting(false);
-    setVoiceRecognizing(false);
     if (event.error === 'aborted') return;
-    const messages: Record<string, string> = {
-      'not-allowed': 'Немає дозволу на мікрофон або розпізнавання мовлення. Перевір дозволи Android.',
-      'service-not-allowed': 'На телефоні не активний сервіс розпізнавання. Увімкни «Розпізнавання мовлення та синтез мовлення» від Google (Android 13+) або застосунок Google (Android 12 і нижче).',
-      'language-not-supported': 'Сервіс розпізнавання не підтримує українську або мовний пакет не встановлений. Перевір оновлення сервісу Google та українську мову в його налаштуваннях.',
-      'network': 'Сервіс розпізнавання не зміг з’єднатися з мережею. Перевір інтернет і повтори спробу.',
-      'no-speech': 'Не почули мовлення. Натисни кнопку, зачекай сигналу запуску й говори поруч із телефоном.',
-      'speech-timeout': 'Не почули мовлення. Натисни кнопку та почни говорити одразу після запуску.',
-      'busy': 'Сервіс розпізнавання зайнятий. Зачекай кілька секунд і повтори.',
-      'audio-capture': 'Не вдалося отримати звук із мікрофона. Перевір, чи не використовує його інша програма.',
-      'too-many-requests': 'Забагато запитів до сервісу розпізнавання. Зачекай хвилину й повтори.',
-    };
-    const code = String(event.error || 'unknown');
-    setVoiceError(`${t(messages[code] || 'Не вдалося розпізнати мовлення. Перевір сервіс розпізнавання та повтори.')} (${uiLanguage === 'ru' ? 'код' : uiLanguage === 'en' ? 'code' : 'код'}: ${code})`);
+    showVoiceFailure();
   });
   const [pendingNotificationAction, setPendingNotificationAction] = useState<{lessonId:string; action:string} | null>(null);
   const notificationSyncRef = useRef<Promise<void>>(Promise.resolve());
@@ -1709,8 +1713,9 @@ export default function App() {
     return getCourseCycles(lessons, lessonTypes, selectedStudentName).map(course => ({
       ...course,
       paidLessons: Math.min(course.length, Math.max(0, coursePayments[course.id]?.paidLessons ?? 0)),
-      closed: coursePayments[course.id]?.closed === true || course.completed >= course.length,
-      active: !(coursePayments[course.id]?.closed === true || course.completed >= course.length),
+      // Reaching the package limit does not close a local course; only the instructor can close it.
+      closed: coursePayments[course.id]?.closed === true,
+      active: coursePayments[course.id]?.closed !== true,
       isServer: false,
     }));
   }, [lessons, lessonTypes, selectedStudentName, coursePayments, selectedServerStudentContext, selectedStudentLessons]);
@@ -1758,6 +1763,7 @@ export default function App() {
     if (!canCreateLocalLessons) return;
     const activeCourse = getCourseCycles(lessons, lessonTypes, student.name).find(course => course.active && coursePayments[course.id]?.closed !== true);
     setStudentsListVisible(false);
+    setActiveTab('home');
     openNew();
     setPhoneCountry(findPhoneCountry(student.phone));
     setForm(prev => ({ ...prev, student: student.name, studentPhone: student.phone, ...(activeCourse ? { type: activeCourse.type } : {}) }));
@@ -1922,7 +1928,7 @@ export default function App() {
     setTimeSuggestions([]);
     setTimeConflictDetected(false);
     setEditing(null);
-    setVoiceTranscript(''); setVoiceError(''); setVoiceFinal(false);
+    setVoiceTranscript(''); setVoiceFinal(false);
     const activeSchools = creatableSchools;
     const activeTypes = lessonTypes.filter(item => item.active);
     setPhoneCountry(PHONE_COUNTRIES[0]);
@@ -2285,32 +2291,33 @@ export default function App() {
     },
   }), []);
   const startVoiceRecognition = async () => {
-    if (!canCreateLocalLessons) return;
-    if (voiceStarting || voiceRecognizing) return;
+    if (!canCreateLocalLessons || voiceStarting || voiceRecognizing) return;
+    voiceFailureAlertShownRef.current = false;
+    voiceFinalReceivedRef.current = false;
     setVoiceStarting(true);
-    setVoiceError('');
     try {
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
-        setVoiceStarting(false);
-        setVoiceError('На пристрої не знайдено сервіс розпізнавання мовлення. Перевір, чи встановлено й увімкнено Google Speech Services.');
+        showVoiceFailure();
         return;
       }
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
-        setVoiceStarting(false);
-        setVoiceError('Немає дозволу на мікрофон. Дозволь доступ у налаштуваннях Android і повтори спробу.');
+        showVoiceFailure();
         return;
       }
       setVoiceTranscript('');
       setVoiceFinal(false);
-      setVoiceError('');
       const contextualStrings = [...students.map(item => item.name), ...schools.map(item => item.name), ...lessonTypes.map(item => item.name)].slice(0,100);
-      ExpoSpeechRecognitionModule.start({ lang: 'uk-UA', interimResults: true, maxAlternatives: 1, continuous: false, addsPunctuation: false, contextualStrings });
-    } catch (error) {
-      setVoiceStarting(false);
-      setVoiceRecognizing(false);
-      const detail = error instanceof Error ? error.message : String(error || '');
-      setVoiceError(`${t('Не вдалося запустити розпізнавання. Перевір дозвіл мікрофона та сервіс Google.')}${detail ? ` (${detail})` : ''}`);
+      ExpoSpeechRecognitionModule.start({
+        lang: getLocale(),
+        interimResults: true,
+        maxAlternatives: 1,
+        continuous: false,
+        addsPunctuation: false,
+        contextualStrings,
+      });
+    } catch (_) {
+      showVoiceFailure();
     }
   };
   useEffect(() => {
@@ -2330,9 +2337,6 @@ export default function App() {
       schoolId: schools.filter(item => item.name === (recognizedCourses.length === 1 ? recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' : parsed.fields.school || '')).length === 1 ? schools.find(item => item.name === (recognizedCourses.length === 1 ? recognizedCourses[0].lessons[0]?.school || parsed.fields.school || '' : parsed.fields.school || ''))?.id || '' : '',
       ...(recognizedStudent ? { studentPhone: recognizedStudent.phone } : {}),
     });
-    setVoiceError(Object.keys(parsed.fields).length
-      ? 'Розпізнані дані перенесено у форму. Перевір їх перед збереженням.'
-      : 'Текст розпізнано, але не вдалося визначити поля автоматично. Заповни їх вручну.');
     setModalVisible(true);
     setVoiceFinal(false);
   }, [voiceFinal, voiceTranscript, students, schools, lessonTypes, lessons, coursePayments]);
@@ -2392,15 +2396,13 @@ export default function App() {
     );
   };
   const renderCourseTemplateItem = (item: CourseTemplateCache, keyPrefix: string) => (
-    <View key={keyPrefix + ':course:' + item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
-      <View style={styles.settingsItemHeader}>
-        <View style={{flex:1,minWidth:0,gap:4}}>
-          <Text style={[styles.settingsItemName,{color:item.active ? palette.text : palette.muted}]}>{item.name}</Text>
-          <View style={styles.settingsItemMeta}><View style={[styles.schoolColorDot,{backgroundColor:item.active?'#16A34A':palette.muted}]} /><Text style={{fontSize:11,color:palette.muted,fontWeight:'600'}}>Курс · {item.totalLessons} занять{item.active ? '' : ' · Неактивний'}</Text></View>
-        </View>
+    <View key={keyPrefix + ':course:' + item.id} style={{borderWidth:1,borderColor:palette.border,borderRadius:9,backgroundColor:palette.input,paddingHorizontal:10,paddingVertical:7,marginBottom:6,opacity:item.active?1:0.65}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+        <View style={{width:7,height:7,borderRadius:4,backgroundColor:item.active?'#16A34A':palette.muted}} />
+        <Text numberOfLines={1} style={{flex:1,minWidth:0,fontSize:12,fontWeight:'800',color:item.active?palette.text:palette.muted}}>{item.name}</Text>
+        <Text style={{fontSize:10,fontWeight:'700',color:palette.muted}}>{item.totalLessons} занять</Text>
+        {!item.active ? <Text style={{fontSize:9,fontWeight:'700',color:palette.muted}}>Неактивний</Text> : null}
       </View>
-      <View style={styles.settingsItemDivider} />
-      <View style={styles.settingsItemActions}><Text style={{fontSize:11,color:palette.muted,fontWeight:'700'}}>Керується вебкабінетом</Text></View>
     </View>
   );
 
@@ -2416,7 +2418,7 @@ export default function App() {
       </View>
       <View style={styles.settingsItemDivider} />
       <View style={styles.settingsItemActions}>
-        {item.organizationId ? <Text style={{fontSize:11,color:palette.muted,fontWeight:'700'}}>Керується вебкабінетом</Text> : editingTypeId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {t('Змінити')}</Text></Pressable>}
+        {item.organizationId ? null : editingTypeId === item.id ? <Pressable accessibilityRole="button" style={styles.settingsSaveAction} onPress={() => saveLessonTypeName(item.id)}><Text style={styles.settingsSaveActionText}>✓  {t('Зберегти')}</Text></Pressable> : <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => { setEditingTypeId(item.id); setTypeDraft(item.name); }}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>✎  {t('Змінити')}</Text></Pressable>}
         {!item.organizationId ? <><Pressable accessibilityRole="button" style={[styles.settingsActionButton,{borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => deleteLessonType(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  {t('Видалити')}</Text></Pressable>
         <Pressable accessibilityRole="button" style={[styles.settingsActionButton,{backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setLessonTypes(prev => prev.map(type => type.id === item.id ? { ...type, active: !type.active } : type))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active ? `⏻  ${t('Вимкнути')}` : `✓  ${t('Увімкнути')}`}</Text></Pressable></> : null}
       </View>
@@ -2535,19 +2537,69 @@ export default function App() {
             {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={t('Обліковий запис і підключення')} style={[styles.googleHeaderButton,{backgroundColor:palette.panel,borderColor:palette.border}]} onPress={() => setCalendarModalVisible(true)} disabled={googleBusy}>
               {googleBusy || googleState === 'checking' ? <ActivityIndicator size="small" color="#176B55" /> : <><Text style={styles.googleHeaderIcon}>G</Text><View style={[styles.googleStatusDot,{backgroundColor:googleState === 'connected' ? '#0F9D78' : googleState === 'error' ? '#D97706' : '#A0AAB7'}]} /></>}
             </Pressable> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Налаштування довідників')} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={() => setSettingsVisible(true)}><Text style={[styles.themeButtonText,{color:palette.text}]}>⚙</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t(`Тема: ${themeLabel}. Натисніть, щоб змінити`)} style={[styles.themeButton,{backgroundColor:palette.button,borderColor:palette.border}]} onPress={cycleTheme}><Text style={[styles.themeButtonText,{color:palette.text}]}>{isDark ? "☾" : "☀"}</Text></Pressable>
-            {canCreateLocalLessons ? <Pressable accessibilityRole="button" accessibilityLabel={t(voiceRecognizing ? 'Мікрофон слухає' : 'Записати заняття голосом')} style={[styles.homeVoiceButton,{backgroundColor:voiceRecognizing?'#B42318':'#176B55',opacity:voiceStarting?0.7:1}]} onPress={() => { void startVoiceRecognition(); }} disabled={voiceStarting || voiceRecognizing}><Text style={styles.homeVoiceButtonText}>{voiceRecognizing?'●':voiceStarting?'…':'🎙'}</Text></Pressable> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Відкрити список учнів')} style={{width:36,height:36,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}} onPress={() => setStudentsListVisible(true)}><Text style={{fontSize:19}}>📖</Text></Pressable>
             {canCreateLocalLessons ? <Pressable accessibilityRole="button" accessibilityLabel={t('Додати заняття')} style={{width:42,height:42,borderRadius:11,backgroundColor:'#176B55',alignItems:'center',justifyContent:'center'}} onPress={openNextAvailableLesson}><Text style={{color:'#fff',fontSize:30,fontWeight:'900',lineHeight:34}}>+</Text></Pressable> : null}
           </View>
         </View>
-        {(voiceStarting || voiceRecognizing || voiceError) ? <View accessibilityLiveRegion="polite" style={[styles.homeVoiceStatus,{backgroundColor:voiceError?(isDark?'#3A2022':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:voiceError?'#D98B8B':'#9CCDB8'}]}>
-          <Text style={[styles.homeVoiceStatusTitle,{color:voiceError?'#B42318':'#176B55'}]}>{voiceError?'Не вдалося розпізнати мовлення':voiceRecognizing?'Слухаю…':'Запускаю розпізнавання…'}</Text>
-          <Text style={[styles.homeVoiceStatusText,{color:palette.text}]}>{voiceError || (voiceRecognizing?'Говори зараз, описуючи заняття. Після розпізнавання відкриється форма для перевірки.':'Зачекай сигналу запуску мікрофона.')}</Text>
+        {(voiceStarting || voiceRecognizing) ? <View accessibilityLiveRegion="polite" style={[styles.homeVoiceStatus,{backgroundColor:isDark?'#18372F':'#EAF5F0',borderColor:'#9CCDB8'}]}>
+          <Text style={[styles.homeVoiceStatusTitle,{color:'#176B55'}]}>{voiceRecognizing?'Слухаю…':'Запускаю розпізнавання…'}</Text>
+          <Text style={[styles.homeVoiceStatusText,{color:palette.text}]}>{voiceRecognizing?'Говори зараз, описуючи заняття. Після розпізнавання відкриється форма для перевірки.':'Зачекай сигналу запуску мікрофона.'}</Text>
         </View> : null}
 
-        <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+        {Platform.OS !== 'web' && activeTab === 'home' ? (
+          <ScrollView style={styles.homeDashboard} contentContainerStyle={styles.homeDashboardContent} showsVerticalScrollIndicator={false}>
+            <View style={[styles.homeGreeting,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+              <Text style={[styles.homeEyebrow,{color:palette.muted}]}>{selectedDate.toLocaleDateString(getLocale(),{weekday:'long',day:'numeric',month:'long'})}</Text>
+              <Text style={[styles.homeTitle,{color:palette.text}]}>Твій робочий день</Text>
+              <Text style={[styles.homeSubtitle,{color:palette.muted}]}>Занять на цю дату: {dayLessons.length} · Проведено: {dayLessons.filter(item => item.status === 'completed').length}</Text>
+              <View style={styles.homeQuickActions}>
+                {canCreateLocalLessons ? <Pressable onPress={openNextAvailableLesson} style={styles.homePrimaryAction}><Text style={styles.homePrimaryActionText}>＋ Додати заняття</Text></Pressable> : null}
+                <Pressable onPress={() => setActiveTab('schedule')} style={[styles.homeSecondaryAction,{borderColor:palette.border,backgroundColor:palette.button}]}><Text style={[styles.homeSecondaryActionText,{color:palette.text}]}>Відкрити розклад</Text></Pressable>
+              </View>
+            </View>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Відкрити демо вебверсії MotoInstructor"
+              onPress={() => Linking.openURL('https://motoinstructor.app/demo')}
+              style={[styles.homeDemoLink,{backgroundColor:palette.panel,borderColor:palette.border}]}
+            >
+              <View style={styles.homeDemoIcon}><Text style={styles.homeDemoIconText}>↗</Text></View>
+              <View style={styles.homeDemoCopy}>
+                <Text style={[styles.homeDemoTitle,{color:palette.text}]}>Демо вебверсії</Text>
+                <Text style={[styles.homeDemoSubtitle,{color:palette.muted}]}>Відкрити MotoInstructor у браузері</Text>
+              </View>
+              <Text style={[styles.homeDemoArrow,{color:palette.muted}]}>›</Text>
+            </Pressable>
+            <View style={styles.homeMetricRow}>
+              <View style={[styles.homeMetric,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+                <Text style={[styles.homeMetricLabel,{color:palette.muted}]}>ЗАПЛАНОВАНО</Text>
+                <Text style={[styles.homeMetricValue,{color:palette.text}]}>{dayLessons.filter(item => !['completed','cancelled','no_show'].includes(item.status || 'scheduled')).length}</Text>
+              </View>
+              <View style={[styles.homeMetric,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+                <Text style={[styles.homeMetricLabel,{color:palette.muted}]}>ДОХІД ЗА МІСЯЦЬ</Text>
+                <Text style={[styles.homeMetricValue,{color:'#0F9D78'}]}>{money(String(monthIncome))} ₴</Text>
+              </View>
+            </View>
+            <View style={[styles.homeUpcoming,{backgroundColor:palette.panel,borderColor:palette.border}]}>
+              <View style={styles.homeSectionHeading}>
+                <Text style={[styles.homeSectionTitle,{color:palette.text}]}>Заняття на день</Text>
+                <Pressable onPress={() => setActiveTab('schedule')}><Text style={styles.homeLink}>Увесь розклад →</Text></Pressable>
+              </View>
+              {dayLessons.length ? dayLessons.slice().sort((a,b) => a.time.localeCompare(b.time)).slice(0,5).map(item => (
+                <Pressable key={item.id} onPress={() => item.isServer ? openRemoteEdit(item) : openEdit(item)} style={[styles.homeLessonRow,{borderTopColor:palette.border}]}>
+                  <View style={[styles.homeLessonTime,{backgroundColor:palette.button}]}><Text style={[styles.homeLessonTimeText,{color:palette.text}]}>{item.time}</Text></View>
+                  <View style={{flex:1,minWidth:0}}>
+                    <Text numberOfLines={1} style={[styles.homeLessonStudent,{color:palette.text}]}>{item.student}</Text>
+                    <Text numberOfLines={1} style={[styles.homeLessonMeta,{color:palette.muted}]}>{item.type} · {item.duration} хв</Text>
+                  </View>
+                  <View style={[styles.homeLessonDot,{backgroundColor:item.color || '#176B55'}]} />
+                </Pressable>
+              )) : <Text style={[styles.homeEmpty,{color:palette.muted}]}>На цю дату занять поки немає. Можна запланувати перше.</Text>}
+            </View>
+          </ScrollView>
+        ) : null}
+
+        <View style={[styles.datePanel,{backgroundColor:palette.panel,borderColor:palette.border,display:activeTab === 'schedule' || Platform.OS === 'web' ? 'flex' : 'none'}]}>
           <View style={styles.dateControls}>
             <Pressable style={[styles.arrowButton,{backgroundColor:palette.button}]} onPress={() => changeDay(-1)}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
             <Pressable style={styles.dateTextWrap} onPress={openDatePicker} accessibilityRole="button" accessibilityLabel={t('Відкрити календар вибору дати')}><Text style={[styles.dateTitle,{color:palette.text}]}>{prettyDate(selectedDate)}  ▦</Text><Text style={[styles.dateSubtitle,{color:palette.muted}]}>Заплановано: {dayLessons.length} · Обрати дату</Text></Pressable>
@@ -2644,6 +2696,8 @@ export default function App() {
           </View>
         </Modal>
 
+        {(activeTab === 'schedule' || Platform.OS === 'web') ? (
+          <>
         <View style={styles.calendarHeader}><Text style={[styles.sectionTitle,{color:palette.text}]}>Графік дня</Text><Text style={[styles.hint,{color:palette.muted}]}>Натисніть на заняття для деталей</Text></View>
         <Animated.View {...daySwipePan.panHandlers} style={[styles.calendarShell,{backgroundColor:palette.panel,borderColor:palette.border,transform:[{translateX:swipeX}]}]}>
           <ScrollView style={styles.timelineScroll} scrollEnabled={!lessonDragging} contentContainerStyle={{height:(timelineEndHour-timelineStartHour)*HOUR_HEIGHT+18}} showsVerticalScrollIndicator>
@@ -2722,18 +2776,30 @@ export default function App() {
           </ScrollView>
         </Animated.View>
         <View style={styles.footer}><View style={styles.legendDot}/><Text style={styles.footerText}>Колір картки позначає мотошколу</Text><Text style={styles.footerRight}>{serverCalendarError ? 'Помилка синхронізації шкіл' : mobileSession ? 'Єдиний календар: пристрій + школи' : 'Дані зберігаються на цьому пристрої'}</Text></View>
+          </>
+        ) : null}
+        {Platform.OS !== 'web' && (activeTab === 'students' || activeTab === 'more') ? <View style={{flex:1}} /> : null}
+        {Platform.OS !== 'web' ? (
+          <View style={[styles.bottomNav,{backgroundColor:palette.panel,borderTopColor:palette.border}]}>
+            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'home'}} onPress={() => setActiveTab('home')} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'home'?'#176B55':palette.muted}]}>⌂</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'home'?'#176B55':palette.muted}]}>Головна</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'schedule'}} onPress={() => setActiveTab('schedule')} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'schedule'?'#176B55':palette.muted}]}>▦</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'schedule'?'#176B55':palette.muted}]}>Розклад</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Голосове введення" onPress={() => { setActiveTab('home'); if (voiceStarting || voiceRecognizing) stopVoiceRecognition(); else if (canCreateLocalLessons) void startVoiceRecognition(); }} style={styles.bottomNavVoiceWrap}><View style={[styles.bottomNavVoice,{backgroundColor:voiceRecognizing?'#B42318':'#176B55'}]}><Text style={styles.bottomNavVoiceIcon}>{voiceRecognizing?'■':voiceStarting?'×':'🎙'}</Text></View><Text style={[styles.bottomNavLabel,{color:voiceRecognizing?'#B42318':'#176B55'}]}>Голос</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'students'}} onPress={() => { setActiveTab('students'); setStudentsListVisible(true); }} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'students'?'#176B55':palette.muted}]}>♙</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'students'?'#176B55':palette.muted}]}>Учні</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'more'}} onPress={() => { setActiveTab('more'); setSettingsVisible(true); }} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'more'?'#176B55':palette.muted}]}>•••</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'more'?'#176B55':palette.muted}]}>Ще</Text></Pressable>
+          </View>
+        ) : null}
       </View>
 
-      <Modal visible={studentsListVisible} transparent animationType="fade" onRequestClose={() => setStudentsListVisible(false)}>
+      <Modal visible={studentsListVisible} transparent animationType="fade" onRequestClose={() => { setStudentsListVisible(false); setActiveTab('home'); }}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.settingsModalCard,{backgroundColor:palette.panel,maxHeight:'85%'}]}>
             <View style={styles.modalHeader}>
               <View style={{flex:1}}><Text style={styles.modalEyebrow}>ДОВІДНИК</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Учні ({students.length})</Text></View>
-              <Pressable onPress={() => setStudentsListVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+              <Pressable onPress={() => { setStudentsListVisible(false); setActiveTab('home'); }}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
               {students.slice().sort((a,b)=>a.name.localeCompare(b.name,getLocale())).map(student => {
-                const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true||course.completed>=course.length}));
+                const cycles=getCourseCycles(lessons,lessonTypes,student.name).map(course=>({...course,paidLessons:Math.min(course.length,Math.max(0,coursePayments[course.id]?.paidLessons??0)),closed:coursePayments[course.id]?.closed===true}));
                 const active=cycles.filter(course=>!course.closed);
                 const oneOffLessons=lessons.filter(item=>normalizeStudentName(item.student)===normalizeStudentName(student.name)&&!getLessonTypeForLesson(item,lessonTypes)?.courseLength&&getLessonTypeForLesson(item,lessonTypes)?.id!=='trial'&&item.type!=='Пробне заняття'&&!['cancelled','no_show'].includes(item.status||'scheduled')).sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time));
                 const getStatusColor=(item:Lesson,paidInAdvance=false)=>item.status==='completed'?(item.paymentReceived===true?'#16A36A':'#B42318'):item.status==='cancelled'?palette.muted:item.status==='no_show'?'#B42318':item.status==='needs_confirmation'?'#D97706':(paidInAdvance||item.paymentReceived===true)?'#2563EB':'#D97706';
@@ -2932,9 +2998,9 @@ export default function App() {
         </View>
       </Modal>
 
-      <Modal visible={settingsVisible} transparent animationType="fade" onRequestClose={() => setSettingsVisible(false)}>
+      <Modal visible={settingsVisible} transparent animationType="fade" onRequestClose={() => { setSettingsVisible(false); setActiveTab('home'); }}>
         <View style={styles.modalBackdrop}><View style={[styles.settingsModalCard,{backgroundColor:palette.panel}]}>
-          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИКИ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Налаштування</Text></View><Pressable onPress={() => setSettingsVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
+          <View style={styles.modalHeader}><View><Text style={styles.modalEyebrow}>ДОВІДНИКИ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Налаштування</Text></View><Pressable onPress={() => { setSettingsVisible(false); setActiveTab('home'); }}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable></View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мова інтерфейсу</Text>
             <View style={styles.directoryChoices}>
@@ -2967,7 +3033,7 @@ export default function App() {
             </View>
             <Text style={[styles.settingsSectionTitle,{color:palette.text}]}>Мотошколи</Text>
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewSchoolName(''); setSchoolColorDraft(SCHOOL_COLORS[0]); setSchoolEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ {t('Додати мотошколу')}</Text></Pressable>
-            {schools.map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
+            {schools.filter(item => item.source === 'manual').map(item => <View key={item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input}]}>
               <View style={styles.settingsItemHeader}>
                 <View style={{flex:1,minWidth:0,gap:4}}><View style={{flexDirection:'row',alignItems:'center',gap:8}}>
                   <View style={[styles.schoolColorDot,{backgroundColor:item.color}]} />
@@ -2986,6 +3052,35 @@ export default function App() {
             </View>)}
             <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:20}]}>Типи занять</Text>
             <Pressable style={[styles.settingsAddButton,{alignItems:'center',marginBottom:8}]} onPress={() => { setNewTypeName(''); setTypeEditorKind('single'); setTypeEditorLength('10'); setTypeEditorVisible(true); }}><Text style={styles.settingsAddText}>＋ {t('Створити тип заняття')}</Text></Pressable>
+            {lessonTypes.filter(item => !item.organizationId && !item.archived).length > 0 ? <>
+              <Text style={{color:palette.text,fontSize:13,fontWeight:'900',marginTop:8,marginBottom:7}}>Особисті типи занять</Text>
+              {lessonTypes.filter(item => !item.organizationId && !item.archived).map(item => renderLessonTypeItem(item, 'personal'))}
+            </> : null}
+            {lessonTypes.filter(item => !item.archived).length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : null}
+            <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
+
+            <Text style={[styles.settingsSectionTitle,{color:palette.text,marginTop:22}]}>Підключені мотошколи</Text>
+            <Text style={{fontSize:11,color:palette.muted,lineHeight:16,marginBottom:8}}>Школи, доступні через підключений обліковий запис. Їхні каталоги керуються організацією.</Text>
+            {schools.filter(item => item.source === 'organization').map(item => <View key={'connected:'+item.id} style={[styles.settingsItem,{borderColor:palette.border,backgroundColor:palette.input,paddingVertical:12}]}>
+              <View style={{flexDirection:'row',alignItems:'flex-start',gap:9}}>
+                <View style={[styles.schoolColorDot,{backgroundColor:item.color,marginTop:5}]} />
+                <View style={{flex:1,minWidth:0}}>
+                  <Text style={{fontSize:13,fontWeight:'800',color:item.active?palette.text:palette.muted,flexShrink:1}}>{item.name}</Text>
+                  <Text style={{fontSize:10,color:palette.muted,marginTop:3}}>{item.active?'Підключена · активна':'Підключена · вимкнена'}</Text>
+                </View>
+              </View>
+              <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:7,marginTop:10}}>
+                {editingSchoolId === item.id ? <>
+                  {SCHOOL_COLORS.map(color => <Pressable key={color} accessibilityRole="button" onPress={() => setSchoolColorDraft(color)} style={{width:24,height:24,borderRadius:12,backgroundColor:color,borderWidth:schoolColorDraft===color?3:1,borderColor:palette.border}} />)}
+                  <Pressable style={styles.settingsSaveAction} onPress={() => saveSchoolName(item.id)}><Text style={styles.settingsSaveActionText}>✓  Зберегти</Text></Pressable>
+                </> : <Pressable style={[styles.settingsActionButton,{minWidth:92,borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => {setEditingSchoolId(item.id);setSchoolDraft(item.name);setSchoolColorDraft(item.color);}}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>Колір</Text></Pressable>}
+                <Pressable style={[styles.settingsActionButton,{minWidth:92,borderColor:palette.border,backgroundColor:palette.panel}]} onPress={() => refreshSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:palette.text}]}>↻  Оновити</Text></Pressable>
+                <Pressable style={[styles.settingsActionButton,{minWidth:92,borderColor:'#C2413B',backgroundColor:isDark?'#3A2424':'#FDECEC'}]} onPress={() => clearSchoolCatalogCache(item)}><Text style={[styles.settingsActionButtonText,{color:'#C2413B'}]}>⌫  Очистити</Text></Pressable>
+                <Pressable style={[styles.settingsActionButton,{minWidth:110,backgroundColor:item.active?(isDark?'#3A2424':'#FDECEC'):(isDark?'#18372F':'#EAF5F0'),borderColor:item.active?'#C2413B':'#176B55'}]} onPress={() => setSchools(prev => prev.map(school => school.id === item.id ? {...school,active:!school.active}:school))}><Text style={[styles.settingsActionButtonText,{color:item.active?'#C2413B':'#176B55'}]}>{item.active?'Вимкнути':'Увімкнути'}</Text></Pressable>
+              </View>
+            </View>)}
+            {schools.some(isOrganizationSchool) ? <>
+              <Text style={{color:palette.text,fontSize:13,fontWeight:'900',marginTop:12,marginBottom:7}}>Навчальні програми підключених шкіл</Text>
             {schools.filter(isOrganizationSchool).map(school => {
               const schoolCourses = courseTemplates.filter(item => item.organizationId === school.organizationId &&
                 item.schoolIds.includes(school.schoolId));
@@ -2999,7 +3094,8 @@ export default function App() {
                   <View style={[styles.schoolColorDot,{backgroundColor:school.color}]} />
                   <Text style={{color:palette.text,fontSize:13,fontWeight:'900',flex:1}}>{school.name}</Text>
                 </View>
-                <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginBottom:5}}>КУРСИ</Text>
+                <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginBottom:3}}>КУРСИ</Text>
+                {schoolCourses.length ? <Text style={{color:palette.muted,fontSize:10,marginBottom:6}}>Каталог школи доступний лише для перегляду. Керування — у вебкабінеті.</Text> : null}
                 {schoolCourses.map(item => renderCourseTemplateItem(item, school.id))}
                 {courseTypes.map(item => renderLessonTypeItem(item, school.id))}
                 <Text style={{color:palette.muted,fontSize:11,fontWeight:'900',marginTop:8,marginBottom:5}}>РАЗОВІ ЗАНЯТТЯ</Text>
@@ -3007,12 +3103,7 @@ export default function App() {
                 {!schoolCourses.length && !courseTypes.length && !oneOffTypes.length ? <Text style={[styles.settingsHint,{color:palette.muted,marginBottom:6}]}>Для цієї школи курси й разові заняття не налаштовані.</Text> : null}
               </View>;
             })}
-            {lessonTypes.filter(item => !item.organizationId && !item.archived).length > 0 ? <>
-              <Text style={{color:palette.text,fontSize:13,fontWeight:'900',marginTop:8,marginBottom:7}}>Особисті типи занять</Text>
-              {lessonTypes.filter(item => !item.organizationId && !item.archived).map(item => renderLessonTypeItem(item, 'personal'))}
             </> : null}
-            {lessonTypes.filter(item => !item.archived).length === 0 ? <Text style={[styles.settingsHint,{color:palette.muted}]}>Довідник поки порожній. Створіть перший тип заняття кнопкою вище.</Text> : null}
-            <Text style={[styles.settingsHint,{color:palette.muted}]}>Неактивні довідники залишаються в історії старих занять, але не пропонуються для нових.</Text>
           </ScrollView>
         </View></View>
       </Modal>
@@ -3144,7 +3235,6 @@ export default function App() {
               <Pressable style={[styles.copyDateButton,{backgroundColor:palette.button}]} onPress={() => changeDay(1)}><Text style={[styles.copyDateButtonText,{color:palette.text}]}>›</Text></Pressable>
             </View>
             {!editing && voiceTranscript ? <Text style={[styles.voiceTranscript,{color:palette.text}]}>Розпізнано: {voiceTranscript}</Text> : null}
-            {!editing && voiceError ? <Text style={[styles.voiceMessage,{color:voiceError.startsWith('Розпізнані')?'#176B55':'#B42318'}]}>{voiceError}</Text> : null}
             <Text style={[styles.fieldLabel,{color:palette.muted}]}>Учень *</Text>
             <TextInput style={[styles.input,{backgroundColor:palette.input,borderColor:palette.border,color:palette.text}]} value={form.student} onChangeText={v=>{ setField('student',v); if (normalizeStudentName(v) !== normalizeStudentName(form.student)) setField('studentPhone',''); }} placeholder="Ім’я та прізвище" autoCapitalize="words" />
             {studentSuggestions.length > 0 ? <View style={[styles.studentSuggestions,{backgroundColor:palette.panel,borderColor:palette.border}]}>
@@ -3292,6 +3382,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe:{flex:1,height:'100%',backgroundColor:'#F4F6FA',overflow:'hidden'}, page:{flex:1,minHeight:0,overflow:'hidden',paddingHorizontal:22,paddingTop:14,maxWidth:1180,width:'100%',alignSelf:'center'},
+  homeDashboard:{flex:1,minHeight:0},homeDashboardContent:{paddingBottom:16,gap:12},homeDemoLink:{flexDirection:'row',alignItems:'center',gap:11,borderWidth:1,borderRadius:14,padding:12},homeDemoIcon:{width:36,height:36,borderRadius:11,backgroundColor:'#176B5518',alignItems:'center',justifyContent:'center'},homeDemoIconText:{fontSize:20,fontWeight:'900',color:'#176B55'},homeDemoCopy:{flex:1,minWidth:0},homeDemoTitle:{fontSize:12,fontWeight:'900'},homeDemoSubtitle:{fontSize:10,marginTop:3},homeDemoArrow:{fontSize:25,fontWeight:'400'},homeGreeting:{borderWidth:1,borderRadius:18,padding:18},homeEyebrow:{fontSize:11,fontWeight:'700',textTransform:'capitalize'},homeTitle:{fontSize:24,fontWeight:'900',marginTop:7},homeSubtitle:{fontSize:12,marginTop:6},homeQuickActions:{flexDirection:'row',alignItems:'center',gap:8,marginTop:16,flexWrap:'wrap'},homePrimaryAction:{backgroundColor:'#176B55',borderRadius:11,paddingHorizontal:14,paddingVertical:11},homePrimaryActionText:{color:'#fff',fontSize:12,fontWeight:'900'},homeSecondaryAction:{borderWidth:1,borderRadius:11,paddingHorizontal:12,paddingVertical:11},homeSecondaryActionText:{fontSize:12,fontWeight:'800'},homeMetricRow:{flexDirection:'row',gap:10},homeMetric:{flex:1,minWidth:0,borderWidth:1,borderRadius:14,padding:14},homeMetricLabel:{fontSize:9,fontWeight:'800',letterSpacing:0.7},homeMetricValue:{fontSize:20,fontWeight:'900',marginTop:8},homeUpcoming:{borderWidth:1,borderRadius:16,padding:14},homeSectionHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:8},homeSectionTitle:{fontSize:15,fontWeight:'900'},homeLink:{fontSize:11,fontWeight:'800',color:'#176B55'},homeLessonRow:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:11,borderTopWidth:1},homeLessonTime:{minWidth:52,borderRadius:8,paddingVertical:8,alignItems:'center'},homeLessonTimeText:{fontSize:12,fontWeight:'900'},homeLessonStudent:{fontSize:13,fontWeight:'800'},homeLessonMeta:{fontSize:10,marginTop:3},homeLessonDot:{width:8,height:8,borderRadius:4},homeEmpty:{fontSize:12,lineHeight:18,paddingVertical:18,textAlign:'center'},bottomNav:{height:66,flexDirection:'row',alignItems:'center',justifyContent:'space-around',borderTopWidth:1,marginHorizontal:-22,paddingHorizontal:8,paddingBottom:Platform.OS === 'android'?4:0},bottomNavItem:{flex:1,height:60,alignItems:'center',justifyContent:'center',gap:2},bottomNavIcon:{fontSize:23,lineHeight:27,fontWeight:'800'},bottomNavLabel:{fontSize:9,fontWeight:'800'},bottomNavVoiceWrap:{flex:1,height:64,alignItems:'center',justifyContent:'center',marginTop:-13},bottomNavVoice:{width:48,height:48,borderRadius:18,alignItems:'center',justifyContent:'center',borderWidth:3,borderColor:'#F4F6FA',elevation:5},bottomNavVoiceIcon:{fontSize:21,color:'#fff'},
   header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:8},headerActions:{flexDirection:'row',alignItems:'center',gap:7},themeButton:{width:36,height:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center',padding:0},themeButtonText:{fontSize:21,fontWeight:'800',lineHeight:25},brandRow:{flexDirection:'row',alignItems:'center'},
   logo:{width:42,height:42,borderRadius:13,overflow:'hidden',backgroundColor:'#0D1B2A',alignItems:'center',justifyContent:'center'},logoImage:{width:42,height:42},
   primaryButton:{backgroundColor:'#176B55',paddingHorizontal:12,paddingVertical:10,borderRadius:10},primaryButtonText:{color:'#fff',fontSize:12,fontWeight:'700'},homeVoiceButton:{width:46,height:46,justifyContent:'center',alignItems:'center',backgroundColor:'#176B55',borderRadius:23},homeVoiceButtonText:{color:'#fff',fontSize:23,fontWeight:'900'},homeVoiceStatus:{borderWidth:1,borderRadius:10,paddingHorizontal:12,paddingVertical:10,marginBottom:10},homeVoiceStatusTitle:{fontSize:13,fontWeight:'900'},homeVoiceStatusText:{fontSize:12,lineHeight:17,marginTop:3},

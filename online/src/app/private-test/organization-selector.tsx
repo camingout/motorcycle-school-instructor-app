@@ -40,7 +40,7 @@ export function OrganizationSelector({
       }
       // The HttpOnly active-organization cookie is now stored. Navigate fully so
       // the destination server page resolves its context from the new cookie.
-      window.location.assign("/private-test");
+      window.location.assign("/workspace");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
       setIsSaving(false);

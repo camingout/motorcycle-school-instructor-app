@@ -117,13 +117,36 @@ export default function HomePage() {
       </section>
 
       <section className="mh-school-section" id="schools">
-        <div className="mh-school-visual"><div className="mh-admin-card"><div className="mh-admin-top"><span>МОТОШКОЛА · РОБОЧИЙ ПРОСТІР</span><span>● АКТИВНО</span></div><h3>Команда та навчання</h3><div className="mh-admin-stats"><div><b>Інструктори</b><strong>Команда</strong></div><div><b>Учні</b><strong>Навчальні групи</strong></div><div><b>Розклад</b><strong>Заняття</strong></div></div><div className="mh-admin-line"><span>Інструктор</span><span>Призначені заняття</span><span>Статус</span></div><div className="mh-admin-row"><b>Інструктор 01</b><span>За розкладом</span><i>Активний</i></div><div className="mh-admin-row"><b>Інструктор 02</b><span>За розкладом</span><i>Активний</i></div></div></div>
+        <div className="mh-school-visual">
+          <div className="mh-demo-monitor" aria-label="Приклад екрана адміністративного демопростору Motoinstructor.app">
+            <div className="mh-demo-screen">
+              <div className="mh-demo-browser"><span /><span /><span /><div>motoinstructor.app / demo</div></div>
+              <div className="mh-demo-app">
+                <aside className="mh-demo-sidebar"><b><i>M</i> Instructor Pro</b><small>ДЕМО ПРОСТІР</small><span>⌂　Огляд</span><strong>▦　Розклад занять</strong><span>♙　Учні</span><span>▤　Навчальні програми</span><span>⚙　Керування школою</span><em>ДЕМО РЕЖИМ</em></aside>
+                <div className="mh-demo-dashboard">
+                  <div className="mh-demo-dashboard-top"><div><small>INSTRUCTOR PRO · ДЕМО</small><b>Розклад занять</b></div><span>● Демо</span></div>
+                  <div className="mh-demo-metrics"><div><small>Учні</small><b>24</b></div><div><small>Інструктори</small><b>5</b></div><div><small>Заняття сьогодні</small><b>8</b></div></div>
+                  <div className="mh-demo-table"><div><b>Найближчі заняття</b><small>СЬОГОДНІ</small></div><p><time>09:00</time><strong>Андрій К.</strong><span>Інструктор 01</span><i>Заплановано</i></p><p><time>11:30</time><strong>Олена М.</strong><span>Інструктор 02</span><i>Заплановано</i></p><p><time>14:00</time><strong>Максим В.</strong><span>Інструктор 01</span><i>Заплановано</i></p></div>
+                </div>
+              </div>
+            </div>
+            <div className="mh-demo-monitor-neck" />
+            <div className="mh-demo-monitor-base" />
+          </div>
+        </div>
         <div className="mh-school-copy">
           <span className="mh-eyebrow">ДЛЯ ВЛАСНИКІВ І АДМІНІСТРАТОРІВ МОТОШКІЛ</span>
           <h2>Коли інструкторів декілька, <em>потрібна спільна система.</em></h2>
           <p>Організуйте роботу мотошколи в єдиному просторі: керуйте командою, учнями та навчальним процесом, а інструктори працюватимуть зі своїми заняттями у звичному робочому середовищі.</p>
           <ul><li>Спільний адміністративний простір</li><li>Взаємодія адміністратора та інструкторів</li><li>Організація учнів і навчальних занять</li></ul>
-          <a className="mh-button mh-button-outline" href="/sign-in?intent=create-school">Для моєї мотошколи <span>↗</span></a>
+        </div>
+        <div className="mh-school-demo-area">
+          <div className="mh-school-demo-cta">
+            <b>Подивіться систему в роботі</b>
+            <p>Відкриється інтерактивний демопростір: розклад занять, учні та навчальні програми на тестових даних. Реєстрація не потрібна.</p>
+            <a className="mh-button" href="/demo">Переглянути демо <span>↗</span></a>
+          </div>
+          <a className="mh-text-link mh-school-create-link" href="/sign-in?intent=create-school">Створити простір для моєї мотошколи <span>↗</span></a>
         </div>
       </section>
 

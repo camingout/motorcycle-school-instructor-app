@@ -23,6 +23,122 @@ export type CourseProgressLessonType = {
 export const normalizeStudentName = (name: string) =>
   name.trim().replace(/\s+/g, ' ').toLowerCase();
 
+
+/** Resolve a spoken Ukrainian student name, allowing first/last names in either directory order. */
+export function matchStudentNameInTranscript(
+  transcript: string,
+  students: Array<{ name: string }>
+): string | undefined {
+  const tokenize = (value: string) =>
+    value.toLowerCase().match(/[а-яіїєґa-z]+(?:['’ʼ-][а-яіїєґa-z]+)*/gu) || [];
+  const transcriptTokens = tokenize(transcript);
+  const containsSequence = (sequence: string[]) =>
+    sequence.length > 0 && transcriptTokens.some((_, index) =>
+      sequence.every((token, offset) => transcriptTokens[index + offset] === token)
+    );
+
+  const inflectedNameForms = (name: string) => {
+    const forms = new Set([name]);
+    if (name.endsWith('ія')) {
+      const stem = name.slice(0, -2);
+      [stem + 'ію', stem + 'ії', stem + 'іє'].forEach(form => forms.add(form));
+    } else if (name.endsWith('я')) {
+      const stem = name.slice(0, -1);
+      [stem + 'ю', stem + 'ї', stem + 'є'].forEach(form => forms.add(form));
+    } else if (name.endsWith('а')) {
+      const stem = name.slice(0, -1);
+      [stem + 'у', stem + 'и', stem + 'і', stem + 'о'].forEach(form => forms.add(form));
+    }
+    return Array.from(forms);
+  };
+  const hasInflectableEnding = (token: string) =>
+    token.endsWith('а') || token.endsWith('я') || token.endsWith('ія');
+  const likelySurnameEndings = [
+    'енко', 'єнко', 'ко', 'ук', 'юк', 'чук', 'чак', 'як',
+    'ов', 'ова', 'ев', 'єв', 'єва', 'ін', 'іна', 'ський',
+    'цький', 'зький', 'ий'
+  ];
+  const looksLikeSurname = (token: string) =>
+    likelySurnameEndings.some(ending => token.endsWith(ending));
+
+  const directoryEntries = students.flatMap(student => {
+    const nameTokens = tokenize(student.name);
+    if (!nameTokens.length) return [];
+
+    // Directory records may be "Ім'я Прізвище" or "Прізвище Ім'я".
+    // Identify a declinable given name in either of the first two positions.
+    const givenNameIndexes = new Set<number>();
+    if (nameTokens.length === 1) {
+      givenNameIndexes.add(0);
+    } else {
+      if (hasInflectableEnding(nameTokens[0]) || (!hasInflectableEnding(nameTokens[1]) && looksLikeSurname(nameTokens[1]))) {
+        givenNameIndexes.add(0);
+      }
+      if (hasInflectableEnding(nameTokens[1])) {
+        givenNameIndexes.add(1);
+      }
+      // For names that are not morphologically distinguishable, retain the
+      // conventional first-token fallback; exact full-name matching is order-agnostic.
+      if (!givenNameIndexes.size) givenNameIndexes.add(0);
+    }
+
+    const nameCandidates = Array.from(givenNameIndexes).map(nameIndex => {
+      const forms = inflectedNameForms(nameTokens[nameIndex]);
+      const otherNameParts = nameTokens.filter((_, index) => index !== nameIndex);
+      const fullNameSequences = otherNameParts.length
+        ? forms.flatMap(form => [[form, ...otherNameParts], [...otherNameParts, form]])
+        : [];
+      return {
+        forms,
+        fullNameMatched: fullNameSequences.some(containsSequence),
+        firstNameMatched: forms.some(form => containsSequence([form]))
+      };
+    });
+
+    return [{
+      name: student.name,
+      fullNameMatched: nameCandidates.some(candidate => candidate.fullNameMatched),
+      firstNameMatched: nameCandidates.some(candidate => candidate.firstNameMatched),
+      forms: nameCandidates.flatMap(candidate => candidate.forms)
+    }];
+  });
+
+  // A full two-part match always wins; never fall back to a first-name-only
+  // match when a different surname was spoken.
+  const fullMatches = Array.from(new Set(
+    directoryEntries.filter(entry => entry.fullNameMatched).map(entry => entry.name)
+  ));
+  if (fullMatches.length === 1) return fullMatches[0];
+  if (fullMatches.length > 1) return undefined;
+
+  const matchedFirstForms = new Set(
+    directoryEntries.filter(entry => entry.firstNameMatched).flatMap(entry => entry.forms)
+  );
+  if (!matchedFirstForms.size) return undefined;
+
+  // If a first-name form is immediately next to another non-command word,
+  // treat that word as an attempted surname. Do not silently select by first name.
+  const connectorWords = new Set([
+    'запиши', 'записати', 'додай', 'додати', 'створи', 'створити',
+    'заняття', 'урок', 'для', 'учень', 'учениця', 'учня', 'ученицю',
+    'на', 'до', 'у', 'в', 'і', 'та', 'будь', 'ласка',
+    'сьогодні', 'завтра', 'післязавтра', 'о', 'об', 'ранку', 'дня', 'вечора',
+    'тривалістю', 'година', 'години', 'годин', 'годину', 'хвилин', 'хвилини', 'хвилину',
+    'вартість', 'ціна', 'оплата', 'оренда', 'мотошкола', 'школа', 'тип', 'курс'
+  ]);
+  const hasAdjacentSecondNamePart = transcriptTokens.some((token, index) => {
+    if (!matchedFirstForms.has(token)) return false;
+    return [transcriptTokens[index - 1], transcriptTokens[index + 1]]
+      .some(neighbor => neighbor !== undefined && !connectorWords.has(neighbor));
+  });
+  if (hasAdjacentSecondNamePart) return undefined;
+
+  const firstNameMatches = Array.from(new Set(
+    directoryEntries.filter(entry => entry.firstNameMatched).map(entry => entry.name)
+  ));
+  return firstNameMatches.length === 1 ? firstNameMatches[0] : undefined;
+}
+
 export const lessonProgressUnits = (lesson: CourseProgressLesson) =>
   Math.round((lesson.duration / 60) * 10) / 10;
 
@@ -161,7 +277,8 @@ export function getCourseCycles(
       validLessons,
       completed: Math.round(completed * 10) / 10,
       planned: Math.round(planned * 10) / 10,
-      active: completed < group.length
+      // Completion of the initial package limit is not a closure; local courses stay active until manually closed.
+      active: true
     };
   });
 }
