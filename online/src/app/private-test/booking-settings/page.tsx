@@ -6,13 +6,15 @@ import { useEffect, useMemo, useState } from "react";
 
 type ToggleItem = { id: string; name: string; active: boolean; public: boolean };
 type Data = {
-  settings: { name: string; slug: string | null; enabled: boolean; description: string | null; phone: string | null; email: string | null; privacyPolicyUrl: string | null; accentColor: string; theme: "system" | "light" | "dark" };
+  settings: { name: string; slug: string | null; pagePublished: boolean; enabled: boolean; bookingMode: "none" | "header" | "inline"; description: string | null; phone: string | null; email: string | null; privacyPolicyUrl: string | null; accentColor: string; theme: "system" | "light" | "dark" };
   lessons: ToggleItem[]; courses: ToggleItem[]; instructors: ToggleItem[];
 };
 export default function BookingSettingsPage() {
   const [data, setData] = useState<Data | null>(null);
   const [slug, setSlug] = useState("");
+  const [pagePublished, setPagePublished] = useState(false);
   const [enabled, setEnabled] = useState(false);
+  const [bookingMode, setBookingMode] = useState<"none" | "header" | "inline">("none");
   const [description, setDescription] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -31,7 +33,7 @@ export default function BookingSettingsPage() {
       const json = await r.json();
       if (!r.ok) throw new Error(json.error || "Не вдалося завантажити налаштування.");
       const d = json as Data;
-      setData(d); setSlug(d.settings.slug ?? ""); setEnabled(d.settings.enabled);
+      setData(d); setSlug(d.settings.slug ?? ""); setPagePublished(d.settings.pagePublished); setEnabled(d.settings.enabled); setBookingMode(d.settings.bookingMode);
       setDescription(d.settings.description ?? ""); setPhone(d.settings.phone ?? "");
       setEmail(d.settings.email ?? ""); setPrivacy(d.settings.privacyPolicyUrl ?? "");
       setAccentColor(d.settings.accentColor); setTheme(d.settings.theme);
@@ -46,7 +48,7 @@ export default function BookingSettingsPage() {
     setSaving(true); setError(""); setSaved(false);
     try {
       const response = await fetch("/api/private/booking-settings", { method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, enabled, description, phone, email, privacyPolicyUrl: privacy, accentColor, theme, lessons, courses, instructors }) });
+        body: JSON.stringify({ slug, pagePublished, enabled, bookingMode, description, phone, email, privacyPolicyUrl: privacy, accentColor, theme, lessons, courses, instructors }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Не вдалося зберегти налаштування.");
       setSaved(true);
@@ -81,7 +83,7 @@ export default function BookingSettingsPage() {
         <label><span className="field-label">Колір акценту</span><input className="field-control" type="color" value={accentColor} onChange={e => setAccentColor(e.target.value)} /></label>
         <label><span className="field-label">Тема віджета</span><select className="field-control" value={theme} onChange={e => setTheme(e.target.value as typeof theme)}><option value="system">Системна</option><option value="light">Світла</option><option value="dark">Темна</option></select></label>
       </div>
-      <label className="booking-publish-toggle"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /><span><strong>Увімкнути онлайн-запис</strong><small>Після публікації сторінку зможуть відкривати всі відвідувачі.</small></span></label>
+      <label className="booking-publish-toggle"><input type="checkbox" checked={pagePublished} onChange={e => setPagePublished(e.target.checked)} /><span><strong>Опублікувати сторінку школи</strong><small>Сторінка буде доступна за посиланням та для пошукової індексації.</small></span></label>\n      <label className="booking-publish-toggle"><input type="checkbox" checked={enabled} onChange={e => { setEnabled(e.target.checked); if (!e.target.checked) setBookingMode("none"); else if (bookingMode === "none") setBookingMode("header"); }} /><span><strong>Увімкнути онлайн-запис</strong><small>Працює незалежно від публікації сторінки. Зовнішній віджет для сайту також залишається доступним.</small></span></label>\n      {enabled && <label><span className="field-label">Розміщення віджета на сторінці школи</span><select className="field-control" value={bookingMode} onChange={e => setBookingMode(e.target.value as typeof bookingMode)}><option value="header">Кнопка «Записатися» у шапці</option><option value="inline">Віджет у тілі сторінки</option></select></label>}
     </section>
     {renderList("Разові заняття", "Виберіть послуги, які будуть доступні у формі запису.", lessons, setLessons)}
     {renderList("Навчальні курси", "Курс створює заявку на перше заняття курсу.", courses, setCourses)}
@@ -89,6 +91,6 @@ export default function BookingSettingsPage() {
     {error && <p role="alert" className="form-error">{error}</p>}
     {saved && <p role="status">Налаштування збережено.</p>}
     <button className="button" type="button" onClick={save} disabled={saving}>{saving ? "Зберігаємо…" : "Зберегти налаштування"}</button>
-    {enabled && slug && <section className="panel"><h2>Посилання для учнів</h2><p>Сторінка школи:</p><a href={publicUrl} target="_blank" rel="noreferrer">{publicUrl}</a><p>Віджет для вбудовування на сайт:</p><code>{`<iframe src="${typeof window === "undefined" ? "https://motoinstructor.app" : window.location.origin}/embed/${slug}" width="100%" height="760" title="Онлайн-запис"></iframe>`}</code></section>}
+    {(pagePublished || enabled) && slug && <section className="panel"><h2>Публічні посилання</h2>{pagePublished && <><p>Сторінка школи:</p><a href={publicUrl} target="_blank" rel="noreferrer">{publicUrl}</a></>}{enabled && <><p>Віджет для вбудовування на сайт:</p><code>{`<iframe src="${typeof window === "undefined" ? "https://motoinstructor.app" : window.location.origin}/embed/${slug}" width="100%" height="760" title="Онлайн-запис"></iframe>`}</code></>}</section>}
   </main>;
 }
