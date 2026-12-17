@@ -37,8 +37,8 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     return () => { document.removeEventListener("keydown", onKeyDown); document.body.style.overflow = ""; previousFocus?.focus(); };
   }, [open]);
 
-  const hasBooking = school.bookingEnabled && school.bookingMode !== "none";
-  const bookingButton = hasBooking && school.bookingMode === "header";
+  const bookingButton = school.bookingEnabled && school.bookingHeaderEnabled;
+  const bookingInline = school.bookingEnabled && school.bookingInlineEnabled;
   const showLessons = lessons.length > 0;
   const showCourses = courses.length > 0;
   const showInstructors = instructors.length > 0;
@@ -85,7 +85,7 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
         <strong>{location.name}</strong>{location.address?.trim() && <p>{location.address.trim()}</p>}
       </article>)}</div>
     </section>}
-    {hasBooking && school.bookingMode === "inline" && <section className="school-page-section" id="online-booking">
+    {bookingInline && <section className="school-page-section" id="online-booking">
       <div className="school-page-section-heading"><h2>Онлайн-запис</h2></div><BookingWidget slug={slug} />
     </section>}
     {(school.phone || school.email || locations.length > 0 || school.privacyPolicyUrl) && <footer className="school-page-footer">
