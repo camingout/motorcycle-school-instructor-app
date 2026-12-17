@@ -60,7 +60,6 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
         {school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`}>{school.phone}</a>}
         {school.email && <a href={`mailto:${school.email}`}>{school.email}</a>}
       </div>}
-      {bookingButton && <button className="school-page-primary" type="button" onClick={() => setOpen(true)}>Записатися на заняття</button>}
     </section>
     {(showLessons || showCourses) && <section className="school-page-section" id="programs">
       <div className="school-page-section-heading"><h2>Навчання</h2></div>
