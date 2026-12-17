@@ -35,3 +35,18 @@
 .school-booking-modal-panel>h2{margin:0 0 16px;font-size:22px;color:#1d2927}
 .school-booking-modal-close{position:absolute;top:12px;right:12px;z-index:2;width:36px;height:36px;border:1px solid #e0e7e3;border-radius:50%;background:#fff;color:#33423c;font-size:23px;cursor:pointer}
 @media(max-width:640px){.public-school-page{width:calc(100% - 28px)}.school-page-header{align-items:flex-start;padding:18px 0;flex-direction:column}.school-page-header nav{gap:14px}.school-page-intro{padding:38px 0 30px}.school-page-section{padding:25px 0}.school-booking-modal-panel{padding:18px 12px}}
+
+
+/* Public school theme follows the school's saved appearance setting. */
+.public-school-page{--school-page-bg:#fff;--school-page-text:#1d2927;--school-page-muted:#586762;--school-page-border:#e5eae8;--school-card-bg:#fff;--school-card-border:#e2e8e5;color:var(--school-page-text);background:var(--school-page-bg)}
+.public-school-page::before{background:var(--school-page-bg)}
+.public-school-page .school-page-brand,.public-school-page .school-page-header nav a{color:var(--school-page-muted)!important}
+.public-school-page .school-page-intro h1,.public-school-page .school-page-section-heading h2,.public-school-page .school-page-card h3,.public-school-page .school-page-instructor strong,.public-school-page .school-page-location strong,.public-school-page .school-page-footer>div strong{color:var(--school-page-text)}
+.public-school-page .school-page-description,.public-school-page .school-page-card p,.public-school-page .school-page-location p,.public-school-page .school-page-card-meta,.public-school-page .school-page-footer{color:var(--school-page-muted)}
+.public-school-page .school-page-header,.public-school-page .school-page-intro,.public-school-page .school-page-section{border-color:var(--school-page-border)}
+.public-school-page .school-page-card,.public-school-page .school-page-location,.public-school-page .school-page-instructor{background:var(--school-card-bg);border-color:var(--school-card-border)}
+.public-school-page .school-booking-modal-panel{background:var(--school-card-bg);color:var(--school-page-text)}
+.public-school-page .school-booking-modal-panel>h2{color:var(--school-page-text)}
+.public-school-page .school-booking-modal-close{background:var(--school-card-bg);color:var(--school-page-text);border-color:var(--school-page-border)}
+.public-school-page.theme-dark{--school-page-bg:#111b1a;--school-page-text:#eaf0ed;--school-page-muted:#a9b8b4;--school-page-border:#334240;--school-card-bg:#1b2526;--school-card-border:#334240}
+@media(prefers-color-scheme:dark){.public-school-page.theme-system{--school-page-bg:#111b1a;--school-page-text:#eaf0ed;--school-page-muted:#a9b8b4;--school-page-border:#334240;--school-card-bg:#1b2526;--school-card-border:#334240}}

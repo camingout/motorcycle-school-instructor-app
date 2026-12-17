@@ -234,7 +234,7 @@ export default function BookingWidget({ slug, embedded = false }: { slug: string
   if (error && !catalog) return <div className="public-booking-widget" role="alert">{error}</div>;
   if (!catalog) return null;
 
-  const themeClass = catalog.school.theme === "system" ? "" : `theme-${catalog.school.theme}`;
+  const themeClass = `theme-${catalog.school.theme}`;
   return <section className={`public-booking-widget ${embedded ? "embedded" : ""} ${themeClass}`} style={{ "--booking-accent": catalog.school.accentColor } as CSSProperties}>
     <div className="public-booking-language" role="group" aria-label="Language"><button type="button" aria-pressed={language === "uk"} onClick={() => setLanguage("uk")}>UA</button><button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button></div>
     {step < 4 && <header className="public-booking-header">

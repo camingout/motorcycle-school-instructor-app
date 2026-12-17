@@ -95,7 +95,7 @@ export function SchoolSiteSettings() {
       <input id="booking-privacy" className="field-control" type="url" placeholder="https://" value={privacy} onChange={e => setPrivacy(e.target.value)} />
       <div className="booking-settings-grid">
         <label><span className="field-label">Колір акценту</span><input className="field-control" type="color" value={accentColor} onChange={e => setAccentColor(e.target.value)} /></label>
-        <label><span className="field-label">Тема віджета</span><select className="field-control" value={theme} onChange={e => setTheme(e.target.value as typeof theme)}><option value="system">Системна</option><option value="light">Світла</option><option value="dark">Темна</option></select></label>
+        <label><span className="field-label">Тема сайту та віджета</span><select className="field-control" value={theme} onChange={e => setTheme(e.target.value as typeof theme)}><option value="system">Системна (за налаштуваннями пристрою)</option><option value="light">Світла</option><option value="dark">Темна</option></select></label>
       </div>
       <label className="booking-publish-toggle"><input type="checkbox" checked={pagePublished} onChange={e => setPagePublished(e.target.checked)} /><span><strong>Опублікувати сторінку школи</strong><small>Сторінка буде доступна за посиланням та для пошукової індексації.</small></span></label>
       <label className="booking-publish-toggle"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /><span><strong>Увімкнути онлайн-запис</strong><small>Дозволяє приймати заявки через сторінку школи та зовнішній віджет.</small></span></label>
