@@ -67,8 +67,8 @@ export default function BookingSettingsPage() {
   return <main className="shell narrow booking-settings-page">
     <a className="back" href="/private-test">← До робочого простору</a>
     <section className="panel">
-      <span className="eyebrow">ПУБЛІЧНА СТОРІНКА</span><h1>Онлайн-запис мотошколи</h1>
-      <p>Налаштуйте сторінку, яку зможуть відкрити майбутні учні, та виберіть доступні для запису послуги.</p>
+      <span className="eyebrow">ПУБЛІЧНА СТОРІНКА</span><h1>Сторінка мотошколи</h1>
+      <p>Лаконічна сторінка школи з основною інформацією, адресами та навчальними програмами. Публікація сторінки не вимагає підключення онлайн-запису.</p>
       <label className="field-label" htmlFor="booking-slug">Адреса сторінки</label>
       <div className="booking-slug-field"><span>motoinstructor.app/school/</span><input id="booking-slug" className="field-control" value={slug} onChange={e => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="nazva-motoshkoly" maxLength={60} /></div>
       {publicUrl && <p><a href={publicUrl} target="_blank" rel="noreferrer">{publicUrl}</a></p>}
@@ -77,13 +77,15 @@ export default function BookingSettingsPage() {
         <label><span className="field-label">Телефон для учнів</span><input className="field-control" value={phone} onChange={e => setPhone(e.target.value)} maxLength={32} /></label>
         <label><span className="field-label">Публічний email</span><input className="field-control" type="email" value={email} onChange={e => setEmail(e.target.value)} maxLength={254} /></label>
       </div>
-      <label className="field-label" htmlFor="booking-privacy">Політика конфіденційності (обов’язково для публікації)</label>
+      <label className="field-label" htmlFor="booking-privacy">Політика конфіденційності (обов’язково для онлайн-запису)</label>
       <input id="booking-privacy" className="field-control" type="url" placeholder="https://" value={privacy} onChange={e => setPrivacy(e.target.value)} />
       <div className="booking-settings-grid">
         <label><span className="field-label">Колір акценту</span><input className="field-control" type="color" value={accentColor} onChange={e => setAccentColor(e.target.value)} /></label>
         <label><span className="field-label">Тема віджета</span><select className="field-control" value={theme} onChange={e => setTheme(e.target.value as typeof theme)}><option value="system">Системна</option><option value="light">Світла</option><option value="dark">Темна</option></select></label>
       </div>
-      <label className="booking-publish-toggle"><input type="checkbox" checked={pagePublished} onChange={e => setPagePublished(e.target.checked)} /><span><strong>Опублікувати сторінку школи</strong><small>Сторінка буде доступна за посиланням та для пошукової індексації.</small></span></label>\n      <label className="booking-publish-toggle"><input type="checkbox" checked={enabled} onChange={e => { setEnabled(e.target.checked); if (!e.target.checked) setBookingMode("none"); else if (bookingMode === "none") setBookingMode("header"); }} /><span><strong>Увімкнути онлайн-запис</strong><small>Працює незалежно від публікації сторінки. Зовнішній віджет для сайту також залишається доступним.</small></span></label>\n      {enabled && <label><span className="field-label">Розміщення віджета на сторінці школи</span><select className="field-control" value={bookingMode} onChange={e => setBookingMode(e.target.value as typeof bookingMode)}><option value="header">Кнопка «Записатися» у шапці</option><option value="inline">Віджет у тілі сторінки</option></select></label>}
+      <label className="booking-publish-toggle"><input type="checkbox" checked={pagePublished} onChange={e => setPagePublished(e.target.checked)} /><span><strong>Опублікувати сторінку школи</strong><small>Сторінка буде доступна за посиланням та для пошукової індексації.</small></span></label>
+      <label className="booking-publish-toggle"><input type="checkbox" checked={enabled} onChange={e => { setEnabled(e.target.checked); if (!e.target.checked) setBookingMode("none"); else if (bookingMode === "none") setBookingMode("header"); }} /><span><strong>Увімкнути онлайн-запис</strong><small>Працює незалежно від публікації сторінки. Зовнішній віджет для сайту також залишається доступним.</small></span></label>
+      {enabled && <label><span className="field-label">Розміщення віджета на сторінці школи</span><select className="field-control" value={bookingMode} onChange={e => setBookingMode(e.target.value as typeof bookingMode)}><option value="header">Кнопка «Записатися» у шапці</option><option value="inline">Віджет у тілі сторінки</option></select></label>}
     </section>
     {renderList("Разові заняття", "Виберіть послуги, які будуть доступні у формі запису.", lessons, setLessons)}
     {renderList("Навчальні курси", "Курс створює заявку на перше заняття курсу.", courses, setCourses)}
