@@ -5,6 +5,10 @@ import BookingWidget from "@/app/booking/booking-widget";
 import type { PublicSchoolProfile } from "@/lib/public-school-profile";
 import "./public-school-page.css";
 
+function instagramHref(value: string) {
+  return value.startsWith("https://") ? value : `https://www.instagram.com/${value.replace(/^@/, "")}/`;
+}
+
 function money(amount: string | null, currency: string) {
   if (amount === null) return null;
   const value = Number(amount);
@@ -90,7 +94,7 @@ export default function PublicSchoolPage({ slug, profile }: { slug: string; prof
     {showInstructors && <section className="school-page-section">
       <div className="school-page-section-heading"><h2>Інструктори</h2></div>
       <div className="school-page-instructors">{instructors.map((instructor) => <article className="school-page-instructor" key={instructor.id}>
-        <span aria-hidden="true">{instructor.name.trim().charAt(0).toLocaleUpperCase("uk-UA")}</span><strong>{instructor.name}</strong>
+        <span aria-hidden="true">{instructor.name.trim().charAt(0).toLocaleUpperCase("uk-UA")}</span><strong>{instructor.name}</strong>{instructor.instagram && <a href={instagramHref(instructor.instagram)} target="_blank" rel="noreferrer">Instagram</a>}
       </article>)}</div>
     </section>}
     {locations.length > 0 && <section className="school-page-section" id="locations">
