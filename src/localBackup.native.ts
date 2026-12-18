@@ -5,7 +5,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import {
   BACKUP_DATA_KEYS, BackupArchive, BackupPayload, createBackupArchive, dailyBackupFileName,
-  dailyDateFromFileName, isMotoInstructorBackupFile, localDateKey, monthlyBackupFileName, parseBackupArchive,
+  dailyDateFromFileName, isMotoInstructorBackupFile, localDateKey, monthlyBackupFileName, monthlyMonthFromFileName, parseBackupArchive,
   shouldCreateCatchUpDaily,
 } from './localBackupFormat';
 
@@ -124,19 +124,22 @@ async function createDaily(folder: string, now: Date): Promise<BackupLastSuccess
 }
 
 async function createMonthlyIfMissing(folder: string, now: Date): Promise<void> {
-  const fileName = monthlyBackupFileName(now);
-  const existing = (await listFolder(folder)).find((file) => file.name === fileName);
-  if (existing) {
-    const raw = await saf().readAsStringAsync(existing.uri, { encoding: FileSystem.EncodingType.UTF8 });
-    try {
-      parseBackupArchive(raw);
-      return;
-    } catch {
-      // A truncated monthly file must not block this month's valid archive.
-      await saf().deleteAsync(existing.uri, { idempotent: true });
-    }
-  }
+  const month = localDateKey(now).slice(0, 7);
+  const valid = await listValidBackupFiles(folder);
+  if (valid.some((file) => monthlyMonthFromFileName(file.name) === month)) return;
+
+  const monthlyFiles = (await listFolder(folder)).filter((file) => monthlyMonthFromFileName(file.name) === month);
+  const baseName = monthlyBackupFileName(now);
+  // Preserve a damaged archive until its replacement has been fully written and verified.
+  const fileName = monthlyFiles.length
+    ? baseName.replace('.mibackup', '-recovery-' + baseNameStamp(now) + '.mibackup')
+    : baseName;
   await writeVerified(folder, fileName, createBackupArchive(await readPayload(), now.toISOString()));
+}
+
+function baseNameStamp(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return pad(date.getHours()) + pad(date.getMinutes()) + pad(date.getSeconds()) + String(date.getMilliseconds()).padStart(3, '0');
 }
 
 export async function createBackupNow(): Promise<BackupLastSuccess> {
