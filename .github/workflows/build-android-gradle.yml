@@ -25,13 +25,18 @@ on:
   workflow_dispatch:
     inputs:
       release_channel:
-        description: 'Choose whether this build is a testing build or the stable public release'
+        description: 'Release channel used only when permanent publishing is explicitly enabled'
         required: true
         type: choice
         options:
           - testing
           - stable
         default: testing
+      publish_release:
+        description: 'Publish this APK to permanent Neon Object Storage (leave disabled for a test artifact)'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -202,7 +207,7 @@ jobs:
           retention-days: 14
 
       - name: Publish permanent APK release to Neon Object Storage
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         shell: bash
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
