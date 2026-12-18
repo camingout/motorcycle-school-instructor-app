@@ -14,6 +14,12 @@ describe('local backup archive format', () => {
     expect(parsed.recordCounts['moto-instructor-lessons-v1']).toBe(2);
     expect(parsed.recordCounts['moto-instructor-students-v1']).toBe(1);
   });
+  test('rejects truncated or structurally incomplete archives', () => {
+    expect(() => parseBackupArchive('{"formatVersion":1')).toThrow(/valid JSON/i);
+    const archive = createBackupArchive(emptyPayload(), '2026-12-18T20:00:00.000Z');
+    const incomplete = {...archive, recordCounts: {...archive.recordCounts, 'moto-instructor-lessons-v1': 1}};
+    expect(() => parseBackupArchive(JSON.stringify(incomplete))).toThrow(/integrity|summary/i);
+  });
   test('rejects a changed payload', () => {
     const archive = createBackupArchive(emptyPayload(), '2026-12-18T20:00:00.000Z');
     const changed = {...archive,payload:{...archive.payload,'moto-instructor-theme-v1':'dark'}};
