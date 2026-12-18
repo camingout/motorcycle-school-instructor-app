@@ -25,6 +25,8 @@
 .school-page-instructor{display:flex;align-items:center;gap:12px;min-width:0;padding:14px;border:1px solid #e2e8e5;border-radius:12px;background:#fff}
 .school-page-instructor>span{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:#edf3f0;color:var(--school-accent);font-weight:800}
 .school-page-instructor strong,.school-page-location strong{font-size:14px;color:#26342f}
+.school-page-instructor a{font-size:12px;color:var(--school-accent);text-decoration:none;margin-left:auto}
+.school-page-instructor a:hover{text-decoration:underline}
 .school-page-footer{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:24px 0;color:#65726d;font-size:12px}
 .school-page-footer>div{display:grid;gap:7px}
 .school-page-footer>div strong{color:#293832;font-size:14px}

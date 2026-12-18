@@ -100,6 +100,8 @@ export const instructors = pgTable("instructors", {
   color: text("color"),
   isActive: boolean("is_active").notNull().default(true),
   publicBookingEnabled: boolean("public_booking_enabled").notNull().default(false),
+  publicName: text("public_name"),
+  publicInstagram: text("public_instagram"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [

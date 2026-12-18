@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       .from(lessonTypes).where(eq(lessonTypes.organizationId, auth.context.organizationId)).orderBy(asc(lessonTypes.name)),
     db.select({ id: courseTemplates.id, name: courseTemplates.name, active: courseTemplates.isActive, public: courseTemplates.publicBookingEnabled })
       .from(courseTemplates).where(eq(courseTemplates.organizationId, auth.context.organizationId)).orderBy(asc(courseTemplates.name)),
-    db.select({ id: instructors.id, name: instructors.displayName, active: instructors.isActive, public: instructors.publicBookingEnabled })
+    db.select({ id: instructors.id, name: instructors.displayName, active: instructors.isActive, public: instructors.publicBookingEnabled, publicName: instructors.publicName, publicInstagram: instructors.publicInstagram })
       .from(instructors).where(eq(instructors.organizationId, auth.context.organizationId)).orderBy(asc(instructors.displayName)),
   ]);
   return NextResponse.json({ settings: org, lessons, courses, instructors: teachers }, { headers });
@@ -71,6 +71,16 @@ export async function PATCH(request: Request) {
     catch { return fail("Вкажіть коректне посилання на політику конфіденційності."); }
   }
   if (!/^#[0-9a-f]{6}$/i.test(accentColor) || !["system", "light", "dark"].includes(String(theme))) return fail("Перевірте колір або тему.");
+  const instructorProfiles = Array.isArray(body.instructors) ? body.instructors : [];
+  for (const entry of instructorProfiles) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as { id?: unknown; publicName?: unknown; publicInstagram?: unknown };
+    if (typeof item.id !== "string") continue;
+    const publicName = typeof item.publicName === "string" ? item.publicName.trim() : "";
+    const publicInstagram = typeof item.publicInstagram === "string" ? item.publicInstagram.trim() : "";
+    if (publicName.length > 120) return fail("Публічне ім’я інструктора має містити не більше 120 символів.");
+    if (publicInstagram && !/^(?:@?[A-Za-z0-9._]{1,30}|https:\/\/(?:www\.)?instagram\.com\/[A-Za-z0-9._]{1,30}\/?(?:\?.*)?)$/.test(publicInstagram)) return fail("Вкажіть Instagram-ім’я або посилання на профіль інструктора.");
+  }
   const db = getDb();
   try {
     await db.transaction(async tx => {
@@ -98,10 +108,17 @@ export async function PATCH(request: Request) {
           await tx.update(courseTemplates).set({ publicBookingEnabled: item.public }).where(and(eq(courseTemplates.id, item.id), eq(courseTemplates.organizationId, auth.context.organizationId)));
         }
       }
-      if (Array.isArray(body.instructors)) for (const entry of body.instructors) {
-        if (entry && typeof entry === "object" && typeof (entry as {id?:unknown}).id === "string" && typeof (entry as {public?:unknown}).public === "boolean") {
-          const item = entry as {id:string; public:boolean};
-          await tx.update(instructors).set({ publicBookingEnabled: item.public }).where(and(eq(instructors.id, item.id), eq(instructors.organizationId, auth.context.organizationId)));
+      for (const entry of instructorProfiles) {
+        if (entry && typeof entry === "object" && typeof (entry as {id?:unknown}).id === "string") {
+          const item = entry as {id:string; public?:unknown; publicName?:unknown; publicInstagram?:unknown};
+          const updates: { publicBookingEnabled?: boolean; publicName?: string | null; publicInstagram?: string | null; updatedAt?: Date } = {};
+          if (typeof item.public === "boolean") updates.publicBookingEnabled = item.public;
+          if (typeof item.publicName === "string") updates.publicName = item.publicName.trim() || null;
+          if (typeof item.publicInstagram === "string") updates.publicInstagram = item.publicInstagram.trim() || null;
+          if (Object.keys(updates).length) {
+            updates.updatedAt = new Date();
+            await tx.update(instructors).set(updates).where(and(eq(instructors.id, item.id), eq(instructors.organizationId, auth.context.organizationId)));
+          }
         }
       }
     });

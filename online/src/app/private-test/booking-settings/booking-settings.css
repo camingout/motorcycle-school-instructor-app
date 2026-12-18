@@ -7,7 +7,8 @@
 .booking-setting-row,.booking-publish-toggle { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; border-top:1px solid var(--border, #e2e8f0); }
 .booking-setting-row span,.booking-publish-toggle span { display:grid; gap:4px; }
 .booking-setting-row small,.booking-publish-toggle small { color:var(--muted,#64748b); font-size:12px; }
-.booking-setting-row input,.booking-publish-toggle input { width:20px; height:20px; flex:0 0 auto; }
+.booking-setting-row input[type="checkbox"],.booking-publish-toggle input[type="checkbox"] { width:20px; height:20px; flex:0 0 auto; }
+.booking-settings-grid .field-control { width:100%; min-width:0; box-sizing:border-box; }
 .booking-settings-page code { overflow-wrap:anywhere; white-space:normal; }
 @media(max-width:640px){.booking-settings-grid{grid-template-columns:1fr}.booking-slug-field{grid-template-columns:1fr}.booking-slug-field>span{white-space:normal}}
 

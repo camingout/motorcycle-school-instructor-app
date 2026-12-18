@@ -30,7 +30,7 @@ export type PublicSchoolProfile = {
   locations: { id: string; name: string; address: string | null; isMain: boolean }[];
   lessons: { id: string; name: string; description: string | null; durationMinutes: number; priceAmount: string | null; currency: string; schoolIds: string[] }[];
   courses: { id: string; name: string; description: string | null; totalLessons: number; durationMinutes: number; priceAmount: string | null; currency: string; schoolIds: string[] }[];
-  instructors: { id: string; name: string; schoolIds: string[] }[];
+  instructors: { id: string; name: string; instagram: string | null; schoolIds: string[] }[];
 };
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])?$/;
@@ -118,7 +118,8 @@ export async function getPublicSchoolProfile(slug: string): Promise<PublicSchool
       )).orderBy(asc(courseTemplates.name)),
     db.select({
       id: instructors.id,
-      name: instructors.displayName,
+      name: instructors.publicName,
+      instagram: instructors.publicInstagram,
       schoolId: instructorSchoolAssignments.schoolId,
     }).from(instructors)
       .innerJoin(instructorSchoolAssignments, and(
@@ -147,14 +148,15 @@ export async function getPublicSchoolProfile(slug: string): Promise<PublicSchool
     return Array.from(grouped.values()).map(({ schoolId: _schoolId, ...item }) => item);
   };
 
-  const groupedInstructors = new Map<string, { id: string; name: string; schoolIds: string[] }>();
+  const groupedInstructors = new Map<string, { id: string; name: string; instagram: string | null; schoolIds: string[] }>();
   for (const row of instructorRows) {
-    // Some legacy instructor records use an email as displayName. Do not expose
-    // an email address as a public instructor name on the school profile.
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.name.trim())) continue;
+    const name = row.name?.trim();
+    // Only explicitly configured public names are exposed; never fall back to
+    // displayName because legacy records may contain an email address.
+    if (!name || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name)) continue;
     const current = groupedInstructors.get(row.id);
     if (current) current.schoolIds.push(row.schoolId);
-    else groupedInstructors.set(row.id, { id: row.id, name: row.name, schoolIds: [row.schoolId] });
+    else groupedInstructors.set(row.id, { id: row.id, name, instagram: row.instagram, schoolIds: [row.schoolId] });
   }
 
   return {
