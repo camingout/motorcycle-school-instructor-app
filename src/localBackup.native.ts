@@ -8,6 +8,7 @@ import {
   dailyDateFromFileName, isMotoInstructorBackupFile, localDateKey, monthlyBackupFileName, monthlyMonthFromFileName, parseBackupArchive,
   shouldCreateCatchUpDaily,
 } from './localBackupFormat';
+import { dailyBackupsToDelete } from './localBackupRetention';
 
 const FOLDER_KEY = 'moto-instructor-backup-folder-uri-v1';
 const AUTO_KEY = 'moto-instructor-backup-auto-enabled-v1';
@@ -109,8 +110,10 @@ async function listValidBackupFiles(folder: string): Promise<BackupFileEntry[]> 
 }
 
 async function cleanupDaily(folder: string): Promise<void> {
-  const daily = (await listValidBackupFiles(folder)).filter((file) => file.name.startsWith('MotoInstructor-daily-'));
-  for (const old of daily.slice(DAILY_RETENTION)) await saf().deleteAsync(old.uri, { idempotent: true });
+  const daily = await listValidBackupFiles(folder);
+  for (const old of dailyBackupsToDelete(daily, DAILY_RETENTION)) {
+    await saf().deleteAsync(old.uri, { idempotent: true });
+  }
 }
 
 async function createDaily(folder: string, now: Date): Promise<BackupLastSuccess> {
