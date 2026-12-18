@@ -5,9 +5,10 @@ import "./booking-settings/booking-settings.css";
 import { useEffect, useMemo, useState } from "react";
 
 type ToggleItem = { id: string; name: string; active: boolean; public: boolean };
+type InstructorItem = ToggleItem & { publicName: string | null; publicInstagram: string | null };
 type Data = {
   settings: { name: string; slug: string | null; pagePublished: boolean; enabled: boolean; bookingHeaderEnabled: boolean; bookingInlineEnabled: boolean; description: string | null; phone: string | null; contactName: string | null; instagram: string | null; privacyPolicyUrl: string | null; accentColor: string; theme: "system" | "light" | "dark" };
-  lessons: ToggleItem[]; courses: ToggleItem[]; instructors: ToggleItem[];
+  lessons: ToggleItem[]; courses: ToggleItem[]; instructors: InstructorItem[];
 };
 
 export function SchoolSiteSettings() {
@@ -26,7 +27,7 @@ export function SchoolSiteSettings() {
   const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
   const [lessons, setLessons] = useState<ToggleItem[]>([]);
   const [courses, setCourses] = useState<ToggleItem[]>([]);
-  const [instructors, setInstructors] = useState<ToggleItem[]>([]);
+  const [instructors, setInstructors] = useState<InstructorItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
@@ -66,6 +67,10 @@ export function SchoolSiteSettings() {
   }
   if (loading) return <div className="shell"><p>Завантажуємо налаштування…</p></div>;
   if (!data) return <div className="shell"><section className="panel"><p role="alert">{error || "Немає доступу."}</p></section></div>;
+
+  function updateInstructor(id: string, patch: Partial<InstructorItem>) {
+    setInstructors(items => items.map(item => item.id === id ? { ...item, ...patch } : item));
+  }
 
   const renderList = (title: string, hint: string, items: ToggleItem[], setter: (items: ToggleItem[]) => void) => <section className="panel">
     <h2>{title}</h2><p>{hint}</p>
@@ -111,7 +116,20 @@ export function SchoolSiteSettings() {
       <strong>Онлайн-запис увімкнений, але інструкторів не вибрано.</strong>
       <span>Позначте хоча б одного активного інструктора в цьому списку та збережіть налаштування. Інакше відвідувачі не побачать доступних дат і часу.</span>
     </section>}
-    {renderList("Інструктори", "Позначте активних інструкторів, яких можна показувати на сторінці та залучати до онлайн-запису.", instructors, setInstructors)}
+    <section className="panel">
+      <h2>Інструктори</h2>
+      <p>Позначте активних інструкторів, яких можна показувати на сторінці та залучати до онлайн-запису. Для публікації профілю вкажіть публічне ім’я; службові контакти не показуються.</p>
+      {instructors.length ? instructors.map(item => <div key={item.id} className="booking-setting-row" style={{ display: "block", paddingBlock: "1rem" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+          <span><strong>{item.name}</strong>{!item.active && <small>Неактивний — не показується відвідувачам</small>}</span>
+          <label><input type="checkbox" checked={item.public} disabled={!item.active} onChange={e => updateInstructor(item.id, { public: e.target.checked })} /> Доступний для публікації та запису</label>
+        </div>
+        <div className="booking-settings-grid" style={{ marginTop: "0.75rem" }}>
+          <label><span className="field-label">Публічне ім’я</span><input className="field-control" value={item.publicName ?? ""} onChange={e => updateInstructor(item.id, { publicName: e.target.value })} placeholder="Ім’я та прізвище" maxLength={120} /></label>
+          <label><span className="field-label">Instagram інструктора</span><input className="field-control" value={item.publicInstagram ?? ""} onChange={e => updateInstructor(item.id, { publicInstagram: e.target.value })} placeholder="@username або https://instagram.com/..." maxLength={255} /></label>
+        </div>
+      </div>) : <p>Поки немає жодного інструктора.</p>}
+    </section>
     {error && <p role="alert" className="form-error">{error}</p>}
     {saved && <p role="status">Налаштування збережено.</p>}
     <button className="button" type="button" onClick={save} disabled={saving}>{saving ? "Зберігаємо…" : "Зберегти налаштування"}</button>
