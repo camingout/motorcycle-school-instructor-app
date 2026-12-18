@@ -474,7 +474,9 @@ export default function App() {
   useEffect(() => {
     if (uiLanguageReady) saveUiLanguage(uiLanguage);
   }, [uiLanguage, uiLanguageReady]);
+  const [moreMenuVisible, setMoreMenuVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [backupVisible, setBackupVisible] = useState(false);
   const [schoolEditorVisible, setSchoolEditorVisible] = useState(false);
   const [newSchoolName, setNewSchoolName] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
@@ -2845,7 +2847,7 @@ export default function App() {
             <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'schedule'}} onPress={() => setActiveTab('schedule')} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'schedule'?'#176B55':palette.muted}]}>▦</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'schedule'?'#176B55':palette.muted}]}>Розклад</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Голосове введення" onPress={() => { setActiveTab('home'); if (voiceStarting || voiceRecognizing) stopVoiceRecognition(); else if (canCreateLocalLessons) void startVoiceRecognition(); }} style={styles.bottomNavVoiceWrap}><View style={[styles.bottomNavVoice,{backgroundColor:voiceRecognizing?'#B42318':'#176B55'}]}><Text style={styles.bottomNavVoiceIcon}>{voiceRecognizing?'■':voiceStarting?'×':'🎙'}</Text></View><Text style={[styles.bottomNavLabel,{color:voiceRecognizing?'#B42318':'#176B55'}]}>Голос</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'students'}} onPress={() => { setActiveTab('students'); setStudentsListVisible(true); }} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'students'?'#176B55':palette.muted}]}>♙</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'students'?'#176B55':palette.muted}]}>Учні</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'more'}} onPress={() => { setActiveTab('more'); setSettingsVisible(true); }} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'more'?'#176B55':palette.muted}]}>•••</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'more'?'#176B55':palette.muted}]}>Ще</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityState={{selected:activeTab === 'more'}} onPress={() => { setActiveTab('more'); setMoreMenuVisible(true); }} style={styles.bottomNavItem}><Text style={[styles.bottomNavIcon,{color:activeTab === 'more'?'#176B55':palette.muted}]}>•••</Text><Text style={[styles.bottomNavLabel,{color:activeTab === 'more'?'#176B55':palette.muted}]}>Ще</Text></Pressable>
           </View>
         ) : null}
       </View>
@@ -3165,11 +3167,54 @@ export default function App() {
             })}
             </> : null}
           
-            <LocalBackupSettings palette={palette} isDark={isDark} onRestored={applyRestoredBackup} />
 </ScrollView>
         </View></View>
       </Modal>
 
+      <Modal visible={moreMenuVisible} transparent animationType="fade" onRequestClose={() => { setMoreMenuVisible(false); setActiveTab('home'); }}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard,{backgroundColor:palette.panel,maxWidth:380,width:'100%'}]}>
+            <View style={styles.modalHeader}>
+              <View><Text style={styles.modalEyebrow}>INSTRUCTOR PRO</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Ще</Text></View>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Закрити')} onPress={() => { setMoreMenuVisible(false); setActiveTab('home'); }}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => { setMoreMenuVisible(false); setSettingsVisible(true); }} style={{flexDirection:'row',alignItems:'center',gap:13,padding:14,borderWidth:1,borderColor:palette.border,borderRadius:12,backgroundColor:palette.input,marginBottom:10}}>
+              <View style={{width:44,height:44,borderRadius:11,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}}>
+                <Text style={{fontSize:25,color:palette.text}}>⚙</Text>
+              </View>
+              <View style={{flex:1}}>
+                <Text style={{fontSize:14,fontWeight:'900',color:palette.text}}>{t('Налаштування')}</Text>
+                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{t('Мова, календар, мотошколи та типи занять')}</Text>
+              </View>
+              <Text style={{fontSize:24,color:palette.muted}}>›</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { setMoreMenuVisible(false); setBackupVisible(true); }} style={{flexDirection:'row',alignItems:'center',gap:13,padding:14,borderWidth:1,borderColor:palette.border,borderRadius:12,backgroundColor:palette.input}}>
+              <View style={{width:44,height:44,borderRadius:11,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}}>
+                <Text style={{fontSize:25,color:palette.text}}>▤</Text>
+              </View>
+              <View style={{flex:1}}>
+                <Text style={{fontSize:14,fontWeight:'900',color:palette.text}}>{t('Резервне копіювання')}</Text>
+                <Text style={{fontSize:11,color:palette.muted,marginTop:3}}>{t('Створення, експорт і відновлення архівів')}</Text>
+              </View>
+              <Text style={{fontSize:24,color:palette.muted}}>›</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={backupVisible} transparent animationType="fade" onRequestClose={() => { setBackupVisible(false); setActiveTab('home'); }}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.settingsModalCard,{backgroundColor:palette.panel,maxHeight:'88%'}]}>
+            <View style={styles.modalHeader}>
+              <View><Text style={styles.modalEyebrow}>ДАНІ ТА БЕЗПЕКА</Text><Text style={[styles.modalTitle,{color:palette.text}]}>{t('Резервне копіювання')}</Text></View>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Закрити')} onPress={() => { setBackupVisible(false); setActiveTab('home'); }}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <LocalBackupSettings palette={palette} isDark={isDark} onRestored={applyRestoredBackup} />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={schoolEditorVisible} transparent animationType="fade" onRequestClose={() => setSchoolEditorVisible(false)}>
         <View style={styles.modalBackdrop}><View style={[styles.modalCard,{backgroundColor:palette.panel}]}>
