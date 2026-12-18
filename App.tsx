@@ -11,6 +11,9 @@ import {
   StyleSheet, Text as NativeText, TextInput as NativeTextInput, View, useColorScheme
 } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import LocalBackupSettings from './src/LocalBackupSettings';
+import LocalBackupBootstrap from './src/LocalBackupBootstrap';
+import { BackupPayload } from './src/localBackupFormat';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
@@ -2524,8 +2527,53 @@ export default function App() {
     setTypeDraft('');
   };
 
+  const applyRestoredBackup = (payload: BackupPayload) => {
+    const readJson = <T,>(key: string, fallback: T): T => {
+      try {
+        const raw = payload[key as keyof BackupPayload];
+        return raw === null || raw === undefined ? fallback : JSON.parse(raw) as T;
+      } catch { return fallback; }
+    };
+    const savedLessons = readJson<any[]>(STORAGE_KEY, []);
+    setLessons(renumberLocalCourseLessons(Array.isArray(savedLessons) ? savedLessons.map(item => ({
+      ...item, status: ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(item.status) ? item.status : 'scheduled',
+    })) : []));
+    const savedStudents = readJson<any[]>(STUDENTS_KEY, []);
+    setStudents(Array.isArray(savedStudents) ? savedStudents.filter(item => item && typeof item.name === 'string').map(item => ({
+      id: String(item.id || normalizeStudentName(item.name)), name: item.name,
+      phone: typeof item.phone === 'string' ? item.phone : '', telegram: typeof item.telegram === 'string' ? item.telegram : '',
+    })) : []);
+    const savedPayments = readJson<Record<string, Partial<CoursePayment>>>(COURSE_PAYMENTS_KEY, {});
+    const normalizedPayments: Record<string, CoursePayment> = {};
+    if (savedPayments && typeof savedPayments === 'object' && !Array.isArray(savedPayments)) {
+      Object.entries(savedPayments).forEach(([id, item]) => {
+        normalizedPayments[id] = { paidLessons: Math.max(0, Math.floor(Number(item?.paidLessons) || 0)), closed: item?.closed === true };
+      });
+    }
+    setCoursePayments(normalizedPayments);
+    setSchools(readJson<School[]>(SCHOOLS_KEY, []));
+    setLessonTypes(readJson<LessonType[]>(LESSON_TYPES_KEY, []));
+    setCourseTemplates(readJson<CourseTemplateCache[]>(COURSE_TEMPLATES_KEY, []));
+    setClearedSchoolCatalogs(readJson<string[]>(CLEARED_SCHOOL_CATALOGS_KEY, []));
+    const theme = payload['moto-instructor-theme-v1'];
+    if (theme === 'light' || theme === 'dark' || theme === 'system') setThemeMode(theme);
+    const slotStep = Number(payload['moto-instructor-personal-slot-step-v1']);
+    setPersonalSlotStep([0,15,30,60].includes(slotStep) ? slotStep : 0);
+    const range = readJson<{start?:number;end?:number}>('moto-instructor-personal-display-range-v1', {start:7,end:20});
+    setPersonalDisplayStartHour(Number.isInteger(range.start) && range.start! >= 0 && range.start! <= 7 ? range.start! : 7);
+    setPersonalDisplayEndHour(Number.isInteger(range.end) && range.end! >= 20 && range.end! <= 24 ? range.end! : 20);
+    const language = payload['moto-instructor-ui-language-v1'];
+    if (language === 'uk' || language === 'en' || language === 'ru') { setUiLanguage(language); setLocale(language); }
+    setStorageReady(true); setStudentsReady(true); setCoursePaymentsReady(true);
+    setDirectoriesReady(true); setClearedCatalogsReady(true); setPersonalSlotStepReady(true);
+    setPersonalDisplayRangeReady(true); setUiLanguageReady(true);
+    setSyncQueue([]); setGoogleEventIds({}); setSyncQueueReady(true);
+    setCatalogRefreshKey(value => value + 1);
+  };
+
   return (
     <GestureHandlerRootView style={{flex:1}}>
+    <LocalBackupBootstrap />
     <SafeAreaView style={[styles.safe, {backgroundColor:palette.page}]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={palette.page} />
       <View style={styles.page}>
@@ -3104,7 +3152,9 @@ export default function App() {
               </View>;
             })}
             </> : null}
-          </ScrollView>
+          
+            <LocalBackupSettings palette={palette} isDark={isDark} onRestored={applyRestoredBackup} />
+</ScrollView>
         </View></View>
       </Modal>
 
