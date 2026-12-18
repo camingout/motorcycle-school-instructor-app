@@ -8,7 +8,7 @@ Archives are JSON-based `.mibackup` files with a format version, timestamp, reco
 
 - Android Storage Access Framework grants access to Documents; the app creates/uses `Documents/MotoInstructor/Backup`.
 - Daily backup is eligible after 23:00. Android may defer the task; this is not an exact alarm.
-- The latest seven daily archives are retained. Cleanup occurs only after a new archive is written and read back successfully.
+- The latest seven valid daily archives are retained. Cleanup occurs only after a new archive is written and read back successfully. Truncated/corrupt daily files do not count toward the seven or block catch-up; an invalid current-month archive is replaced when a valid monthly copy is created.
 - One monthly archive per month is retained indefinitely and is not affected by daily rotation.
 - If an established daily series missed the previous day, the app catches up on the next launch.
 - Background Fetch uses `startOnBoot: true` and `stopOnTerminate: false`. Android force-stop and vendor battery controls may still suspend execution until the app is opened.
