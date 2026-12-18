@@ -34,6 +34,15 @@ const copy = {
       ["Облік оплат за заняття", "Перевіряйте фінансовий стан навчання та переглядайте оплачені й очікувані платежі в одному розділі.", "/download/screens/payments.svg", "Облік оплат за навчання в Instructor Pro"],
       ["Google Calendar для розкладу", "Синхронізуйте заняття з застосунку до Google Calendar. Це одностороння синхронізація: календар отримує події з Instructor Pro.", "/download/screens/google-calendar.svg", "Підключення Google Calendar до Instructor Pro"],
     ],
+    backupEyebrow: "НОВЕ · ЛОКАЛЬНЕ РЕЗЕРВУВАННЯ",
+    backupTitle: "Ваші робочі дані мають запасний план",
+    backupLead: "В Instructor Pro з’явилося локальне резервне копіювання для Android. Створюйте архіви вручну або дозвольте застосунку робити це автоматично — без підключення до інтернету.",
+    backupCards: [
+      ["Автоматичні копії", "Застосунок планує щоденне резервування після 23:00. Android може відкласти фонове завдання, тому пропущена копія створюється під час наступного відкриття застосунку."],
+      ["7 щоденних + місячні", "Зберігаються сім останніх коректних щоденних архівів і одна копія за кожен місяць без обмеження строку зберігання."],
+      ["Перевірене відновлення", "Перед відновленням архів перевіряється. Ви побачите дату й кількість записів та підтвердите заміну поточних локальних даних."],
+    ],
+    backupNote: "Архіви зберігаються на пристрої в Documents/MotoInstructor/Backup. Їх можна створити вручну або експортувати. Це локальне резервування, не хмарна копія. Архіви можуть містити персональні дані учнів — зберігайте пристрій і файли в безпечному місці.",
     integrationsEyebrow: "ІНТЕГРАЦІЇ ТА ЗАПИС",
     integrationsTitle: "Календар і запис учнів",
     integrationsLead: "Instructor Pro розвивається як інструмент не лише для особистого планування, а й для зручної взаємодії з учнями.",
@@ -51,6 +60,8 @@ const copy = {
       ["Чи синхронізуються заняття з Google Calendar?", "Так, передбачена одностороння синхронізація з застосунку до Google Calendar. Зміни в Google Calendar не імпортуються назад у розклад Instructor Pro."],
       ["Чи збережуться дані під час оновлення?", "Оновлення поверх установленої версії зберігає локальні дані застосунку, якщо APK підписаний тим самим ключем. Перед оновленням завжди використовуйте офіційний файл із цієї сторінки."],
       ["Як встановити APK?", "Завантажте файл на Android-пристрій, відкрийте його та підтвердьте встановлення. Android може попросити тимчасово дозволити встановлення застосунків із браузера або файлового менеджера."],
+      ["Як працює резервне копіювання?", "На Android Instructor Pro може автоматично створювати щоденні локальні архіви після 23:00, зберігає сім останніх щоденних копій і місячні архіви безстроково. Також можна створити копію або експортувати її вручну. Android може відкласти фоновий запуск; пропущена копія створюється під час наступного відкриття застосунку."],
+      ["Чи зберігаються резервні копії в хмарі?", "Ні. Наразі архіви зберігаються локально на Android-пристрої в Documents/MotoInstructor/Backup. Інтеграція з Google Drive ще не доступна."],
     ],
     finalTitle: "Організуйте роботу інструктора з Instructor Pro",
     finalText: "Завантажуйте офіційний Android-реліз із цієї сторінки та користуйтеся актуальною версією застосунку.",
@@ -87,6 +98,15 @@ const copy = {
       ["Lesson payment tracking", "Review payment status and see paid or outstanding lesson payments in one place.", "/download/screens/payments.svg", "Lesson payment tracking in Instructor Pro"],
       ["Google Calendar for instructors", "Sync lessons from the app to Google Calendar. Synchronization is one-way: calendar events are sent from Instructor Pro.", "/download/screens/google-calendar.svg", "Google Calendar connection in Instructor Pro"],
     ],
+    backupEyebrow: "NEW · LOCAL BACKUP",
+    backupTitle: "Your work data has a backup plan",
+    backupLead: "Instructor Pro now includes local backups on Android. Create an archive manually or let the app schedule backups automatically — no internet connection required.",
+    backupCards: [
+      ["Automatic backups", "The app schedules a daily backup after 11 PM. Android may defer background work, so a missed backup is created the next time you open the app."],
+      ["7 daily + monthly archives", "The seven most recent valid daily archives are retained, along with one archive for every month indefinitely."],
+      ["Verified restore", "Each archive is checked before restore. Review its date and record count, then confirm before replacing current local data."],
+    ],
+    backupNote: "Archives are stored on your device in Documents/MotoInstructor/Backup. You can also create or export them manually. This is local backup, not cloud storage. Archives may contain students’ personal information — keep your device and files secure.",
     integrationsEyebrow: "CALENDAR & BOOKING",
     integrationsTitle: "Calendar sync and student booking",
     integrationsLead: "Instructor Pro is being developed as a tool for personal scheduling and smoother interaction with students.",
@@ -104,6 +124,8 @@ const copy = {
       ["Does it sync with Google Calendar?", "Yes. One-way synchronization sends lessons from the app to Google Calendar. Changes made in Google Calendar are not imported back into the Instructor Pro schedule."],
       ["Will my data remain when I update?", "Installing an update over the existing app preserves its local data when the APK is signed with the same key. Always use the official file from this page."],
       ["How do I install the APK?", "Download the file to your Android device, open it and confirm installation. Android may ask you to allow app installs from your browser or file manager."],
+      ["How does backup work?", "On Android, Instructor Pro can create daily local archives after 11 PM, retain the latest seven daily copies and keep monthly archives indefinitely. You can also create or export an archive manually. Android may defer background work; a missed backup is created the next time you open the app."],
+      ["Are backups stored in the cloud?", "No. Archives are currently stored locally on the Android device in Documents/MotoInstructor/Backup. Google Drive backup is not available yet."],
     ],
     finalTitle: "Bring your instructor workflow together with Instructor Pro",
     finalText: "Get the official Android release from this page and keep your app up to date.",
@@ -135,6 +157,23 @@ export default function DownloadContent({ locale }: Props) {
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="download-integrations download-backup">
+        <div className="download-content-heading">
+          <span className="mh-eyebrow">{t.backupEyebrow}</span>
+          <h2>{t.backupTitle}</h2>
+          <p>{t.backupLead}</p>
+        </div>
+        <div className="download-integration-grid">
+          {t.backupCards.map(([title, description]) => (
+            <article key={title}>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </article>
+          ))}
+        </div>
+        <p className="download-backup-note">{t.backupNote}</p>
       </section>
 
       <section className="download-integrations">

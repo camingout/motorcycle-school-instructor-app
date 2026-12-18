@@ -292,3 +292,8 @@
   .mh-school-demo-area{width:100%}
   .mh-school-demo-cta{margin:0 0 14px;padding:17px}
 }
+
+
+/* Local backup announcement on the Android download page */
+.download-backup-note{max-width:850px;margin:22px auto 0;color:var(--mh-muted);font-size:12px;line-height:1.8;text-align:center}
+@media(max-width:760px){.download-backup-note{text-align:left}}
