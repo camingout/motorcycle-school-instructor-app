@@ -253,6 +253,13 @@
       "when": 1797505000000,
       "tag": "0035_public_school_contact_name",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797580800000,
+      "tag": "0036_instructor_public_profile",
+      "breakpoints": true
     }
   ]
 }
