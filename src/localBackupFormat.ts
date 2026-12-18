@@ -117,6 +117,13 @@ export function parseBackupArchive(raw: string): BackupArchive {
   return { ...unsigned, checksum };
 }
 
+export function shouldCreateCatchUpDaily(dailyDates: string[], now: Date): boolean {
+  if (dailyDates.length === 0) return true;
+  const yesterday = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const newest = [...dailyDates].sort().pop();
+  return Boolean(newest && newest < yesterday);
+}
+
 export function localDateKey(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());

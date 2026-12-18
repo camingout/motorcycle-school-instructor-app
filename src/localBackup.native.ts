@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import {
   BACKUP_DATA_KEYS, BackupArchive, BackupPayload, createBackupArchive, dailyBackupFileName,
   dailyDateFromFileName, isMotoInstructorBackupFile, localDateKey, monthlyBackupFileName, parseBackupArchive,
+  shouldCreateCatchUpDaily,
 } from './localBackupFormat';
 
 const FOLDER_KEY = 'moto-instructor-backup-folder-uri-v1';
@@ -145,10 +146,8 @@ async function catchUpMissedDaily(): Promise<void> {
   const folder = await getBackupFolderUri();
   if (!folder) return;
   const now = new Date();
-  const yesterday = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const dates = (await listFolder(folder)).map((file) => dailyDateFromFileName(file.name)).filter((date): date is string => Boolean(date)).sort();
-  const newest = dates.pop();
-  if (newest && newest < yesterday) await createDaily(folder, now);
+  const dates = (await listFolder(folder)).map((file) => dailyDateFromFileName(file.name)).filter((date): date is string => Boolean(date));
+  if (shouldCreateCatchUpDaily(dates, now)) await createDaily(folder, now);
   await automaticIfDue();
   const currentMonth = localDateKey(now).slice(0, 7);
   const refreshed = await listFolder(folder);

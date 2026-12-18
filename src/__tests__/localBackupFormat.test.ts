@@ -1,4 +1,4 @@
-import { BACKUP_DATA_KEYS, createBackupArchive, crc32, dailyBackupFileName, dailyDateFromFileName, monthlyBackupFileName, parseBackupArchive } from '../localBackupFormat';
+import { BACKUP_DATA_KEYS, createBackupArchive, crc32, dailyBackupFileName, dailyDateFromFileName, monthlyBackupFileName, parseBackupArchive, shouldCreateCatchUpDaily } from '../localBackupFormat';
 
 const emptyPayload = () => Object.fromEntries(BACKUP_DATA_KEYS.map((key) => [key, null]));
 
@@ -26,6 +26,13 @@ describe('local backup archive format', () => {
     expect(() => parseBackupArchive(JSON.stringify(missing))).toThrow(/complete/i);
     const extra = {...archive,payload:{...archive.payload,'instructor-pro-mobile-session-v1':'secret'}};
     expect(() => parseBackupArchive(JSON.stringify(extra))).toThrow(/complete/i);
+  });
+  test('creates a baseline backup on first launch when automatic backup is enabled', () => {
+    expect(shouldCreateCatchUpDaily([], new Date(2026, 11, 18, 10, 0))).toBe(true);
+  });
+  test('catches up when the latest daily archive is older than yesterday', () => {
+    expect(shouldCreateCatchUpDaily(['2026-12-15'], new Date(2026, 11, 18, 10, 0))).toBe(true);
+    expect(shouldCreateCatchUpDaily(['2026-12-17'], new Date(2026, 11, 18, 10, 0))).toBe(false);
   });
   test('creates sortable daily and monthly file names', () => {
     const date = new Date(2026,11,18,23,4,5,6);
