@@ -140,13 +140,13 @@ export function monthlyBackupFileName(date: Date): string {
 }
 
 export function dailyDateFromFileName(name: string): string | null {
-  return name.match(/^MotoInstructor-daily-(\\d{4}-\\d{2}-\\d{2})-\\d{9}\\.mibackup$/)?.[1] ?? null;
+  return name.match(/^MotoInstructor-daily-(\d{4}-\d{2}-\d{2})-\d{9}\.mibackup$/)?.[1] ?? null;
 }
 
 export function monthlyMonthFromFileName(name: string): string | null {
-  return name.match(/^MotoInstructor-monthly-(\\d{4}-\\d{2})(?:-recovery-\\d{9})?\\.mibackup$/)?.[1] ?? null;
+  return name.match(/^MotoInstructor-monthly-(\d{4}-\d{2})(?:-recovery-\d{9})?\.mibackup$/)?.[1] ?? null;
 }
 
 export function isMotoInstructorBackupFile(name: string): boolean {
-  return /^MotoInstructor-(daily-\\d{4}-\\d{2}-\\d{2}-\\d{9}|monthly-\\d{4}-\\d{2}(?:-recovery-\\d{9})?|export-\\d{4}-\\d{2}-\\d{2}-\\d{9})\\.mibackup$/.test(name);
+  return /^MotoInstructor-(daily-\d{4}-\d{2}-\d{2}-\d{9}|monthly-\d{4}-\d{2}(?:-recovery-\d{9})?|export-\d{4}-\d{2}-\d{2}-\d{9})\.mibackup$/.test(name);
 }
