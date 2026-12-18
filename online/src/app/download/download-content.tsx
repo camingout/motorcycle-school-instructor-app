@@ -1,5 +1,7 @@
 "use client";
 
+import { usePreferences } from "../preferences-provider";
+
 type Props = { locale: "uk" | "en" };
 
 const copy = {
@@ -33,6 +35,7 @@ const copy = {
       ["Контроль прогресу курсу 1/10 і 1/15", "Бачте, яке заняття за рахунком проходить учень, скільки уроків уже завершено та скільки ще попереду.", "/download/screens/course-progress.svg", "Прогрес навчального курсу в Instructor Pro"],
       ["Облік оплат за заняття", "Перевіряйте фінансовий стан навчання та переглядайте оплачені й очікувані платежі в одному розділі.", "/download/screens/payments.svg", "Облік оплат за навчання в Instructor Pro"],
       ["Google Calendar для розкладу", "Синхронізуйте заняття з застосунку до Google Calendar. Це одностороння синхронізація: календар отримує події з Instructor Pro.", "/download/screens/google-calendar.svg", "Підключення Google Calendar до Instructor Pro"],
+      ["Локальне резервне копіювання", "Створюйте архіви вручну або автоматично після 23:00. Зберігайте сім останніх щоденних копій і місячні архіви, а перед відновленням перевіряйте вміст резервної копії.", "/download/screens/local-backup.svg", "Екран локального резервного копіювання в Instructor Pro на Android"],
     ],
     backupEyebrow: "НОВЕ · ЛОКАЛЬНЕ РЕЗЕРВУВАННЯ",
     backupTitle: "Ваші робочі дані мають запасний план",
@@ -97,6 +100,7 @@ const copy = {
       ["Course progress tracking", "See the current lesson number, completed sessions and how many lessons remain in a course.", "/download/screens/course-progress.svg", "Training course progress in Instructor Pro"],
       ["Lesson payment tracking", "Review payment status and see paid or outstanding lesson payments in one place.", "/download/screens/payments.svg", "Lesson payment tracking in Instructor Pro"],
       ["Google Calendar for instructors", "Sync lessons from the app to Google Calendar. Synchronization is one-way: calendar events are sent from Instructor Pro.", "/download/screens/google-calendar.svg", "Google Calendar connection in Instructor Pro"],
+      ["Local backup and restore", "Create archives manually or automatically after 11 PM. Keep the latest seven daily copies and monthly archives, and review a backup before restoring it.", "/download/screens/local-backup.svg", "Local backup settings screen in Instructor Pro for Android"],
     ],
     backupEyebrow: "NEW · LOCAL BACKUP",
     backupTitle: "Your work data has a backup plan",
@@ -135,6 +139,7 @@ const copy = {
 
 export default function DownloadContent({ locale }: Props) {
   const t = copy[locale];
+  const { theme } = usePreferences();
   return (
     <>
       <section className="download-overview download-showcase">
@@ -152,28 +157,11 @@ export default function DownloadContent({ locale }: Props) {
                 <p>{description}</p>
               </div>
               <figure className="download-showcase-image">
-                <img src={image} alt={alt} loading="lazy" width="380" height="620" />
+                <img src={image.replace(".svg", theme === "dark" ? "-dark.svg" : "-light.svg")} alt={alt} loading="lazy" width="380" height="620" />
               </figure>
             </article>
           ))}
         </div>
-      </section>
-
-      <section className="download-integrations download-backup">
-        <div className="download-content-heading">
-          <span className="mh-eyebrow">{t.backupEyebrow}</span>
-          <h2>{t.backupTitle}</h2>
-          <p>{t.backupLead}</p>
-        </div>
-        <div className="download-integration-grid">
-          {t.backupCards.map(([title, description]) => (
-            <article key={title}>
-              <h3>{title}</h3>
-              <p>{description}</p>
-            </article>
-          ))}
-        </div>
-        <p className="download-backup-note">{t.backupNote}</p>
       </section>
 
       <section className="download-integrations">

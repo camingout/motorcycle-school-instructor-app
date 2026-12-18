@@ -5,7 +5,7 @@ import styles from "./home-phone-demo.module.css";
 import { usePreferences } from "./preferences-provider";
 
 type Screen = "day" | "schedule" | "students" | "more";
-type MorePage = "profile" | "settings" | "help";
+type MorePage = "profile" | "settings" | "help" | "backup";
 
 const lessons = [
   { time: "09:00", name: "Андрій Коваль", place: "Майданчик · вправа 3", color: "green" },
@@ -55,7 +55,7 @@ function MoreIcon({ kind }: { kind: MorePage }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}>
     {kind === "profile" && <><circle cx="12" cy="8" r="3.2" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0z" /></>}
     {kind === "settings" && <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1a1.7 1.7 0 1 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 1 1-3.4 0v-.2A1.7 1.7 0 0 0 7.8 17l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 1 1 0-3.4h.2A1.7 1.7 0 0 0 5.4 5.8l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 1 1 3.4 0v.2A1.7 1.7 0 0 0 17 3.4l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 1 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" /></>}
-    {kind === "help" && <><circle cx="12" cy="12" r="9" /><path d="M9.7 9a2.4 2.4 0 1 1 4.3 1.5c-.8 1-2 1.2-2 2.8m0 3.2h.01" /></>}
+    {kind === "help" && <><circle cx="12" cy="12" r="9" /><path d="M9.7 9a2.4 2.4 0 1 1 4.3 1.5c-.8 1-2 1.2-2 2.8m0 3.2h.01" /></>}{kind === "backup" && <><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z" /><path d="m9 12 2 2 4-4" /></>}
   </svg>;
 }
 
@@ -207,6 +207,7 @@ function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInte
             <button type="button" onClick={() => setMorePage("profile")}><span className={styles.moreIcon}><MoreIcon kind="profile" /></span><span><b>Профіль</b><small>Демонстраційні дані інструктора</small></span><i>›</i></button>
             <button type="button" onClick={() => setMorePage("settings")}><span className={styles.moreIcon}><MoreIcon kind="settings" /></span><span><b>Налаштування</b><small>Тема та вигляд застосунку</small></span><i>›</i></button>
             <button type="button" onClick={() => setMorePage("help")}><span className={styles.moreIcon}><MoreIcon kind="help" /></span><span><b>Довідка</b><small>Підказки для роботи з демо</small></span><i>›</i></button>
+            <button type="button" onClick={() => setMorePage("backup")}><span className={styles.moreIcon}><MoreIcon kind="backup" /></span><span><b>Резервне копіювання</b><small>Локальні архіви та відновлення</small></span><i>›</i></button>
           </div>
         </>}
         {!showVoicePanel && screen === "more" && morePage === "profile" && <>
@@ -215,6 +216,22 @@ function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInte
         </>}
         {!showVoicePanel && screen === "more" && morePage === "settings" && <>
           <button className={styles.backButton} type="button" onClick={() => setMorePage(null)}>← Ще</button><div className={styles.dateLabel}>ПЕРСОНАЛІЗАЦІЯ</div><h2>Налаштування</h2><div className={styles.settingRow}><span><b>Тема застосунку</b><small>Змінює оформлення демонстраційного екрана</small></span><button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "Темна" : "Світла"}</button></div><p className={styles.localNote}>Налаштування діють лише під час перегляду демо.</p>
+        </>}
+        {!showVoicePanel && screen === "more" && morePage === "backup" && <>
+          <button className={styles.backButton} type="button" onClick={() => setMorePage(null)}>← Ще</button>
+          <div className={styles.dateLabel}>ДАНІ ТА БЕЗПЕКА · ДЕМО</div><h2>Резервне копіювання</h2>
+          <section className={styles.helpCard}>
+            <h3>Локальні архіви</h3>
+            <p>Резервні копії містять заняття, учнів, курси, оплати та налаштування. Файли не шифруються — зберігайте їх у безпечному місці.</p>
+            <div className={styles.settingRow}><span><b>Автоматично після 23:00</b><small>Android може відкласти фоновий запуск.</small></span><span aria-label="Демонстраційний перемикач">●</span></div>
+            <div className={styles.voiceActions}><button className={styles.secondaryAction} type="button">Створити зараз</button><button className={styles.cancelAction} type="button">Експортувати</button></div>
+          </section>
+          <section className={styles.voicePreview}>
+            <h3>Відновлення з копії</h3>
+            <div><span>Місячна копія</span><b>YYYY-MM.mibackup</b></div>
+            <div><span>Щоденна копія</span><b>YYYY-MM-DD.mibackup</b></div>
+          </section>
+          <p className={styles.localNote}>Демоекран. Архіви та дії не створюються на сайті. У застосунку зберігаються сім останніх щоденних копій і місячні архіви.</p>
         </>}
         {!showVoicePanel && screen === "more" && morePage === "help" && <>
           <button className={styles.backButton} type="button" onClick={() => setMorePage(null)}>← Ще</button><div className={styles.dateLabel}>ДОВІДКА</div><h2>Як користуватися демо</h2><div className={styles.helpCard}><h3>Навігація</h3><p>Перемикайте основні розділи нижньою панеллю. Кнопка «Голос» показує приклад локального голосового сценарію.</p><button type="button" onClick={() => setShowHelpDetails(value => !value)}>{showHelpDetails ? "Приховати підказки" : "Показати підказки"}</button>{showHelpDetails && <p>Натисніть на картку заняття, щоб побачити додаткову інформацію. Пункти демо не створюють і не зберігають дані.</p>}</div>
