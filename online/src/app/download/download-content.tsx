@@ -1,5 +1,7 @@
 "use client";
 
+import { usePreferences } from "../preferences-provider";
+
 type Props = { locale: "uk" | "en" };
 
 const copy = {
@@ -137,6 +139,7 @@ const copy = {
 
 export default function DownloadContent({ locale }: Props) {
   const t = copy[locale];
+  const { theme } = usePreferences();
   return (
     <>
       <section className="download-overview download-showcase">
@@ -154,7 +157,7 @@ export default function DownloadContent({ locale }: Props) {
                 <p>{description}</p>
               </div>
               <figure className="download-showcase-image">
-                <img src={image} alt={alt} loading="lazy" width="380" height="620" />
+                <img src={image.replace(".svg", theme === "dark" ? "-dark.svg" : "-light.svg")} alt={alt} loading="lazy" width="380" height="620" />
               </figure>
             </article>
           ))}
