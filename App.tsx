@@ -3180,7 +3180,7 @@ export default function App() {
             </View>
             <Pressable accessibilityRole="button" onPress={() => { setMoreMenuVisible(false); setSettingsVisible(true); }} style={{flexDirection:'row',alignItems:'center',gap:13,padding:14,borderWidth:1,borderColor:palette.border,borderRadius:12,backgroundColor:palette.input,marginBottom:10}}>
               <View style={{width:44,height:44,borderRadius:11,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}}>
-                <Text style={{fontSize:25,color:palette.text}}>⚙</Text>
+                <Text style={{fontSize:25,color:palette.text}}>⚙️</Text>
               </View>
               <View style={{flex:1}}>
                 <Text style={{fontSize:14,fontWeight:'900',color:palette.text}}>{t('Налаштування')}</Text>
@@ -3190,7 +3190,7 @@ export default function App() {
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => { setMoreMenuVisible(false); setBackupVisible(true); }} style={{flexDirection:'row',alignItems:'center',gap:13,padding:14,borderWidth:1,borderColor:palette.border,borderRadius:12,backgroundColor:palette.input}}>
               <View style={{width:44,height:44,borderRadius:11,backgroundColor:palette.button,alignItems:'center',justifyContent:'center'}}>
-                <Text style={{fontSize:25,color:palette.text}}>▤</Text>
+                <Text style={{fontSize:25,color:palette.text}}>🗃️</Text>
               </View>
               <View style={{flex:1}}>
                 <Text style={{fontSize:14,fontWeight:'900',color:palette.text}}>{t('Резервне копіювання')}</Text>
