@@ -91,8 +91,25 @@ async function writeVerified(folder: string, name: string, archive: BackupArchiv
   }
 }
 
+async function listValidBackupFiles(folder: string): Promise<BackupFileEntry[]> {
+  const api = saf();
+  const valid: BackupFileEntry[] = [];
+  for (const file of await listFolder(folder)) {
+    // A directory listing alone is not proof that a backup finished writing.
+    // Read errors are propagated; only a successfully read but invalid archive is skipped.
+    const raw = await api.readAsStringAsync(file.uri, { encoding: FileSystem.EncodingType.UTF8 });
+    try {
+      parseBackupArchive(raw);
+      valid.push(file);
+    } catch {
+      // Keep damaged files visible in Settings, but never count them for scheduling or retention.
+    }
+  }
+  return valid;
+}
+
 async function cleanupDaily(folder: string): Promise<void> {
-  const daily = (await listFolder(folder)).filter((file) => file.name.startsWith('MotoInstructor-daily-'));
+  const daily = (await listValidBackupFiles(folder)).filter((file) => file.name.startsWith('MotoInstructor-daily-'));
   for (const old of daily.slice(DAILY_RETENTION)) await saf().deleteAsync(old.uri, { idempotent: true });
 }
 
@@ -108,7 +125,17 @@ async function createDaily(folder: string, now: Date): Promise<BackupLastSuccess
 
 async function createMonthlyIfMissing(folder: string, now: Date): Promise<void> {
   const fileName = monthlyBackupFileName(now);
-  if ((await listFolder(folder)).some((file) => file.name === fileName)) return;
+  const existing = (await listFolder(folder)).find((file) => file.name === fileName);
+  if (existing) {
+    const raw = await saf().readAsStringAsync(existing.uri, { encoding: FileSystem.EncodingType.UTF8 });
+    try {
+      parseBackupArchive(raw);
+      return;
+    } catch {
+      // A truncated monthly file must not block this month's valid archive.
+      await saf().deleteAsync(existing.uri, { idempotent: true });
+    }
+  }
   await writeVerified(folder, fileName, createBackupArchive(await readPayload(), now.toISOString()));
 }
 
@@ -126,7 +153,7 @@ async function automaticIfDue(): Promise<boolean> {
   const folder = await getBackupFolderUri();
   if (!folder) return false;
   const now = new Date();
-  const files = await listFolder(folder);
+  const files = await listValidBackupFiles(folder);
   let createdDaily = false;
   if (now.getHours() >= 23) {
     const today = localDateKey(now);
@@ -146,11 +173,11 @@ async function catchUpMissedDaily(): Promise<void> {
   const folder = await getBackupFolderUri();
   if (!folder) return;
   const now = new Date();
-  const dates = (await listFolder(folder)).map((file) => dailyDateFromFileName(file.name)).filter((date): date is string => Boolean(date));
+  const dates = (await listValidBackupFiles(folder)).map((file) => dailyDateFromFileName(file.name)).filter((date): date is string => Boolean(date));
   if (shouldCreateCatchUpDaily(dates, now)) await createDaily(folder, now);
   await automaticIfDue();
   const currentMonth = localDateKey(now).slice(0, 7);
-  const refreshed = await listFolder(folder);
+  const refreshed = await listValidBackupFiles(folder);
   if (refreshed.some((file) => dailyDateFromFileName(file.name)?.startsWith(currentMonth))) {
     await createMonthlyIfMissing(folder, now);
   }
