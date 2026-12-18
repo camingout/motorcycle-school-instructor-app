@@ -13,7 +13,7 @@ import {
 import * as Notifications from 'expo-notifications';
 import LocalBackupSettings from './src/LocalBackupSettings';
 import LocalBackupBootstrap from './src/LocalBackupBootstrap';
-import { BackupPayload } from './src/localBackupFormat';
+import type { BackupPayload } from './src/localBackupFormat';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { UiLanguage, setLocale, getLocale, t, getDeviceUiLanguage, loadUiLanguage, saveUiLanguage } from './src/i18n';
@@ -2538,11 +2538,23 @@ export default function App() {
     setLessons(renumberLocalCourseLessons(Array.isArray(savedLessons) ? savedLessons.map(item => ({
       ...item, status: ['scheduled','completed','no_show','cancelled','needs_confirmation'].includes(item.status) ? item.status : 'scheduled',
     })) : []));
-    const savedStudents = readJson<any[]>(STUDENTS_KEY, []);
-    setStudents(Array.isArray(savedStudents) ? savedStudents.filter(item => item && typeof item.name === 'string').map(item => ({
-      id: String(item.id || normalizeStudentName(item.name)), name: item.name,
-      phone: typeof item.phone === 'string' ? item.phone : '', telegram: typeof item.telegram === 'string' ? item.telegram : '',
-    })) : []);
+    const rawStudents = payload[STUDENTS_KEY];
+    if (rawStudents !== null && rawStudents !== undefined) {
+      const savedStudents = readJson<any[]>(STUDENTS_KEY, []);
+      setStudents(Array.isArray(savedStudents) ? savedStudents.filter(item => item && typeof item.name === 'string').map(item => ({
+        id: String(item.id || normalizeStudentName(item.name)), name: item.name,
+        phone: typeof item.phone === 'string' ? item.phone : '', telegram: typeof item.telegram === 'string' ? item.telegram : '',
+      })) : []);
+    } else {
+      const migrated = new Map<string, Student>();
+      (Array.isArray(savedLessons) ? savedLessons : []).forEach(lesson => {
+        const name = typeof lesson.student === 'string' ? lesson.student.trim().replace(/\\s+/g, ' ') : '';
+        const id = normalizeStudentName(name);
+        if (id && !migrated.has(id)) migrated.set(id, { id, name, phone: typeof lesson.studentPhone === 'string' ? lesson.studentPhone : '' });
+        else if (id && lesson.studentPhone && !migrated.get(id)?.phone) migrated.get(id)!.phone = lesson.studentPhone;
+      });
+      setStudents(Array.from(migrated.values()));
+    }
     const savedPayments = readJson<Record<string, Partial<CoursePayment>>>(COURSE_PAYMENTS_KEY, {});
     const normalizedPayments: Record<string, CoursePayment> = {};
     if (savedPayments && typeof savedPayments === 'object' && !Array.isArray(savedPayments)) {

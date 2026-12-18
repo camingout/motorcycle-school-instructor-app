@@ -125,12 +125,19 @@ async function automaticIfDue(): Promise<boolean> {
   const folder = await getBackupFolderUri();
   if (!folder) return false;
   const now = new Date();
-  if (now.getHours() < 23) return false;
-  const today = localDateKey(now);
-  if ((await listFolder(folder)).some((file) => dailyDateFromFileName(file.name) === today)) return false;
-  await createDaily(folder, now);
-  await createMonthlyIfMissing(folder, now);
-  return true;
+  const files = await listFolder(folder);
+  let createdDaily = false;
+  if (now.getHours() >= 23) {
+    const today = localDateKey(now);
+    if (!files.some((file) => dailyDateFromFileName(file.name) === today)) {
+      await createDaily(folder, now);
+      createdDaily = true;
+    }
+  }
+  const currentMonth = localDateKey(now).slice(0, 7);
+  const hasDailyThisMonth = files.some((file) => dailyDateFromFileName(file.name)?.startsWith(currentMonth));
+  if (createdDaily || hasDailyThisMonth || now.getHours() >= 23) await createMonthlyIfMissing(folder, now);
+  return createdDaily;
 }
 
 async function catchUpMissedDaily(): Promise<void> {
@@ -141,11 +148,12 @@ async function catchUpMissedDaily(): Promise<void> {
   const yesterday = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const dates = (await listFolder(folder)).map((file) => dailyDateFromFileName(file.name)).filter((date): date is string => Boolean(date)).sort();
   const newest = dates.pop();
-  if (newest && newest < yesterday) {
-    await createDaily(folder, now);
+  if (newest && newest < yesterday) await createDaily(folder, now);
+  await automaticIfDue();
+  const currentMonth = localDateKey(now).slice(0, 7);
+  const refreshed = await listFolder(folder);
+  if (refreshed.some((file) => dailyDateFromFileName(file.name)?.startsWith(currentMonth))) {
     await createMonthlyIfMissing(folder, now);
-  } else {
-    await automaticIfDue();
   }
 }
 

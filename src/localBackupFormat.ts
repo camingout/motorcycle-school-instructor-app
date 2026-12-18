@@ -99,14 +99,21 @@ export function parseBackupArchive(raw: string): BackupArchive {
       try { JSON.parse(payload[key] as string); } catch { throw new Error('Invalid JSON in backup key: ' + key); }
     }
   }
+  if (!candidate.recordCounts || typeof candidate.recordCounts !== 'object' || typeof candidate.totalRecords !== 'number') {
+    throw new Error('Backup record summary is invalid.');
+  }
+  const declared = {
+    formatVersion: BACKUP_FORMAT_VERSION, appId: BACKUP_APP_ID, createdAt: candidate.createdAt,
+    payload, recordCounts: candidate.recordCounts, totalRecords: candidate.totalRecords,
+  } as Omit<BackupArchive, 'checksum'>;
+  const checksum = crc32(checksumSource(declared));
+  if (candidate.checksum !== checksum) throw new Error('Backup integrity check failed. The file may be damaged or modified.');
   const recordCounts = countBackupRecords(payload);
   const totalRecords = Object.values(recordCounts).reduce((sum, count) => sum + count, 0);
   if (JSON.stringify(candidate.recordCounts) !== JSON.stringify(recordCounts) || candidate.totalRecords !== totalRecords) {
     throw new Error('Backup record summary is invalid.');
   }
   const unsigned = { formatVersion: BACKUP_FORMAT_VERSION, appId: BACKUP_APP_ID, createdAt: candidate.createdAt, payload, recordCounts, totalRecords };
-  const checksum = crc32(checksumSource(unsigned));
-  if (candidate.checksum !== checksum) throw new Error('Backup integrity check failed. The file may be damaged or modified.');
   return { ...unsigned, checksum };
 }
 
