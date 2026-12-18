@@ -12,7 +12,7 @@ export function dailyBackupsToDelete<T extends NamedBackupFile>(
 ): T[] {
   const safeKeep = Math.max(0, Math.floor(keep));
   const daily = files
-    .filter((file) => /^MotoInstructor-daily-\\d{4}-\\d{2}-\\d{2}-\\d{9}\\.mibackup$/.test(file.name))
+    .filter((file) => /^MotoInstructor-daily-\d{4}-\d{2}-\d{2}-\d{9}\.mibackup$/.test(file.name))
     .sort((a, b) => b.name.localeCompare(a.name));
   return daily.slice(safeKeep);
 }
