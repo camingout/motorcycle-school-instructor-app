@@ -1,4 +1,4 @@
-import { BACKUP_DATA_KEYS, createBackupArchive, crc32, dailyBackupFileName, dailyDateFromFileName, monthlyBackupFileName, parseBackupArchive, shouldCreateCatchUpDaily } from '../localBackupFormat';
+import { BACKUP_DATA_KEYS, createBackupArchive, crc32, dailyBackupFileName, dailyDateFromFileName, monthlyBackupFileName, monthlyMonthFromFileName, parseBackupArchive, shouldCreateCatchUpDaily } from '../localBackupFormat';
 
 const emptyPayload = () => Object.fromEntries(BACKUP_DATA_KEYS.map((key) => [key, null]));
 
@@ -46,5 +46,6 @@ describe('local backup archive format', () => {
     expect(daily).toBe('MotoInstructor-daily-2026-12-18-230405006.mibackup');
     expect(dailyDateFromFileName(daily)).toBe('2026-12-18');
     expect(monthlyBackupFileName(date)).toBe('MotoInstructor-monthly-2026-12.mibackup');
+    expect(monthlyMonthFromFileName('MotoInstructor-monthly-2026-12-recovery-230405006.mibackup')).toBe('2026-12');
   });
 });
