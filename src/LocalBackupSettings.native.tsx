@@ -86,7 +86,7 @@ export default function LocalBackupSettings({ palette, onRestored }: Props) {
   const buttonStyle = { borderWidth: 1, borderColor: palette.border, borderRadius: 10, backgroundColor: palette.input, paddingVertical: 11, paddingHorizontal: 12, alignItems: 'center' as const, justifyContent: 'center' as const };
   const buttonText = { fontSize: 12, fontWeight: '800' as const, color: palette.text, textAlign: 'center' as const };
   return <View style={{ marginTop: 8, paddingTop: 14, borderTopWidth: 1, borderTopColor: palette.border }}>
-    <Text style={sectionTitle}>{tr('Резервне копіювання','Backups','Резервное копирование')}</Text>
+    <Text style={sectionTitle}>{tr('Локальні архіви','Local archives','Локальные архивы')}</Text>
     <Text style={{ color: palette.muted, fontSize: 11, lineHeight: 17, marginBottom: 10 }}>{tr('Локальні архіви містять заняття, учнів, курси, оплати, довідники та налаштування. Файли не шифруються — зберігайте їх у безпечному місці.','Local archives include lessons, students, courses, payments, directories and settings. Files are not encrypted; keep them safe.','Локальные архивы содержат занятия, учеников, курсы, платежи, справочники и настройки. Файлы не зашифрованы — храните их в безопасном месте.')}</Text>
     <View style={{ borderWidth: 1, borderColor: palette.border, borderRadius: 10, padding: 11, backgroundColor: palette.input, gap: 7 }}>
       <Text style={{ color: palette.text, fontSize: 12, fontWeight: '800' }}>{folder ? tr('Папка: Документи/MotoInstructor/Backup','Folder: Documents/MotoInstructor/Backup','Папка: Документы/MotoInstructor/Backup') : tr('Папку ще не вибрано','No folder selected','Папка ещё не выбрана')}</Text>
