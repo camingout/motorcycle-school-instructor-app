@@ -161,23 +161,6 @@ export default function DownloadContent({ locale }: Props) {
         </div>
       </section>
 
-      <section className="download-integrations download-backup">
-        <div className="download-content-heading">
-          <span className="mh-eyebrow">{t.backupEyebrow}</span>
-          <h2>{t.backupTitle}</h2>
-          <p>{t.backupLead}</p>
-        </div>
-        <div className="download-integration-grid">
-          {t.backupCards.map(([title, description]) => (
-            <article key={title}>
-              <h3>{title}</h3>
-              <p>{description}</p>
-            </article>
-          ))}
-        </div>
-        <p className="download-backup-note">{t.backupNote}</p>
-      </section>
-
       <section className="download-integrations">
         <div className="download-content-heading">
           <span className="mh-eyebrow">{t.integrationsEyebrow}</span>
