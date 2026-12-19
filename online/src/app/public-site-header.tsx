@@ -103,22 +103,6 @@ export default function PublicSiteHeader({ locale, currentPage, languageHref, sh
             {item.label}
           </a>
         ))}
-        <a
-          className="mh-public-language mh-mobile-nav-login"
-          href={languageHref ?? defaultLanguageHref}
-          lang={locale === "uk" ? "en" : "uk"}
-          aria-label={labels.languageLabel}
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          {labels.language}
-        </a>
-        <a
-          className="mh-mobile-nav-login"
-          href="/sign-in"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          {labels.signIn}
-        </a>
       </nav>
 
       <div className="mh-header-actions">
