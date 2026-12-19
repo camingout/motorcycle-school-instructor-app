@@ -2721,7 +2721,7 @@ export default function App() {
         </Modal>
 
         <Modal visible={workloadCalendarVisible} animationType="slide" onRequestClose={() => setWorkloadCalendarVisible(false)}>
-          <SafeAreaView style={{flex:1,backgroundColor:palette.background || '#F4F6FA'}}>
+          <SafeAreaView style={{flex:1,backgroundColor:palette.page}}>
             <View style={{flex:1,paddingHorizontal:14,paddingTop:10}}>
               <View style={styles.modalHeader}>
                 <View><Text style={styles.modalEyebrow}>ПЛАНУВАННЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Завантаження місяця</Text></View>
@@ -2819,7 +2819,7 @@ export default function App() {
               </View>
               <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:12,gap:8}}>
                 <Pressable onPress={() => { const today=new Date(); setSelectedDate(today); setCalendarMonth(new Date(today.getFullYear(),today.getMonth(),1)); setDatePickerVisible(false); }} style={[styles.historyActionButton,{borderColor:palette.border,backgroundColor:palette.button}]}><Text style={{fontSize:12,fontWeight:'800',color:palette.text}}>{t('Сьогодні')}</Text></Pressable>
-                <Text style={{fontSize:10,color:palette.muted}}>Крапка — є заняття</Text>
+                <View style={{flexDirection:'row',alignItems:'center',gap:9}}><View style={{flexDirection:'row',alignItems:'center',gap:3}}><View style={{width:5,height:5,borderRadius:3,backgroundColor:'#16A36A'}}/><Text style={{fontSize:9,color:palette.muted}}>Власні</Text></View><View style={{flexDirection:'row',alignItems:'center',gap:3}}><View style={{width:5,height:5,borderRadius:3,backgroundColor:'#2563EB'}}/><Text style={{fontSize:9,color:palette.muted}}>Приєднані</Text></View></View>
               </View>
             </View>
           </View>
