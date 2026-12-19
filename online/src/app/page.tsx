@@ -73,7 +73,7 @@ export default function HomePage() {
           <h2>Ваша практика.<br /><em>Ваші правила.</em></h2>
           <p>У професійній практиці одна людина може бути і автоінструктором, і мотоінструктором. Motoinstructor.app допомагає організувати саме заняття з водіння мотоцикла: не потрібно вести розклад в одній таблиці, контакти — в телефоні, а проведені уроки — у нотатках.</p>
           <ul><li>Плануйте власний графік занять</li><li>Зберігайте інформацію про учнів</li><li>Відзначайте проведені заняття</li><li>Працюйте з телефона на майданчику або між уроками</li></ul>
-          <a className="mh-text-link" href="/sign-in">Створити робочий простір <span>↗</span></a>
+          <a className="mh-button" href="/sign-in">Створити робочий простір <span>↗</span></a>
         </div>
         <div className="mh-mobile-visual"><div className="mh-phone"><div className="mh-phone-notch" /><div className="mh-phone-label">MOTOINSTRUCTOR.APP</div><div className="mh-phone-title">Мої учні</div><div className="mh-student"><span>АК</span><div><b>Андрій К.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-student"><span>ОМ</span><div><b>Олена М.</b><small>Курс · 4/10 занять</small></div><i>›</i></div><div className="mh-student"><span>МВ</span><div><b>Максим В.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-phone-bottom"><span>⌂</span><span>▦</span><span>◎</span><span>☰</span></div></div></div>
       </section>
