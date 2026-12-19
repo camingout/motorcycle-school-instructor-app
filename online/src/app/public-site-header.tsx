@@ -11,6 +11,8 @@ type Props = {
   currentPage: Page;
   /** Supply this when the translated counterpart exists; otherwise knowledge pages fall back to the language home. */
   languageHref?: string;
+  /** Enable after both knowledge-base language routes are published. */
+  showKnowledgeBase?: boolean;
 };
 
 const copy = {
@@ -46,7 +48,7 @@ const copy = {
   },
 } satisfies Record<Locale, Record<string, string>>;
 
-export default function PublicSiteHeader({ locale, currentPage, languageHref }: Props) {
+export default function PublicSiteHeader({ locale, currentPage, languageHref, showKnowledgeBase = false }: Props) {
   const { theme, setTheme } = usePreferences();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const labels = copy[locale];
@@ -74,7 +76,9 @@ export default function PublicSiteHeader({ locale, currentPage, languageHref }: 
   const navItems: { id: Page; href: string; label: string }[] = [
     { id: "home", href: paths.home, label: labels.home },
     { id: "download", href: paths.download, label: labels.download },
-    { id: "knowledge", href: paths.knowledge, label: labels.knowledge },
+    ...(showKnowledgeBase || currentPage === "knowledge"
+      ? [{ id: "knowledge" as const, href: paths.knowledge, label: labels.knowledge }]
+      : []),
   ];
 
   return (
