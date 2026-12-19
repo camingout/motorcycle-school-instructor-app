@@ -361,22 +361,20 @@
   .mh-mobile-menu-toggle{display:inline-flex;flex:0 0 36px;width:36px;height:36px}
 }
 
-/* Public navigation: indicate hover/current page with background only. */
+/* Public navigation: plain links, no hover/current-page highlighting or shadow. */
 .mh-public-nav>a,
+.mh-public-nav>a:hover,
+.mh-public-nav>a:focus-visible,
 .mh-public-nav>a[aria-current="page"]{
   font-weight:inherit;
   color:inherit;
-  border-radius:8px;
-  transition:background-color .16s ease;
-}
-.mh-public-nav>a:hover,
-.mh-public-nav>a:focus-visible{
-  color:inherit;
-  background:var(--mh-soft);
-}
-.mh-public-nav>a[aria-current="page"]{
-  background:var(--mh-soft);
+  background:transparent;
+  box-shadow:none;
+  transition:none;
 }
 .mh-public-nav>a:active{
   transform:none;
+}
+@media(max-width:680px){
+  .mh-public-nav{box-shadow:none}
 }
