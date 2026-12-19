@@ -443,6 +443,8 @@ export default function App() {
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [workloadCalendarVisible, setWorkloadCalendarVisible] = useState(false);
+  const [workloadMonth, setWorkloadMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [paymentHistoryVisible, setPaymentHistoryVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const swipeX = useRef(new Animated.Value(0)).current;
@@ -2617,6 +2619,7 @@ export default function App() {
               <View style={styles.homeQuickActions}>
                 {canCreateLocalLessons ? <Pressable onPress={openNextAvailableLesson} style={styles.homePrimaryAction}><Text style={styles.homePrimaryActionText}>＋ Додати заняття</Text></Pressable> : null}
                 <Pressable onPress={() => setActiveTab('schedule')} style={[styles.homeSecondaryAction,{borderColor:palette.border,backgroundColor:palette.button}]}><Text style={[styles.homeSecondaryActionText,{color:palette.text}]}>Відкрити розклад</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Відкрити календар завантаження на місяць" onPress={() => { setWorkloadMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1)); setWorkloadCalendarVisible(true); }} style={[styles.homeSecondaryAction,{borderColor:palette.border,backgroundColor:palette.button,width:42,paddingHorizontal:0,alignItems:'center',justifyContent:'center'}]}><Text style={{fontSize:19,lineHeight:20,fontWeight:'900',color:palette.text}}>▦</Text></Pressable>
               </View>
             </View>
             <Pressable
@@ -2717,6 +2720,65 @@ export default function App() {
           </View>
         </Modal>
 
+        <Modal visible={workloadCalendarVisible} animationType="slide" onRequestClose={() => setWorkloadCalendarVisible(false)}>
+          <SafeAreaView style={{flex:1,backgroundColor:palette.background || '#F4F6FA'}}>
+            <View style={{flex:1,paddingHorizontal:14,paddingTop:10}}>
+              <View style={styles.modalHeader}>
+                <View><Text style={styles.modalEyebrow}>ПЛАНУВАННЯ</Text><Text style={[styles.modalTitle,{color:palette.text}]}>Завантаження місяця</Text></View>
+                <Pressable accessibilityRole="button" accessibilityLabel="Закрити календар" onPress={() => setWorkloadCalendarVisible(false)}><Text style={[styles.closeButton,{color:palette.muted}]}>×</Text></Pressable>
+              </View>
+              <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Попередній місяць" onPress={() => setWorkloadMonth(month => new Date(month.getFullYear(),month.getMonth()-1,1))} style={[styles.arrowButton,{backgroundColor:palette.button}]}><Text style={[styles.arrowText,{color:palette.text}]}>‹</Text></Pressable>
+                <Text style={{fontSize:16,fontWeight:'900',color:palette.text,textTransform:'capitalize'}}>{workloadMonth.toLocaleDateString(getLocale(),{month:'long',year:'numeric'})}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Наступний місяць" onPress={() => setWorkloadMonth(month => new Date(month.getFullYear(),month.getMonth()+1,1))} style={[styles.arrowButton,{backgroundColor:palette.button}]}><Text style={[styles.arrowText,{color:palette.text}]}>›</Text></Pressable>
+              </View>
+              <View style={{flexDirection:'row',marginBottom:5}}>
+                {['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(day => <Text key={day} style={{width:'14.2857%',textAlign:'center',fontSize:10,fontWeight:'800',color:palette.muted,paddingVertical:5}}>{day}</Text>)}
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:20}}>
+                <View style={{flexDirection:'row',flexWrap:'wrap'}}>
+                  {Array.from({length:Math.ceil(((new Date(workloadMonth.getFullYear(),workloadMonth.getMonth(),1).getDay()+6)%7+new Date(workloadMonth.getFullYear(),workloadMonth.getMonth()+1,0).getDate())/7)*7},(_,index) => {
+                    const offset=(new Date(workloadMonth.getFullYear(),workloadMonth.getMonth(),1).getDay()+6)%7;
+                    const dayNumber=index-offset+1;
+                    const daysInMonth=new Date(workloadMonth.getFullYear(),workloadMonth.getMonth()+1,0).getDate();
+                    if(dayNumber<1||dayNumber>daysInMonth) return <View key={index} style={{width:'14.2857%',padding:2, minHeight:78}} />;
+                    const dayDate=new Date(workloadMonth.getFullYear(),workloadMonth.getMonth(),dayNumber);
+                    const key=dateKey(dayDate);
+                    const isToday=key===dateKey(new Date());
+                    const hourSlots=Array.from({length:Math.max(0,personalDisplayEndHour-personalDisplayStartHour)},(_,slotIndex)=>{
+                      const hour=personalDisplayStartHour+slotIndex;
+                      const matching=calendarLessons.filter(item=>{
+                        if(item.date!==key || !['scheduled','completed'].includes(item.status || 'scheduled')) return false;
+                        const start=minutesOf(item.time), end=start+Math.max(1,item.duration);
+                        return start<hour*60+60 && end>hour*60;
+                      }).sort((a,b)=>minutesOf(a.time)-minutesOf(b.time));
+                      const lesson=matching[0];
+                      if(!lesson) return {hour,color:palette.border || '#D8DCE5'};
+                      const completed=lesson.status==='completed';
+                      return {hour,color:completed?(lesson.paymentReceived?'#16A36A':'#B42318'):(lesson.paymentReceived?'#2563EB':'#D97706')};
+                    });
+                    return <Pressable key={index} accessibilityRole="button" accessibilityLabel={dayDate.toLocaleDateString(getLocale(),{day:'numeric',month:'long'})+', '+hourSlots.filter(slot=>slot.color!==(palette.border || '#D8DCE5')).length+' зайнятих годин'} onPress={() => {setSelectedDate(dayDate);setWorkloadCalendarVisible(false);setActiveTab('schedule');}} style={{width:'14.2857%',padding:2,minHeight:78}}>
+                      <View style={{flex:1,minHeight:74,borderWidth:isToday?1.5:1,borderColor:isToday?'#176B55':palette.border,borderRadius:10,padding:5,backgroundColor:palette.panel}}>
+                        <Text style={{fontSize:12,fontWeight:isToday?'900':'700',color:palette.text,marginBottom:5}}>{dayNumber}</Text>
+                        <View style={{flexDirection:'row',flexWrap:'wrap',gap:2}}>
+                          {hourSlots.map(slot=><View key={slot.hour} style={{width:'22%',height:6,borderRadius:2,backgroundColor:slot.color}} />)}
+                        </View>
+                      </View>
+                    </Pressable>;
+                  })}
+                </View>
+              </ScrollView>
+              <View style={{borderTopWidth:1,borderTopColor:palette.border,paddingTop:10,paddingBottom:8}}>
+                <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>
+                  {([{color:'#2563EB',label:'Заплановано й оплачено'},{color:'#D97706',label:'Заплановано, не оплачено'},{color:'#16A36A',label:'Проведено й оплачено'},{color:'#B42318',label:'Проведено, не оплачено'}]).map(item=><View key={item.label} style={{flexDirection:'row',alignItems:'center',gap:5,width:'47%'}}><View style={{width:9,height:9,borderRadius:2,backgroundColor:item.color}}/><Text style={{fontSize:9,color:palette.text,flexShrink:1}}>{item.label}</Text></View>)}
+                  <View style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:9,height:9,borderRadius:2,backgroundColor:palette.border}}/><Text style={{fontSize:9,color:palette.muted}}>Вільна година</Text></View>
+                </View>
+                <Text style={{fontSize:9,color:palette.muted,marginTop:7}}>Кожен квадратик — одна робоча година ({pad(personalDisplayStartHour)}:00–{pad(personalDisplayEndHour)}:00). Натисніть день, щоб відкрити його розклад.</Text>
+              </View>
+            </View>
+          </SafeAreaView>
+        </Modal>
+
         <Modal visible={datePickerVisible} transparent animationType="fade" onRequestClose={() => setDatePickerVisible(false)}>
           <View style={styles.modalBackdrop}>
             <View style={[styles.modalCard,{backgroundColor:palette.panel,maxWidth:380}]}>
@@ -2741,12 +2803,17 @@ export default function App() {
                   const date=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),dayNumber);
                   const selected=dateKey(date)===dateKey(selectedDate);
                   const today=dateKey(date)===dateKey(new Date());
-                  const hasLessons=calendarLessons.some(item=>item.date===dateKey(date));
+                  const dayKey=dateKey(date);
+                  const hasLocalLessons=calendarLessons.some(item=>item.date===dayKey && item.schoolSource!=='organization' && !item.isServer && !item.organizationId);
+                  const hasOrganizationLessons=calendarLessons.some(item=>item.date===dayKey && (item.schoolSource==='organization' || item.isServer || !!item.organizationId));
                   return <Pressable key={index} accessibilityRole="button" accessibilityLabel={date.toLocaleDateString(getLocale())} onPress={() => { setSelectedDate(date); setDatePickerVisible(false); }} style={{width:'14.2857%',height:43,alignItems:'center',justifyContent:'center'}}>
                     <View style={{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',backgroundColor:selected?'#176B55':'transparent',borderWidth:today&&!selected?1.5:0,borderColor:'#176B55'}}>
                       <Text style={{fontSize:13,fontWeight:selected||today?'900':'500',color:selected?'#FFFFFF':palette.text}}>{dayNumber}</Text>
                     </View>
-                    {hasLessons?<View style={{position:'absolute',bottom:1,width:4,height:4,borderRadius:2,backgroundColor:selected?'#FFFFFF':'#176B55'}}/>:null}
+                    <View style={{position:'absolute',bottom:1,flexDirection:'row',alignItems:'center',gap:3}}>
+                      {hasLocalLessons?<View style={{width:4,height:4,borderRadius:2,backgroundColor:selected?'#FFFFFF':'#16A36A'}}/>:null}
+                      {hasOrganizationLessons?<View style={{width:4,height:4,borderRadius:2,backgroundColor:selected?'#B9D8FF':'#2563EB'}}/>:null}
+                    </View>
                   </Pressable>;
                 })}
               </View>
