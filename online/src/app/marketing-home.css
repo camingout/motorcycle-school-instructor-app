@@ -319,3 +319,35 @@
   .mh-public-nav .mh-mobile-nav-login{display:flex}
   .mh-header-actions{gap:9px}
 }
+
+
+/* Normalize public navigation link geometry across active and inactive states. */
+.mh-public-nav>a{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  line-height:1;
+  vertical-align:middle;
+  transform:none;
+}
+.mh-public-nav>a[aria-current="page"]{
+  line-height:1;
+  transform:none;
+}
+.mh-public-nav>a:active{
+  transform:none;
+}
+@media(max-width:680px){
+  .mh-public-nav>a{
+    height:44px;
+    min-height:44px;
+    padding:0 12px;
+    border:1px solid transparent;
+  }
+  .mh-public-nav>a[aria-current="page"]{
+    height:44px;
+    min-height:44px;
+    border-color:transparent;
+  }
+}
