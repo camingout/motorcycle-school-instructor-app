@@ -12,7 +12,7 @@ type Palette = { panel: string; border: string; text: string; muted: string; inp
 type Props = { palette: Palette; isDark: boolean; onRestored: (payload: BackupPayload) => void };
 const tr = (uk: string, en: string, ru: string) => getLocale() === 'uk-UA' ? uk : getLocale() === 'ru-RU' ? ru : en;
 
-export default function LocalBackupSettings({ palette, onRestored }: Props) {
+export default function LocalBackupSettings({ palette, isDark, onRestored }: Props) {
   const [folder, setFolder] = useState<string | null>(null);
   const [automatic, setAutomatic] = useState(false);
   const [last, setLast] = useState<BackupLastSuccess | null>(null);
@@ -96,7 +96,7 @@ export default function LocalBackupSettings({ palette, onRestored }: Props) {
           <Text style={{ color: palette.text, fontSize: 12, fontWeight: '800' }}>{tr('Автоматично щодня після 23:00','Automatic daily backup after 23:00','Автоматически ежедневно после 23:00')}</Text>
           <Text style={{ color: palette.muted, fontSize: 10, lineHeight: 15 }}>{tr('Android може відкласти запуск. Пропущену копію буде надолужено при наступному відкритті додатка.','Android may defer the task. A missed backup is caught up when the app is opened again.','Android может отложить запуск. Пропущенная копия будет создана при следующем открытии приложения.')}</Text>
         </View>
-        <Switch value={automatic} onValueChange={toggleAutomatic} disabled={busy || !folder} trackColor={{ true: '#176B55' }} />
+        <Switch value={automatic} onValueChange={toggleAutomatic} disabled={busy || !folder} trackColor={{ false: isDark ? '#555B66' : undefined, true: '#176B55' }} />
       </View>
     </View>
     <Text style={{ color: palette.muted, fontSize: 11, marginTop: 8, marginBottom: 8 }}>{last ? `${tr('Остання копія','Last backup','Последняя копия')}: ${new Date(last.createdAt).toLocaleString(getLocale())} · ${last.totalRecords} ${tr('записів','records','записей')}` : tr('Резервних копій ще немає.','No backups yet.','Резервных копий пока нет.')}</Text>
