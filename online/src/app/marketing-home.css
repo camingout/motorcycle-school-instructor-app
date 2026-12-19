@@ -360,3 +360,23 @@
   .mh-header-cta{display:inline-flex;min-height:36px;padding:0 9px;font-size:11px;white-space:nowrap}
   .mh-mobile-menu-toggle{display:inline-flex;flex:0 0 36px;width:36px;height:36px}
 }
+
+/* Public navigation: indicate hover/current page with background only. */
+.mh-public-nav>a,
+.mh-public-nav>a[aria-current="page"]{
+  font-weight:inherit;
+  color:inherit;
+  border-radius:8px;
+  transition:background-color .16s ease;
+}
+.mh-public-nav>a:hover,
+.mh-public-nav>a:focus-visible{
+  color:inherit;
+  background:var(--mh-soft);
+}
+.mh-public-nav>a[aria-current="page"]{
+  background:var(--mh-soft);
+}
+.mh-public-nav>a:active{
+  transform:none;
+}
