@@ -351,3 +351,12 @@
     border-color:transparent;
   }
 }
+
+
+/* Keep utility actions in the header, never in the primary navigation. */
+@media(max-width:680px){
+  .mh-header-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+  .mh-login{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 5px}
+  .mh-header-cta{display:inline-flex;min-height:36px;padding:0 9px;font-size:11px;white-space:nowrap}
+  .mh-mobile-menu-toggle{display:inline-flex;flex:0 0 36px;width:36px;height:36px}
+}
