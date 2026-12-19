@@ -124,7 +124,7 @@ const copy = {
       ["Does it sync with Google Calendar?", "Yes. One-way synchronization sends lessons from the app to Google Calendar. Changes made in Google Calendar are not imported back into the Instructor Pro schedule."],
       ["Will my data remain when I update?", "Installing an update over the existing app preserves its local data when the APK is signed with the same key. Always use the official file from this page."],
       ["How do I install the APK on Android?", "Tap Download APK, open the downloaded file on your Android device and confirm installation. If prompted, allow your browser or file manager to install apps from this source. You can turn this permission off again in Android settings after installation."],
-      ["Will my data remain when I update?", "Yes, if you install the APK over your existing Instructor Pro installation and it is signed with the same key. Do not uninstall the previous version first. For extra protection, create a backup before updating."],
+      ["How do backups work?", "Instructor Pro can create daily local archives after 11 PM, retain the latest seven daily copies and keep monthly archives indefinitely. You can also create or export an archive manually. Android may defer background work; a missed backup is created the next time you open the app."],
       ["Where are my backups stored?", "Backups are stored locally on your Android device in Documents/MotoInstructor/Backup. They are not stored in the cloud, and Google Drive backup is not currently supported."],
     ],
     finalTitle: "Download Instructor Pro for Android",
