@@ -31,7 +31,7 @@ export default function DownloadClient({ locale, latest, history }: Props) {
   const text = en ? {
     eyebrow: "ANDROID APP · OFFICIAL RELEASE",
     title: "Instructor Pro — Android app for motorcycle instructors",
-    lead: "A mobile work app for motorcycle instructors: plan lessons, manage student records, track course progress and keep your daily schedule organized.",
+    lead: "Download the official Instructor Pro APK for Android. This motorcycle instructor app helps you manage lesson schedules, student records and completed training sessions.",
     stable: "Latest stable version",
     download: "Download APK",
     unavailable: "The first public stable release is being prepared. Please check back soon.",
@@ -54,7 +54,7 @@ export default function DownloadClient({ locale, latest, history }: Props) {
   } : {
     eyebrow: "ANDROID-ЗАСТОСУНОК · ОФІЦІЙНИЙ РЕЛІЗ",
     title: "Instructor Pro — застосунок для мотоінструктора",
-    lead: "Мобільний застосунок для мотоінструктора: плануйте розклад занять, ведіть облік учнів і проведених уроків, контролюйте прогрес курсів та організовуйте робочий день.",
+    lead: "Завантажте офіційний APK Instructor Pro на Android-смартфон. Застосунок допомагає мотоінструктору вести розклад, облік учнів і занять, контролювати прогрес навчання та оплати.",
     stable: "Остання стабільна версія",
     download: "Завантажити APK",
     unavailable: "Перший публічний стабільний реліз готується. Завітайте трохи пізніше.",
