@@ -23,7 +23,7 @@ const copy = {
       ["02", "Працюйте з карткою учня", "Перевірте інформацію про учня та його навчальний курс перед наступним уроком."],
       ["03", "Зафіксуйте результат", "Відобразіть проведене заняття, щоб зберігати актуальний прогрес навчання."],
     ],
-    valueEyebrow: "ОДИН ЗАСТОСУНОК ДЛЯ ЩОДЕННОЇ РОБОТИ",
+    valueEyebrow: "МОЖЛИВОСТІ ПІСЛЯ ВСТАНОВЛЕННЯ",
     valueTitle: "Що вміє Instructor Pro",
     valueLead: "Після встановлення ви зможете планувати практичні заняття, зберігати інформацію про учнів, фіксувати проведені уроки та бачити стан навчання й оплат.",
     valuePoints: [
@@ -34,7 +34,7 @@ const copy = {
       ["Облік оплат за заняття", "Перевіряйте фінансовий стан навчання та переглядайте оплачені й очікувані платежі в одному розділі.", "/download/screens/payments.svg", "Облік оплат за навчання в Instructor Pro"],
       ["Google Calendar для розкладу", "Синхронізуйте заняття з застосунку до Google Calendar. Це одностороння синхронізація: календар отримує події з Instructor Pro.", "/download/screens/google-calendar.svg", "Підключення Google Calendar до Instructor Pro"],
     ],
-    backupEyebrow: "НОВЕ · ЛОКАЛЬНЕ РЕЗЕРВУВАННЯ",
+    backupEyebrow: "ЗАХИСТ ЛОКАЛЬНИХ ДАНИХ",
     backupTitle: "Резервні копії локальних даних",
     backupLead: "Застосунок створює резервні копії без підключення до інтернету. Це дає змогу зберегти робочі дані окремим архівом на Android-пристрої.",
     backupCards: [
@@ -87,7 +87,7 @@ const copy = {
       ["02", "Open a student profile", "Review student information and course progress before the next lesson."],
       ["03", "Record the result", "Mark the lesson as completed to keep training progress up to date."],
     ],
-    valueEyebrow: "ONE APP FOR YOUR DAILY WORK",
+    valueEyebrow: "WHAT YOU GET AFTER INSTALLING",
     valueTitle: "What you can do with Instructor Pro",
     valueLead: "After installing the app, you can schedule practical lessons, keep student records, log completed sessions and track course progress and payments.",
     valuePoints: [
@@ -98,7 +98,7 @@ const copy = {
       ["Lesson payment tracking", "Review payment status and see paid or outstanding lesson payments in one place.", "/download/screens/payments.svg", "Lesson payment tracking in Instructor Pro"],
       ["Google Calendar for instructors", "Sync lessons from the app to Google Calendar. Synchronization is one-way: calendar events are sent from Instructor Pro.", "/download/screens/google-calendar.svg", "Google Calendar connection in Instructor Pro"],
     ],
-    backupEyebrow: "NEW · LOCAL BACKUP",
+    backupEyebrow: "LOCAL DATA BACKUP",
     backupTitle: "Local backups for your work data",
     backupLead: "Create local backup archives on your Android device without an internet connection. You can make a copy manually or let the app schedule backups automatically.",
     backupCards: [
