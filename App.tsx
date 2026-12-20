@@ -4,6 +4,7 @@ import { snapCalendarTapTime } from './src/calendarTime';
 import { getSchoolScheduleBounds } from './src/schoolScheduleRange';
 import { canCreatePersonalLessons } from './src/personalContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import {
@@ -37,6 +38,22 @@ type Lesson = {
   serverCourseTotal?: number; serverCourseCompleted?: number; serverCoursePaid?: number; serverCourseClosed?: boolean; serverCourseStatus?: string;
 };
 
+type StudentContactAction = 'call' | 'viber' | 'telegram';
+
+function StudentContactIcon({ action, color, surface }: { action: StudentContactAction; color: string; surface: string }) {
+  if (action === 'call') {
+    return <FontAwesome5 name="phone-alt" size={19} color={color} />;
+  }
+  if (action === 'viber') {
+    return <FontAwesome5 name="viber" size={21} color={color} brand />;
+  }
+  return (
+    <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 0, height: 0, borderTopWidth: 9, borderBottomWidth: 9, borderLeftWidth: 20, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: color, transform: [{ rotate: '-28deg' }] }} />
+      <View style={{ position: 'absolute', width: 2, height: 12, backgroundColor: surface, transform: [{ rotate: '48deg' }], top: 5, left: 11 }} />
+    </View>
+  );
+}
 type Student = { id: string; name: string; phone: string; telegram?: string };
 type CoursePayment = { paidLessons: number; closed?: boolean };
 const COURSE_PAYMENTS_KEY = 'instructor-pro-course-payments-v1';
@@ -3011,11 +3028,11 @@ export default function App() {
             </View>
             <View style={{flexDirection:'row',alignItems:'center',gap:10,marginBottom:12}}>
               {([
-                ['call','☎','Зателефонувати'],
-                ['viber','V','Відкрити Viber'],
-                ['telegram','➤','Відкрити Telegram'],
-              ] as const).map(([action,glyph,label]) => <Pressable key={action} accessibilityRole="button" accessibilityLabel={t(label)} disabled={action === 'telegram' ? (!selectedStudentPhone && !selectedStudentTelegram) : !selectedStudentPhone} onPress={() => void runStudentContactAction(action)} style={{flex:1,height:44,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',opacity:(action === 'telegram' ? (selectedStudentPhone || selectedStudentTelegram) : selectedStudentPhone)?1:0.4}}>
-                <Text style={{fontSize:20,fontWeight:'700',color:palette.text}}>{glyph}</Text>
+                ['call','Зателефонувати'],
+                ['viber','Відкрити Viber'],
+                ['telegram','Відкрити Telegram'],
+              ] as const).map(([action,label]) => <Pressable key={action} accessibilityRole="button" accessibilityLabel={t(label)} disabled={action === 'telegram' ? (!selectedStudentPhone && !selectedStudentTelegram) : !selectedStudentPhone} onPress={() => void runStudentContactAction(action)} style={{flex:1,height:44,borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.button,alignItems:'center',justifyContent:'center',opacity:(action === 'telegram' ? (selectedStudentPhone || selectedStudentTelegram) : selectedStudentPhone)?1:0.4}}>
+                <StudentContactIcon action={action} color={palette.text} surface={palette.button} />
               </Pressable>)}
             </View>
             <ScrollView style={{maxHeight:480}} showsVerticalScrollIndicator={false}>
