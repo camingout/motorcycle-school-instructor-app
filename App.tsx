@@ -4,6 +4,7 @@ import { snapCalendarTapTime } from './src/calendarTime';
 import { getSchoolScheduleBounds } from './src/schoolScheduleRange';
 import { canCreatePersonalLessons } from './src/personalContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import {
@@ -41,17 +42,10 @@ type StudentContactAction = 'call' | 'viber' | 'telegram';
 
 function StudentContactIcon({ action, color, surface }: { action: StudentContactAction; color: string; surface: string }) {
   if (action === 'call') {
-    return <Text style={{ width: 24, height: 24, textAlign: 'center', textAlignVertical: 'center', fontSize: 22, lineHeight: 24, color, includeFontPadding: false }}>☎</Text>;
+    return <FontAwesome5 name="phone-alt" size={19} color={color} />;
   }
   if (action === 'viber') {
-    return (
-      <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: 21, height: 17, borderWidth: 2, borderColor: color, borderRadius: 7, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color, fontSize: 11, lineHeight: 13, includeFontPadding: false }}>☎</Text>
-        </View>
-        <View style={{ position: 'absolute', left: 4, bottom: 1, width: 6, height: 6, backgroundColor: surface, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: color, transform: [{ rotate: '-18deg' }] }} />
-      </View>
-    );
+    return <FontAwesome5 name="viber" size={21} color={color} brand />;
   }
   return (
     <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
