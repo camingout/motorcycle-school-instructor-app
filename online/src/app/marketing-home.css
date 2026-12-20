@@ -305,3 +305,79 @@
 
 /* Keep in-page navigation targets visible below the sticky marketing header. */
 .marketing-home [id]{scroll-margin-top:100px}
+
+/* Shared public-site navigation */
+.mh-public-nav a[aria-current="page"]{color:var(--mh-accent);font-weight:850}
+.mh-mobile-menu-toggle{display:none;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--mh-line);border-radius:10px;background:transparent;color:var(--mh-text);font:inherit;font-size:21px;line-height:1;cursor:pointer}
+.mh-mobile-menu-toggle:focus-visible,.mh-theme-toggle:focus-visible{outline:2px solid var(--mh-accent);outline-offset:3px}
+.mh-mobile-nav-login{display:none}
+@media(max-width:680px){
+  .mh-header{position:sticky}
+  .mh-header-cta{display:none}
+  .mh-mobile-menu-toggle{display:inline-flex}
+  .mh-public-nav{display:none;position:absolute;top:calc(100% + 1px);left:0;right:0;z-index:120;flex-direction:column;align-items:stretch;gap:3px;padding:10px;border:1px solid var(--mh-line);border-radius:0 0 13px 13px;background:var(--mh-bg);box-shadow:0 14px 28px #101a1720}
+  .mh-public-nav.is-open{display:flex}
+  .mh-public-nav a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px}
+  .mh-public-nav a[aria-current="page"]{background:var(--mh-soft)}
+  .mh-public-nav .mh-mobile-nav-login{display:flex}
+  .mh-header-actions{gap:9px}
+}
+
+
+/* Normalize public navigation link geometry across active and inactive states. */
+.mh-public-nav>a{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  line-height:1;
+  vertical-align:middle;
+  transform:none;
+}
+.mh-public-nav>a[aria-current="page"]{
+  line-height:1;
+  transform:none;
+}
+.mh-public-nav>a:active{
+  transform:none;
+}
+@media(max-width:680px){
+  .mh-public-nav>a{
+    height:44px;
+    min-height:44px;
+    padding:0 12px;
+    border:1px solid transparent;
+  }
+  .mh-public-nav>a[aria-current="page"]{
+    height:44px;
+    min-height:44px;
+    border-color:transparent;
+  }
+}
+
+
+/* Keep utility actions in the header, never in the primary navigation. */
+@media(max-width:680px){
+  .mh-header-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+  .mh-login{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 5px}
+  .mh-header-cta{display:inline-flex;min-height:36px;padding:0 9px;font-size:11px;white-space:nowrap}
+  .mh-mobile-menu-toggle{display:inline-flex;flex:0 0 36px;width:36px;height:36px}
+}
+
+/* Public navigation: plain links, no hover/current-page highlighting or shadow. */
+.mh-public-nav>a,
+.mh-public-nav>a:hover,
+.mh-public-nav>a:focus-visible,
+.mh-public-nav>a[aria-current="page"]{
+  font-weight:inherit;
+  color:inherit;
+  background:transparent;
+  box-shadow:none;
+  transition:none;
+}
+.mh-public-nav>a:active{
+  transform:none;
+}
+@media(max-width:680px){
+  .mh-public-nav{box-shadow:none}
+}
