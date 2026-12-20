@@ -118,16 +118,13 @@ export default function DownloadClient({ locale, latest, history }: Props) {
           )}
         </div>
         <div className="download-visual" aria-hidden="true">
-          <div className="download-phone">
-            <div className="download-phone-notch" />
-            <div className="download-phone-brand">MOTOINSTRUCTOR.APP</div>
-            <div className="download-phone-title">{en ? "My day" : "Мій день"}</div>
-            <div className="download-phone-date">{en ? "TODAY · SCHEDULE" : "СЬОГОДНІ · РОЗКЛАД"}</div>
-            <div className="download-phone-stat"><b>4</b><span>{en ? "lessons today" : "заняття сьогодні"}</span></div>
-            <div className="download-phone-line"><span>09:00</span><b>{en ? "Practical lesson" : "Практичне заняття"}</b></div>
-            <div className="download-phone-line is-active"><span>11:00</span><b>{en ? "Practical lesson" : "Практичне заняття"}</b></div>
-            <div className="download-phone-line"><span>15:00</span><b>{en ? "Practical lesson" : "Практичне заняття"}</b></div>
-          </div>
+          <img
+            className="download-hero-screen"
+            src={`/download/screens/hero-${theme === "dark" ? "dark" : "light"}.svg`}
+            alt=""
+            width="420"
+            height="680"
+          />
         </div>
       </section>
 
