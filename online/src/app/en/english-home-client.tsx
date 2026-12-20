@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePreferences } from "../preferences-provider";
+import { useEffect } from "react";
+import PublicSiteHeader from "../public-site-header";
 
 const tools = [
   { number: "01", icon: "▦", title: "Lesson schedule", text: "Plan your workday, review upcoming lessons and keep your calendar organised." },
@@ -11,6 +11,7 @@ const tools = [
 ];
 const faqs = [
   ["Can independent motorcycle instructors use Motoinstructor.app?", "Yes. You do not need to belong to a motorcycle school. You can organise your own schedule and manage your students independently."],
+  ["Can a driving instructor who also teaches motorcycle riding use it?", "Yes. Motoinstructor.app is designed to organise motorcycle lessons. It does not provide lesson tracking for car-driving instruction."],
   ["Is it suitable for motorcycle schools?", "Yes. Alongside instructor tools, the platform includes an administrative workspace for organising a school's team, students and training process."],
   ["Can students book lessons online?", "Yes. The booking widget lets students view available time slots and send a booking request without creating an account."],
   ["Does it sync with Google Calendar?", "Yes. Sync is one-way: lessons from Motoinstructor.app are sent to your selected Google Calendar. Changes made in Google Calendar are not synced back."],
@@ -18,30 +19,19 @@ const faqs = [
 ];
 
 export default function EnglishHomeClient() {
-  const { theme, setTheme } = usePreferences();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => { document.documentElement.lang = "en"; }, []);
 
   return (
     <main className="marketing-home">
-      <header className="mh-header">
-        <a className="mh-brand" href="/"><span className="mh-brand-mark">M</span><span>motoinstructor<span className="mh-brand-dot">.app</span></span></a>
-        <nav className={`mh-nav${mobileMenuOpen ? " is-open" : ""}`} id="mh-mobile-navigation" aria-label="Main navigation">
-          <a href="#features">Features</a><a href="#instructors">Instructors</a><a href="#schools">Motorcycle schools</a><a href="#faq">FAQ</a><a href="/en/download">Download</a><a className="mh-mobile-nav-login" href="/">Українська</a><a className="mh-mobile-nav-login" href="/sign-in">Sign in</a>
-        </nav>
-        <div className="mh-header-actions">
-          <button className="mh-theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>{theme === "dark" ? "☀" : "☾"}</button>
-          <a className="mh-login" href="/">UA</a><a className="mh-button mh-button-small" href="/sign-in"><span className="mh-desktop-cta-label">Get started</span><span className="mh-mobile-cta-label">Sign in</span><span>↗</span></a><button className="mh-mobile-menu-toggle" type="button" aria-label={mobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={mobileMenuOpen} aria-controls="mh-mobile-navigation" onClick={() => setMobileMenuOpen((open) => !open)}><span>{mobileMenuOpen ? "×" : "☰"}</span></button>
-        </div>
-      </header>
+      <PublicSiteHeader locale="en" currentPage="home" />
 
       <section className="mh-hero">
         <div className="mh-hero-copy">
           <span className="mh-eyebrow"><i /> YOUR EVERYDAY WORK TOOL</span>
           <h1>Everything a motorcycle instructor needs — <em>in one app</em></h1>
-          <p className="mh-hero-lead">The Android app helps you plan lessons, manage students, organise your schedule and track payments. Work independently or as part of a motorcycle school — keep your day-to-day work under control with Motoinstructor.app.</p>
+          <p className="mh-hero-lead">Motoinstructor.app is a motorcycle instructor app and a practical lesson management workspace for driving instructors who teach motorcycle riding. Plan lessons, manage students, organise your schedule and track payments — independently or as part of a motorcycle school.</p>
           <div className="mh-hero-actions"><a className="mh-button" href="/sign-in">Get started <span>↗</span></a><a className="mh-text-link" href="#features">Explore features <span>↓</span></a></div>
-          <div className="mh-hero-note"><span>✓</span> For independent instructors and motorcycle school teams</div>
+          <div className="mh-hero-note"><span>✓</span> For independent motorcycle instructors, riding instructors and motorcycle school teams</div>
         </div>
         <div className="mh-hero-visual" aria-label="Illustrative Motoinstructor.app schedule interface">
           <div className="mh-visual-glow" /><div className="mh-device">
@@ -67,12 +57,12 @@ export default function EnglishHomeClient() {
       </section>
 
       <section className="mh-section" id="features">
-        <div className="mh-section-heading"><span className="mh-eyebrow">TOOLS FOR YOUR WORKDAY</span><h2>Less admin. <em>More time for teaching.</em></h2><p>Bring the essential parts of your work together — from planning lessons to keeping track of completed sessions.</p></div>
+        <div className="mh-section-heading"><span className="mh-eyebrow">TOOLS FOR YOUR WORKDAY</span><h2>Less admin. <em>More time for teaching.</em></h2><p>Bring the essential parts of motorcycle riding instruction together — from planning lessons to keeping track of completed sessions.</p></div>
         <div className="mh-tools-grid">{tools.map(tool => <article className="mh-tool-card" key={tool.number}><div className="mh-tool-top"><span className="mh-tool-icon">{tool.icon}</span><span>{tool.number}</span></div><h3>{tool.title}</h3><p>{tool.text}</p></article>)}</div>
       </section>
 
       <section className="mh-instructor-section" id="instructors">
-        <div className="mh-instructor-copy"><span className="mh-eyebrow">FOR INDEPENDENT MOTORCYCLE INSTRUCTORS</span><h2>Your practice.<br /><em>Your way.</em></h2><p>No more keeping your schedule in one spreadsheet, student contacts on your phone and completed lessons in random notes. Organise your daily work in one app.</p><ul><li>Plan your own lesson schedule</li><li>Keep student information in one place</li><li>Record completed lessons</li><li>Work from your phone between sessions or at the training area</li></ul><a className="mh-text-link" href="/sign-in">Create your workspace <span>↗</span></a></div>
+        <div className="mh-instructor-copy"><span className="mh-eyebrow">FOR INDEPENDENT MOTORCYCLE INSTRUCTORS</span><h2>Your practice.<br /><em>Your way.</em></h2><p>Some professionals teach both cars and motorcycles. Motoinstructor.app helps organise the motorcycle part of that work — your schedule, student details and completed riding lessons in one place.</p><ul><li>Plan your own lesson schedule</li><li>Keep student information in one place</li><li>Record completed lessons</li><li>Work from your phone between sessions or at the training area</li></ul><a className="mh-button" href="/sign-in">Create your workspace <span>↗</span></a></div>
         <div className="mh-mobile-visual"><div className="mh-phone"><div className="mh-phone-notch" /><div className="mh-phone-label">MOTOINSTRUCTOR.APP</div><div className="mh-phone-title">My students</div><div className="mh-student"><span>AK</span><div><b>Andrew K.</b><small>Practical lessons</small></div><i>›</i></div><div className="mh-student"><span>OM</span><div><b>Olivia M.</b><small>Course · 4/10 lessons</small></div><i>›</i></div><div className="mh-student"><span>MV</span><div><b>Max W.</b><small>Practical lessons</small></div><i>›</i></div><div className="mh-phone-bottom"><span>⌂</span><span>▦</span><span>◎</span><span>☰</span></div></div></div>
       </section>
 

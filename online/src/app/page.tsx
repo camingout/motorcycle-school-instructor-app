@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { usePreferences } from "./preferences-provider";
+import PublicSiteHeader from "./public-site-header";
 import HomePhoneDemo from "./home-phone-demo";
 
 const instructorTools = [
@@ -13,6 +12,8 @@ const instructorTools = [
 
 const faqs = [
   { q: "Чи можна користуватися Motoinstructor.app приватному інструктору?", a: "Так. Для роботи не обов’язково бути учасником мотошколи. Інструктор може організувати власний розклад і роботу з учнями самостійно." },
+  { q: "Чи підійде програма для автоінструктора, який також навчає їзди на мотоциклі?", a: "Так, якщо ви проводите практичні заняття на мотоциклі. Motoinstructor.app допомагає організувати саме мотоциклетне навчання: автомобільні уроки в цій системі не ведуться." },
+  { q: "Чи можна використовувати сервіс як програму для інструктора з водіння?", a: "Так, коли йдеться про інструктора з водіння мотоцикла. Сервіс допомагає планувати практичні заняття, вести учнів та облік проведеного навчання." },
   { q: "Чи підходить система для мотошколи?", a: "Так. Окрім інструментів інструктора, передбачений адміністративний простір для організації роботи мотошколи та взаємодії з командою." },
   { q: "Чи можна приймати онлайн-записи від учнів?", a: "Так. Публічний віджет дає змогу учневі переглянути доступний час і залишити заявку на заняття без створення облікового запису." },
   { q: "Чи синхронізується розклад із Google Calendar?", a: "Так. Синхронізація одностороння: заняття з Motoinstructor.app передаються до вибраного Google Calendar. Зміни в Google Calendar не переносяться назад у систему." },
@@ -20,47 +21,22 @@ const faqs = [
 ];
 
 export default function HomePage() {
-  const { theme, setTheme } = usePreferences();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
     <main className="marketing-home">
-      <header className="mh-header" id="home-top">
-        <a className="mh-brand" href="/" aria-label="Motoinstructor.app — головна">
-          <span className="mh-brand-mark">M</span>
-          <span>motoinstructor<span className="mh-brand-dot">.app</span></span>
-        </a>
-        <nav className={`mh-nav${mobileMenuOpen ? " is-open" : ""}`} id="mh-mobile-navigation" aria-label="Головна навігація">
-          <a href="#possibilities">Можливості</a>
-          <a href="#instructors">Інструкторам</a>
-          <a href="#schools">Мотошколам</a>
-          <a href="#faq">FAQ</a>
-          <a href="/download">Завантажити</a>
-          <a href="/en" lang="en" aria-label="English version">EN</a>
-          <a className="mh-mobile-nav-login" href="/sign-in">Вхід</a>
-        </nav>
-        <div className="mh-header-actions">
-          <button className="mh-theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Увімкнути світлу тему" : "Увімкнути темну тему"}>
-            {theme === "dark" ? "☀" : "☾"}
-          </button>
-          <a className="mh-login" href="/en" lang="en">EN</a>
-          <a className="mh-login" href="/sign-in">Увійти</a>
-          <a className="mh-button mh-button-small" href="/sign-in"><span className="mh-desktop-cta-label">Почати роботу</span><span className="mh-mobile-cta-label">Вхід</span><span>↗</span></a>
-          <button className="mh-mobile-menu-toggle" type="button" aria-label={mobileMenuOpen ? "Закрити меню" : "Відкрити меню"} aria-expanded={mobileMenuOpen} aria-controls="mh-mobile-navigation" onClick={() => setMobileMenuOpen((open) => !open)}><span>{mobileMenuOpen ? "×" : "☰"}</span></button>
-        </div>
-      </header>
+      <PublicSiteHeader locale="uk" currentPage="home" />
 
       <section className="mh-hero">
         <div className="mh-hero-copy">
           <span className="mh-eyebrow"><i /> ІНСТРУМЕНТ ДЛЯ ЩОДЕННОЇ РОБОТИ</span>
           <h1>Усе для роботи мотоінструктора — <em>в одному застосунку</em></h1>
-          <p className="mh-hero-lead">Android-застосунок допомагає планувати заняття, вести учнів, контролювати робочий графік та оплати. Працюйте самостійно або разом із мотошколою — Motoinstructor.app допомагає тримати все під контролем.</p>
+          <p className="mh-hero-lead">Motoinstructor.app — це додаток для мотоінструктора та робоча програма для інструктора з водіння, який проводить практичне навчання на мотоциклі. Плануйте заняття, ведіть учнів, контролюйте робочий графік і оплати — самостійно або разом із мотошколою.</p>
           <div className="mh-hero-actions">
             <a className="mh-button" href="/download">Завантажити додаток <span>↓</span></a>
             <a className="mh-text-link" href="/sign-in">Почати користуватися <span>↗</span></a>
             <a className="mh-text-link" href="#possibilities">Можливості сервісу <span>↓</span></a>
           </div>
-          <div className="mh-hero-note"><span>✓</span> Для приватних мотоінструкторів і команд мотошкіл</div>
+          <div className="mh-hero-note"><span>✓</span> Для приватних мотоінструкторів, інструкторів з водіння мотоцикла й команд мотошкіл</div>
         </div>
         <div className="mh-hero-visual" aria-label="Інтерфейс робочого простору Motoinstructor.app">
           <div className="mh-visual-glow" />
@@ -79,7 +55,7 @@ export default function HomePage() {
         <div className="mh-section-heading">
           <span className="mh-eyebrow">РОБОЧІ ІНСТРУМЕНТИ</span>
           <h2>Менше ручного обліку.<br /><em>Більше уваги навчанню.</em></h2>
-          <p>Основні процеси мотоінструктора зібрані в одному робочому просторі — від планування до обліку проведених занять.</p>
+          <p>Основні процеси інструктора з практичного водіння мотоцикла зібрані в одному робочому просторі — від планування до обліку проведених занять.</p>
         </div>
         <div className="mh-tools-grid">
           {instructorTools.map((tool) => (
@@ -93,11 +69,11 @@ export default function HomePage() {
 
       <section className="mh-instructor-section" id="instructors">
         <div className="mh-instructor-copy">
-          <span className="mh-eyebrow">ДЛЯ ПРИВАТНОГО МОТОІНСТРУКТОРА</span>
+          <span className="mh-eyebrow">ДЛЯ ПРИВАТНОГО ІНСТРУКТОРА З ВОДІННЯ МОТОЦИКЛА</span>
           <h2>Ваша практика.<br /><em>Ваші правила.</em></h2>
-          <p>Не потрібно вести розклад в одній таблиці, контакти — в телефоні, а проведені заняття — у нотатках. Організуйте щоденну роботу в одному застосунку.</p>
+          <p>У професійній практиці одна людина може бути і автоінструктором, і мотоінструктором. Motoinstructor.app допомагає організувати саме заняття з водіння мотоцикла: не потрібно вести розклад в одній таблиці, контакти — в телефоні, а проведені уроки — у нотатках.</p>
           <ul><li>Плануйте власний графік занять</li><li>Зберігайте інформацію про учнів</li><li>Відзначайте проведені заняття</li><li>Працюйте з телефона на майданчику або між уроками</li></ul>
-          <a className="mh-text-link" href="/sign-in">Створити робочий простір <span>↗</span></a>
+          <a className="mh-button" href="/sign-in">Створити робочий простір <span>↗</span></a>
         </div>
         <div className="mh-mobile-visual"><div className="mh-phone"><div className="mh-phone-notch" /><div className="mh-phone-label">MOTOINSTRUCTOR.APP</div><div className="mh-phone-title">Мої учні</div><div className="mh-student"><span>АК</span><div><b>Андрій К.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-student"><span>ОМ</span><div><b>Олена М.</b><small>Курс · 4/10 занять</small></div><i>›</i></div><div className="mh-student"><span>МВ</span><div><b>Максим В.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-phone-bottom"><span>⌂</span><span>▦</span><span>◎</span><span>☰</span></div></div></div>
       </section>
