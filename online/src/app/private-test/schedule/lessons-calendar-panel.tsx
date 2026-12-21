@@ -149,7 +149,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
       if (membersResponse.ok) {
         const memberData = await membersResponse.json();
         const options: Instructor[] = (memberData.members ?? [])
-          .filter((member: { status?: string; instructorId?: string | null; fullName?: string | null }) => member.status === "active" && member.instructorId)
+          .filter((member: { status?: string; instructorId?: string | null; instructorIsActive?: boolean | null; fullName?: string | null }) => member.status === "active" && member.instructorId && member.instructorIsActive !== false)
           .map((member: { instructorId: string; fullName?: string | null; email?: string }) => ({ id: member.instructorId, displayName: member.fullName?.trim() || member.email || "Інструктор" }));
         setInstructorOptions(options);
         hasInstructorOptions = options.length > 0;
