@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { and, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { bookingRequests, instructors, instructorSchoolAssignments, lessons, schools } from "@/lib/db/schema";
@@ -25,10 +25,10 @@ async function getOwnProfile(context: { organizationId: string; userId: string }
     eq(instructors.organizationId, context.organizationId),
     eq(instructors.userId, context.userId),
   )).limit(1);
-  if (!profile) return { instructor: null, upcomingLessonCount: 0, confirmedBookingCount: 0 };
+  if (!profile) return { instructor: null, upcomingLessonCount: 0, confirmedBookingCount: 0, otherActiveInstructorCount: 0 };
 
   const now = new Date();
-  const [upcomingLessons, confirmedBookings] = await Promise.all([
+  const [upcomingLessons, confirmedBookings, otherActiveInstructors] = await Promise.all([
     getDb().select({ id: lessons.id }).from(lessons).where(and(
       eq(lessons.organizationId, context.organizationId),
       eq(lessons.instructorId, profile.id),
@@ -42,11 +42,17 @@ async function getOwnProfile(context: { organizationId: string; userId: string }
       eq(bookingRequests.status, "confirmed"),
       gt(bookingRequests.startsAt, now),
     )),
+    getDb().select({ id: instructors.id }).from(instructors).where(and(
+      eq(instructors.organizationId, context.organizationId),
+      eq(instructors.isActive, true),
+      ne(instructors.id, profile.id),
+    )),
   ]);
   return {
     instructor: profile.isActive ? profile : null,
     upcomingLessonCount: upcomingLessons.length,
     confirmedBookingCount: confirmedBookings.length,
+    otherActiveInstructorCount: otherActiveInstructors.length,
   };
 }
 
