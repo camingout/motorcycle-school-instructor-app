@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { requireOrganizationContext } from "@/lib/organization-context";
 import { getDb } from "@/lib/db";
@@ -29,7 +29,10 @@ export async function GET() {
       eq(instructors.organizationId, organizationMembers.organizationId),
       eq(instructors.userId, organizationMembers.userId),
     ))
-    .where(eq(organizationMembers.organizationId, context.organizationId));
+    .where(and(
+      eq(organizationMembers.organizationId, context.organizationId),
+      ne(organizationMembers.status, "left"),
+    ));
 
   return NextResponse.json({
     members: rows.map(({ userId, ...member }) => ({

@@ -73,7 +73,9 @@ export function OrganizationInvitations({ actorRole }: { actorRole: "owner" | "a
       const response = await fetch(`/api/organizations/invites/${invite.id}`, { method: "DELETE" });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Не вдалося відкликати запрошення.");
-      await loadInvitations();
+      setInvitations((current) => current.map((item) => item.id === invite.id
+        ? { ...item, status: "expired", expiresAt: new Date().toISOString() }
+        : item));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
     }

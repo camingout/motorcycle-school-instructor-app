@@ -33,7 +33,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
       const response = await fetch("/api/organizations/members", { cache: "no-store" });
       const result = await response.json() as { members?: Member[]; error?: string };
       if (!response.ok) throw new Error(result.error ?? "Не вдалося завантажити учасників.");
-      const nextMembers = result.members ?? [];
+      const nextMembers = (result.members ?? []).filter((member) => member.status !== "left");
       setMembers(nextMembers);
       setDrafts(Object.fromEntries(nextMembers.map((member) => [member.id, {
         role: member.role === "owner" ? "admin" : member.role,
@@ -124,7 +124,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
   }
 
   async function removeMember(member: Member) {
-    if (actorRole !== "owner" || member.isCurrentUser || member.role === "owner" || savingId) return;
+    if (actorRole !== "owner" || member.isCurrentUser || member.role === "owner" || member.status === "left" || savingId) return;
     const confirmed = window.confirm(t(`Видалити ${member.fullName || member.email} зі складу цієї мотошколи? Доступ буде припинено, історичні заняття та дані залишаться.`));
     if (!confirmed) return;
     setSavingId(member.id);
@@ -133,7 +133,18 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
       const response = await fetch(`/api/organizations/members/${member.id}`, { method: "DELETE" });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Не вдалося видалити учасника.");
-      await loadMembers();
+      setMembers((current) => current.filter((item) => item.id !== member.id));
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[member.id];
+        return next;
+      });
+      setSchoolAssignments((current) => {
+        const next = { ...current };
+        delete next[member.id];
+        return next;
+      });
+      if (expandedSchoolsId === member.id) setExpandedSchoolsId("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
     } finally {
@@ -143,7 +154,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
 
   async function saveMember(member: Member) {
     const draft = drafts[member.id];
-    if (!draft || savingId) return;
+    if (!draft || member.status === "left" || savingId) return;
     setSavingId(member.id);
     setError("");
     try {
@@ -172,6 +183,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
           {members.map((member) => {
             const draft = drafts[member.id];
             const editable = !member.isCurrentUser && member.role !== "owner" &&
+              (member.status === "active" || member.status === "suspended") &&
               (actorRole === "owner" || member.role === "instructor");
             const changed = draft && (draft.role !== member.role || draft.status !== member.status);
             return (
@@ -212,7 +224,7 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
                     ) : null}
                   </div>
                 ) : null}
-                {editable && draft ? (
+                {editable && draft && (member.status === "active" || member.status === "suspended") ? (
                   <div>
                     <label className="field-label" htmlFor={`member-role-${member.id}`}>{t("Роль")}</label>
                     <select
