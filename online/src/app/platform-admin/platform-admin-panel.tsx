@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Admin = { email: string; role: string; status: string; createdAt: string; revokedAt: string | null };
 type AuditEvent = { actorUserId: string; targetEmail: string | null; action: string; details: Record<string, unknown>; createdAt: string };
-type SchoolRequest = { id: string; email: string; status: string; requestedAt: string; approvedAt: string | null };
+type SchoolRequest = { id: string; email: string; status: string; requestedAt: string; approvedAt: string | null; revokedAt: string | null };
 const roleLabels: Record<string, string> = { admin: "Адміністратор", support: "Підтримка", viewer: "Перегляд" };
 
 export function PlatformAdminPanel({ role, email }: { role: string; email: string }) {
@@ -46,6 +46,21 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Не вдалося підтвердити оплату");
       setMessage("Оплату підтверджено. Користувач може створити одну школу.");
+      await refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Помилка"); }
+    finally { setBusy(false); }
+  }
+
+  async function revokeSchoolAccess(requestId: string, targetEmail: string) {
+    if (!confirm(`Відкликати невикористаний дозвіл на створення школи для ${targetEmail}? Користувач не зможе створити школу за цим дозволом.`)) return;
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/platform/school-creation-requests", {
+        method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не вдалося відкликати дозвіл");
+      setMessage("Дозвіл відкликано. Користувач зможе надіслати новий запит.");
       await refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Помилка"); }
     finally { setBusy(false); }
@@ -109,8 +124,9 @@ export function PlatformAdminPanel({ role, email }: { role: string; email: strin
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}><h2 style={{ fontSize: 20, fontWeight: 650, marginBottom: 16 }}>Запити на створення школи · підтвердження оплати</h2><button type="button" disabled={busy} onClick={() => void refresh()} style={{ padding: "8px 12px", borderRadius: 8 }}>Оновити список</button></div>
         {schoolRequests.length === 0 ? <p>Нових запитів немає.</p> : <div style={{ display: "grid", gap: 12 }}>
           {schoolRequests.map(request => <div key={request.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", borderBottom: "1px solid #8883", paddingBottom: 12 }}>
-            <div><strong>{request.email}</strong><div style={{ color: "#64748b", fontSize: 14 }}>Запит: {new Date(request.requestedAt).toLocaleString("uk-UA")} · Статус: {request.status === "pending" ? "Очікує підтвердження оплати" : request.status === "approved" ? "Оплату підтверджено" : "Дозвіл використано"}</div></div>
+            <div><strong>{request.email}</strong><div style={{ color: "#64748b", fontSize: 14 }}>Запит: {new Date(request.requestedAt).toLocaleString("uk-UA")} · Статус: {request.status === "pending" ? "Очікує підтвердження оплати" : request.status === "approved" ? "Оплату підтверджено" : request.status === "revoked" ? "Дозвіл відкликано" : "Дозвіл використано"}</div></div>
             {request.status === "pending" ? <button type="button" disabled={busy} onClick={() => { if (confirm(`Підтвердити отримання разової оплати від ${request.email}?`)) void approveSchoolRequest(request.id); }} style={{ padding: "9px 14px", borderRadius: 8 }}>Оплату отримано ✓</button> : null}
+            {request.status === "approved" ? <button type="button" disabled={busy} onClick={() => void revokeSchoolAccess(request.id, request.email)} className="danger" style={{ padding: "9px 14px", borderRadius: 8 }}>Відкликати дозвіл</button> : null}
           </div>)}
         </div>}
       </section> : null}
