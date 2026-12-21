@@ -44,7 +44,7 @@ async function getOwnProfile(context: { organizationId: string; userId: string }
     )),
   ]);
   return {
-    instructor: profile,
+    instructor: profile.isActive ? profile : null,
     upcomingLessonCount: upcomingLessons.length,
     confirmedBookingCount: confirmedBookings.length,
   };
