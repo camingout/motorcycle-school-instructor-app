@@ -123,6 +123,24 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
     }
   }
 
+  async function removeMember(member: Member) {
+    if (actorRole !== "owner" || member.isCurrentUser || member.role === "owner" || savingId) return;
+    const confirmed = window.confirm(t(`Видалити ${member.fullName || member.email} зі складу цієї мотошколи? Доступ буде припинено, історичні заняття та дані залишаться.`));
+    if (!confirmed) return;
+    setSavingId(member.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/organizations/members/${member.id}`, { method: "DELETE" });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Не вдалося видалити учасника.");
+      await loadMembers();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
+    } finally {
+      setSavingId("");
+    }
+  }
+
   async function saveMember(member: Member) {
     const draft = drafts[member.id];
     if (!draft || savingId) return;
@@ -221,6 +239,12 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
                     <button className="button secondary" type="button" onClick={() => void saveMember(member)} disabled={!changed || savingId === member.id}>
                       {savingId === member.id ? t("Зберігаємо…") : t("Зберегти")}
                     </button>
+                    {actorRole === "owner" ? (
+                      <button className="button danger" type="button" onClick={() => void removeMember(member)}
+                        disabled={savingId === member.id}>
+                        {savingId === member.id ? t("Виконуємо…") : t("Видалити зі школи")}
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </li>
