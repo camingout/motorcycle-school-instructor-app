@@ -8,7 +8,7 @@ type Period = { start: string; end: string };
 type Day = { enabled: boolean; periods: Period[]; breaks: Period[] };
 type Schedule = Record<string, Day>;
 type DateOverrides = Record<string, boolean>;
-type InstructorMember = { id: string; email: string; fullName: string | null; role: string; status: string; instructorId: string | null; isCurrentUser: boolean };
+type InstructorMember = { id: string; email: string; fullName: string | null; role: string; status: string; instructorId: string | null; instructorIsActive?: boolean | null; isCurrentUser: boolean };
 type StoredInterval = { dayOfWeek: number; intervalType: "work" | "break"; startsAt: string; endsAt: string };
 
 const days = [
@@ -61,9 +61,9 @@ export function WeeklyScheduleEditor({ organizationId }: { organizationId: strin
         const data = await response.json() as { members?: InstructorMember[]; error?: string };
         if (!response.ok) throw new Error(data.error ?? "Не вдалося завантажити інструкторів.");
         const allMembers = data.members ?? [];
-        if (!cancelled) setCanCreateProfile(allMembers.some(member => member.isCurrentUser && (member.role === "owner" || member.role === "admin") && !member.instructorId));
+        if (!cancelled) setCanCreateProfile(allMembers.some(member => member.isCurrentUser && (member.role === "owner" || member.role === "admin") && (!member.instructorId || member.instructorIsActive === false)));
         const available = allMembers.filter((member) =>
-          member.status === "active" && member.instructorId
+          member.status === "active" && member.instructorId && member.instructorIsActive !== false
         );
         if (!cancelled) {
           setInstructors(available);
