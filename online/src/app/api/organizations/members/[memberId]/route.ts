@@ -41,11 +41,12 @@ export async function DELETE(
     )).limit(1);
 
     if (!member) return { error: "Membership not found", status: 404 } as const;
-    if (member.userId !== context.userId) {
-      return { error: "You can only leave your own membership", status: 403 } as const;
+    const removingAnotherMember = member.userId !== context.userId;
+    if (removingAnotherMember && context.role !== "owner") {
+      return { error: "Only the school owner can remove another member", status: 403 } as const;
     }
     if (member.role === "owner") {
-      return { error: "Transfer ownership before leaving this organization", status: 409 } as const;
+      return { error: "Owner membership cannot be removed", status: 409 } as const;
     }
     if (member.status === "left") return { left: true } as const;
 
@@ -54,9 +55,9 @@ export async function DELETE(
     await tx.update(instructors).set({ isActive: false, updatedAt: new Date() })
       .where(and(
         eq(instructors.organizationId, context.organizationId),
-        eq(instructors.userId, context.userId),
+        eq(instructors.userId, member.userId),
       ));
-    return { left: true } as const;
+    return { left: true, removed: removingAnotherMember } as const;
   });
 
   if ("error" in result && typeof result.error === "string" && typeof result.status === "number") {
