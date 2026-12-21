@@ -20,13 +20,15 @@ export function OrganizationManagement({
   selectedOrganizationId,
   canManage,
   actorRole,
-  canCreateInstructorProfile,
+  canManageInstructorProfile,
+  instructorProfileActive,
 }: {
   organizations: AvailableOrganization[];
   selectedOrganizationId?: string | null;
   canManage: boolean;
   actorRole: "owner" | "admin" | "instructor" | null;
-  canCreateInstructorProfile: boolean;
+  canManageInstructorProfile: boolean;
+  instructorProfileActive: boolean;
 }) {
   const router = useRouter();
   const { t } = usePreferences();
@@ -143,12 +145,12 @@ export function OrganizationManagement({
       ) : null}
 
       {activeTab === "profile" ? (
-        canCreateInstructorProfile
-          ? <SelfInstructorProfile />
+        canManageInstructorProfile
+          ? <SelfInstructorProfile isActive={instructorProfileActive} />
           : <section className="panel">
               <span className="eyebrow">{t("МІЙ ПРОФІЛЬ")}</span>
               <h1>{t("Профіль інструктора")}</h1>
-              <p>{t("Ваш профіль інструктора для активної мотошколи вже створено або для цієї дії потрібні права власника чи адміністратора.")}</p>
+              <p>{t("Керування профілем інструктора доступне власнику або адміністратору мотошколи.")}</p>
             </section>
       ) : null}
 
