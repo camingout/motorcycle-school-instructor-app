@@ -129,7 +129,7 @@ export function OrganizationInvitations({ actorRole }: { actorRole: "owner" | "a
               <strong>{invite.email}</strong>
               {" · "}{t(invite.role)}
               {" · "}{t(invite.status)}
-              {invite.status === "pending" ? (
+              {invite.status === "pending" && (actorRole === "owner" || invite.role === "instructor") ? (
                 <button className="text-link" type="button" onClick={() => void revokeInvitation(invite)}>
                   {t("Відкликати")}
                 </button>
