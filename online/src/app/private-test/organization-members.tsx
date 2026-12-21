@@ -133,7 +133,18 @@ export function OrganizationMembers({ actorRole }: { actorRole: "owner" | "admin
       const response = await fetch(`/api/organizations/members/${member.id}`, { method: "DELETE" });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Не вдалося видалити учасника.");
-      await loadMembers();
+      setMembers((current) => current.filter((item) => item.id !== member.id));
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[member.id];
+        return next;
+      });
+      setSchoolAssignments((current) => {
+        const next = { ...current };
+        delete next[member.id];
+        return next;
+      });
+      if (expandedSchoolsId === member.id) setExpandedSchoolsId("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Сталася невідома помилка.");
     } finally {
