@@ -8,6 +8,7 @@ type ProfileSnapshot = {
   instructor: { id: string; displayName: string; isActive: boolean } | null;
   upcomingLessonCount: number;
   confirmedBookingCount: number;
+  otherActiveInstructorCount: number;
 };
 
 export function SelfInstructorProfile({ isActive }: { isActive: boolean }) {
@@ -50,6 +51,9 @@ export function SelfInstructorProfile({ isActive }: { isActive: boolean }) {
       const warnings: string[] = [];
       if (snapshot.upcomingLessonCount > 0) {
         warnings.push(`Майбутніх занять у календарі: ${snapshot.upcomingLessonCount}. Вони залишаться в календарі школи.`);
+      }
+      if (snapshot.otherActiveInstructorCount === 0) {
+        warnings.push("Після вимкнення у школі не залишиться активних інструкторів. Нові заняття та онлайн-записи будуть недоступні, доки не активуєте інструктора.");
       }
       if (snapshot.confirmedBookingCount > 0) {
         warnings.push(`Підтверджених онлайн-записів: ${snapshot.confirmedBookingCount}. Їх потрібно буде опрацювати вручну.`);
