@@ -66,10 +66,11 @@ export function OrganizationInvitations({ actorRole }: { actorRole: "owner" | "a
     }
   }
 
-  async function revokeInvitation(inviteId: string) {
+  async function revokeInvitation(invite: Invitation) {
+    if (!window.confirm(t("Відкликати запрошення для " + invite.email + " (" + t(invite.role) + ")? Посилання більше не працюватиме."))) return;
     setError("");
     try {
-      const response = await fetch(`/api/organizations/invites/${inviteId}`, { method: "DELETE" });
+      const response = await fetch(`/api/organizations/invites/${invite.id}`, { method: "DELETE" });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Не вдалося відкликати запрошення.");
       await loadInvitations();
@@ -129,7 +130,7 @@ export function OrganizationInvitations({ actorRole }: { actorRole: "owner" | "a
               {" · "}{t(invite.role)}
               {" · "}{t(invite.status)}
               {invite.status === "pending" ? (
-                <button className="text-link" type="button" onClick={() => void revokeInvitation(invite.id)}>
+                <button className="text-link" type="button" onClick={() => void revokeInvitation(invite)}>
                   {t("Відкликати")}
                 </button>
               ) : null}
