@@ -24,6 +24,7 @@ export async function GET() {
     status: schoolCreationAccess.status,
     requestedAt: schoolCreationAccess.requestedAt,
     approvedAt: schoolCreationAccess.approvedAt,
+    revokedAt: schoolCreationAccess.revokedAt,
   }).from(schoolCreationAccess).where(eq(schoolCreationAccess.userId, userId)).limit(1);
   return NextResponse.json({ ...access, status: access?.status ?? "not_requested" }, { headers });
 }
@@ -47,7 +48,21 @@ export async function POST(request: Request) {
 
   const [existing] = await db.select().from(schoolCreationAccess)
     .where(eq(schoolCreationAccess.userId, userId)).limit(1);
-  if (existing) return NextResponse.json({ status: existing.status }, { status: 200, headers });
+  if (existing && existing.status !== "revoked") return NextResponse.json({ status: existing.status }, { status: 200, headers });
+  if (existing?.status === "revoked") {
+    await db.transaction(async (tx) => {
+      await tx.update(schoolCreationAccess).set({
+        status: "pending", approvedAt: null, approvedByUserId: null, consumedAt: null,
+        organizationId: null, revokedAt: null, revokedByUserId: null, requestedAt: new Date(),
+      }).where(and(eq(schoolCreationAccess.id, existing.id), eq(schoolCreationAccess.status, "revoked")));
+      await tx.insert(platformAdminAuditLogs).values({
+        actorUserId: userId, targetUserId: userId, targetEmail: email,
+        action: "school_creation_access_requested",
+        details: { approvalType: "manual_payment_confirmation", afterRevocation: true },
+      });
+    });
+    return NextResponse.json({ status: "pending" }, { status: 200, headers });
+  }
 
   try {
     await db.transaction(async (tx) => {

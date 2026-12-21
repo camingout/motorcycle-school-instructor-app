@@ -260,6 +260,13 @@
       "when": 1797580800000,
       "tag": "0036_instructor_public_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797854400000,
+      "tag": "0037_revoke_school_creation_access",
+      "breakpoints": true
     }
   ]
 }

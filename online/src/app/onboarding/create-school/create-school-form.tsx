@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type AccessState = "loading" | "not_requested" | "pending" | "approved" | "consumed" | "owned";
+type AccessState = "loading" | "not_requested" | "pending" | "approved" | "consumed" | "owned" | "revoked";
 
 export function CreateSchoolForm() {
   const [name, setName] = useState("");
@@ -58,6 +58,14 @@ export function CreateSchoolForm() {
     <p>Очікуємо підтвердження оплати адміністратором. Щойно доступ буде надано, тут з’явиться можливість створити школу.</p>
     <button className="button" type="button" disabled={saving} onClick={() => { setSaving(true); void refreshAccess().catch((cause) => setError(cause instanceof Error ? cause.message : "Помилка")).finally(() => setSaving(false)); }}>
       {saving ? "Перевіряємо…" : "Перевірити статус"}
+    </button>
+    {error ? <p role="alert">{error}</p> : null}
+  </section>;
+  if (access === "revoked") return <section className="status muted" aria-live="polite">
+    <h2>Попередній дозвіл відкликано</h2>
+    <p>Цей дозвіл більше не дійсний. Якщо ви все ще плануєте створити мотошколу, можете надіслати новий запит на підтвердження оплати.</p>
+    <button className="button" type="button" disabled={saving} onClick={() => void requestAccess()}>
+      {saving ? "Надсилаємо…" : "Надіслати новий запит"}
     </button>
     {error ? <p role="alert">{error}</p> : null}
   </section>;

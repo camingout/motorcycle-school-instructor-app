@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     const [target] = await tx.select().from(schoolCreationAccess).where(eq(schoolCreationAccess.id, id)).limit(1);
     if (!target || target.status !== "pending") return null;
     const [updated] = await tx.update(schoolCreationAccess).set({
-      status: "approved", approvedAt: new Date(), approvedByUserId: access.userId,
+      status: "approved", approvedAt: new Date(), approvedByUserId: access.userId, revokedAt: null, revokedByUserId: null,
     }).where(and(eq(schoolCreationAccess.id, id), eq(schoolCreationAccess.status, "pending"))).returning({ id: schoolCreationAccess.id });
     if (!updated) return null;
     await tx.insert(platformAdminAuditLogs).values({
@@ -47,4 +47,33 @@ export async function POST(request: Request) {
   });
   if (!result) return error("Запит не знайдено або його вже опрацьовано.", 409);
   return NextResponse.json({ success: true }, { headers });
+}
+
+export async function DELETE(request: Request) {
+  if (!sameOrigin(request)) return error("Invalid request origin", 403);
+  const access = await requirePlatformAccess(["super_admin"]);
+  if (!access) return error("Only Super Admin can revoke school creation access", 403);
+  let body: unknown;
+  try { body = await request.json(); } catch { return error("Invalid JSON", 400); }
+  const id = typeof body === "object" && body !== null && "requestId" in body ? (body as { requestId?: unknown }).requestId : null;
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return error("Invalid request ID", 400);
+  const result = await getDb().transaction(async (tx) => {
+    const [target] = await tx.select().from(schoolCreationAccess).where(eq(schoolCreationAccess.id, id)).limit(1);
+    if (!target || target.status !== "approved") return null;
+    const now = new Date();
+    const [updated] = await tx.update(schoolCreationAccess).set({
+      status: "revoked", approvedAt: null, approvedByUserId: null, consumedAt: null,
+      organizationId: null, revokedAt: now, revokedByUserId: access.userId,
+    }).where(and(eq(schoolCreationAccess.id, id), eq(schoolCreationAccess.status, "approved")))
+      .returning({ id: schoolCreationAccess.id });
+    if (!updated) return null;
+    await tx.insert(platformAdminAuditLogs).values({
+      actorUserId: access.userId, targetUserId: target.userId, targetEmail: target.email,
+      action: "school_creation_access_revoked",
+      details: { requestId: id, previousStatus: "approved" },
+    });
+    return true;
+  });
+  if (!result) return error("Дозвіл не знайдено, вже використано або він неактивний.", 409);
+  return NextResponse.json({ revoked: true }, { headers });
 }

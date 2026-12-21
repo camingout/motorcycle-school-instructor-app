@@ -32,6 +32,7 @@ export async function DELETE(
     .where(and(
       eq(organizationInvites.id, inviteId),
       eq(organizationInvites.organizationId, context.organizationId),
+      ...(context.role === "admin" ? [eq(organizationInvites.role, "instructor")] : []),
       isNull(organizationInvites.acceptedAt),
       gt(organizationInvites.expiresAt, now),
     ))

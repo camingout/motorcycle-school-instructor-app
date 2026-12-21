@@ -844,7 +844,7 @@ export const platformAdminAuditLogs = pgTable("platform_admin_audit_logs", {
   foreignKey({ name: "platform_admin_audit_logs_actor_user_id_fkey", columns: [t.actorUserId], foreignColumns: [users.id] }),
   foreignKey({ name: "platform_admin_audit_logs_target_user_id_fkey", columns: [t.targetUserId], foreignColumns: [users.id] }),
   index("idx_platform_admin_audit_created").on(t.createdAt.desc().nullsFirst()),
-  check("platform_admin_audit_logs_action_check", sql`${t.action} in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login', 'school_creation_access_requested', 'school_creation_access_approved', 'school_created')`),
+  check("platform_admin_audit_logs_action_check", sql`${t.action} in ('admin_granted', 'admin_role_changed', 'admin_revoked', 'super_admin_bootstrapped', 'admin_login', 'school_creation_access_requested', 'school_creation_access_approved', 'school_creation_access_revoked', 'school_created')`),
 ]);
 
 
@@ -859,13 +859,16 @@ export const schoolCreationAccess = pgTable("school_creation_access", {
   approvedByUserId: uuid("approved_by_user_id"),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
   organizationId: uuid("organization_id"),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revokedByUserId: uuid("revoked_by_user_id"),
 }, (t) => [
   foreignKey({ name: "school_creation_access_user_id_fkey", columns: [t.userId], foreignColumns: [users.id] }),
   foreignKey({ name: "school_creation_access_approved_by_user_id_fkey", columns: [t.approvedByUserId], foreignColumns: [users.id] }),
   foreignKey({ name: "school_creation_access_organization_id_fkey", columns: [t.organizationId], foreignColumns: [organizations.id] }),
+  foreignKey({ name: "school_creation_access_revoked_by_user_id_fkey", columns: [t.revokedByUserId], foreignColumns: [users.id] }),
   unique("school_creation_access_user_id_key").on(t.userId),
   index("idx_school_creation_access_status_requested").on(t.status, t.requestedAt),
-  check("school_creation_access_status_check", sql`${t.status} in ('pending', 'approved', 'consumed')`),
-  check("school_creation_access_approval_metadata_check", sql`(${t.status} = 'pending' and ${t.approvedAt} is null and ${t.approvedByUserId} is null and ${t.consumedAt} is null and ${t.organizationId} is null) or (${t.status} = 'approved' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is null and ${t.organizationId} is null) or (${t.status} = 'consumed' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is not null and ${t.organizationId} is not null)`),
+  check("school_creation_access_status_check", sql`${t.status} in ('pending', 'approved', 'consumed', 'revoked')`),
+  check("school_creation_access_approval_metadata_check", sql`(${t.status} = 'pending' and ${t.approvedAt} is null and ${t.approvedByUserId} is null and ${t.consumedAt} is null and ${t.organizationId} is null and ${t.revokedAt} is null and ${t.revokedByUserId} is null) or (${t.status} = 'approved' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is null and ${t.organizationId} is null and ${t.revokedAt} is null and ${t.revokedByUserId} is null) or (${t.status} = 'consumed' and ${t.approvedAt} is not null and ${t.approvedByUserId} is not null and ${t.consumedAt} is not null and ${t.organizationId} is not null and ${t.revokedAt} is null and ${t.revokedByUserId} is null) or (${t.status} = 'revoked' and ${t.approvedAt} is null and ${t.approvedByUserId} is null and ${t.consumedAt} is null and ${t.organizationId} is null and ${t.revokedAt} is not null and ${t.revokedByUserId} is not null)`),
 ]);
 
