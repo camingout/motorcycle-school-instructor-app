@@ -16,7 +16,8 @@ export default async function OrganizationsPage() {
       selectedOrganizationId={context?.organizationId ?? null}
       canManage={context?.role === "owner" || context?.role === "admin"}
       actorRole={context?.role ?? null}
-      canCreateInstructorProfile={Boolean(context && (context.role === "owner" || context.role === "admin") && !context.instructorId)}
+      canManageInstructorProfile={Boolean(context && (context.role === "owner" || context.role === "admin"))}
+      instructorProfileActive={Boolean(context?.instructorId)}
     />
   );
 }
