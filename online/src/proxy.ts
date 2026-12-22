@@ -28,7 +28,10 @@ export function proxy(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
     return response;
   }
-  if (pathname === "/" || pathname === "/en") {
+
+  // Public landing and download pages (UA + EN) must remain indexable.
+  const indexablePublicPages = new Set(["/", "/en", "/download", "/en/download"]);
+  if (indexablePublicPages.has(pathname)) {
     return NextResponse.next();
   }
 
