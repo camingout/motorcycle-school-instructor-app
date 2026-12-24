@@ -151,7 +151,7 @@ function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInte
           <button className={styles.avatar} type="button" onClick={() => openMorePage("profile")} aria-label="Відкрити профіль інструктора">ІК</button>
         </div>
       </header>
-      <main key={showVoicePanel ? "voice" : `${screen}-${morePage ?? "root"}`} className={styles.appContent}>
+      <div key={showVoicePanel ? "voice" : `${screen}-${morePage ?? "root"}`} className={styles.appContent}>
         {showVoicePanel && <section className={styles.voicePanel} aria-labelledby="voice-title">
           <button className={styles.backButton} type="button" onClick={() => setVoiceOpen(false)}>← Назад</button>
           <div className={styles.voiceHeading}><span className={styles.dateLabel}>ДЕМОНСТРАЦІЯ ФУНКЦІЇ</span><h2 id="voice-title">Голосове введення</h2><p>Продиктуйте короткий опис майбутньої дії.</p></div>
@@ -236,7 +236,7 @@ function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInte
         {!showVoicePanel && screen === "more" && morePage === "help" && <>
           <button className={styles.backButton} type="button" onClick={() => setMorePage(null)}>← Ще</button><div className={styles.dateLabel}>ДОВІДКА</div><h2>Як користуватися демо</h2><div className={styles.helpCard}><h3>Навігація</h3><p>Перемикайте основні розділи нижньою панеллю. Кнопка «Голос» показує приклад локального голосового сценарію.</p><button type="button" onClick={() => setShowHelpDetails(value => !value)}>{showHelpDetails ? "Приховати підказки" : "Показати підказки"}</button>{showHelpDetails && <p>Натисніть на картку заняття, щоб побачити додаткову інформацію. Пункти демо не створюють і не зберігають дані.</p>}</div>
         </>}
-      </main>
+      </div>
       <nav className={styles.bottomNav} aria-label="Навігація демозастосунку">
         {navItems.map(item => item.id === "voice"
           ? <button ref={voiceButtonRef} type="button" key={item.id} className={`${styles.voiceNav} ${showVoicePanel ? styles.voiceNavActive : ""}`} onClick={openVoicePanel} aria-label="Відкрити голосове введення" aria-expanded={showVoicePanel}><span className={styles.voiceNavIcon}><MicrophoneIcon size={23} /></span><span>{item.label}</span></button>
