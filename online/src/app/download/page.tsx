@@ -9,10 +9,10 @@ export const metadata: Metadata = {
   description: "Завантажте Instructor Pro для Android — застосунок для мотоінструктора з розкладом, обліком учнів, оплатами та локальним резервним копіюванням даних. Офіційний APK.",
   keywords: ["застосунок для мотоінструктора", "додаток для мотоінструктора на Android", "програма для мотоінструктора", "розклад мотоінструктора", "розклад занять інструктора", "облік учнів", "облік занять", "облік оплат", "резервне копіювання даних Android", "локальне резервне копіювання", "програма для мотошколи", "Instructor Pro"],
   alternates: {
-    canonical: "https://motoinstructor.app/download/",
+    canonical: "https://motoinstructor.app/download",
     languages: {
-      uk: "https://motoinstructor.app/download/",
-      en: "https://motoinstructor.app/en/download/",
+      uk: "https://motoinstructor.app/download",
+      en: "https://motoinstructor.app/en/download",
     },
   },
 };
