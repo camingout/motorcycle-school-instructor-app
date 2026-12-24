@@ -29,13 +29,18 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
+  // Pass the URL-derived locale to the server root layout so the initial HTML
+  // (not just the hydrated document) advertises the correct language.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-motoinstructor-locale", pathname === "/en" || pathname.startsWith("/en/") ? "en" : "uk");
+
   // Public landing and download pages (UA + EN) must remain indexable.
   const indexablePublicPages = new Set(["/", "/en", "/download", "/en/download"]);
   if (indexablePublicPages.has(pathname)) {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  const response = NextResponse.next();
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(
     "X-Robots-Tag",
     "noindex, nofollow, noarchive, nosnippet"
