@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { SessionProvider } from "./session-provider";
 import { PreferencesProvider } from "./preferences-provider";
 import MarketingAnalytics from "./marketing-analytics";
@@ -30,6 +31,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="uk"><body><PreferencesProvider><SessionProvider>{children}<MarketingAnalytics /></SessionProvider></PreferencesProvider></body></html>;
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const requestHeaders = await headers();
+  const locale = requestHeaders.get("x-motoinstructor-locale") === "en" ? "en" : "uk";
+
+  return <html lang={locale}><body><PreferencesProvider><SessionProvider>{children}<MarketingAnalytics /></SessionProvider></PreferencesProvider></body></html>;
 }
