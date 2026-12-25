@@ -124,7 +124,8 @@ const englishCopy: Record<string, string> = {
   "Відкрити інтерактивне демо застосунку MotoInstructor": "Open the interactive MotoInstructor app demo",
   "Натисніть, щоб дослідити": "Tap to explore",
   "Згорнути демо смартфон": "Close the demo phone",
-  "Вигадані дані · без підключення до облікового запису": "Sample data · no account connected"
+  "Вигадані дані · без підключення до облікового запису": "Sample data · no account connected",
+  "АК": "AC", "ОМ": "OM", "МБ": "MB", "ІК": "AC"
 };
 function localizeDemoNode(node: ReactNode): ReactNode {
   if (typeof node === "string") return englishCopy[node] ?? node;
@@ -162,6 +163,7 @@ const autoDemoSteps: { screen: Screen; duration: number; voice?: boolean }[] = [
   { screen: "more", duration: 3_000 },
 ];
 const autoVoiceTranscript = "Заняття завтра о 10:00 з Андрієм Ковалем";
+const autoVoiceTranscriptEn = "A lesson tomorrow at 10:00 with Andrew Carter";
 
 function NavigationIcon({ screen }: { screen: Screen }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -199,21 +201,21 @@ function SystemIcon({ kind }: { kind: "signal" | "wifi" | "battery" }) {
   return <svg viewBox="0 0 22 16" aria-hidden="true" {...common}><rect x="1" y="2" width="17" height="12" rx="2" /><path d="M20 6v4" /><rect x="3.5" y="4.5" width="10" height="7" rx="1" fill="currentColor" stroke="none" /></svg>;
 }
 
-function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInteraction }: { screen: Screen; setScreen: (screen: Screen) => void; theme: "light" | "dark"; setTheme: (theme: "light" | "dark") => void; autoVoice: boolean; onManualInteraction: () => void }) {
+function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInteraction, locale }: { screen: Screen; setScreen: (screen: Screen) => void; theme: "light" | "dark"; setTheme: (theme: "light" | "dark") => void; autoVoice: boolean; onManualInteraction: () => void; locale: "uk" | "en" }) {
   const [selectedLesson, setSelectedLesson] = useState<string | null>(null);
   const [morePage, setMorePage] = useState<MorePage | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const voiceButtonRef = useRef<HTMLButtonElement>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isEditingTranscript, setIsEditingTranscript] = useState(false);
-  const [transcript, setTranscript] = useState("Заняття завтра о 10:00 з Андрієм Ковалем");
+  const [transcript, setTranscript] = useState(locale === "en" ? autoVoiceTranscriptEn : autoVoiceTranscript);
   const [showHelpDetails, setShowHelpDetails] = useState(false);
   const showVoicePanel = voiceOpen || autoVoice;
 
   useEffect(() => {
     if (!autoVoice) return;
 
-    setTranscript(autoVoiceTranscript);
+    setTranscript(locale === "en" ? autoVoiceTranscriptEn : autoVoiceTranscript);
     setIsEditingTranscript(false);
     setIsRecording(true);
     const timer = window.setTimeout(() => setIsRecording(false), 2_200);
@@ -256,7 +258,7 @@ function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInte
   }, [voiceOpen]);
 
   function openVoicePanel() {
-    setTranscript("Заняття завтра о 10:00 з Андрієм Ковалем");
+    setTranscript(locale === "en" ? autoVoiceTranscriptEn : autoVoiceTranscript);
     setIsEditingTranscript(false);
     setIsRecording(true);
     setVoiceOpen(true);
@@ -486,7 +488,7 @@ export default function HomePhoneDemo({ locale = "uk" }: { locale?: "uk" | "en" 
     <div className={styles.deviceFrame}>
       <span className={styles.camera} />
       <div className={styles.screenFrame} id="home-phone-screen" aria-hidden={!isInteractive} inert={!isInteractive}>
-        <AppScreen screen={screen} setScreen={setScreen} theme={theme} setTheme={setTheme} autoVoice={autoPlaying && autoStep !== null && autoDemoSteps[autoStep].voice === true} onManualInteraction={stopAutoPlay} />
+        <AppScreen screen={screen} setScreen={setScreen} theme={theme} setTheme={setTheme} autoVoice={autoPlaying && autoStep !== null && autoDemoSteps[autoStep].voice === true} onManualInteraction={stopAutoPlay} locale={locale} />
       </div>
       <button ref={triggerRef} className={styles.phoneTrigger} type="button" onClick={() => { stopAutoPlay(); isMobile ? setMobileOpen(true) : setExpanded(true); }} aria-label="Відкрити інтерактивне демо застосунку MotoInstructor" aria-expanded={isInteractive} aria-controls="home-phone-screen" />
     </div>
