@@ -100,7 +100,7 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
           <a className={styles.topbarButton} href={en ? "/demo" : "/en/demo"} lang={en ? "uk" : "en"}>{en ? "UA" : "EN"}</a>
           <label className={styles.branchSelect}>
             <span>{labels.branch}</span>
-            <select aria-label={en ? "Demo branch" : "Демонстраційна філія"} value={branch} onChange={event => { setBranch(branches.find(name => localizeDemoText(name, locale) === event.target.value) ?? event.target.value); setNotice(labels.branchSelected(event.target.value)); }}>
+            <select aria-label={en ? "Demo branch" : "Демонстраційна філія"} value={localizeDemoText(branch, locale)} onChange={event => { setBranch(branches.find(name => localizeDemoText(name, locale) === event.target.value) ?? event.target.value); setNotice(labels.branchSelected(event.target.value)); }}>
               {branches.map(name => <option key={name}>{localizeDemoText(name, locale)}</option>)}
             </select>
           </label>
