@@ -2,14 +2,23 @@ import type { Metadata } from "next";
 import { DemoWorkspace } from "./demo-workspace";
 
 export const metadata: Metadata = {
-  title: "Демо календаря | Instructor Pro",
-  description: "Демонстрація календаря занять на тестових даних.",
-  openGraph: {
-    title: "Демо календаря | Instructor Pro",
-    description: "Демонстрація календаря занять на тестових даних.",
+  title: "Інтерактивне демо системи для мотошколи | Motoinstructor.app",
+  description: "Спробуйте демоверсію Motoinstructor.app: перегляньте розклад занять, профілі учнів і навчальні програми мотошколи на тестових даних. Без реєстрації.",
+  alternates: {
+    canonical: "https://motoinstructor.app/demo",
+    languages: {
+      uk: "https://motoinstructor.app/demo",
+      en: "https://motoinstructor.app/en/demo",
+    },
   },
-  alternates: null,
-  robots: { index: false, follow: false },
+  openGraph: {
+    title: "Інтерактивне демо Motoinstructor.app",
+    description: "Перегляньте, як працює система керування мотошколою: розклад, учні та навчальні програми.",
+    url: "https://motoinstructor.app/demo",
+    siteName: "Motoinstructor.app",
+    locale: "uk_UA",
+    type: "website",
+  },
 };
 
 export default function DemoPage() {
