@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, cloneElement, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import styles from "./home-phone-demo.module.css";
 import { usePreferences } from "./preferences-provider";
 
@@ -220,7 +220,7 @@ function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInte
     setIsRecording(true);
     const timer = window.setTimeout(() => setIsRecording(false), 2_200);
     return () => window.clearTimeout(timer);
-  }, [autoVoice]);
+  }, [autoVoice, locale]);
 
   function handleManualInteraction() {
     if (autoVoice && !voiceOpen) setVoiceOpen(true);
