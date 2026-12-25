@@ -22,8 +22,8 @@ const statusColors: Record<DemoCalendarLesson["status"], string> = {
   no_show: "#B42318",
 };
 
-function formatLessonDate(value: string) {
-  return new Intl.DateTimeFormat("uk-UA", {
+function formatLessonDate(value: string, locale: "uk" | "en") {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "uk-UA", {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -32,8 +32,8 @@ function formatLessonDate(value: string) {
   }).format(new Date(value));
 }
 
-function formatCalendarDate(value: string) {
-  return new Intl.DateTimeFormat("uk-UA", {
+function formatCalendarDate(value: string, locale: "uk" | "en") {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "uk-UA", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -46,7 +46,7 @@ function getTodayDate() {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 }
 
-export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, dispatch }: { lessons: readonly DemoLesson[]; students: readonly DemoStudent[]; nextStudentId: number; dispatch: Dispatch<DemoCalendarAction> }) {
+export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, dispatch, locale = "uk" }: { lessons: readonly DemoLesson[]; students: readonly DemoStudent[]; nextStudentId: number; dispatch: Dispatch<DemoCalendarAction>; locale?: "uk" | "en" }) {
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [view, setView] = useState<View>("list");
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
@@ -75,7 +75,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const moveDialogRef = useRef<HTMLDialogElement>(null);
   const { lessons, courses } = useMemo(() => getDemoCalendarData(month, sourceLessons, students), [month, sourceLessons, students]);
-  const monthLabel = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(month);
+  const monthLabel = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "uk-UA", { month: "long", year: "numeric" }).format(month);
   const coursesById = useMemo(() => new Map(courses.map(course => [course.id, course])), [courses]);
   const offset = (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
@@ -361,7 +361,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
           </section>
 
           <section className={styles.dayScheduleCard} aria-labelledby="demo-day-schedule-title">
-            <header className={styles.dayScheduleHeader}><div><span className={styles.dialogEyebrow}>ДЕННИЙ ГРАФІК</span><h2 id="demo-day-schedule-title">Графік дня</h2><p>{formatCalendarDate(date)}</p></div><button type="button" className="button secondary" onClick={selectToday}>Сьогодні</button></header>
+            <header className={styles.dayScheduleHeader}><div><span className={styles.dialogEyebrow}>ДЕННИЙ ГРАФІК</span><h2 id="demo-day-schedule-title">Графік дня</h2><p>{formatCalendarDate(date, locale)}</p></div><button type="button" className="button secondary" onClick={selectToday}>Сьогодні</button></header>
             <p className={styles.dayScheduleInstructor}>{demoInstructors.find(instructor => instructor.id === instructorId)?.fullName}</p>
             <ol className={styles.daySlots} aria-label="Погодинні слоти з 09:00 до 19:00">
               {daySlots.map(slot => <li key={slot.startTime}>
@@ -463,7 +463,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
           <dl className={styles.lessonDetails}>
             <div><dt>Учень</dt><dd>{selectedLesson.studentName}</dd></div>
             <div><dt>Інструктор</dt><dd>{selectedLesson.instructorName ?? "Не призначено"}</dd></div>
-            <div><dt>Дата</dt><dd>{formatCalendarDate(selectedLesson.date)}</dd></div>
+            <div><dt>Дата</dt><dd>{formatCalendarDate(selectedLesson.date, locale)}</dd></div>
             <div><dt>Час</dt><dd>{selectedLesson.startTime}</dd></div>
             <div><dt>Тривалість</dt><dd>{selectedLesson.durationMinutes} хв</dd></div>
             <div><dt>Навчальні одиниці</dt><dd>{selectedLesson.trainingUnits ?? "Не вказано"}</dd></div>
