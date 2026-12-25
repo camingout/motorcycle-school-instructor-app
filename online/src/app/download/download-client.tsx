@@ -107,7 +107,7 @@ export default function DownloadClient({ locale, latest, history }: Props) {
         <div className="download-visual" aria-hidden="true">
           <img
             className="download-hero-screen"
-            src={`/download/screens/hero-${theme === "dark" ? "dark" : "light"}.svg`}
+            src={`/download/screens/hero-${locale === "en" ? "en-" : ""}${theme === "dark" ? "dark" : "light"}.svg`}
             alt=""
             width="420"
             height="680"

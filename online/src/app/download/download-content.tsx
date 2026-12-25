@@ -157,7 +157,7 @@ export default function DownloadContent({ locale }: Props) {
                 <p>{description}</p>
               </div>
               <figure className="download-showcase-image">
-                <img src={image.replace(".svg", theme === "dark" ? "-dark.svg" : "-light.svg")} alt={alt} loading="lazy" width="380" height="620" />
+                <img src={image.replace(".svg", locale === "en" ? (theme === "dark" ? "-en-dark.svg" : "-en-light.svg") : (theme === "dark" ? "-dark.svg" : "-light.svg"))} alt={alt} loading="lazy" width="380" height="620" />
               </figure>
             </article>
           ))}
