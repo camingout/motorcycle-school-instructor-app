@@ -1,11 +1,145 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import styles from "./home-phone-demo.module.css";
 import { usePreferences } from "./preferences-provider";
 
 type Screen = "day" | "schedule" | "students" | "more";
 type MorePage = "profile" | "settings" | "help" | "backup";
+
+
+
+const englishCopy: Record<string, string> = {
+  "Головна": "Home",
+  "Розклад": "Schedule",
+  "Голос": "Voice",
+  "Учні": "Students",
+  "Ще": "More",
+  "Майданчик · вправа 3": "Training area · exercise 3",
+  "Місто · маршрут 2": "Road · route 2",
+  "Майданчик · старт": "Training area · basics",
+  "Андрій Коваль": "Andrew Carter",
+  "Олена Марченко": "Olivia Martin",
+  "Максим Бондар": "Max Brown",
+  "Заняття завтра о 10:00 з Андрієм Ковалем": "A lesson tomorrow at 10:00 with Andrew Carter",
+  "Системна панель Android": "Android status bar",
+  "Увімкнути світлу тему": "Switch to light theme",
+  "Увімкнути темну тему": "Switch to dark theme",
+  "Відкрити профіль інструктора": "Open instructor profile",
+  "← Назад": "← Back",
+  "ДЕМОНСТРАЦІЯ ФУНКЦІЇ": "FEATURE DEMO",
+  "Голосове введення": "Voice input",
+  "Продиктуйте короткий опис майбутньої дії.": "Dictate a short description of the action.",
+  "Демонстраційний запис триває": "Demo recording in progress",
+  "Запис завершено": "Recording complete",
+  "Завершити": "Stop",
+  "Мікрофон і розпізнавання мовлення не використовуються. Усе нижче — вигаданий приклад.": "The microphone and speech recognition are not used. Everything below is a fictional example.",
+  "Приклад розпізнаного тексту": "Recognised text example",
+  "Виправити демонстраційний текст": "Edit demo text",
+  "Попередній перегляд": "Preview",
+  "Дія": "Action",
+  "Нове заняття · демонстраційний запис": "New lesson · demo entry",
+  "Дата й час": "Date & time",
+  "Завтра · 10:00": "Tomorrow · 10:00",
+  "Учень": "Student",
+  "Готово": "Done",
+  "Виправити": "Edit",
+  "Скасувати": "Cancel",
+  "СЕРЕДА · 18 ЧЕРВНЯ · СЬОГОДНІ": "WEDNESDAY · 18 JUNE · TODAY",
+  "Мій день": "My day",
+  "Вітаємо, Іване": "Welcome, Alex",
+  "заняття": "lessons",
+  "учні": "students",
+  "вільне вікно": "free slot",
+  "Сьогодні": "Today",
+  "3 заняття": "3 lessons",
+  "НАЙБЛИЖЧЕ ЗАНЯТТЯ": "NEXT LESSON",
+  "Практичне заняття · 60 хв · курс A": "Practical lesson · 60 min · course A",
+  "Перерва": "Break",
+  "1 год": "1 hour",
+  "Гарний темп!": "Great pace!",
+  "Усі заняття на сьогодні заплановані.": "All lessons for today are scheduled.",
+  "НАВЧАННЯ": "TRAINING",
+  "Мої учні": "My students",
+  "2 активні учні": "2 active students",
+  "Курс A · 4 із 10 занять": "Course A · 4 of 10 lessons",
+  "Курс B · 6 із 8 занять": "Course B · 6 of 8 lessons",
+  "Курс A · 2 із 10 занять": "Course A · 2 of 10 lessons",
+  "ПЛАНУВАННЯ": "SCHEDULING",
+  "Графік": "Schedule",
+  "Середа, 18 червня": "Wednesday, 18 June",
+  "Заняття · Андрій Коваль": "Lesson · Andrew Carter",
+  "Зайнято": "Booked",
+  "Вільний час": "Available time",
+  "Вільно": "Available",
+  "Заняття · Олена Марченко": "Lesson · Olivia Martin",
+  "Обідня перерва": "Lunch break",
+  "ДОДАТКОВІ РОЗДІЛИ": "MORE",
+  "Профіль і корисна інформація": "Profile and useful information",
+  "Демонстраційні дані інструктора": "Sample instructor data",
+  "Налаштування": "Settings",
+  "Тема та вигляд застосунку": "App theme and appearance",
+  "Довідка": "Help",
+  "Підказки для роботи з демо": "Demo tips",
+  "Резервне копіювання": "Backup",
+  "Локальні архіви та відновлення": "Local backups and restore",
+  "← Ще": "← More",
+  "ОБЛІКОВИЙ ЗАПИС": "ACCOUNT",
+  "Профіль": "Profile",
+  "Іван Кравченко": "Alex Carter",
+  "Інструктор · демопрофіль": "Instructor · demo profile",
+  "Проведено занять": "Lessons completed",
+  "Досвід роботи": "Experience",
+  "5 років": "5 years",
+  "Це демонстраційний екран. Дані вигадані.": "This is a demo screen. The data is fictional.",
+  "ПЕРСОНАЛІЗАЦІЯ": "PERSONALISATION",
+  "Тема застосунку": "App theme",
+  "Змінює оформлення демонстраційного екрана": "Changes the demo screen appearance",
+  "Темна": "Dark",
+  "Світла": "Light",
+  "Налаштування діють лише під час перегляду демо.": "Settings apply only while viewing the demo.",
+  "ДАНІ ТА БЕЗПЕКА · ДЕМО": "DATA & SECURITY · DEMO",
+  "Локальні архіви": "Local backups",
+  "Резервні копії містять заняття, учнів, курси, оплати та налаштування. Файли не шифруються — зберігайте їх у безпечному місці.": "Backups contain lessons, students, courses, payments and settings. Files are not encrypted — store them securely.",
+  "Автоматично після 23:00": "Automatically after 11:00 PM",
+  "Android може відкласти фоновий запуск.": "Android may delay background tasks.",
+  "Демонстраційний перемикач": "Demo toggle",
+  "Створити зараз": "Create now",
+  "Експортувати": "Export",
+  "Відновлення з копії": "Restore from backup",
+  "Місячна копія": "Monthly backup",
+  "Щоденна копія": "Daily backup",
+  "Демоекран. Архіви та дії не створюються на сайті. У застосунку зберігаються сім останніх щоденних копій і місячні архіви.": "Demo screen. Backups and actions are not created on the website. The app keeps the seven most recent daily backups and monthly archives.",
+  "ДОВІДКА": "HELP",
+  "Як користуватися демо": "How to use the demo",
+  "Навігація": "Navigation",
+  "Перемикайте основні розділи нижньою панеллю. Кнопка «Голос» показує приклад локального голосового сценарію.": "Switch between the main sections using the bottom bar. The Voice button shows an example of an on-device voice workflow.",
+  "Приховати підказки": "Hide tips",
+  "Показати підказки": "Show tips",
+  "Натисніть на картку заняття, щоб побачити додаткову інформацію. Пункти демо не створюють і не зберігають дані.": "Tap a lesson card to see more details. Demo actions do not create or save data.",
+  "Навігація демозастосунку": "Demo app navigation",
+  "Відкрити голосове введення": "Open voice input",
+  "Інтерактивне демо": "Interactive demo",
+  "До головної ↑": "Back to homepage ↑",
+  "Відкрити інтерактивне демо застосунку MotoInstructor": "Open the interactive MotoInstructor app demo",
+  "Натисніть, щоб дослідити": "Tap to explore",
+  "Згорнути демо смартфон": "Close the demo phone",
+  "Вигадані дані · без підключення до облікового запису": "Sample data · no account connected",
+  "АК": "AC", "ОМ": "OM", "МБ": "MB", "ІК": "AC"
+};
+function localizeDemoNode(node: ReactNode): ReactNode {
+  if (typeof node === "string") return englishCopy[node] ?? node;
+  if (Array.isArray(node)) return node.map(localizeDemoNode);
+  if (isValidElement<{ children?: ReactNode; [key: string]: unknown }>(node)) {
+    const props = { ...node.props };
+    for (const key of ["aria-label", "title", "placeholder"]) {
+      if (typeof props[key] === "string") props[key] = englishCopy[props[key] as string] ?? props[key];
+    }
+    if (props.children !== undefined) props.children = localizeDemoNode(props.children);
+    return cloneElement(node, props);
+  }
+  return node;
+}
 
 const lessons = [
   { time: "09:00", name: "Андрій Коваль", place: "Майданчик · вправа 3", color: "green" },
@@ -29,6 +163,7 @@ const autoDemoSteps: { screen: Screen; duration: number; voice?: boolean }[] = [
   { screen: "more", duration: 3_000 },
 ];
 const autoVoiceTranscript = "Заняття завтра о 10:00 з Андрієм Ковалем";
+const autoVoiceTranscriptEn = "A lesson tomorrow at 10:00 with Andrew Carter";
 
 function NavigationIcon({ screen }: { screen: Screen }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -66,26 +201,26 @@ function SystemIcon({ kind }: { kind: "signal" | "wifi" | "battery" }) {
   return <svg viewBox="0 0 22 16" aria-hidden="true" {...common}><rect x="1" y="2" width="17" height="12" rx="2" /><path d="M20 6v4" /><rect x="3.5" y="4.5" width="10" height="7" rx="1" fill="currentColor" stroke="none" /></svg>;
 }
 
-function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInteraction }: { screen: Screen; setScreen: (screen: Screen) => void; theme: "light" | "dark"; setTheme: (theme: "light" | "dark") => void; autoVoice: boolean; onManualInteraction: () => void }) {
+function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInteraction, locale }: { screen: Screen; setScreen: (screen: Screen) => void; theme: "light" | "dark"; setTheme: (theme: "light" | "dark") => void; autoVoice: boolean; onManualInteraction: () => void; locale: "uk" | "en" }) {
   const [selectedLesson, setSelectedLesson] = useState<string | null>(null);
   const [morePage, setMorePage] = useState<MorePage | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const voiceButtonRef = useRef<HTMLButtonElement>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isEditingTranscript, setIsEditingTranscript] = useState(false);
-  const [transcript, setTranscript] = useState("Заняття завтра о 10:00 з Андрієм Ковалем");
+  const [transcript, setTranscript] = useState(locale === "en" ? autoVoiceTranscriptEn : autoVoiceTranscript);
   const [showHelpDetails, setShowHelpDetails] = useState(false);
   const showVoicePanel = voiceOpen || autoVoice;
 
   useEffect(() => {
     if (!autoVoice) return;
 
-    setTranscript(autoVoiceTranscript);
+    setTranscript(locale === "en" ? autoVoiceTranscriptEn : autoVoiceTranscript);
     setIsEditingTranscript(false);
     setIsRecording(true);
     const timer = window.setTimeout(() => setIsRecording(false), 2_200);
     return () => window.clearTimeout(timer);
-  }, [autoVoice]);
+  }, [autoVoice, locale]);
 
   function handleManualInteraction() {
     if (autoVoice && !voiceOpen) setVoiceOpen(true);
@@ -123,7 +258,7 @@ function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInte
   }, [voiceOpen]);
 
   function openVoicePanel() {
-    setTranscript("Заняття завтра о 10:00 з Андрієм Ковалем");
+    setTranscript(locale === "en" ? autoVoiceTranscriptEn : autoVoiceTranscript);
     setIsEditingTranscript(false);
     setIsRecording(true);
     setVoiceOpen(true);
@@ -246,7 +381,7 @@ function AppScreen({ screen, setScreen, theme, setTheme, autoVoice, onManualInte
   );
 }
 
-export default function HomePhoneDemo() {
+export default function HomePhoneDemo({ locale = "uk" }: { locale?: "uk" | "en" }) {
   const { theme, setTheme } = usePreferences();
   const [screen, setScreen] = useState<Screen>("day");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -348,17 +483,17 @@ export default function HomePhoneDemo() {
   const isInteractive = expanded || (isMobile && mobileOpen);
   const className = [styles.phoneRoot, expanded ? styles.expanded : "", isMobile && !mobileOpen ? styles.mobileClosed : ""].filter(Boolean).join(" ");
 
-  return <div className={className}>
+  return localizeDemoNode(<div lang={locale} className={className}>
     <div className={styles.mobileTop}><span>Інтерактивне демо</span><button ref={mobileCloseRef} type="button" onClick={() => { stopAutoPlay(); setMobileOpen(false); }}>До головної ↑</button></div>
     <div className={styles.deviceFrame}>
       <span className={styles.camera} />
       <div className={styles.screenFrame} id="home-phone-screen" aria-hidden={!isInteractive} inert={!isInteractive}>
-        <AppScreen screen={screen} setScreen={setScreen} theme={theme} setTheme={setTheme} autoVoice={autoPlaying && autoStep !== null && autoDemoSteps[autoStep].voice === true} onManualInteraction={stopAutoPlay} />
+        <AppScreen screen={screen} setScreen={setScreen} theme={theme} setTheme={setTheme} autoVoice={autoPlaying && autoStep !== null && autoDemoSteps[autoStep].voice === true} onManualInteraction={stopAutoPlay} locale={locale} />
       </div>
       <button ref={triggerRef} className={styles.phoneTrigger} type="button" onClick={() => { stopAutoPlay(); isMobile ? setMobileOpen(true) : setExpanded(true); }} aria-label="Відкрити інтерактивне демо застосунку MotoInstructor" aria-expanded={isInteractive} aria-controls="home-phone-screen" />
     </div>
     <span className={styles.tapHint}>Натисніть, щоб дослідити <span>↗</span></span>
     {expanded && <button id="home-phone-close" className={styles.closeButton} type="button" onClick={() => { stopAutoPlay(); setExpanded(false); }} aria-label="Згорнути демо смартфон">×</button>}
     <div className={styles.mobileDisclaimer}>Вигадані дані · без підключення до облікового запису</div>
-  </div>;
+  </div>);
 }
