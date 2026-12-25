@@ -33,7 +33,7 @@ export default function EnglishHomeClient() {
           <div className="mh-hero-actions"><a className="mh-button" href="/sign-in">Get started <span>↗</span></a><a className="mh-text-link" href="#features">Explore features <span>↓</span></a></div>
           <div className="mh-hero-note"><span>✓</span> For independent instructors and motorcycle school teams</div>
         </div>
-        <div className="mh-hero-visual" aria-label="Illustrative Motoinstructor.app schedule interface">
+        <div className="mh-hero-visual" aria-label="Interactive Motoinstructor.app Android app preview">
           <div className="mh-visual-glow" /><HomePhoneDemo locale="en" />
           <div className="mh-float-card"><span className="mh-float-icon">✓</span><div><b>Day organised</b><small>Your workday at a glance</small></div></div>
         </div>
