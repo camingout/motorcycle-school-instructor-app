@@ -85,7 +85,7 @@ export default function PublicSiteHeader({ locale, currentPage, languageHref, sh
   ];
 
   return (
-    <header className="mh-header">
+    <header className="mh-header demo-public-header">
       <a className="mh-brand" href={paths.home} aria-label={labels.brand}>
         <span className="mh-brand-mark">M</span>
         <span>motoinstructor<span className="mh-brand-dot">.app</span></span>
