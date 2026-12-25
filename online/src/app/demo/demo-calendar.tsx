@@ -8,7 +8,7 @@ import styles from "./demo.module.css";
 
 type View = "list" | "load";
 
-const statusLabels: Record<DemoCalendarLesson["status"], string> = {
+const statusLabelsUk: Record<DemoCalendarLesson["status"], string> = {
   scheduled: "Заплановано",
   completed: "Проведено",
   cancelled: "Скасовано",
@@ -47,6 +47,7 @@ function getTodayDate() {
 }
 
 export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, dispatch, locale = "uk" }: { lessons: readonly DemoLesson[]; students: readonly DemoStudent[]; nextStudentId: number; dispatch: Dispatch<DemoCalendarAction>; locale?: "uk" | "en" }) {
+  const statusLabels = locale === "en" ? { scheduled: "Scheduled", completed: "Completed", cancelled: "Cancelled", no_show: "No-show" } : statusLabelsUk;
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [view, setView] = useState<View>("list");
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
@@ -308,72 +309,72 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
     <main className={styles.calendarPage}>
       <section className={styles.calendarContent}>
         <header className="workspace-screen-heading">
-          <div><span className="workspace-eyebrow">ДЕМО РЕЖИМ</span><h1>Календар занять</h1><p>Приклад розкладу мотошколи на вигаданих тестових даних.</p></div>
-          <span className="workspace-role-pill">Лише перегляд</span>
+          <div><span className="workspace-eyebrow">{locale === "en" ? "DEMO MODE" : "ДЕМО РЕЖИМ"}</span><h1>{locale === "en" ? "Lesson calendar" : "Календар занять"}</h1><p>{locale === "en" ? "Sample motorcycle school schedule using fictional data." : "Приклад розкладу мотошколи на вигаданих тестових даних."}</p></div>
+          <span className="workspace-role-pill">{locale === "en" ? "Read-only demo" : "Лише перегляд"}</span>
         </header>
 
         <div className={styles.lessonsWorkspaceGrid}>
           <section className={styles.lessonCreateCard} aria-labelledby="demo-create-lesson-title">
-            <header className={styles.lessonCreateHeading}><span className={styles.dialogEyebrow}>ЛОКАЛЬНА ДЕМОВЕРСІЯ</span><h2 id="demo-create-lesson-title">Додати заняття</h2></header>
+            <header className={styles.lessonCreateHeading}><span className={styles.dialogEyebrow}>{locale === "en" ? "LOCAL DEMO VERSION" : "ЛОКАЛЬНА ДЕМОВЕРСІЯ"}</span><h2 id="demo-create-lesson-title">{locale === "en" ? "Add lesson" : "Додати заняття"}</h2></header>
             <form className={styles.lessonCreateForm} onSubmit={createLesson}>
-              <label className={styles.formWide}><span>Інструктор</span><select required value={instructorId} onChange={event => { setInstructorId(event.target.value); setCreateError(""); }}>
+              <label className={styles.formWide}><span>{locale === "en" ? "Instructor" : "Інструктор"}</span><select required value={instructorId} onChange={event => { setInstructorId(event.target.value); setCreateError(""); }}>
                 {demoInstructors.map(instructor => <option value={instructor.id} key={instructor.id}>{instructor.fullName}</option>)}
               </select></label>
               <div className={`${styles.formWide} ${styles.studentSelectField}`}>
-                <label><span>Учень</span><select required value={studentId} onChange={event => {
+                <label><span>{locale === "en" ? "Student" : "Учень"}</span><select required value={studentId} onChange={event => {
                   const nextStudentId = event.target.value;
                   const nextCourses = demoCourses.filter(course => course.studentId === nextStudentId);
                   setStudentId(nextStudentId);
                   setCourseId(nextCourses.length === 1 ? nextCourses[0].id : "");
                   setCreateError("");
                 }}>
-                  <option value="">Виберіть учня</option>
+                  <option value="">{locale === "en" ? "Select a student" : "Виберіть учня"}</option>
                   {students.map(student => <option value={student.id} key={student.id}>{student.fullName}</option>)}
                 </select></label>
-                <button type="button" className="button secondary" onClick={() => { setIsAddingStudent(open => !open); setNewStudentError(""); }}>+ Учень</button>
+                <button type="button" className="button secondary" onClick={() => { setIsAddingStudent(open => !open); setNewStudentError(""); }}>{locale === "en" ? "+ Student" : "+ Учень"}</button>
               </div>
               {isAddingStudent && <div className={`${styles.inlineStudentForm} ${styles.formWide}`}>
-                <label><span>Ім’я та прізвище</span><input required value={newStudentName} onChange={event => setNewStudentName(event.target.value)} /></label>
-                <label><span>Телефон</span><input required type="tel" value={newStudentPhone} onChange={event => setNewStudentPhone(event.target.value)} /></label>
+                <label><span>{locale === "en" ? "Full name" : "Ім’я та прізвище"}</span><input required value={newStudentName} onChange={event => setNewStudentName(event.target.value)} /></label>
+                <label><span>{locale === "en" ? "Phone" : "Телефон"}</span><input required type="tel" value={newStudentPhone} onChange={event => setNewStudentPhone(event.target.value)} /></label>
                 {newStudentError && <p className={styles.formError} role="alert">{newStudentError}</p>}
                 <div><button type="button" className="button secondary" onClick={() => setIsAddingStudent(false)}>{locale === "en" ? "Cancel" : "Скасувати"}</button><button type="button" className="button" onClick={addStudent}>{locale === "en" ? "Add student" : "Додати учня"}</button></div>
               </div>}
-              <label className={styles.formWide}><span>Навчальна програма</span><select disabled={!studentId} value={courseId} onChange={event => { setCourseId(event.target.value); setCreateError(""); }}>
+              <label className={styles.formWide}><span>{locale === "en" ? "Training course" : "Навчальна програма"}</span><select disabled={!studentId} value={courseId} onChange={event => { setCourseId(event.target.value); setCreateError(""); }}>
                 <option value="">{studentId ? "Разове заняття · без курсу" : "Спочатку виберіть учня"}</option>
                 {availableCourses.map(course => <option value={course.id} key={course.id}>{course.name}</option>)}
               </select>
                 {selectedCourseProgress && <small className={selectedCourseProgress.remainingLessons === 0 ? styles.formError : ""}>{selectedCourseProgress.remainingLessons === 0 ? `У курсі немає вільних номерів (${selectedCourseProgress.occupiedLessons}/${formCourse?.totalLessons}).` : `Вільно номерів: ${selectedCourseProgress.remainingLessons} з ${formCourse?.totalLessons}.`}</small>}
               </label>
-              <label><span>Дата</span><input required type="date" value={date} onChange={event => { selectDate(event.target.value); setCreateError(""); }} /></label>
+              <label><span>{locale === "en" ? "Date" : "Дата"}</span><input required type="date" value={date} onChange={event => { selectDate(event.target.value); setCreateError(""); }} /></label>
               <div className={styles.timeFields}>
-                <label><span>Година</span><select value={startTime.slice(0, 2)} onChange={event => { setStartTime(`${event.target.value}:${startTime.slice(3)}`); setCreateError(""); }}>{Array.from({ length: 10 }, (_, index) => String(index + 9).padStart(2, "0")).map(hour => <option key={hour} value={hour}>{hour}</option>)}</select></label>
-                <label><span>Хвилини</span><select value={startTime.slice(3)} onChange={event => { setStartTime(`${startTime.slice(0, 2)}:${event.target.value}`); setCreateError(""); }}>{["00", "15", "30", "45"].map(minute => <option key={minute}>{minute}</option>)}</select></label>
+                <label><span>{locale === "en" ? "Hour" : "Година"}</span><select value={startTime.slice(0, 2)} onChange={event => { setStartTime(`${event.target.value}:${startTime.slice(3)}`); setCreateError(""); }}>{Array.from({ length: 10 }, (_, index) => String(index + 9).padStart(2, "0")).map(hour => <option key={hour} value={hour}>{hour}</option>)}</select></label>
+                <label><span>{locale === "en" ? "Minutes" : "Хвилини"}</span><select value={startTime.slice(3)} onChange={event => { setStartTime(`${startTime.slice(0, 2)}:${event.target.value}`); setCreateError(""); }}>{["00", "15", "30", "45"].map(minute => <option key={minute}>{minute}</option>)}</select></label>
               </div>
-              <label><span>Тривалість</span><select required value={durationMinutes} onChange={event => { setDurationMinutes(event.target.value); setCreateError(""); }}>{[30, 60, 90, 120, 150, 180].map(minutes => <option key={minutes} value={minutes}>{minutes} хв</option>)}</select></label>
-              <label><span>Навчальні одиниці</span><input required type="number" min="0.5" step="0.5" value={trainingUnits} onChange={event => setTrainingUnits(event.target.value)} /></label>
-              <label><span>Вартість за 60 хв</span><input required type="number" min="0" step="50" value={hourlyRate} onChange={event => setHourlyRate(event.target.value)} /></label>
-              <label className={styles.formWide}><span>Тип заняття</span><select required value={lessonTypeName} onChange={event => setLessonTypeName(event.target.value)}>{Array.from(new Set(demoLessons.map(lesson => lesson.lessonTypeName))).map(type => <option key={type}>{type}</option>)}</select></label>
-              <label className={styles.formWide}><span>Примітка</span><textarea rows={2} value={notes} onChange={event => setNotes(event.target.value)} /></label>
-              {!createTimeAvailable && <p className={`${styles.formError} ${styles.formWide}`} role="status">Час недоступний: перевірте графік дня та тривалість.</p>}
+              <label><span>{locale === "en" ? "Duration" : "Тривалість"}</span><select required value={durationMinutes} onChange={event => { setDurationMinutes(event.target.value); setCreateError(""); }}>{[30, 60, 90, 120, 150, 180].map(minutes => <option key={minutes} value={minutes}>{minutes} хв</option>)}</select></label>
+              <label><span>{locale === "en" ? "Training units" : "Навчальні одиниці"}</span><input required type="number" min="0.5" step="0.5" value={trainingUnits} onChange={event => setTrainingUnits(event.target.value)} /></label>
+              <label><span>{locale === "en" ? "Rate per 60 min" : "Вартість за 60 хв"}</span><input required type="number" min="0" step="50" value={hourlyRate} onChange={event => setHourlyRate(event.target.value)} /></label>
+              <label className={styles.formWide}><span>{locale === "en" ? "Lesson type" : "Тип заняття"}</span><select required value={lessonTypeName} onChange={event => setLessonTypeName(event.target.value)}>{Array.from(new Set(demoLessons.map(lesson => lesson.lessonTypeName))).map(type => <option key={type}>{type}</option>)}</select></label>
+              <label className={styles.formWide}><span>{locale === "en" ? "Note" : "Примітка"}</span><textarea rows={2} value={notes} onChange={event => setNotes(event.target.value)} /></label>
+              {!createTimeAvailable && <p className={`${styles.formError} ${styles.formWide}`} role="status">{locale === "en" ? "Time unavailable: check the daily schedule and lesson duration." : "Час недоступний: перевірте графік дня та тривалість."}</p>}
               {createError && <p className={`${styles.formError} ${styles.formWide}`} role="alert">{createError}</p>}
               <button type="submit" className={`button ${styles.formWide}`} disabled={!studentId || !createTimeAvailable || (!!selectedCourseProgress && selectedCourseProgress.remainingLessons === 0)}>{locale === "en" ? "Add lesson" : "Додати заняття"}</button>
             </form>
           </section>
 
           <section className={styles.dayScheduleCard} aria-labelledby="demo-day-schedule-title">
-            <header className={styles.dayScheduleHeader}><div><span className={styles.dialogEyebrow}>ДЕННИЙ ГРАФІК</span><h2 id="demo-day-schedule-title">{locale === "en" ? "Daily schedule" : "Графік дня"}</h2><p>{formatCalendarDate(date, locale)}</p></div><button type="button" className="button secondary" onClick={selectToday}>Сьогодні</button></header>
+            <header className={styles.dayScheduleHeader}><div><span className={styles.dialogEyebrow}>{locale === "en" ? "DAILY SCHEDULE" : "ДЕННИЙ ГРАФІК"}</span><h2 id="demo-day-schedule-title">{locale === "en" ? "Daily schedule" : "Графік дня"}</h2><p>{formatCalendarDate(date, locale)}</p></div><button type="button" className="button secondary" onClick={selectToday}>{locale === "en" ? "Today" : "Сьогодні"}</button></header>
             <p className={styles.dayScheduleInstructor}>{demoInstructors.find(instructor => instructor.id === instructorId)?.fullName}</p>
             <ol className={styles.daySlots} aria-label="Погодинні слоти з 09:00 до 19:00">
               {daySlots.map(slot => <li key={slot.startTime}>
                 <time>{slot.startTime}–{slot.endTime}</time>
                 <button type="button" disabled={!slot.selectable} className={`${styles.daySlot} ${styles[`slot_${slot.status}`]}`} onClick={() => { setStartTime(slot.startTime); setCreateError(""); }} aria-label={`${slot.startTime}, ${slot.status === "free" ? "вільно" : slot.status === "busy" ? "зайнято" : "перерва"}${slot.selectable ? ", вибрати час" : ", не підходить для вибраної тривалості"}`}>
-                  <span>{slot.status === "free" ? "Вільно" : slot.status === "busy" ? "Зайнято" : "Перерва"}</span>{!slot.selectable && slot.status === "free" && <small>Не вміщується</small>}
+                  <span>{slot.status === "free" ? "Вільно" : slot.status === "busy" ? "Зайнято" : "Перерва"}</span>{!slot.selectable && slot.status === "free" && <small>{locale === "en" ? "Does not fit" : "Не вміщується"}</small>}
                 </button>
               </li>)}
             </ol>
-            <p className={styles.outsideSchedule}><span aria-hidden="true" />Поза графіком: до 09:00 та після 19:00</p>
+            <p className={styles.outsideSchedule}><span aria-hidden="true" />{locale === "en" ? "Outside working hours: before 9:00 and after 19:00" : "Поза графіком: до 09:00 та після 19:00"}</p>
             <div className={styles.dayScheduleLegend} aria-label="Умовні позначення">
-              <span className={styles.slot_free}>{locale === "en" ? "Available" : "Вільно"}</span><span className={styles.slot_busy}>{locale === "en" ? "Booked" : "Зайнято"}</span><span className={styles.slot_break}>{locale === "en" ? "Break" : "Перерва"}</span><span className={styles.slot_off}>Поза графіком</span>
+              <span className={styles.slot_free}>{locale === "en" ? "Available" : "Вільно"}</span><span className={styles.slot_busy}>{locale === "en" ? "Booked" : "Зайнято"}</span><span className={styles.slot_break}>{locale === "en" ? "Break" : "Перерва"}</span><span className={styles.slot_off}>{locale === "en" ? "Outside working hours" : "Поза графіком"}</span>
             </div>
           </section>
         </div>
@@ -385,8 +386,8 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
             <button type="button" className="month-nav" aria-label="Наступний місяць" onClick={() => shiftMonth(1)}>›</button>
           </div>
           <div className="lessons-view-tabs" role="tablist" aria-label="Вигляд календаря">
-            <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "button" : "button secondary"} onClick={() => setView("list")}>Список занять</button>
-            <button type="button" role="tab" aria-selected={view === "load"} className={view === "load" ? "button" : "button secondary"} onClick={() => setView("load")}>Завантаження місяця</button>
+            <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "button" : "button secondary"} onClick={() => setView("list")}>{locale === "en" ? "Lesson list" : "Список занять"}</button>
+            <button type="button" role="tab" aria-selected={view === "load"} className={view === "load" ? "button" : "button secondary"} onClick={() => setView("load")}>{locale === "en" ? "Monthly workload" : "Завантаження місяця"}</button>
           </div>
           {view === "list" ? lessons.length ? <div className={styles.lessonList}>
             {lessons.map(lesson => <article role="button" tabIndex={0} className={`${styles.lessonCard} ${styles.dataCard}`} key={lesson.id} onClick={() => openLesson(lesson.id)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openLesson(lesson.id); } }} aria-label={`${lesson.studentName}, ${formatLessonDate(lesson.startsAt, locale)}, ${statusLabels[lesson.status]}`}>
@@ -394,9 +395,9 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
               <span>{formatLessonDate(lesson.startsAt, locale)} · {lesson.durationMinutes} хв</span>
               <span>{lesson.courseName ? `${lesson.courseName} · ${lesson.courseProgress?.completedLessons}/${coursesById.get(lesson.courseId ?? "")?.totalLessons} проведено${lesson.courseLessonNumber ? ` · заняття №${lesson.courseLessonNumber}` : ""} · ` : ""}{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</span>
             </article>)}
-          </div> : <p className="schedule-help">На цей місяць занять немає.</p> : <div className={styles.monthLoad}>
+          </div> : <p className="schedule-help">{locale === "en" ? "No lessons scheduled for this month." : "На цей місяць занять немає."}</p> : <div className={styles.monthLoad}>
             <div className={styles.monthGrid}>
-              {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"].map(day => <strong key={day}>{day}</strong>)}
+              {(locale === "en" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"]).map(day => <strong key={day}>{day}</strong>)}
               {Array.from({ length: offset }, (_, index) => <span key={`empty-${index}`} aria-hidden="true" />)}
               {Array.from({ length: daysInMonth }, (_, index) => {
                 const day = index + 1;
@@ -408,7 +409,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
             <div className={styles.courseSummary} aria-label="Курси у демонстраційних даних">{courses.map(course => <span key={course.id}>{course.name}: {course.completedLessons}/{course.totalLessons}</span>)}</div>
             <div className={styles.statusLegend}>{(["scheduled", "completed", "cancelled", "no_show"] as const).map(status => <span key={status}><i style={{ background: statusColors[status] }} />{statusLabels[status]}</span>)}</div>
           </div>}
-          <p className={styles.localDataNote}>Демо працює на локальних тестових даних. Зміни не зберігаються.</p>
+          <p className={styles.localDataNote}>{locale === "en" ? "This demo uses local sample data. Changes are not saved." : "Демо працює на локальних тестових даних. Зміни не зберігаються."}</p>
         </section>
       </section>
       {selectedLesson && <dialog
@@ -419,11 +420,11 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
         onClose={() => { setSelectedLessonId(null); setIsEditingLesson(false); setEditDraft(null); setEditError(""); }}
       >
         <header className={styles.lessonDialogHeader}>
-          <div><span className={styles.dialogEyebrow}>ДЕМО РЕЖИМ · ДЕТАЛІ ЗАНЯТТЯ</span><h2 id="demo-lesson-dialog-title">{isEditingLesson ? "Редагувати заняття" : "Заняття"}</h2></div>
+          <div><span className={styles.dialogEyebrow}>{locale === "en" ? "DEMO MODE · LESSON DETAILS" : "ДЕМО РЕЖИМ · ДЕТАЛІ ЗАНЯТТЯ"}</span><h2 id="demo-lesson-dialog-title">{isEditingLesson ? "Редагувати заняття" : "Заняття"}</h2></div>
           <button type="button" className={styles.dialogIconButton} aria-label="Закрити діалог" onClick={closeLessonDialog}>×</button>
         </header>
         {isEditingLesson && editDraft ? <form className={styles.createForm} onSubmit={saveLessonEdit}>
-          <label><span>Учень</span>{canChangeEnrollment ? <select required value={editDraft.studentId} onChange={event => {
+          <label><span>{locale === "en" ? "Student" : "Учень"}</span>{canChangeEnrollment ? <select required value={editDraft.studentId} onChange={event => {
             const nextStudentId = event.target.value;
             const nextCourses = demoCourses.filter(course => course.studentId === nextStudentId);
             setEditDraft(current => current ? { ...current, studentId: nextStudentId, courseId: nextCourses.length === 1 ? nextCourses[0].id : null } : current);
@@ -435,7 +436,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
             setEditDraft(current => current ? { ...current, courseId: event.target.value || null } : current);
             setEditError("");
           }}>
-            {editCourses.length === 0 ? <option value="">Окреме заняття без курсу</option> : editCourses.length > 1 ? <option value="">Виберіть курс</option> : null}
+            {editCourses.length === 0 ? <option value="">{locale === "en" ? "Standalone lesson · no course" : "Окреме заняття без курсу"}</option> : editCourses.length > 1 ? <option value="">{locale === "en" ? "Select a course" : "Виберіть курс"}</option> : null}
             {editCourses.map(course => <option value={course.id} key={course.id}>{course.name}</option>)}
           </select> : <output className={styles.readOnlyField}>{selectedCourse?.name ?? "Без курсу"}</output>}
             {editCourseProgress && <small className={editCourseIsFull ? styles.formError : ""}>
@@ -444,41 +445,41 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
                 : `Вільно номерів: ${editCourseProgress.remainingLessons} з ${editCourse?.totalLessons}.`}
             </small>}
           </label>
-          <label><span>Дата</span><input required type="date" disabled={!canChangeDateTime} value={editDraft.date} onChange={event => setEditDraft(current => current ? { ...current, date: event.target.value } : current)} /></label>
-          <label><span>Час</span><input required type="time" disabled={!canChangeDateTime} value={editDraft.startTime} onChange={event => setEditDraft(current => current ? { ...current, startTime: event.target.value } : current)} /></label>
-          <label><span>Тривалість</span><select required value={String(editDraft.durationMinutes)} onChange={event => setEditDraft(current => current ? { ...current, durationMinutes: Number(event.target.value) } : current)}>
+          <label><span>{locale === "en" ? "Date" : "Дата"}</span><input required type="date" disabled={!canChangeDateTime} value={editDraft.date} onChange={event => setEditDraft(current => current ? { ...current, date: event.target.value } : current)} /></label>
+          <label><span>{locale === "en" ? "Time" : "Час"}</span><input required type="time" disabled={!canChangeDateTime} value={editDraft.startTime} onChange={event => setEditDraft(current => current ? { ...current, startTime: event.target.value } : current)} /></label>
+          <label><span>{locale === "en" ? "Duration" : "Тривалість"}</span><select required value={String(editDraft.durationMinutes)} onChange={event => setEditDraft(current => current ? { ...current, durationMinutes: Number(event.target.value) } : current)}>
             {[30, 60, 90, 120, 150, 180].map(minutes => <option key={minutes} value={minutes}>{minutes} хв</option>)}
           </select></label>
-          <label><span>Тип заняття</span><select required value={editDraft.lessonTypeName} onChange={event => setEditDraft(current => current ? { ...current, lessonTypeName: event.target.value } : current)}>
+          <label><span>{locale === "en" ? "Lesson type" : "Тип заняття"}</span><select required value={editDraft.lessonTypeName} onChange={event => setEditDraft(current => current ? { ...current, lessonTypeName: event.target.value } : current)}>
             {Array.from(new Set(demoLessons.map(lesson => lesson.lessonTypeName))).map(type => <option key={type}>{type}</option>)}
           </select></label>
-          <label className={styles.formWide}><span>Примітка</span><textarea rows={3} value={editDraft.notes ?? ""} onChange={event => setEditDraft(current => current ? { ...current, notes: event.target.value || null } : current)} /></label>
-          <div className={`${styles.dataMeta} ${styles.formWide}`}><strong>Номер заняття</strong><span>{selectedCourse ? (selectedLesson.courseLessonNumber ? `${selectedLesson.courseLessonNumber}/${selectedCourse.totalLessons}` : "Не нумерується") : "—"}</span></div>
+          <label className={styles.formWide}><span>{locale === "en" ? "Note" : "Примітка"}</span><textarea rows={3} value={editDraft.notes ?? ""} onChange={event => setEditDraft(current => current ? { ...current, notes: event.target.value || null } : current)} /></label>
+          <div className={`${styles.dataMeta} ${styles.formWide}`}><strong>{locale === "en" ? "Lesson number" : "Номер заняття"}</strong><span>{selectedCourse ? (selectedLesson.courseLessonNumber ? `${selectedLesson.courseLessonNumber}/${selectedCourse.totalLessons}` : "Не нумерується") : "—"}</span></div>
           {editError && <p className={`${styles.formError} ${styles.formWide}`} role="alert">{editError}</p>}
           <footer className={`${styles.lessonDialogFooter} ${styles.formWide}`}>
-            <button type="button" className="button secondary" onClick={cancelEditingLesson}>Скасувати</button>
+            <button type="button" className="button secondary" onClick={cancelEditingLesson}>{locale === "en" ? "Cancel" : "Скасувати"}</button>
             <button type="submit" className="button" disabled={editCourseIsFull}>{locale === "en" ? "Save changes" : "Зберегти зміни"}</button>
           </footer>
         </form> : <>
           <dl className={styles.lessonDetails}>
-            <div><dt>Учень</dt><dd>{selectedLesson.studentName}</dd></div>
-            <div><dt>Інструктор</dt><dd>{selectedLesson.instructorName ?? "Не призначено"}</dd></div>
-            <div><dt>Дата</dt><dd>{formatCalendarDate(selectedLesson.date, locale)}</dd></div>
-            <div><dt>Час</dt><dd>{selectedLesson.startTime}</dd></div>
-            <div><dt>Тривалість</dt><dd>{selectedLesson.durationMinutes} хв</dd></div>
-            <div><dt>Навчальні одиниці</dt><dd>{selectedLesson.trainingUnits ?? "Не вказано"}</dd></div>
-            <div><dt>Вартість за 60 хв</dt><dd>{selectedLesson.hourlyRate === null || selectedLesson.hourlyRate === undefined ? "Не вказано" : `${selectedLesson.hourlyRate} грн`}</dd></div>
+            <div><dt>{locale === "en" ? "Student" : "Учень"}</dt><dd>{selectedLesson.studentName}</dd></div>
+            <div><dt>{locale === "en" ? "Instructor" : "Інструктор"}</dt><dd>{selectedLesson.instructorName ?? "Не призначено"}</dd></div>
+            <div><dt>{locale === "en" ? "Date" : "Дата"}</dt><dd>{formatCalendarDate(selectedLesson.date, locale)}</dd></div>
+            <div><dt>{locale === "en" ? "Time" : "Час"}</dt><dd>{selectedLesson.startTime}</dd></div>
+            <div><dt>{locale === "en" ? "Duration" : "Тривалість"}</dt><dd>{selectedLesson.durationMinutes} хв</dd></div>
+            <div><dt>{locale === "en" ? "Training units" : "Навчальні одиниці"}</dt><dd>{selectedLesson.trainingUnits ?? "Не вказано"}</dd></div>
+            <div><dt>{locale === "en" ? "Rate per 60 min" : "Вартість за 60 хв"}</dt><dd>{selectedLesson.hourlyRate === null || selectedLesson.hourlyRate === undefined ? "Не вказано" : `${selectedLesson.hourlyRate} грн`}</dd></div>
             <div><dt>Курс</dt><dd>{selectedCourse?.name ?? "Без курсу"}</dd></div>
-            <div><dt>Номер заняття</dt><dd>{selectedCourse ? (selectedLesson.courseLessonNumber ? `${selectedLesson.courseLessonNumber}/${selectedCourse.totalLessons}` : "Не нумерується") : "—"}</dd></div>
-            <div><dt>Тип</dt><dd>{selectedLesson.lessonTypeName}</dd></div>
-            <div><dt>Статус</dt><dd><span className={styles.dialogStatus} style={{ color: statusColors[selectedLesson.status] }}>{statusLabels[selectedLesson.status]}</span></dd></div>
-            {selectedLesson.notes && <div className={styles.dialogNote}><dt>Примітка</dt><dd>{selectedLesson.notes}</dd></div>}
+            <div><dt>{locale === "en" ? "Lesson number" : "Номер заняття"}</dt><dd>{selectedCourse ? (selectedLesson.courseLessonNumber ? `${selectedLesson.courseLessonNumber}/${selectedCourse.totalLessons}` : "Не нумерується") : "—"}</dd></div>
+            <div><dt>{locale === "en" ? "Type" : "Тип"}</dt><dd>{selectedLesson.lessonTypeName}</dd></div>
+            <div><dt>{locale === "en" ? "Status" : "Статус"}</dt><dd><span className={styles.dialogStatus} style={{ color: statusColors[selectedLesson.status] }}>{statusLabels[selectedLesson.status]}</span></dd></div>
+            {selectedLesson.notes && <div className={styles.dialogNote}><dt>{locale === "en" ? "Note" : "Примітка"}</dt><dd>{selectedLesson.notes}</dd></div>}
           </dl>
           {selectedLesson.status === "scheduled" && <div className={styles.lessonStatusActions}>
-            <button type="button" className="button secondary" onClick={openMoveDialog}>Перенести</button>
-            <button type="button" className="button" onClick={() => changeLessonStatus("completed")}>Позначити проведеним</button>
-            <button type="button" className="button secondary" onClick={() => changeLessonStatus("cancelled")}>Скасувати заняття</button>
-            <button type="button" className="button secondary" onClick={() => changeLessonStatus("no_show")}>Учень не з’явився</button>
+            <button type="button" className="button secondary" onClick={openMoveDialog}>{locale === "en" ? "Reschedule" : "Перенести"}</button>
+            <button type="button" className="button" onClick={() => changeLessonStatus("completed")}>{locale === "en" ? "Mark as completed" : "Позначити проведеним"}</button>
+            <button type="button" className="button secondary" onClick={() => changeLessonStatus("cancelled")}>{locale === "en" ? "Cancel lesson" : "Скасувати заняття"}</button>
+            <button type="button" className="button secondary" onClick={() => changeLessonStatus("no_show")}>{locale === "en" ? "Student did not attend" : "Учень не з’явився"}</button>
           </div>}
           <footer className={styles.lessonDialogFooter}>
             <button type="button" className="button secondary" onClick={closeLessonDialog}>{locale === "en" ? "Close" : "Закрити"}</button>
@@ -494,15 +495,15 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
         onClose={() => setMoveDialogOpen(false)}
       >
         <header className={styles.lessonDialogHeader}>
-          <div><span className={styles.dialogEyebrow}>ДЕМО РЕЖИМ · ЛОКАЛЬНІ ДАНІ</span><h2 id="demo-move-dialog-title">{locale === "en" ? "Reschedule lesson" : "Перенести заняття"}</h2></div>
+          <div><span className={styles.dialogEyebrow}>{locale === "en" ? "DEMO MODE · LOCAL DATA" : "ДЕМО РЕЖИМ · ЛОКАЛЬНІ ДАНІ"}</span><h2 id="demo-move-dialog-title">{locale === "en" ? "Reschedule lesson" : "Перенести заняття"}</h2></div>
           <button type="button" className={styles.dialogIconButton} aria-label="Закрити діалог перенесення" onClick={closeMoveDialog}>×</button>
         </header>
         <form className={styles.moveForm} onSubmit={moveLesson}>
-          <label><span>Нова дата</span><input required type="date" value={moveDate} onChange={event => setMoveDate(event.target.value)} /></label>
-          <label><span>Новий час</span><input required type="time" value={moveStartTime} onChange={event => setMoveStartTime(event.target.value)} /></label>
+          <label><span>{locale === "en" ? "New date" : "Нова дата"}</span><input required type="date" value={moveDate} onChange={event => setMoveDate(event.target.value)} /></label>
+          <label><span>{locale === "en" ? "New time" : "Новий час"}</span><input required type="time" value={moveStartTime} onChange={event => setMoveStartTime(event.target.value)} /></label>
           {moveError && <p className={styles.formError} role="alert">{moveError}</p>}
           <footer className={styles.lessonDialogFooter}>
-            <button type="button" className="button secondary" onClick={closeMoveDialog}>Скасувати</button>
+            <button type="button" className="button secondary" onClick={closeMoveDialog}>{locale === "en" ? "Cancel" : "Скасувати"}</button>
             <button type="submit" className="button">{locale === "en" ? "Confirm" : "Підтвердити"}</button>
           </footer>
         </form>
