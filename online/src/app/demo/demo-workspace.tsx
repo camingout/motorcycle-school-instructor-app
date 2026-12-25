@@ -6,6 +6,7 @@ import { DemoCalendar } from "./demo-calendar";
 import { DemoCoursesPanel } from "./demo-courses-panel";
 import { DemoStudentsPanel } from "./demo-students-panel";
 import styles from "./demo.module.css";
+import { localizeDemoText } from "@/demo/demo-data";
 
 type Panel = "schedule" | "students" | "courses";
 type Drawer = "requests" | "changes" | null;
@@ -86,12 +87,12 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
         </div>
       </aside>
 
-      {mobileMenuOpen && <button type="button" className="instructor-sidebar-backdrop" aria-label="Закрити навігацію" onClick={() => setMobileMenuOpen(false)} />}
+      {mobileMenuOpen && <button type="button" className="instructor-sidebar-backdrop" aria-label={labels.closeNav} onClick={() => setMobileMenuOpen(false)} />}
 
       <header className="instructor-workspace-topbar" onKeyDown={closeMenuOnEscape}>
         <button type="button" className="instructor-mobile-menu-toggle" aria-label={mobileMenuOpen ? labels.closeNav : labels.openNav} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(open => !open)}>{mobileMenuOpen ? "×" : "☰"}</button>
         <div className="instructor-topbar-context">
-          <span>INSTRUCTOR PRO · ДЕМО</span>
+          <span>INSTRUCTOR PRO · {en ? "DEMO" : "ДЕМО"}</span>
           <strong>{title}</strong>
           <small>{description}</small>
         </div>
@@ -99,8 +100,8 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
           <a className={styles.topbarButton} href={en ? "/demo" : "/en/demo"} lang={en ? "uk" : "en"}>{en ? "UA" : "EN"}</a>
           <label className={styles.branchSelect}>
             <span>{labels.branch}</span>
-            <select aria-label="Демонстраційна філія" value={branch} onChange={event => { setBranch(event.target.value); setNotice(labels.branchSelected(event.target.value)); }}>
-              {branches.map(name => <option key={name}>{name}</option>)}
+            <select aria-label={en ? "Demo branch" : "Демонстраційна філія"} value={branch} onChange={event => { setBranch(branches.find(name => localizeDemoText(name, locale) === event.target.value) ?? event.target.value); setNotice(labels.branchSelected(event.target.value)); }}>
+              {branches.map(name => <option key={name}>{localizeDemoText(name, locale)}</option>)}
             </select>
           </label>
           <button type="button" className={styles.topbarButton} aria-expanded={drawer === "requests"} onClick={() => { setDrawer(drawer === "requests" ? null : "requests"); setNotice(""); }}>{labels.requests} <span>{visibleRequests.length}</span></button>
@@ -115,7 +116,7 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
       </div>
 
       {drawer && <>
-        <button type="button" className={styles.drawerBackdrop} aria-label="Закрити панель" onClick={() => setDrawer(null)} />
+        <button type="button" className={styles.drawerBackdrop} aria-label={labels.closePanel} onClick={() => setDrawer(null)} />
         <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="demo-drawer-title" onKeyDown={closeMenuOnEscape}>
           <header className={styles.drawerHeader}>
             <div><h2 id="demo-drawer-title">{drawer === "requests" ? labels.requestsTitle : labels.changesTitle}</h2><p>{labels.localData}</p></div>
@@ -123,13 +124,13 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
           </header>
           <div className={styles.drawerList}>
             {drawer === "requests" ? visibleRequests.map((id, index) => <article className={styles.drawerCard} key={id}>
-              <strong>{index ? "Максим Бондар" : "Дарина Левченко"}</strong><span>Запит на пробне заняття · {index ? "завтра, 12:00" : "сьогодні, 15:30"}</span>
+              <strong>{index ? (en ? "Maksym Bondar" : "Максим Бондар") : (en ? "Daryna Levchenko" : "Дарина Левченко")}</strong><span>{en ? `Trial lesson request · ${index ? "tomorrow, 12:00 PM" : "today, 3:30 PM"}` : `Запит на пробне заняття · ${index ? "завтра, 12:00" : "сьогодні, 15:30"}`}</span>
               <button type="button" className="button secondary" onClick={() => setVisibleRequests(current => current.filter(item => item !== id))}>{labels.markViewed}</button>
             </article>) : visibleChanges.map(id => <article className={styles.drawerCard} key={id}>
-              <strong>Ірина Мельник</strong><span>Просить перенести заняття на четвер, 10:00</span>
+              <strong>{en ? "Iryna Melnyk" : "Ірина Мельник"}</strong><span>{en ? "Requests to reschedule the lesson to Thursday, 10:00 AM" : "Просить перенести заняття на четвер, 10:00"}</span>
               <button type="button" className="button secondary" onClick={() => setVisibleChanges(current => current.filter(item => item !== id))}>{labels.hideNotice}</button>
             </article>)}
-            {((drawer === "requests" && visibleRequests.length === 0) || (drawer === "changes" && visibleChanges.length === 0)) && <p className={styles.drawerEmpty}>Немає демонстраційних елементів.</p>}
+            {((drawer === "requests" && visibleRequests.length === 0) || (drawer === "changes" && visibleChanges.length === 0)) && <p className={styles.drawerEmpty}>{labels.empty}</p>}
           </div>
         </aside>
       </>}
