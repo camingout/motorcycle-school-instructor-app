@@ -8,7 +8,9 @@ import styles from "./demo.module.css";
 
 type View = "list" | "load";
 
-const statusLabels: Record<DemoCalendarLesson["status"], string> = {
+const statusLabels: Record<DemoCalendarLesson["status"], string> = locale === "en" ? {
+  scheduled: "Scheduled", completed: "Completed", cancelled: "Cancelled", no_show: "No-show",
+} : {
   scheduled: "Заплановано",
   completed: "Проведено",
   cancelled: "Скасовано",
@@ -336,7 +338,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
                 <label><span>Ім’я та прізвище</span><input required value={newStudentName} onChange={event => setNewStudentName(event.target.value)} /></label>
                 <label><span>Телефон</span><input required type="tel" value={newStudentPhone} onChange={event => setNewStudentPhone(event.target.value)} /></label>
                 {newStudentError && <p className={styles.formError} role="alert">{newStudentError}</p>}
-                <div><button type="button" className="button secondary" onClick={() => setIsAddingStudent(false)}>Скасувати</button><button type="button" className="button" onClick={addStudent}>Додати учня</button></div>
+                <div><button type="button" className="button secondary" onClick={() => setIsAddingStudent(false)}>{locale === "en" ? "Cancel" : "Скасувати"}</button><button type="button" className="button" onClick={addStudent}>{locale === "en" ? "Add student" : "Додати учня"}</button></div>
               </div>}
               <label className={styles.formWide}><span>Навчальна програма</span><select disabled={!studentId} value={courseId} onChange={event => { setCourseId(event.target.value); setCreateError(""); }}>
                 <option value="">{studentId ? "Разове заняття · без курсу" : "Спочатку виберіть учня"}</option>
@@ -356,12 +358,12 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
               <label className={styles.formWide}><span>Примітка</span><textarea rows={2} value={notes} onChange={event => setNotes(event.target.value)} /></label>
               {!createTimeAvailable && <p className={`${styles.formError} ${styles.formWide}`} role="status">Час недоступний: перевірте графік дня та тривалість.</p>}
               {createError && <p className={`${styles.formError} ${styles.formWide}`} role="alert">{createError}</p>}
-              <button type="submit" className={`button ${styles.formWide}`} disabled={!studentId || !createTimeAvailable || (!!selectedCourseProgress && selectedCourseProgress.remainingLessons === 0)}>Додати заняття</button>
+              <button type="submit" className={`button ${styles.formWide}`} disabled={!studentId || !createTimeAvailable || (!!selectedCourseProgress && selectedCourseProgress.remainingLessons === 0)}>{locale === "en" ? "Add lesson" : "Додати заняття"}</button>
             </form>
           </section>
 
           <section className={styles.dayScheduleCard} aria-labelledby="demo-day-schedule-title">
-            <header className={styles.dayScheduleHeader}><div><span className={styles.dialogEyebrow}>ДЕННИЙ ГРАФІК</span><h2 id="demo-day-schedule-title">Графік дня</h2><p>{formatCalendarDate(date, locale)}</p></div><button type="button" className="button secondary" onClick={selectToday}>Сьогодні</button></header>
+            <header className={styles.dayScheduleHeader}><div><span className={styles.dialogEyebrow}>ДЕННИЙ ГРАФІК</span><h2 id="demo-day-schedule-title">{locale === "en" ? "Daily schedule" : "Графік дня"}</h2><p>{formatCalendarDate(date, locale)}</p></div><button type="button" className="button secondary" onClick={selectToday}>Сьогодні</button></header>
             <p className={styles.dayScheduleInstructor}>{demoInstructors.find(instructor => instructor.id === instructorId)?.fullName}</p>
             <ol className={styles.daySlots} aria-label="Погодинні слоти з 09:00 до 19:00">
               {daySlots.map(slot => <li key={slot.startTime}>
@@ -373,7 +375,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
             </ol>
             <p className={styles.outsideSchedule}><span aria-hidden="true" />Поза графіком: до 09:00 та після 19:00</p>
             <div className={styles.dayScheduleLegend} aria-label="Умовні позначення">
-              <span className={styles.slot_free}>Вільно</span><span className={styles.slot_busy}>Зайнято</span><span className={styles.slot_break}>Перерва</span><span className={styles.slot_off}>Поза графіком</span>
+              <span className={styles.slot_free}>{locale === "en" ? "Available" : "Вільно"}</span><span className={styles.slot_busy}>{locale === "en" ? "Booked" : "Зайнято"}</span><span className={styles.slot_break}>{locale === "en" ? "Break" : "Перерва"}</span><span className={styles.slot_off}>Поза графіком</span>
             </div>
           </section>
         </div>
@@ -457,7 +459,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
           {editError && <p className={`${styles.formError} ${styles.formWide}`} role="alert">{editError}</p>}
           <footer className={`${styles.lessonDialogFooter} ${styles.formWide}`}>
             <button type="button" className="button secondary" onClick={cancelEditingLesson}>Скасувати</button>
-            <button type="submit" className="button" disabled={editCourseIsFull}>Зберегти зміни</button>
+            <button type="submit" className="button" disabled={editCourseIsFull}>{locale === "en" ? "Save changes" : "Зберегти зміни"}</button>
           </footer>
         </form> : <>
           <dl className={styles.lessonDetails}>
@@ -481,8 +483,8 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
             <button type="button" className="button secondary" onClick={() => changeLessonStatus("no_show")}>Учень не з’явився</button>
           </div>}
           <footer className={styles.lessonDialogFooter}>
-            <button type="button" className="button secondary" onClick={closeLessonDialog}>Закрити</button>
-            <button type="button" className="button" onClick={beginEditingLesson}>Редагувати</button>
+            <button type="button" className="button secondary" onClick={closeLessonDialog}>{locale === "en" ? "Close" : "Закрити"}</button>
+            <button type="button" className="button" onClick={beginEditingLesson}>{locale === "en" ? "Edit" : "Редагувати"}</button>
           </footer>
         </>}
       </dialog>}
@@ -494,7 +496,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
         onClose={() => setMoveDialogOpen(false)}
       >
         <header className={styles.lessonDialogHeader}>
-          <div><span className={styles.dialogEyebrow}>ДЕМО РЕЖИМ · ЛОКАЛЬНІ ДАНІ</span><h2 id="demo-move-dialog-title">Перенести заняття</h2></div>
+          <div><span className={styles.dialogEyebrow}>ДЕМО РЕЖИМ · ЛОКАЛЬНІ ДАНІ</span><h2 id="demo-move-dialog-title">{locale === "en" ? "Reschedule lesson" : "Перенести заняття"}</h2></div>
           <button type="button" className={styles.dialogIconButton} aria-label="Закрити діалог перенесення" onClick={closeMoveDialog}>×</button>
         </header>
         <form className={styles.moveForm} onSubmit={moveLesson}>
@@ -503,7 +505,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
           {moveError && <p className={styles.formError} role="alert">{moveError}</p>}
           <footer className={styles.lessonDialogFooter}>
             <button type="button" className="button secondary" onClick={closeMoveDialog}>Скасувати</button>
-            <button type="submit" className="button">Підтвердити</button>
+            <button type="submit" className="button">{locale === "en" ? "Confirm" : "Підтвердити"}</button>
           </footer>
         </form>
       </dialog>}
