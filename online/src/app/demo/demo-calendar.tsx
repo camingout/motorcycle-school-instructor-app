@@ -442,8 +442,8 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
           </select> : <output className={styles.readOnlyField}>{selectedCourse ? localizeDemoText(selectedCourse.name, locale) : t("Без курсу", "No course")}</output>}
             {editCourseProgress && <small className={editCourseIsFull ? styles.formError : ""}>
               {editCourseIsFull
-                ? `У курсі немає вільних номерів (${editCourseProgress.occupiedLessons}/${editCourse?.totalLessons}).`
-                : `Вільно номерів: ${editCourseProgress.remainingLessons} з ${editCourse?.totalLessons}.`}
+                ? t(`У курсі немає вільних номерів (${editCourseProgress.occupiedLessons}/${editCourse?.totalLessons}).`, `No lesson slots available (${editCourseProgress.occupiedLessons}/${editCourse?.totalLessons}).`)
+                : t(`Вільно номерів: ${editCourseProgress.remainingLessons} з ${editCourse?.totalLessons}.`, `Available slots: ${editCourseProgress.remainingLessons} of ${editCourse?.totalLessons}.`)}
             </small>}
           </label>
           <label><span>{locale === "en" ? "Date" : "Дата"}</span><input required type="date" disabled={!canChangeDateTime} value={editDraft.date} onChange={event => setEditDraft(current => current ? { ...current, date: event.target.value } : current)} /></label>
@@ -455,7 +455,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
             {Array.from(new Set(demoLessons.map(lesson => lesson.lessonTypeName))).map(type => <option key={type} value={type}>{localizeDemoText(type, locale)}</option>)}
           </select></label>
           <label className={styles.formWide}><span>{locale === "en" ? "Note" : "Примітка"}</span><textarea rows={3} value={editDraft.notes ?? ""} onChange={event => setEditDraft(current => current ? { ...current, notes: event.target.value || null } : current)} /></label>
-          <div className={`${styles.dataMeta} ${styles.formWide}`}><strong>{locale === "en" ? "Lesson number" : "Номер заняття"}</strong><span>{selectedCourse ? (selectedLesson.courseLessonNumber ? `${selectedLesson.courseLessonNumber}/${selectedCourse.totalLessons}` : "Не нумерується") : "—"}</span></div>
+          <div className={`${styles.dataMeta} ${styles.formWide}`}><strong>{locale === "en" ? "Lesson number" : "Номер заняття"}</strong><span>{selectedCourse ? (selectedLesson.courseLessonNumber ? `${selectedLesson.courseLessonNumber}/${selectedCourse.totalLessons}` : t("Не нумерується", "Not numbered")) : "—"}</span></div>
           {editError && <p className={`${styles.formError} ${styles.formWide}`} role="alert">{editError}</p>}
           <footer className={`${styles.lessonDialogFooter} ${styles.formWide}`}>
             <button type="button" className="button secondary" onClick={cancelEditingLesson}>{locale === "en" ? "Cancel" : "Скасувати"}</button>
