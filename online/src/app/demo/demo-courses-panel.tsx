@@ -18,7 +18,7 @@ export function DemoCoursesPanel({ lessons, locale = "uk" }: { lessons: readonly
           const progress = Math.round(courseProgress.completedLessons / course.totalLessons * 100);
           return <article className={styles.dataCard} key={course.id}>
             <h2>{course.name}</h2>
-            <span className={styles.courseStudent}>{student?.fullName ?? "{en ? "Student not found" : "Учня не знайдено"}"}</span>
+            <span className={styles.courseStudent}>{student?.fullName ?? (en ? "Student not found" : "Учня не знайдено")}</span>
             <div className={styles.dataMeta}><strong>{courseProgress.completedLessons}/{course.totalLessons} {en ? "completed" : "проведено"}</strong><span>{courseProgress.occupiedLessons} {en ? "slots used · " : "номерів зайнято · "}{courseProgress.remainingLessons}{en ? " available" : " вільно"}</span></div>
             <div className={styles.progressTrack} role="progressbar" aria-label={`Прогрес курсу: ${course.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>
             <p>{progress}% {en ? "of course completed" : "курсу завершено"}</p>
