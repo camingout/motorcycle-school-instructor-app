@@ -8,9 +8,7 @@ import styles from "./demo.module.css";
 
 type View = "list" | "load";
 
-const statusLabels: Record<DemoCalendarLesson["status"], string> = locale === "en" ? {
-  scheduled: "Scheduled", completed: "Completed", cancelled: "Cancelled", no_show: "No-show",
-} : {
+const statusLabels: Record<DemoCalendarLesson["status"], string> = {
   scheduled: "Заплановано",
   completed: "Проведено",
   cancelled: "Скасовано",
