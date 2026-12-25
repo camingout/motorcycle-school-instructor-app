@@ -389,9 +389,9 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
             <button type="button" role="tab" aria-selected={view === "load"} className={view === "load" ? "button" : "button secondary"} onClick={() => setView("load")}>Завантаження місяця</button>
           </div>
           {view === "list" ? lessons.length ? <div className={styles.lessonList}>
-            {lessons.map(lesson => <article role="button" tabIndex={0} className={`${styles.lessonCard} ${styles.dataCard}`} key={lesson.id} onClick={() => openLesson(lesson.id)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openLesson(lesson.id); } }} aria-label={`${lesson.studentName}, ${formatLessonDate(lesson.startsAt)}, ${statusLabels[lesson.status]}`}>
+            {lessons.map(lesson => <article role="button" tabIndex={0} className={`${styles.lessonCard} ${styles.dataCard}`} key={lesson.id} onClick={() => openLesson(lesson.id)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openLesson(lesson.id); } }} aria-label={`${lesson.studentName}, ${formatLessonDate(lesson.startsAt, locale)}, ${statusLabels[lesson.status]}`}>
               <div className={styles.lessonCardHeading}><strong>{lesson.studentName}</strong><span style={{ color: statusColors[lesson.status] }}>{statusLabels[lesson.status]}</span></div>
-              <span>{formatLessonDate(lesson.startsAt)} · {lesson.durationMinutes} хв</span>
+              <span>{formatLessonDate(lesson.startsAt, locale)} · {lesson.durationMinutes} хв</span>
               <span>{lesson.courseName ? `${lesson.courseName} · ${lesson.courseProgress?.completedLessons}/${coursesById.get(lesson.courseId ?? "")?.totalLessons} проведено${lesson.courseLessonNumber ? ` · заняття №${lesson.courseLessonNumber}` : ""} · ` : ""}{lesson.lessonTypeName}{lesson.notes ? ` · ${lesson.notes}` : ""}</span>
             </article>)}
           </div> : <p className="schedule-help">На цей місяць занять немає.</p> : <div className={styles.monthLoad}>
