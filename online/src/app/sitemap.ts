@@ -56,6 +56,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       },
     },
     {
+      url: "https://motoinstructor.app/demo",
+      changeFrequency: "monthly",
+      priority: 0.75,
+      alternates: {
+        languages: {
+          uk: "https://motoinstructor.app/demo",
+          en: "https://motoinstructor.app/en/demo",
+        },
+      },
+    },
+    {
+      url: "https://motoinstructor.app/en/demo",
+      changeFrequency: "monthly",
+      priority: 0.75,
+      alternates: {
+        languages: {
+          uk: "https://motoinstructor.app/demo",
+          en: "https://motoinstructor.app/en/demo",
+        },
+      },
+    },
+    {
       url: "https://motoinstructor.app/en/download",
       changeFrequency: "monthly",
       priority: 0.8,
