@@ -314,7 +314,8 @@
 .mh-mobile-menu-toggle:focus-visible,.mh-theme-toggle:focus-visible{outline:2px solid var(--mh-accent);outline-offset:3px}
 .mh-mobile-nav-login{display:none}
 @media(max-width:680px){
-  .mh-header{position:sticky}
+  .mh-header{position:sticky;top:0}
+  .demo-public-header{background:var(--mh-bg);box-shadow:0 1px 8px #101a1710}
   .mh-header-cta{display:none}
   .mh-mobile-menu-toggle{display:inline-flex}
   .mh-public-nav{display:none;position:absolute;top:calc(100% + 1px);left:0;right:0;z-index:120;flex-direction:column;align-items:stretch;gap:3px;padding:10px;border:1px solid var(--mh-line);border-radius:0 0 13px 13px;background:var(--mh-bg);box-shadow:0 14px 28px #101a1720}
