@@ -495,5 +495,5 @@ export default function HomePhoneDemo({ locale = "uk" }: { locale?: "uk" | "en" 
     <span className={styles.tapHint}>Натисніть, щоб дослідити <span>↗</span></span>
     {expanded && <button id="home-phone-close" className={styles.closeButton} type="button" onClick={() => { stopAutoPlay(); setExpanded(false); }} aria-label="Згорнути демо смартфон">×</button>}
     <div className={styles.mobileDisclaimer}>Вигадані дані · без підключення до облікового запису</div>
-  </div>;
+  </div>);
 }
