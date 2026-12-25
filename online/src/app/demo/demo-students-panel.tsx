@@ -1,4 +1,4 @@
-import { demoCourses } from "@/demo/demo-data";
+import { demoCourses, localizeDemoText } from "@/demo/demo-data";
 import type { DemoLesson, DemoStudent } from "@/demo/demo-data";
 import { getDemoCourseProgress } from "@/demo/demo-data-adapter";
 import styles from "./demo.module.css";
@@ -15,11 +15,11 @@ export function DemoStudentsPanel({ lessons, students, locale = "uk" }: { lesson
         {students.map(student => {
           const courses = demoCourses.filter(course => course.studentId === student.id);
           return <article className={styles.dataCard} key={student.id}>
-            <h2>{student.fullName}</h2>
+            <h2>{localizeDemoText(student.fullName, locale)}</h2>
             <p>{student.phone}</p>
             {courses.length ? courses.map(course => {
               const progress = getDemoCourseProgress(course, lessons);
-              return <div key={course.id} className={styles.dataMeta}><strong>{course.name}</strong><span>{progress.completedLessons}/{course.totalLessons} {en ? "lessons" : "занять"}</span></div>;
+              return <div key={course.id} className={styles.dataMeta}><strong>{localizeDemoText(course.name, locale)}</strong><span>{progress.completedLessons}/{course.totalLessons} {en ? "lessons" : "занять"}</span></div>;
             }) : <p>{en ? "No course assigned yet." : "Курс ще не призначено."}</p>}
           </article>;
         })}
