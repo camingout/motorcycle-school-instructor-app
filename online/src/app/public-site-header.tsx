@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePreferences } from "./preferences-provider";
 
 type Locale = "uk" | "en";
-type Page = "home" | "download" | "knowledge";
+type Page = "home" | "download" | "demo" | "knowledge";
 
 type Props = {
   locale: Locale;
@@ -19,6 +19,7 @@ const copy = {
   uk: {
     home: "Головна",
     download: "Завантажити",
+    demo: "Демо",
     knowledge: "База знань",
     language: "EN",
     languageLabel: "English version",
@@ -34,6 +35,7 @@ const copy = {
   en: {
     home: "Home",
     download: "Download",
+    demo: "Demo",
     knowledge: "Knowledge Base",
     language: "UA",
     languageLabel: "Ukrainian version",
@@ -53,16 +55,16 @@ export default function PublicSiteHeader({ locale, currentPage, languageHref, sh
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const labels = copy[locale];
   const paths = locale === "uk"
-    ? { home: "/", download: "/download", knowledge: "/knowledge/" }
-    : { home: "/en", download: "/en/download", knowledge: "/en/knowledge/" };
+    ? { home: "/", download: "/download", demo: "/demo", knowledge: "/knowledge/" }
+    : { home: "/en", download: "/en/download", demo: "/en/demo", knowledge: "/en/knowledge/" };
 
   // A language switch stays on the equivalent page when that translation exists.
   // Knowledge pages can pass an explicit counterpart; until then use the translated home.
   const defaultLanguageHref = currentPage === "knowledge"
     ? (locale === "uk" ? "/en" : "/")
     : locale === "uk"
-      ? (currentPage === "download" ? "/en/download" : "/en")
-      : (currentPage === "download" ? "/download" : "/");
+      ? (currentPage === "download" ? "/en/download" : currentPage === "demo" ? "/en/demo" : "/en")
+      : (currentPage === "download" ? "/download" : currentPage === "demo" ? "/demo" : "/");
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -76,6 +78,7 @@ export default function PublicSiteHeader({ locale, currentPage, languageHref, sh
   const navItems: { id: Page; href: string; label: string }[] = [
     { id: "home", href: paths.home, label: labels.home },
     { id: "download", href: paths.download, label: labels.download },
+    { id: "demo", href: paths.demo, label: labels.demo },
     ...(showKnowledgeBase || currentPage === "knowledge"
       ? [{ id: "knowledge" as const, href: paths.knowledge, label: labels.knowledge }]
       : []),
