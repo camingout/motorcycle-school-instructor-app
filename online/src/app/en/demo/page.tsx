@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DemoWorkspace } from "../../demo/demo-workspace";
+import PublicSiteHeader from "../../public-site-header";
 
 export const metadata: Metadata = {
   title: "Motorcycle School Software Demo | Motoinstructor.app",
@@ -22,5 +23,8 @@ export const metadata: Metadata = {
 };
 
 export default function EnglishDemoPage() {
-  return <DemoWorkspace locale="en" />;
+  return <>
+    <PublicSiteHeader locale="en" currentPage="demo" />
+    <DemoWorkspace locale="en" />
+  </>;
 }

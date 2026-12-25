@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DemoWorkspace } from "./demo-workspace";
+import PublicSiteHeader from "../public-site-header";
 
 export const metadata: Metadata = {
   title: "Інтерактивне демо системи для мотошколи | Motoinstructor.app",
@@ -22,5 +23,8 @@ export const metadata: Metadata = {
 };
 
 export default function DemoPage() {
-  return <DemoWorkspace />;
+  return <>
+    <PublicSiteHeader locale="uk" currentPage="demo" />
+    <DemoWorkspace />
+  </>;
 }
