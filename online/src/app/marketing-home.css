@@ -384,3 +384,12 @@
 @media(max-width:680px){
   .mh-public-nav{box-shadow:none}
 }
+
+
+/* Use the real Android screenshots from the download page on both homepages. */
+.mh-home-android-screen{display:block;width:auto;max-width:100%;height:auto;max-height:440px;object-fit:contain;filter:drop-shadow(0 22px 28px #10251b30)}
+.mh-home-android-screen-students{max-height:430px}
+.mh-home-android-screen-schedule{max-height:310px;transform:rotate(2deg)}
+.mh-app-download-mark .mh-home-android-screen{position:relative;z-index:1}
+@media(max-width:680px){.mh-home-android-screen{max-height:390px}.mh-home-android-screen-schedule{max-height:290px}}
+[data-theme="dark"] .mh-home-android-screen{filter:drop-shadow(0 22px 28px #00000055)}
