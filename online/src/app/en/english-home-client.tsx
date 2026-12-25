@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import PublicSiteHeader from "../public-site-header";
 import HomePhoneDemo from "../home-phone-demo";
+import { usePreferences } from "../preferences-provider";
 
 const tools = [
   { number: "01", icon: "▦", title: "Lesson schedule", text: "Plan your workday, review upcoming lessons and keep your calendar organised." },
@@ -19,6 +20,8 @@ const faqs = [
 ];
 
 export default function EnglishHomeClient() {
+  const { theme } = usePreferences();
+  const screenTheme = theme === "dark" ? "dark" : "light";
   useEffect(() => { document.documentElement.lang = "en"; }, []);
 
   return (
@@ -52,7 +55,7 @@ export default function EnglishHomeClient() {
 
       <section className="mh-instructor-section" id="instructors">
         <div className="mh-instructor-copy"><span className="mh-eyebrow">FOR INDEPENDENT MOTORCYCLE INSTRUCTORS</span><h2>Your practice.<br /><em>Your way.</em></h2><p>No more keeping your schedule in one spreadsheet, student contacts on your phone and completed lessons in random notes. Organise your daily work in one app.</p><ul><li>Plan your own lesson schedule</li><li>Keep student information in one place</li><li>Record completed lessons</li><li>Work from your phone between sessions or at the training area</li></ul><a className="mh-text-link" href="/sign-in">Create your workspace <span>↗</span></a></div>
-        <div className="mh-mobile-visual"><div className="mh-phone"><div className="mh-phone-notch" /><div className="mh-phone-label">MOTOINSTRUCTOR.APP</div><div className="mh-phone-title">My students</div><div className="mh-student"><span>AK</span><div><b>Andrew K.</b><small>Practical lessons</small></div><i>›</i></div><div className="mh-student"><span>OM</span><div><b>Olivia M.</b><small>Course · 4/10 lessons</small></div><i>›</i></div><div className="mh-student"><span>MV</span><div><b>Max W.</b><small>Practical lessons</small></div><i>›</i></div><div className="mh-phone-bottom"><span>⌂</span><span>▦</span><span>◎</span><span>☰</span></div></div></div>
+        <div className="mh-mobile-visual"><img className="mh-home-android-screen mh-home-android-screen-students" src={`/download/screens/students-en-${screenTheme}.svg`} alt="Instructor Pro Android student list screen" loading="lazy" width="380" height="620" /></div>
       </section>
 
       <section className="mh-app-download">
@@ -63,8 +66,8 @@ export default function EnglishHomeClient() {
           <a className="mh-button" href="/en/download">Download the app <span>↓</span></a>
           <span className="mh-app-download-note">Official Android app page with the latest available APK release</span>
         </div>
-        <div className="mh-app-download-mark" aria-hidden="true">
-          <div className="mh-app-download-phone"><span className="mh-app-phone-notch" /><span className="mh-app-phone-brand">INSTRUCTOR PRO</span><b>My day</b><div><strong>4</strong><span>lessons today</span></div><i>09:00&nbsp;&nbsp; Practical lesson</i><i>11:00&nbsp;&nbsp; Practical lesson</i><i>15:00&nbsp;&nbsp; Practical lesson</i></div>
+        <div className="mh-app-download-mark">
+          <img className="mh-home-android-screen mh-home-android-screen-schedule" src={`/download/screens/schedule-en-${screenTheme}.svg`} alt="Instructor Pro Android lesson schedule screen" loading="lazy" width="380" height="620" />
           <span className="mh-app-download-orbit">ANDROID</span>
         </div>
       </section>
