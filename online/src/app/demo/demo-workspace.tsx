@@ -75,7 +75,7 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
                 else { setNotice(`${en ? ({ overview: labels.overview, schedule: labels.schedule, students: labels.students, courses: labels.courses, booking: labels.booking, settings: labels.settings }[item.id] ?? item.label) : item.label}: ${labels.notAvailable}`); setMobileMenuOpen(false); }
               }}
             >
-              <span className="instructor-sidebar-icon" aria-hidden="true">{item.icon}</span><span>{en ? labels[item.id as keyof typeof labels] ?? item.label : item.label}</span>
+              <span className="instructor-sidebar-icon" aria-hidden="true">{item.icon}</span><span>{en ? ({ overview: labels.overview, schedule: labels.schedule, students: labels.students, courses: labels.courses, booking: labels.booking, settings: labels.settings }[item.id] ?? item.label) : item.label}</span>
             </button>;
           })}
         </nav>
@@ -95,7 +95,7 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
           <strong>{title}</strong>
           <small>{description}</small>
         </div>
-        <div className={styles.topbarActions}>
+        <div className={styles.topbarActions}>\n          <a className={styles.topbarButton} href={en ? "/demo" : "/en/demo"} lang={en ? "uk" : "en"}>{en ? "UA" : "EN"}</a>
           <label className={styles.branchSelect}>
             <span>{labels.branch}</span>
             <select aria-label="Демонстраційна філія" value={branch} onChange={event => { setBranch(event.target.value); setNotice(labels.branchSelected(event.target.value)); }}>
