@@ -168,7 +168,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
       return;
     }
     if (editCourseIsFull) {
-      setEditError(`У курсі «${editCourse?.name}» немає вільних номерів (${editCourseProgress?.occupiedLessons}/${editCourse?.totalLessons}).`);
+      setEditError(t(`У курсі «${editCourse?.name}» немає вільних номерів (${editCourseProgress?.occupiedLessons}/${editCourse?.totalLessons}).`, `There are no available lesson slots in ${localizeDemoText(editCourse?.name, "en")} (${editCourseProgress?.occupiedLessons}/${editCourse?.totalLessons}).`));
       return;
     }
     if (selectedLesson.instructorId && !isDemoTimeAvailable(editDraft.date, selectedLesson.instructorId, editDraft.startTime, editDraft.durationMinutes, sourceLessons, selectedLesson.id)) {
@@ -238,7 +238,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
       return;
     }
     if (selectedCourseProgress && selectedCourseProgress.remainingLessons === 0) {
-      setCreateError(`У курсі «${formCourse?.name}» вільних номерів не залишилося (${selectedCourseProgress.occupiedLessons}/${formCourse?.totalLessons}).`);
+      setCreateError(t(`У курсі «${formCourse?.name}» вільних номерів не залишилося (${selectedCourseProgress.occupiedLessons}/${formCourse?.totalLessons}).`, `No lesson slots remain in ${localizeDemoText(formCourse?.name, "en")} (${selectedCourseProgress.occupiedLessons}/${formCourse?.totalLessons}).`));
       return;
     }
     if (!createTimeAvailable) {
@@ -391,7 +391,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
             <button type="button" role="tab" aria-selected={view === "load"} className={view === "load" ? "button" : "button secondary"} onClick={() => setView("load")}>{locale === "en" ? "Monthly workload" : "Завантаження місяця"}</button>
           </div>
           {view === "list" ? lessons.length ? <div className={styles.lessonList}>
-            {lessons.map(lesson => <article role="button" tabIndex={0} className={`${styles.lessonCard} ${styles.dataCard}`} key={lesson.id} onClick={() => openLesson(lesson.id)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openLesson(lesson.id); } }} aria-label={`${lesson.studentName}, ${formatLessonDate(lesson.startsAt, locale)}, ${statusLabels[lesson.status]}`}>
+            {lessons.map(lesson => <article role="button" tabIndex={0} className={`${styles.lessonCard} ${styles.dataCard}`} key={lesson.id} onClick={() => openLesson(lesson.id)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openLesson(lesson.id); } }} aria-label={`${localizeDemoText(lesson.studentName, locale)}, ${formatLessonDate(lesson.startsAt, locale)}, ${statusLabels[lesson.status]}`}>
               <div className={styles.lessonCardHeading}><strong>{localizeDemoText(lesson.studentName, locale)}</strong><span style={{ color: statusColors[lesson.status] }}>{statusLabels[lesson.status]}</span></div>
               <span>{formatLessonDate(lesson.startsAt, locale)} · {lesson.durationMinutes} {locale === "en" ? "min" : "хв"}</span>
               <span>{lesson.courseName ? `${localizeDemoText(lesson.courseName, locale)} · ${lesson.courseProgress?.completedLessons}/${coursesById.get(lesson.courseId ?? "")?.totalLessons} ${t("проведено", "completed")}${lesson.courseLessonNumber ? ` · ${t("заняття №", "lesson #")}${lesson.courseLessonNumber}` : ""} · ` : ""}{localizeDemoText(lesson.lessonTypeName, locale)}{lesson.notes ? ` · ${localizeDemoText(lesson.notes, locale)}` : ""}</span>
@@ -404,7 +404,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
                 const day = index + 1;
                 const dayLessons = lessonsByDay.get(day) ?? [];
                 const activeMinutes = dayLessons.filter(lesson => lesson.status !== "cancelled").reduce((sum, lesson) => sum + lesson.durationMinutes, 0);
-                return <div key={day} className={styles.monthDay}><strong>{day}</strong>{dayLessons.length > 0 && <div aria-label={`${dayLessons.length} занять`} className={styles.monthMarkers}>{dayLessons.map(lesson => <button type="button" key={lesson.id} className={styles.lessonMarker} aria-label={`${lesson.studentName}, ${lesson.startTime}, ${statusLabels[lesson.status]}`} title={`${lesson.studentName}: ${statusLabels[lesson.status]}`} onClick={() => openLesson(lesson.id)} style={{ flex: 1, minWidth: 8, background: statusColors[lesson.status] }} />)}</div>}{dayLessons.length > 0 && <span>{dayLessons.length} {locale === "en" ? "lessons" : "зан."} · {Math.round(activeMinutes / 60 * 10) / 10} {locale === "en" ? "hr" : "год"}</span>}</div>;
+                return <div key={day} className={styles.monthDay}><strong>{day}</strong>{dayLessons.length > 0 && <div aria-label={t(`${dayLessons.length} занять`, `${dayLessons.length} lessons`)} className={styles.monthMarkers}>{dayLessons.map(lesson => <button type="button" key={lesson.id} className={styles.lessonMarker} aria-label={`${localizeDemoText(lesson.studentName, locale)}, ${lesson.startTime}, ${statusLabels[lesson.status]}`} title={`${lesson.studentName}: ${statusLabels[lesson.status]}`} onClick={() => openLesson(lesson.id)} style={{ flex: 1, minWidth: 8, background: statusColors[lesson.status] }} />)}</div>}{dayLessons.length > 0 && <span>{dayLessons.length} {locale === "en" ? "lessons" : "зан."} · {Math.round(activeMinutes / 60 * 10) / 10} {locale === "en" ? "hr" : "год"}</span>}</div>;
               })}
             </div>
             <div className={styles.courseSummary} aria-label={t("Курси у демонстраційних даних", "Courses in the sample data")}>{courses.map(course => <span key={course.id}>{localizeDemoText(course.name, locale)}: {course.completedLessons}/{course.totalLessons}</span>)}</div>
@@ -449,10 +449,10 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
           <label><span>{locale === "en" ? "Date" : "Дата"}</span><input required type="date" disabled={!canChangeDateTime} value={editDraft.date} onChange={event => setEditDraft(current => current ? { ...current, date: event.target.value } : current)} /></label>
           <label><span>{locale === "en" ? "Time" : "Час"}</span><input required type="time" disabled={!canChangeDateTime} value={editDraft.startTime} onChange={event => setEditDraft(current => current ? { ...current, startTime: event.target.value } : current)} /></label>
           <label><span>{locale === "en" ? "Duration" : "Тривалість"}</span><select required value={String(editDraft.durationMinutes)} onChange={event => setEditDraft(current => current ? { ...current, durationMinutes: Number(event.target.value) } : current)}>
-            {[30, 60, 90, 120, 150, 180].map(minutes => <option key={minutes} value={minutes}>{minutes} хв</option>)}
+            {[30, 60, 90, 120, 150, 180].map(minutes => <option key={minutes} value={minutes}>{minutes} {locale === "en" ? "min" : "хв"}</option>)}
           </select></label>
           <label><span>{locale === "en" ? "Lesson type" : "Тип заняття"}</span><select required value={editDraft.lessonTypeName} onChange={event => setEditDraft(current => current ? { ...current, lessonTypeName: event.target.value } : current)}>
-            {Array.from(new Set(demoLessons.map(lesson => lesson.lessonTypeName))).map(type => <option key={type}>{type}</option>)}
+            {Array.from(new Set(demoLessons.map(lesson => lesson.lessonTypeName))).map(type => <option key={type} value={type}>{localizeDemoText(type, locale)}</option>)}
           </select></label>
           <label className={styles.formWide}><span>{locale === "en" ? "Note" : "Примітка"}</span><textarea rows={3} value={editDraft.notes ?? ""} onChange={event => setEditDraft(current => current ? { ...current, notes: event.target.value || null } : current)} /></label>
           <div className={`${styles.dataMeta} ${styles.formWide}`}><strong>{locale === "en" ? "Lesson number" : "Номер заняття"}</strong><span>{selectedCourse ? (selectedLesson.courseLessonNumber ? `${selectedLesson.courseLessonNumber}/${selectedCourse.totalLessons}` : "Не нумерується") : "—"}</span></div>
