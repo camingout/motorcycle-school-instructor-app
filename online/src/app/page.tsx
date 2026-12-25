@@ -2,6 +2,7 @@
 
 import PublicSiteHeader from "./public-site-header";
 import HomePhoneDemo from "./home-phone-demo";
+import { usePreferences } from "./preferences-provider";
 
 const instructorTools = [
   { number: "01", icon: "▦", title: "Розклад занять", text: "Плануйте робочий день, переглядайте заняття та тримайте графік під контролем." },
@@ -19,6 +20,8 @@ const faqs = [
 ];
 
 export default function HomePage() {
+  const { theme } = usePreferences();
+  const screenTheme = theme === "dark" ? "dark" : "light";
 
   return (
     <main className="marketing-home">
@@ -73,7 +76,7 @@ export default function HomePage() {
           <ul><li>Плануйте власний графік занять</li><li>Зберігайте інформацію про учнів</li><li>Відзначайте проведені заняття</li><li>Працюйте з телефона на майданчику або між уроками</li></ul>
           <a className="mh-text-link" href="/sign-in">Створити робочий простір <span>↗</span></a>
         </div>
-        <div className="mh-mobile-visual"><div className="mh-phone"><div className="mh-phone-notch" /><div className="mh-phone-label">MOTOINSTRUCTOR.APP</div><div className="mh-phone-title">Мої учні</div><div className="mh-student"><span>АК</span><div><b>Андрій К.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-student"><span>ОМ</span><div><b>Олена М.</b><small>Курс · 4/10 занять</small></div><i>›</i></div><div className="mh-student"><span>МВ</span><div><b>Максим В.</b><small>Практичні заняття</small></div><i>›</i></div><div className="mh-phone-bottom"><span>⌂</span><span>▦</span><span>◎</span><span>☰</span></div></div></div>
+        <div className="mh-mobile-visual"><img className="mh-home-android-screen mh-home-android-screen-students" src={`/download/screens/students-${screenTheme}.svg`} alt="Екран зі списком учнів у застосунку Instructor Pro" loading="lazy" width="380" height="620" /></div>
       </section>
 
       <section className="mh-app-download">
@@ -84,8 +87,8 @@ export default function HomePage() {
           <a className="mh-button" href="/download">Завантажити додаток <span>↓</span></a>
           <span className="mh-app-download-note">Офіційна сторінка Android-застосунку та актуальної версії APK</span>
         </div>
-        <div className="mh-app-download-mark" aria-hidden="true">
-          <div className="mh-app-download-phone"><span className="mh-app-phone-notch" /><span className="mh-app-phone-brand">INSTRUCTOR PRO</span><b>Мій день</b><div><strong>4</strong><span>заняття сьогодні</span></div><i>09:00&nbsp;&nbsp; Практичне заняття</i><i>11:00&nbsp;&nbsp; Практичне заняття</i><i>15:00&nbsp;&nbsp; Практичне заняття</i></div>
+        <div className="mh-app-download-mark">
+          <img className="mh-home-android-screen mh-home-android-screen-schedule" src={`/download/screens/schedule-${screenTheme}.svg`} alt="Екран розкладу занять Instructor Pro на Android" loading="lazy" width="380" height="620" />
           <span className="mh-app-download-orbit">ANDROID</span>
         </div>
       </section>
