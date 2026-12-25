@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * Only the Ukrainian and English marketing landing pages are indexable.
- * All application/workspace routes remain excluded from search engines.
+ * Public marketing, download and interactive demo pages are indexable.
+ * Private application/workspace routes remain excluded from search engines.
  */
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname.replace(/\/$/, "") || "/";
@@ -35,7 +35,7 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-motoinstructor-locale", pathname === "/en" || pathname.startsWith("/en/") ? "en" : "uk");
 
   // Public landing and download pages (UA + EN) must remain indexable.
-  const indexablePublicPages = new Set(["/", "/en", "/download", "/en/download"]);
+  const indexablePublicPages = new Set(["/", "/en", "/download", "/en/download", "/demo", "/en/demo"]);
   if (indexablePublicPages.has(pathname)) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
