@@ -95,7 +95,8 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
           <strong>{title}</strong>
           <small>{description}</small>
         </div>
-        <div className={styles.topbarActions}>\n          <a className={styles.topbarButton} href={en ? "/demo" : "/en/demo"} lang={en ? "uk" : "en"}>{en ? "UA" : "EN"}</a>
+        <div className={styles.topbarActions}>
+          <a className={styles.topbarButton} href={en ? "/demo" : "/en/demo"} lang={en ? "uk" : "en"}>{en ? "UA" : "EN"}</a>
           <label className={styles.branchSelect}>
             <span>{labels.branch}</span>
             <select aria-label="Демонстраційна філія" value={branch} onChange={event => { setBranch(event.target.value); setNotice(labels.branchSelected(event.target.value)); }}>
