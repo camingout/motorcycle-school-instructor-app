@@ -82,6 +82,13 @@ export default function EnglishHomeClient() {
       <section className="mh-school-section" id="schools">
         <div className="mh-school-visual"><div className="mh-admin-card"><div className="mh-admin-top"><span>MOTORCYCLE SCHOOL · WORKSPACE</span><span>● ACTIVE</span></div><h3>Team & training</h3><div className="mh-admin-stats"><div><b>Instructors</b><strong>Team</strong></div><div><b>Students</b><strong>Training</strong></div><div><b>Schedule</b><strong>Lessons</strong></div></div><div className="mh-admin-line"><span>Instructor</span><span>Assigned lessons</span><span>Status</span></div><div className="mh-admin-row"><b>Instructor 01</b><span>On schedule</span><i>Active</i></div><div className="mh-admin-row"><b>Instructor 02</b><span>On schedule</span><i>Active</i></div></div></div>
         <div className="mh-school-copy"><span className="mh-eyebrow">FOR MOTORCYCLE SCHOOL OWNERS & ADMINS</span><h2>When you have a team, <em>you need one shared system.</em></h2><p>Organise your motorcycle school's operations in one workspace. Coordinate instructors, students and training, while instructors manage their lessons in a familiar working environment.</p><ul><li>A shared administrative workspace</li><li>Coordination between admins and instructors</li><li>Organised students and training sessions</li></ul><a className="mh-button mh-button-outline" href="/sign-in?intent=create-school">For my motorcycle school <span>↗</span></a></div>
+        <div className="mh-school-demo-area">
+          <div className="mh-school-demo-cta">
+            <b>See the system in action</b>
+            <p>Explore the interactive demo workspace with a lesson schedule, students and training programmes using sample data. No registration required.</p>
+            <a className="mh-button" href="/en/demo">Explore the demo <span>↗</span></a>
+          </div>
+        </div>
       </section>
 
       <section className="mh-integrations-section"><div className="mh-section-heading"><span className="mh-eyebrow">CONNECTED WORKFLOWS</span><h2>From the first booking<br /><em>to the completed lesson.</em></h2></div><div className="mh-integration-grid">
