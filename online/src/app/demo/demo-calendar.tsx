@@ -471,7 +471,7 @@ export function DemoCalendar({ lessons: sourceLessons, students, nextStudentId, 
             <div><dt>{locale === "en" ? "Training units" : "Навчальні одиниці"}</dt><dd>{selectedLesson.trainingUnits ?? t("Не вказано", "Not specified")}</dd></div>
             <div><dt>{locale === "en" ? "Rate per 60 min" : "Вартість за 60 хв"}</dt><dd>{selectedLesson.hourlyRate === null || selectedLesson.hourlyRate === undefined ? t("Не вказано", "Not specified") : `${selectedLesson.hourlyRate} ${locale === "en" ? "UAH" : "грн"}`}</dd></div>
             <div><dt>{t("Курс", "Course")}</dt><dd>{selectedCourse ? localizeDemoText(selectedCourse.name, locale) : t("Без курсу", "No course")}</dd></div>
-            <div><dt>{locale === "en" ? "Lesson number" : "Номер заняття"}</dt><dd>{selectedCourse ? (selectedLesson.courseLessonNumber ? `${selectedLesson.courseLessonNumber}/${selectedCourse.totalLessons}` : "Не нумерується") : "—"}</dd></div>
+            <div><dt>{locale === "en" ? "Lesson number" : "Номер заняття"}</dt><dd>{selectedCourse ? (selectedLesson.courseLessonNumber ? `${selectedLesson.courseLessonNumber}/${selectedCourse.totalLessons}` : t("Не нумерується", "Not numbered")) : "—"}</dd></div>
             <div><dt>{locale === "en" ? "Type" : "Тип"}</dt><dd>{localizeDemoText(selectedLesson.lessonTypeName, locale)}</dd></div>
             <div><dt>{locale === "en" ? "Status" : "Статус"}</dt><dd><span className={styles.dialogStatus} style={{ color: statusColors[selectedLesson.status] }}>{statusLabels[selectedLesson.status]}</span></dd></div>
             {selectedLesson.notes && <div className={styles.dialogNote}><dt>{locale === "en" ? "Note" : "Примітка"}</dt><dd>{localizeDemoText(selectedLesson.notes, locale)}</dd></div>}
