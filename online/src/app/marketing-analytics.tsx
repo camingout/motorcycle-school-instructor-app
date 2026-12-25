@@ -4,9 +4,9 @@ import Script from "next/script";
 import { usePathname } from "next/navigation";
 
 const containerId = "GTM-K5TF32N2";
-const indexablePublicPages = new Set(["/", "/en", "/download", "/en/download"]);
+const indexablePublicPages = new Set(["/", "/en", "/download", "/en/download", "/demo", "/en/demo"]);
 
-/** Load Google Tag Manager only on the public, indexable marketing pages. */
+/** Load Google Tag Manager only on the public, indexable marketing and demo pages. */
 export default function MarketingAnalytics() {
   const pathname = usePathname();
   const normalizedPathname = pathname.replace(/\/$/, "") || "/";
