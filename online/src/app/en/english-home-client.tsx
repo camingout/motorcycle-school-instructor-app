@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import PublicSiteHeader from "../public-site-header";
+import HomePhoneDemo from "../home-phone-demo";
 
 const tools = [
   { number: "01", icon: "▦", title: "Lesson schedule", text: "Plan your workday, review upcoming lessons and keep your calendar organised." },
@@ -33,18 +34,7 @@ export default function EnglishHomeClient() {
           <div className="mh-hero-note"><span>✓</span> For independent instructors and motorcycle school teams</div>
         </div>
         <div className="mh-hero-visual" aria-label="Illustrative Motoinstructor.app schedule interface">
-          <div className="mh-visual-glow" /><div className="mh-device">
-            <div className="mh-device-top"><span>ILLUSTRATIVE INTERFACE</span><span className="mh-live-dot" /></div>
-            <div className="mh-device-date">TODAY · SCHEDULE</div><div className="mh-device-heading">My day</div>
-            <div className="mh-device-summary"><div><b>4</b><span>lessons</span></div><div><b>2</b><span>students</span></div><div><b>1</b><span>free slot</span></div></div>
-            <div className="mh-timeline">
-              <div className="mh-time-row"><time>09:00</time><div className="mh-lesson-card"><b>Practical lesson</b><span>Andrew · Training area</span></div></div>
-              <div className="mh-time-row"><time>11:00</time><div className="mh-lesson-card is-active"><b>Practical lesson</b><span>Olivia · Road practice</span></div></div>
-              <div className="mh-time-row"><time>13:00</time><div className="mh-free-slot">Available</div></div>
-              <div className="mh-time-row"><time>15:00</time><div className="mh-lesson-card"><b>Practical lesson</b><span>Max · Training area</span></div></div>
-            </div>
-            <div className="mh-device-bottom"><span>motoinstructor.app</span><span>● Calendar sync</span></div>
-          </div>
+          <div className="mh-visual-glow" /><HomePhoneDemo locale="en" />
           <div className="mh-float-card"><span className="mh-float-icon">✓</span><div><b>Day organised</b><small>Your workday at a glance</small></div></div>
         </div>
       </section>
