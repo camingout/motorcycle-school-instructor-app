@@ -74,3 +74,17 @@ export const demoLessons: DemoLessonSeed[] = [
   { id: "demo-lesson-10", studentId: "demo-student-maksym", courseId: "demo-course-maksym", day: 24, startTime: "11:30", durationMinutes: 90, lessonTypeName: "Міський рух", status: "scheduled", notes: null },
   { id: "demo-lesson-11", studentId: "demo-student-iryna", courseId: "demo-course-iryna", day: 27, startTime: "10:00", durationMinutes: 60, lessonTypeName: "Практичне заняття", status: "no_show", notes: null },
 ];
+
+
+/** Localizes sample labels while preserving stable IDs and underlying demo values. */
+export function localizeDemoText(value: string | null | undefined, locale: "uk" | "en"): string {
+  if (!value || locale === "uk") return value ?? "";
+  const translations: Record<string, string> = {
+    "Анна Коваль": "Anna Koval", "Максим Бондар": "Maksym Bondar", "Ірина Мельник": "Iryna Melnyk", "Данило Шевченко": "Danylo Shevchenko",
+    "Андрій Демо": "Andrii Demo", "Олена Демо": "Olena Demo", "Базовий курс водіння": "Basic Riding Course", "Впевнене керування": "Confident Riding",
+    "Підготовка до іспиту": "Exam Preparation", "Практичне заняття": "Practical Lesson", "Міський рух": "City Riding", "Ознайомче заняття": "Introductory Lesson",
+    "Вправи на майданчику": "Practice-ground exercises", "Перше заняття": "First lesson", "Маршрут іспиту": "Exam route", "Центральна філія": "Central Branch",
+    "Північна філія": "North Branch", "Навчальний майданчик": "Training Ground", "Перерва": "Break"
+  };
+  return translations[value] ?? value;
+}
