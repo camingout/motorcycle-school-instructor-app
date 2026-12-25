@@ -36,9 +36,9 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [visibleRequests, setVisibleRequests] = useState(["request-1", "request-2"]);
   const [visibleChanges, setVisibleChanges] = useState(["change-1"]);
+  const en = locale === "en";
   const panelText = en ? { schedule: { title: "Lesson schedule", description: "Lesson calendar and workspace for branches and instructors" }, students: { title: "Students", description: "Sample profiles, courses and learning progress" }, courses: { title: "Training courses", description: "Courses and student progress using sample data" } } : panelCopy;
   const { title, description } = panelText[panel];
-  const en = locale === "en";
   const labels = en ? { overview: "Overview", schedule: "Lesson schedule", students: "Students", courses: "Training courses", booking: "Online booking", settings: "School management", demoSpace: "DEMO WORKSPACE", demoMode: "DEMO MODE", readOnly: "Fictional data · changes apply only to this session and reset after reload.", about: "About the demo", branch: "BRANCH", requests: "Requests", changes: "Changes", demo: "Demo", openNav: "Open navigation", closeNav: "Close navigation", closePanel: "Close panel", requestsTitle: "Booking requests", changesTitle: "Schedule changes", localData: "Examples for demonstration · local data", markViewed: "Mark as viewed", hideNotice: "Hide notification", empty: "No demo items.", notAvailable: "This feature is not included in the demo.", branchSelected: (name: string) => `Demo branch “${name}” selected.`, settingsUnavailable: "Settings are not available in the demo." } : { overview: "Огляд", schedule: "Розклад занять", students: "Учні", courses: "Навчальні програми", booking: "Онлайн-запис", settings: "Керування школою", demoSpace: "ДЕМО ПРОСТІР", demoMode: "ДЕМО РЕЖИМ", readOnly: "Вигадані дані · зміни діють лише в поточному сеансі та скидаються після перезавантаження.", about: "Про демоверсію", branch: "ФІЛІЯ", requests: "Заявки", changes: "Зміни", demo: "Демо", openNav: "Відкрити навігацію", closeNav: "Закрити навігацію", closePanel: "Закрити панель", requestsTitle: "Заявки на запис", changesTitle: "Зміни в розкладі", localData: "Приклади для демонстрації · дані локальні", markViewed: "Позначити переглянутою", hideNotice: "Приховати сповіщення", empty: "Немає демонстраційних елементів.", notAvailable: "Ця функція не входить до демоверсії.", branchSelected: (name: string) => `Обрано демофілію «${name}».`, settingsUnavailable: "Налаштування недоступні в демоверсії." };
 
   function selectPanel(next: Panel) {
@@ -72,7 +72,7 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
               aria-current={active ? "page" : undefined}
               onClick={() => {
                 if (item.id === "schedule" || item.id === "students" || item.id === "courses") selectPanel(item.id);
-                else { setNotice(`${en ? labels[item.id as keyof typeof labels] ?? item.label : item.label}: ${labels.notAvailable}`); setMobileMenuOpen(false); }
+                else { setNotice(`${en ? ({ overview: labels.overview, schedule: labels.schedule, students: labels.students, courses: labels.courses, booking: labels.booking, settings: labels.settings }[item.id] ?? item.label) : item.label}: ${labels.notAvailable}`); setMobileMenuOpen(false); }
               }}
             >
               <span className="instructor-sidebar-icon" aria-hidden="true">{item.icon}</span><span>{en ? labels[item.id as keyof typeof labels] ?? item.label : item.label}</span>
