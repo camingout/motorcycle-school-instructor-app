@@ -1,4 +1,4 @@
-import { demoCourses, demoStudents } from "@/demo/demo-data";
+import { demoCourses, demoStudents, localizeDemoText } from "@/demo/demo-data";
 import type { DemoLesson } from "@/demo/demo-data";
 import { getDemoCourseProgress } from "@/demo/demo-data-adapter";
 import styles from "./demo.module.css";
@@ -17,10 +17,10 @@ export function DemoCoursesPanel({ lessons, locale = "uk" }: { lessons: readonly
           const courseProgress = getDemoCourseProgress(course, lessons);
           const progress = Math.round(courseProgress.completedLessons / course.totalLessons * 100);
           return <article className={styles.dataCard} key={course.id}>
-            <h2>{course.name}</h2>
-            <span className={styles.courseStudent}>{student?.fullName ?? (en ? "Student not found" : "Учня не знайдено")}</span>
+            <h2>{localizeDemoText(course.name, locale)}</h2>
+            <span className={styles.courseStudent}>{localizeDemoText(student?.fullName ?? (en ? "Student not found" : "Учня не знайдено"), locale)}</span>
             <div className={styles.dataMeta}><strong>{courseProgress.completedLessons}/{course.totalLessons} {en ? "completed" : "проведено"}</strong><span>{courseProgress.occupiedLessons} {en ? "slots used · " : "номерів зайнято · "}{courseProgress.remainingLessons}{en ? " available" : " вільно"}</span></div>
-            <div className={styles.progressTrack} role="progressbar" aria-label={`Прогрес курсу: ${course.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>
+            <div className={styles.progressTrack} role="progressbar" aria-label={en ? `Course progress: ${localizeDemoText(course.name, locale)}` : `Прогрес курсу: ${course.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>
             <p>{progress}% {en ? "of course completed" : "курсу завершено"}</p>
           </article>;
         })}
