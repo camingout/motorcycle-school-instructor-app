@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import PublicSiteHeader from "../public-site-header";
 import HomePhoneDemo from "../home-phone-demo";
+import HomeSchoolMonitor from ../home-school-monitor;
 import { usePreferences } from "../preferences-provider";
 
 const tools = [
@@ -74,21 +75,7 @@ export default function EnglishHomeClient() {
 
       <section className="mh-school-section" id="schools">
         <div className="mh-school-visual">
-          <div className="mh-demo-monitor" aria-label="Preview of the Motoinstructor.app administrative demo workspace">
-            <div className="mh-demo-screen">
-              <div className="mh-demo-browser"><span /><span /><span /><div>motoinstructor.app / en / demo</div></div>
-              <div className="mh-demo-app">
-                <aside className="mh-demo-sidebar"><b><i>M</i> Instructor Pro</b><small>DEMO WORKSPACE</small><span>⌂　Overview</span><strong>▦　Lesson schedule</strong><span>♙　Students</span><span>▤　Training programmes</span><span>⚙　School management</span><em>DEMO MODE</em></aside>
-                <div className="mh-demo-dashboard">
-                  <div className="mh-demo-dashboard-top"><div><small>INSTRUCTOR PRO · DEMO</small><b>Lesson schedule</b></div><span>● Demo</span></div>
-                  <div className="mh-demo-metrics"><div><small>Students</small><b>24</b></div><div><small>Instructors</small><b>5</b></div><div><small>Lessons today</small><b>8</b></div></div>
-                  <div className="mh-demo-table"><div><b>Upcoming lessons</b><small>TODAY</small></div><p><time>09:00</time><strong>Andrew K.</strong><span>Instructor 01</span><i>Scheduled</i></p><p><time>11:30</time><strong>Olivia M.</strong><span>Instructor 02</span><i>Scheduled</i></p><p><time>14:00</time><strong>Max W.</strong><span>Instructor 01</span><i>Scheduled</i></p></div>
-                </div>
-              </div>
-            </div>
-            <div className="mh-demo-monitor-neck" />
-            <div className="mh-demo-monitor-base" />
-          </div>
+          <HomeSchoolMonitor locale="en" />
         </div>
         <div className="mh-school-copy"><span className="mh-eyebrow">FOR MOTORCYCLE SCHOOL OWNERS & ADMINS</span><h2>When you have a team, <em>you need one shared system.</em></h2><p>Organise your motorcycle school's operations in one workspace. Coordinate instructors, students and training, while instructors manage their lessons in a familiar working environment.</p><ul><li>A shared administrative workspace</li><li>Coordination between admins and instructors</li><li>Organised students and training sessions</li></ul><a className="mh-button mh-button-outline" href="/sign-in?intent=create-school">For my motorcycle school <span>↗</span></a></div>
         <div className="mh-school-demo-area">
