@@ -43,7 +43,7 @@ Run the relevant checks for the touched app before visual review:
 - Start the actual app or use its deployed Preview URL. A source review or successful build alone is not visual verification.
 - Use the screenshot helper:
   ```bash
-  scripts/capture-page.sh "https://<preview-host>/<route>" "artifacts/visual/<page-name>"
+  bash scripts/capture-page.sh "https://<preview-host>/<route>" "artifacts/visual/<page-name>"
   ```
   It captures desktop, tablet and mobile full-page screenshots using Playwright CLI. Ensure Chromium is installed with `npx playwright install chromium` when the runner has not installed it.
 - Capture both first viewport and full page when the page is long. For a theme-aware route, capture light and dark. For localized routes, capture each locale that changed.
