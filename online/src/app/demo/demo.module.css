@@ -145,6 +145,13 @@
  .notice{width:calc(100% - 40px)}
 }
 @media(max-width:600px){
+ :global(.instructor-workspace-topbar){position:sticky;top:68px;display:grid;grid-template-columns:38px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:8px 10px;height:auto;min-height:0;padding:8px 12px}
+ :global(.instructor-mobile-menu-toggle){grid-column:1;grid-row:1}
+ :global(.instructor-topbar-context){grid-column:2;grid-row:1;min-width:0}
+ :global(.instructor-topbar-context>span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ :global(.instructor-topbar-context>strong){font-size:13px}
+ :global(.instructor-topbar-context>small){display:none}
+ .topbarActions{grid-column:1/-1;grid-row:2;width:100%;margin-left:0;justify-content:flex-end;gap:6px;flex-wrap:wrap}
  .calendarPage{width:calc(100% - 32px);padding-top:18px}
  .lessonCreateCard,.dayScheduleCard,.calendarPanel{padding:13px}
  .lessonCreateForm{grid-template-columns:minmax(0,1fr);gap:10px}
@@ -164,6 +171,7 @@
  .branchSelect select{height:32px;padding-inline:5px;font-size:9px}
  .topbarButton{width:34px;min-width:34px;height:34px;justify-content:center;overflow:hidden;padding:0;font-size:0}
  .topbarButton span{font-size:10px}
+ .topbarLocale{width:auto;min-width:34px;height:34px;min-height:34px;padding:0 8px;font-size:10px;overflow:visible}
  .topbarActions :global(.instructor-topbar-status){display:none}
  .notice{width:calc(100% - 32px)}
  .drawer{width:100%;max-height:100dvh}
