@@ -363,8 +363,14 @@
 @media(max-width:680px){
   .mh-header-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
   .mh-login{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 5px}
-  .mh-header-cta{display:inline-flex;min-height:36px;padding:0 9px;font-size:11px;white-space:nowrap}
+  /* Keep the mobile header compact; the primary CTA remains in the mobile menu. */
+  .mh-header-cta{display:none}
   .mh-mobile-menu-toggle{display:inline-flex;flex:0 0 36px;width:36px;height:36px}
+}
+
+/* Keep the rotated device preview inside its column at tablet widths. */
+@media(min-width:761px) and (max-width:900px){
+  .download-hero-screen{width:min(100%,296px);transform:rotate(2deg)}
 }
 
 /* Public navigation: plain links, no hover/current-page highlighting or shadow. */
