@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import PublicSiteHeader from "../public-site-header";
 import HomePhoneDemo from "../home-phone-demo";
-import HomeSchoolMonitor from ../home-school-monitor;
+import HomeSchoolMonitor from "../home-school-monitor";
 import { usePreferences } from "../preferences-provider";
 
 const tools = [
