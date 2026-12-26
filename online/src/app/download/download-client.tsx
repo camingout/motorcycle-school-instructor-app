@@ -12,6 +12,39 @@ type Props = {
   history: AndroidRelease[];
 };
 
+declare global {
+  interface Window {
+    dataLayer?: Record<string, unknown>[];
+  }
+}
+
+function trackApkDownload(release: AndroidRelease, locale: "uk" | "en") {
+  if (typeof window === "undefined") return;
+
+  const transactionId = `apk-download-${release.buildNumber}-${crypto.randomUUID()}`;
+
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({
+    event: "purchase",
+    ecommerce: {
+      transaction_id: transactionId,
+      value: 0,
+      currency: "UAH",
+      items: [{
+        item_id: `instructor-pro-android-${release.buildNumber}`,
+        item_name: "Instructor Pro Android APK",
+        item_variant: release.version,
+        item_category: "software",
+        price: 0,
+        quantity: 1,
+      }],
+    },
+    language: locale,
+    download_type: "apk",
+  });
+}
+
 function formatSize(bytes: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", maximumFractionDigits: 1 }).format(bytes / 1_000_000);
 }
@@ -96,7 +129,7 @@ export default function DownloadClient({ locale, latest, history }: Props) {
                 <p>{text.version} {latest.version} · {text.build} {latest.buildNumber}</p>
                 <p className="download-release-meta">{formatSize(latest.sizeBytes, en ? "en" : "uk")} · {formatDate(latest.publishedAt, en ? "en" : "uk")}</p>
               </div>
-              <a className="mh-button download-button" href={latest.downloadUrl} download>
+              <a className="mh-button download-button" href={latest.downloadUrl} download onClick={() => trackApkDownload(latest, locale)}>
                 <span>↓</span> {text.download}
               </a>
             </div>
@@ -146,7 +179,7 @@ export default function DownloadClient({ locale, latest, history }: Props) {
             {history.map((release) => (
               <article className="download-history-item" key={release.metadataUrl}>
                 <div><b>Instructor Pro {release.version}</b><span>{text.build} {release.buildNumber} · {formatDate(release.publishedAt, en ? "en" : "uk")} · {formatSize(release.sizeBytes, en ? "en" : "uk")}</span></div>
-                <a href={release.downloadUrl} download aria-label={`${text.download}: ${release.version}`}>↓</a>
+                <a href={release.downloadUrl} download aria-label={`${text.download}: ${release.version}`} onClick={() => trackApkDownload(release, locale)}>↓</a>
               </article>
             ))}
           </div>
