@@ -88,7 +88,7 @@ The embedded route `/embed/demo?locale=en` initially advertised `lang="uk"` alth
 - Authenticated workspace pages could not be inspected in an authenticated state: all four tested workspace entry routes redirected to sign-in. The same applies to platform administration and school onboarding. Their signed-in layouts, dialogs, populated data states and role-specific navigation remain unaudited.
 - No public school page was present in the live sitemap, so there was no current published slug to render.
 - This is a web-page audit. The native Android application was not run in an emulator in this pass.
-- The corrections are not yet declared visually passed. They require a Preview deployment and a repeat render/inspection of affected routes and adjacent breakpoints.
+- The final Vercel Preview build reached READY but is protected by SSO; visual re-check was therefore completed against a local production build of the same branch instead of the protected Preview URL.
 
 ## Files changed in this audit branch
 
