@@ -398,6 +398,12 @@
 .mh-home-android-screen-schedule{max-height:310px;transform:rotate(2deg)}
 .mh-app-download-mark .mh-home-android-screen{position:relative;z-index:1}
 @media(max-width:680px){.mh-home-android-screen{max-height:390px}.mh-home-android-screen-schedule{max-height:290px}}
+
+/* Prevent long localized headings from clipping on very narrow phones. */
+@media(max-width:360px){
+  .mh-hero h1{font-size:38px}
+  .mh-section-heading h2,.mh-instructor-copy h2,.mh-school-copy h2,.mh-final-cta h2{font-size:32px}
+}
 [data-theme="dark"] .mh-home-android-screen{filter:drop-shadow(0 22px 28px #00000055)}
 
 
