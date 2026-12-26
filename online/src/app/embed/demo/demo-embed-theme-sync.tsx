@@ -12,7 +12,8 @@ export default function DemoEmbedThemeSync({ initialTheme }: { initialTheme: The
       document.documentElement.style.colorScheme = theme;
     };
 
-    applyTheme(initialTheme);
+    const storedTheme = localStorage.getItem("instructor-pro-theme");
+    applyTheme(storedTheme === "dark" || storedTheme === "light" ? storedTheme : initialTheme);
 
     const handleMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
