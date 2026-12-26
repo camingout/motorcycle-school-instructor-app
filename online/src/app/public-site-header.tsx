@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePreferences } from "./preferences-provider";
+import styles from "./public-site-header.module.css";
 
 type Locale = "uk" | "en";
 type Page = "home" | "download" | "demo" | "knowledge";
@@ -106,6 +107,13 @@ export default function PublicSiteHeader({ locale, currentPage, languageHref, sh
             {item.label}
           </a>
         ))}
+        <a
+          className={`mh-button mh-button-small ${styles.mobileCta}`}
+          href="/sign-in"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          {labels.cta}<span aria-hidden="true">↗</span>
+        </a>
       </nav>
 
       <div className="mh-header-actions">
