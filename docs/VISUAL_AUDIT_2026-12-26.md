@@ -2,7 +2,7 @@
 
 **Target:** current Production site, `https://motoinstructor.app`  
 **Work branch:** `audit/visual-existing-pages`  
-**Status:** first-pass audit complete; responsive and locale corrections committed to the branch; Preview re-check pending. No Production changes were made.
+**Status:** audit and corrections complete on the branch; local production-build recheck passed for the public-page layout/locale cases listed below. The Vercel Preview build is protected by SSO, so it was not directly browser-inspected. No Production changes were made.
 
 ## Standards used
 
@@ -71,7 +71,13 @@ After hydration, `/en`, `/en/download` and `/en/demo` reported `document.documen
 
 **Correction:** make the URL locale authoritative on public localized routes while preserving the saved language preference in the authenticated workspace and sign-in flow.
 
-### 4. English locale inside the embedded demo
+### 4. Long localized headings at 320 px
+
+A second text-overflow scan found that the Ukrainian homepage H1 and the FAQ section heading overflowed their content boxes at 320 px (H1 scroll width 319 px vs 284 px available; H2 302 px vs 284 px). The English FAQ heading had the same H2 issue.
+
+**Correction:** at widths up to 360 px, reduce the homepage H1 to 38 px and the relevant section H2 headings to 32 px. A repeat text-overflow scan found no overflowing text elements on the checked public routes at 320, 390 and 834 px.
+
+### 5. English locale inside the embedded demo
 
 The embedded route `/embed/demo?locale=en` initially advertised `lang="uk"` although its demo content was English.
 
@@ -90,3 +96,21 @@ The embedded route `/embed/demo?locale=en` initially advertised `lang="uk"` alth
 - `online/src/app/preferences-provider.tsx` — route-authoritative language for public localized pages.
 - `online/src/app/embed/demo/demo-embed-theme-sync.tsx` — embedded document locale synchronization.
 - `online/src/app/embed/demo/page.tsx` — passes the embed locale to the synchronizer.
+
+
+## Follow-up validation after corrections
+
+- The latest branch passed a local Next.js production build, including TypeScript validation.
+- A local production server was rendered again with Playwright after the fixes. Eight targeted cases passed:
+  - Ukrainian homepage at 320 px with an opposing saved English preference.
+  - English homepage at 320 px and 1440 px (dark theme) with an opposing saved Ukrainian preference.
+  - Ukrainian and English download pages at 834 px.
+  - English demo at 390 px (dark theme).
+  - Embedded demo at 390 px with both `locale=en` and `locale=uk`, each with the opposite saved preference.
+- In those cases the final document language matched the route/embed locale, the requested theme was applied, document width equaled viewport width, and each page had one main landmark.
+- At 320 px, the mobile CTA is hidden as intended and the menu button stays within the viewport (right edge approximately 307 px). The download screenshot's transformed right edge is approximately 801 px at an 834 px viewport.
+- The repeat text-overflow scan found no overflowing text elements on the seven public page routes checked at 320, 390 and 834 px.
+- The corrected 320 px homepage and 834 px download-page screenshots were opened and visually inspected; the previously clipped heading and tablet screenshot protrusion are no longer present.
+- The initial Production pass remains the source for the 60-render/HTTP/console summary above. The follow-up was performed against the local production build because the Vercel Preview URL redirects unauthenticated requests to Vercel SSO. The Preview build itself reached READY.
+- The local sandbox does not have the production `NEXTAUTH_SECRET`; NextAuth endpoints therefore return 500 there. Sign-in and authenticated workspace UI are not counted as passing local follow-up cases. The first Production pass did render the public sign-in route, but did not have an authenticated session for the workspace.
+- Native Android screens and authenticated workspace data states remain outside this pass.
