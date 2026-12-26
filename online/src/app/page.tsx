@@ -2,6 +2,7 @@
 
 import PublicSiteHeader from "./public-site-header";
 import HomePhoneDemo from "./home-phone-demo";
+import HomeSchoolMonitor from ./home-school-monitor;
 import { usePreferences } from "./preferences-provider";
 
 const instructorTools = [
@@ -95,21 +96,7 @@ export default function HomePage() {
 
       <section className="mh-school-section" id="schools">
         <div className="mh-school-visual">
-          <div className="mh-demo-monitor" aria-label="Приклад екрана адміністративного демопростору Motoinstructor.app">
-            <div className="mh-demo-screen">
-              <div className="mh-demo-browser"><span /><span /><span /><div>motoinstructor.app / demo</div></div>
-              <div className="mh-demo-app">
-                <aside className="mh-demo-sidebar"><b><i>M</i> Instructor Pro</b><small>ДЕМО ПРОСТІР</small><span>⌂　Огляд</span><strong>▦　Розклад занять</strong><span>♙　Учні</span><span>▤　Навчальні програми</span><span>⚙　Керування школою</span><em>ДЕМО РЕЖИМ</em></aside>
-                <div className="mh-demo-dashboard">
-                  <div className="mh-demo-dashboard-top"><div><small>INSTRUCTOR PRO · ДЕМО</small><b>Розклад занять</b></div><span>● Демо</span></div>
-                  <div className="mh-demo-metrics"><div><small>Учні</small><b>24</b></div><div><small>Інструктори</small><b>5</b></div><div><small>Заняття сьогодні</small><b>8</b></div></div>
-                  <div className="mh-demo-table"><div><b>Найближчі заняття</b><small>СЬОГОДНІ</small></div><p><time>09:00</time><strong>Андрій К.</strong><span>Інструктор 01</span><i>Заплановано</i></p><p><time>11:30</time><strong>Олена М.</strong><span>Інструктор 02</span><i>Заплановано</i></p><p><time>14:00</time><strong>Максим В.</strong><span>Інструктор 01</span><i>Заплановано</i></p></div>
-                </div>
-              </div>
-            </div>
-            <div className="mh-demo-monitor-neck" />
-            <div className="mh-demo-monitor-base" />
-          </div>
+          <HomeSchoolMonitor locale="uk" />
         </div>
         <div className="mh-school-copy">
           <span className="mh-eyebrow">ДЛЯ ВЛАСНИКІВ І АДМІНІСТРАТОРІВ МОТОШКІЛ</span>
