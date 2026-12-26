@@ -102,6 +102,7 @@
 .download-history-item>a{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:var(--mh-soft);color:var(--mh-accent);font-size:20px;font-weight:900}
 .download-no-history{color:var(--mh-muted);font-size:13px}
 @media(max-width:760px){.download-hero{width:calc(100% - 36px);grid-template-columns:1fr;gap:25px;padding:58px 0 45px}.download-hero h1{font-size:43px}.download-lead{font-size:14px}.download-visual{min-height:390px}.download-phone{transform:scale(.92) rotate(2deg)}.download-details{width:calc(100% - 36px);grid-template-columns:1fr;gap:28px;padding:22px}.download-metadata{grid-template-columns:repeat(3,1fr);gap:7px}.download-metadata div{padding:10px}.download-metadata dt{font-size:9px}.download-metadata dd{font-size:11px}.download-history{width:calc(100% - 36px);padding:45px 0 65px}}
+@media(max-width:360px){.download-hero{grid-template-columns:minmax(0,1fr)}.download-hero-copy,.download-visual{min-width:0;max-width:100%}.download-hero h1{font-size:38px;overflow-wrap:anywhere}}
 
 
 /* Match the Android app preview to the active site theme. */
@@ -358,6 +359,17 @@
   }
 }
 
+
+/* Fit the full public header (brand + theme + locale + menu) on 320 px screens. */
+@media(max-width:360px){
+  .mh-header{width:calc(100% - 24px);gap:8px}
+  .mh-brand{min-width:0;gap:6px;font-size:13px;letter-spacing:-.045em}
+  .mh-brand-mark{flex:0 0 28px;width:28px;height:28px;font-size:16px}
+  .mh-header-actions{gap:4px}
+  .mh-theme-toggle{width:30px;height:30px;flex:0 0 30px}
+  .mh-public-language{padding-inline:3px}
+  .mh-mobile-menu-toggle{width:34px;height:34px;flex:0 0 34px}
+}
 
 /* Keep utility actions in the header, never in the primary navigation. */
 @media(max-width:680px){
