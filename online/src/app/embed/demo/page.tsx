@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DemoWorkspace } from "@/app/demo/demo-workspace";
+import DemoEmbedThemeSync from "./demo-embed-theme-sync";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -8,9 +9,15 @@ export const metadata: Metadata = {
 export default async function DemoMonitorEmbedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ locale?: string }>;
+  searchParams: Promise<{ locale?: string; theme?: string }>;
 }) {
-  const { locale } = await searchParams;
+  const { locale, theme } = await searchParams;
+  const initialTheme = theme === "dark" ? "dark" : "light";
 
-  return <DemoWorkspace locale={locale === "en" ? "en" : "uk"} autoDemo />;
+  return (
+    <>
+      <DemoEmbedThemeSync initialTheme={initialTheme} />
+      <DemoWorkspace locale={locale === "en" ? "en" : "uk"} autoDemo />
+    </>
+  );
 }
