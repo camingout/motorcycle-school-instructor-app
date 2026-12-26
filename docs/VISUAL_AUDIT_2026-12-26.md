@@ -2,7 +2,7 @@
 
 **Target:** current Production site, `https://motoinstructor.app`  
 **Work branch:** `audit/visual-existing-pages`  
-**Status:** audit and corrections complete on the branch; local production-build recheck passed for the public-page layout/locale cases listed below. The Vercel Preview build is protected by SSO, so it was not directly browser-inspected. No Production changes were made.
+**Status:** audit and responsive corrections are complete on this branch. The initial Production pass and expanded local production-build recheck are documented below. The Vercel Preview build is protected by SSO, so it was not directly browser-inspected. No Production changes were made.
 
 ## Standards used
 
@@ -77,6 +77,30 @@ A second text-overflow scan found that the Ukrainian homepage H1 and the FAQ sec
 
 **Correction:** at widths up to 360 px, reduce the homepage H1 to 38 px and the relevant section H2 headings to 32 px. A repeat text-overflow scan found no overflowing text elements on the checked public routes at 320, 390 and 834 px.
 
+### 6. Public header overflow on demo pages at 320 px
+
+On `/demo` and `/en/demo`, the public header's logo, theme control, language switch and menu button exceeded the available flex width at 320 px.
+
+**Correction:** tighten compact-width spacing and control dimensions while preserving all controls and the logo.
+
+### 7. Demo workspace top bar collapsed at phone widths
+
+Below 600 px, the inner demo top bar attempted to keep its menu, page identity and branch/actions on one row. The page identity collapsed and action controls overlapped.
+
+**Correction:** use a two-row adaptive grid: menu and page identity on the first row, branch/language/actions on the second. Keep the inner bar sticky below the public header.
+
+### 8. Demo locale switch became visually blank on mobile
+
+The compact action rule hid all text inside `.topbarButton`, including the plain-text UA/EN locale link.
+
+**Correction:** give the locale link a distinct style that retains a visible label and usable touch target.
+
+### 9. Ukrainian download H1 clipped at 320 px
+
+The Ukrainian word “мотоінструктора” exceeded the narrow hero heading's available line width. The grid track also needed an explicit zero minimum to prevent intrinsic sizing from widening the column.
+
+**Correction:** constrain the mobile grid to `minmax(0, 1fr)`, set hero children to `min-width: 0`, and allow the narrow H1 to wrap safely at 38 px.
+
 ### 5. English locale inside the embedded demo
 
 The embedded route `/embed/demo?locale=en` initially advertised `lang="uk"` although its demo content was English.
@@ -96,6 +120,8 @@ The embedded route `/embed/demo?locale=en` initially advertised `lang="uk"` alth
 - `online/src/app/preferences-provider.tsx` — route-authoritative language for public localized pages.
 - `online/src/app/embed/demo/demo-embed-theme-sync.tsx` — embedded document locale synchronization.
 - `online/src/app/embed/demo/page.tsx` — passes the embed locale to the synchronizer.
+- `online/src/app/demo/demo-workspace.tsx` — distinguishes the locale switch from count/action buttons.
+- `online/src/app/demo/demo.module.css` — two-row responsive demo top bar and visible locale switch.
 
 
 ## Follow-up validation after corrections
@@ -114,3 +140,16 @@ The embedded route `/embed/demo?locale=en` initially advertised `lang="uk"` alth
 - The initial Production pass remains the source for the 60-render/HTTP/console summary above. The follow-up was performed against the local production build because the Vercel Preview URL redirects unauthenticated requests to Vercel SSO. The Preview build itself reached READY.
 - The local sandbox does not have the production `NEXTAUTH_SECRET`; NextAuth endpoints therefore return 500 there. Sign-in and authenticated workspace UI are not counted as passing local follow-up cases. The first Production pass did render the public sign-in route, but did not have an authenticated session for the workspace.
 - Native Android screens and authenticated workspace data states remain outside this pass.
+
+
+## Expanded local visual recheck after narrow-screen corrections
+
+- Rebuilt the latest audit branch with `npm run typecheck` and `npm run build`; both passed.
+- Captured 64 full-page Chromium renders across 16 routes at all four viewports (1440 × 1000, 834 × 1112, 390 × 844 and 320 × 720).
+- Captured additional full-page dark-theme renders for the six public marketing/download/demo pages at desktop and mobile sizes, plus 36 first-viewport screenshots covering light at all four sizes and dark at desktop/mobile.
+- All 64 route renders completed with HTTP 200. The six authenticated workspace/admin/onboarding entry routes resolved to sign-in, as expected without an authenticated session.
+- All rendered final pages had exactly one `<main>` landmark. Document and body widths matched the viewport at every tested route/size. Localized public routes and both embedded demo locale variants retained the correct `html lang`.
+- No JavaScript console errors or failed network requests were recorded in this final local pass.
+- The corrected 320 px homepage, download page and demo page were opened and visually inspected. The demo top bar now separates identity from controls, and the locale switch remains visible. The Ukrainian download H1 wraps inside its content column.
+- The homepage's scaled interactive monitor intentionally clips its wider inner workspace to the bounded monitor viewport; this did not create document/body horizontal scrolling. This is a compact product preview, not a page-level overflow defect.
+- Authenticated workspace data states, role-specific administration, published school pages and native Android emulator screens remain unaudited. The Vercel Preview remains SSO-protected, so this expanded visual pass was performed against the local production build of the same branch.
