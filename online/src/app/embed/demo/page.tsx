@@ -16,7 +16,7 @@ export default async function DemoMonitorEmbedPage({
 
   return (
     <>
-      <DemoEmbedThemeSync initialTheme={initialTheme} />
+      <DemoEmbedThemeSync initialTheme={initialTheme} locale={locale === "en" ? "en" : "uk"} />
       <DemoWorkspace locale={locale === "en" ? "en" : "uk"} autoDemo />
     </>
   );
