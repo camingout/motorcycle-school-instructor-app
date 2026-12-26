@@ -3,8 +3,9 @@
 import { useEffect } from "react";
 
 type Theme = "light" | "dark";
+type Locale = "uk" | "en";
 
-export default function DemoEmbedThemeSync({ initialTheme }: { initialTheme: Theme }) {
+export default function DemoEmbedThemeSync({ initialTheme, locale }: { initialTheme: Theme; locale: Locale }) {
   useEffect(() => {
     const applyTheme = (theme: Theme) => {
       document.documentElement.dataset.theme = theme;
@@ -12,6 +13,7 @@ export default function DemoEmbedThemeSync({ initialTheme }: { initialTheme: The
       document.documentElement.style.colorScheme = theme;
     };
 
+    document.documentElement.lang = locale;
     const storedTheme = localStorage.getItem("instructor-pro-theme");
     applyTheme(storedTheme === "dark" || storedTheme === "light" ? storedTheme : initialTheme);
 
@@ -24,7 +26,7 @@ export default function DemoEmbedThemeSync({ initialTheme }: { initialTheme: The
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [initialTheme]);
+  }, [initialTheme, locale]);
 
   return null;
 }
