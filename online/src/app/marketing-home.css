@@ -393,3 +393,13 @@
 .mh-app-download-mark .mh-home-android-screen{position:relative;z-index:1}
 @media(max-width:680px){.mh-home-android-screen{max-height:390px}.mh-home-android-screen-schedule{max-height:290px}}
 [data-theme="dark"] .mh-home-android-screen{filter:drop-shadow(0 22px 28px #00000055)}
+
+
+/* Live, isolated web-app preview inside the marketing monitor. */
+.mh-demo-screen{position:relative;container-type:inline-size}
+.mh-demo-browser{position:relative;z-index:2}
+.mh-demo-live-frame{position:absolute;top:25px;left:0;display:block;width:1440px;height:880px;border:0;background:#f4f7f5;transform:scale(.386);transform-origin:top left}
+@container (max-width:540px){.mh-demo-live-frame{transform:scale(.343)}}
+@container (max-width:460px){.mh-demo-live-frame{transform:scale(.315)}}
+@container (max-width:380px){.mh-demo-live-frame{transform:scale(.246)}}
+@container (max-width:330px){.mh-demo-live-frame{transform:scale(.216)}}
