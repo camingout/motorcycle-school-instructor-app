@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { createInitialDemoCalendarState, demoCalendarReducer } from "@/demo/demo-calendar-reducer";
 import { DemoCalendar } from "./demo-calendar";
 import { DemoCoursesPanel } from "./demo-courses-panel";
@@ -28,9 +28,30 @@ const panelCopy: Record<Panel, { title: string; description: string }> = {
 
 const branches = ["Центральна філія", "Північна філія", "Навчальний майданчик"];
 
-export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
+export function DemoWorkspace({ locale = "uk", autoDemo = false }: { locale?: "uk" | "en"; autoDemo?: boolean }) {
   const [calendarState, dispatchCalendar] = useReducer(demoCalendarReducer, undefined, () => createInitialDemoCalendarState());
   const [panel, setPanel] = useState<Panel>("schedule");
+  const [autoPlaying, setAutoPlaying] = useState(autoDemo);
+
+  useEffect(() => {
+    if (!autoDemo || !autoPlaying) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedMotion.matches) {
+      setAutoPlaying(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setPanel(current => current === "schedule" ? "students" : current === "students" ? "courses" : "schedule");
+    }, 5_000);
+    const stopForReducedMotion = () => {
+      if (reducedMotion.matches) setAutoPlaying(false);
+    };
+    reducedMotion.addEventListener("change", stopForReducedMotion);
+    return () => {
+      window.clearInterval(timer);
+      reducedMotion.removeEventListener("change", stopForReducedMotion);
+    };
+  }, [autoDemo, autoPlaying]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [branch, setBranch] = useState(branches[0]);
   const [notice, setNotice] = useState("");
@@ -57,7 +78,7 @@ export function DemoWorkspace({ locale = "uk" }: { locale?: "uk" | "en" }) {
   }
 
   return (
-    <div className="instructor-app-shell">
+    <div className="instructor-app-shell" onPointerDownCapture={() => setAutoPlaying(false)} onKeyDownCapture={() => setAutoPlaying(false)}>
       <aside onKeyDown={closeMenuOnEscape} className={`instructor-sidebar${mobileMenuOpen ? " is-open" : ""}`} aria-label={en ? "Sidebar navigation" : "Бічна навігація"}>
         <div className="instructor-sidebar-brand" aria-label="Instructor Pro">
           <span className="instructor-app-brand-mark" aria-hidden="true">IP</span><span>Instructor <b>Pro</b></span>
