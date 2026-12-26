@@ -12,5 +12,5 @@ export default async function DemoMonitorEmbedPage({
 }) {
   const { locale } = await searchParams;
 
-  return <DemoWorkspace locale={locale === "en" ? "en" : "uk"} />;
+  return <DemoWorkspace locale={locale === "en" ? "en" : "uk"} autoDemo />;
 }
