@@ -84,7 +84,7 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       "h1": "Створення заняття в MotoInstructor",
       "description": "Як створювати особисті заняття в Android-застосунку та заняття для учнів мотошколи у вебкабінеті MotoInstructor.",
       "category": "Управління заняттями",
-      "intro": "У MotoInstructor можна створювати особисті заняття в Android-застосунку, а заняття для учнів приєднаної мотошколи - у вебкабінеті. Нижче описано обидва сценарії окремо: мобільна форма призначена для особистого розкладу та локальних мотошкіл, а вебформа дає змогу працювати зі спільною базою учнів, призначати інструктора й навчальну програму."
+      "intro": "У MotoInstructor можна створювати особисті заняття в Android-застосунку, а заняття для учнів приєднаної мотошколи - у вебкабінеті. Нижче описано обидва сценарії окремо: мобільна форма призначена для особистого розкладу та локальних мотошкіл, а вебформа дає змогу працювати зі спільною базою учнів, призначати інструктора й навчальну програму.",
       "sections": [
         {
           "heading": "Як відкрити форму нового заняття",
@@ -175,7 +175,7 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
             "Якщо ваш обліковий запис має роль інструктора у приєднаній мотошколі, нові шкільні заняття створює адміністратор через вебкабінет. Призначені вам заняття відображаються в робочому календарі, а доступні дії залежать від ваших прав."
           ]
         }
-        {
+,        {
           "heading": "Створення заняття у вебкабінеті",
           "paragraphs": [
             "Вебверсія MotoInstructor дає змогу створювати заняття для учнів мотошколи, призначати інструктора та вибирати навчальну програму. Ця форма використовується для занять приєднаної мотошколи й відрізняється від форми особистих занять в Android-застосунку."
@@ -317,7 +317,7 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       "h1": "Creating a Driving Lesson",
       "description": "Learn how to create personal lessons in the Android app and schedule motorcycle school lessons in the MotoInstructor web dashboard.",
       "category": "Lesson Management",
-      "intro": "MotoInstructor supports two separate lesson creation workflows. Use the Android app to add personal lessons to your own schedule and local motorcycle schools. Use the web dashboard to create lessons for a connected motorcycle school, work with its shared student directory, assign an instructor and select a training programme."
+      "intro": "MotoInstructor supports two separate lesson creation workflows. Use the Android app to add personal lessons to your own schedule and local motorcycle schools. Use the web dashboard to create lessons for a connected motorcycle school, work with its shared student directory, assign an instructor and select a training programme.",
       "sections": [
         {
           "heading": "Opening the new lesson form",
@@ -408,7 +408,7 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
             "If your account has an instructor role in a connected motorcycle school, new school lessons are created by an administrator through the web dashboard. Lessons assigned to you appear in your work calendar, and the available actions depend on your permissions."
           ]
         }
-        {
+,        {
           "heading": "Creating a lesson in the web dashboard",
           "paragraphs": [
             "The MotoInstructor web dashboard lets you create lessons for motorcycle school students, assign an instructor and select a training programme. This workflow is used for lessons at a connected motorcycle school and is separate from creating personal lessons in the Android app."
