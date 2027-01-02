@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import KnowledgePage from "../../knowledge/knowledge-page";
-import { getArticle, getArticles } from "../../knowledge/knowledge-data";
+import KnowledgePage from "../../../knowledge/knowledge-page";
+import { getArticle, getArticles } from "../../../knowledge/knowledge-data";
 
 export const dynamicParams = false;
 
