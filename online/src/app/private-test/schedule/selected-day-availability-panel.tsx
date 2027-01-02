@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePreferences } from "../../preferences-provider";
 
 type Interval = { startsAt: string; endsAt: string };
 type SchoolLesson = { studentId: string; startsAt: string; endsAt: string };
@@ -52,6 +53,8 @@ export function SelectedDayAvailabilityPanel({
   onSelectTime: (value: string) => void;
   onToday: () => void;
 }) {
+  const { language } = usePreferences();
+  const en = language === "en";
   const [intervals, setIntervals] = useState<Interval[] | null>(null);
   const [schoolWorkingIntervals, setSchoolWorkingIntervals] = useState<Interval[] | null>(null);
   const [breaks, setBreaks] = useState<Interval[]>([]);
@@ -166,32 +169,32 @@ export function SelectedDayAvailabilityPanel({
         .map(item => item.studentId));
       const schoolStudentCount = occupyingStudents.size;
       const lessonTime = lesson
-        ? `${new Date(lesson.startsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}–${new Date(lesson.endsAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}`
+        ? `${new Date(lesson.startsAt).toLocaleTimeString(en ? "en-GB" : "uk-UA", { hour: "2-digit", minute: "2-digit" })}–${new Date(lesson.endsAt).toLocaleTimeString(en ? "en-GB" : "uk-UA", { hour: "2-digit", minute: "2-digit" })}`
         : "";
       if (lesson) result.push({ start: at, end: finish, kind: "busy", title: `${lessonTime} · ${lesson.studentName}`, schoolStudentCount });
-      else if (pause) result.push({ start: at, end: finish, kind: "break", title: "Перерва", schoolStudentCount });
-      else if (working) result.push({ start: at, end: finish, kind: "free", title: "Вільно", schoolStudentCount });
-      else result.push({ start: at, end: finish, kind: "outside", title: "Поза робочим графіком", schoolStudentCount });
+      else if (pause) result.push({ start: at, end: finish, kind: "break", title: en ? "Break" : "Перерва", schoolStudentCount });
+      else if (working) result.push({ start: at, end: finish, kind: "free", title: en ? "Available" : "Вільно", schoolStudentCount });
+      else result.push({ start: at, end: finish, kind: "outside", title: en ? "Outside working hours" : "Поза робочим графіком", schoolStudentCount });
     }
     return result;
-  }, [intervals, schoolWorkingIntervals, breaks, dayLessons, schoolLessons, date]);
+  }, [intervals, schoolWorkingIntervals, breaks, dayLessons, schoolLessons, date, en]);
 
-  const dateLabel = date ? new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(new Date(date + "T12:00:00")) : "Оберіть дату";
+  const dateLabel = date ? new Intl.DateTimeFormat(en ? "en-GB" : "uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(new Date(date + "T12:00:00")) : en ? "Select a date" : "Оберіть дату";
 
-  return <aside aria-label="Зайнятість вибраного дня" style={{ border: "1px solid var(--border, #ddd)", borderRadius: 12, padding: 14, minWidth: 0, alignSelf: "start", background: "var(--surface, transparent)", flex: "1 1 280px" }}>
+  return <aside aria-label={en ? "Selected day availability" : "Зайнятість вибраного дня"} style={{ border: "1px solid var(--border, #ddd)", borderRadius: 12, padding: 14, minWidth: 0, alignSelf: "start", background: "var(--surface, transparent)", flex: "1 1 280px" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-      <h3 style={{ margin: 0, fontSize: 16 }}>Графік дня</h3>
-      <button type="button" className="button secondary" onClick={onToday} style={{ padding: "5px 10px", minHeight: 32, fontSize: 12 }}>Сьогодні</button>
+      <h3 style={{ margin: 0, fontSize: 16 }}>{en ? "Day Schedule" : "Графік дня"}</h3>
+      <button type="button" className="button secondary" onClick={onToday} style={{ padding: "5px 10px", minHeight: 32, fontSize: 12 }}>{en ? "Today" : "Сьогодні"}</button>
       <span style={{ fontSize: 12, color: "var(--muted, #667085)" }}>{dateLabel}</span>
     </div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "10px 0", fontSize: 11, color: "var(--muted, #667085)" }}>
-      <span>🟢 Вільно</span><span>🔴 Зайнято</span><span>🟠 Перерва</span><span>⚪ Поза графіком</span>
+      <span>🟢 {en ? "Available" : "Вільно"}</span><span>🔴 {en ? "Busy" : "Зайнято"}</span><span>🟠 {en ? "Break" : "Перерва"}</span><span>⚪ {en ? "Outside hours" : "Поза графіком"}</span>
     </div>
-    {loading ? <p className="schedule-help">Завантаження графіка…</p>
-      : failed ? <p className="schedule-help">Не вдалося завантажити графік дня.</p>
+    {loading ? <p className="schedule-help">{en ? "Loading schedule…" : "Завантаження графіка…"}</p>
+      : failed ? <p className="schedule-help">{en ? "Could not load the day schedule." : "Не вдалося завантажити графік дня."}</p>
       : slots.length === 0 ? <p className="schedule-help">{intervals === null
-        ? "Робочий графік для цього дня не налаштований. Занять поки немає."
-        : "На цю дату робочих годин і занять немає."}</p>
+        ? (en ? "No working schedule is configured for this day. There are no lessons yet." : "Робочий графік для цього дня не налаштований. Занять поки немає.")
+        : (en ? "There are no working hours or lessons on this date." : "На цю дату робочих годин і занять немає.")}</p>
       : <div style={{ display: "grid", gap: 5, maxHeight: 560, overflowY: "auto", paddingRight: 2 }}>
         {slots.map(slot => {
           const colors = slot.kind === "busy"
@@ -215,11 +218,11 @@ export function SelectedDayAvailabilityPanel({
             <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
               <span aria-hidden="true" style={{ width: 7, height: 7, flex: "0 0 7px", borderRadius: 8, background: colors.dot }} />
               <span style={{ overflowWrap: "anywhere" }}>{slot.title}</span>
-              <span style={{ marginLeft: "auto", color: "var(--muted, #667085)", whiteSpace: "nowrap" }}>У школі: {slot.schoolStudentCount}</span>
+              <span style={{ marginLeft: "auto", color: "var(--muted, #667085)", whiteSpace: "nowrap" }}>{en ? "School:" : "У школі:"} {slot.schoolStudentCount}</span>
             </span>
           </>;
           return canSelect
-            ? <button key={slot.start} type="button" onClick={() => onSelectTime(`${date}T${clock(selectableStart!)}`)} aria-pressed={isSelected} aria-label={`Обрати ${clock(selectableStart!)}` } style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "10px 9px", borderRadius: 8, fontSize: 12, textAlign: "left", width: "100%", color: "inherit", cursor: "pointer", ...style }}>
+            ? <button key={slot.start} type="button" onClick={() => onSelectTime(`${date}T${clock(selectableStart!)}`)} aria-pressed={isSelected} aria-label={en ? `Select ${clock(selectableStart!)}` : `Обрати ${clock(selectableStart!)}` } style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "10px 9px", borderRadius: 8, fontSize: 12, textAlign: "left", width: "100%", color: "inherit", cursor: "pointer", ...style }}>
               {content}
             </button>
             : <div key={slot.start} style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 8, fontSize: 12, ...style }}>
@@ -227,7 +230,7 @@ export function SelectedDayAvailabilityPanel({
             </div>;
         })}
       </div>}
-    {recommendedStart === null && !loading && !failed && date >= localDateKey(new Date()) && <p className="schedule-help" style={{ marginBottom: 0 }}>На цю дату немає доступного часу для вибраної тривалості заняття.</p>}
-    {slots.length > 0 && dayLessons.length > 0 && <p className="schedule-help" style={{ marginBottom: 0 }}>Зайнятість показана у відповідних годинах з урахуванням фактичного часу кожного заняття.</p>}
+    {recommendedStart === null && !loading && !failed && date >= localDateKey(new Date()) && <p className="schedule-help" style={{ marginBottom: 0 }}>{en ? "No available time for the selected lesson duration on this date." : "На цю дату немає доступного часу для вибраної тривалості заняття."}</p>}
+    {slots.length > 0 && dayLessons.length > 0 && <p className="schedule-help" style={{ marginBottom: 0 }}>{en ? "Busy periods are shown in the corresponding hours based on each lesson’s actual time." : "Зайнятість показана у відповідних годинах з урахуванням фактичного часу кожного заняття."}</p>}
   </aside>;
 }

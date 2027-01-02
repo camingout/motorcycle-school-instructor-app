@@ -50,7 +50,11 @@ export default function KnowledgePage({ locale, article }: Props) {
                                 ? "/en/knowledge/branch-special-days"
                                 : article?.slug === "branch-special-days"
                                   ? "/knowledge/osoblyvi-dni-filii"
-                                  : article?.slug === "robochyi-hrafik-instruktora"
+                                  : article?.slug === "instructor-workload"
+                                    ? "/knowledge/zavantazhenist-instruktora"
+                                    : article?.slug === "zavantazhenist-instruktora"
+                                      ? "/en/knowledge/instructor-workload"
+                                      : article?.slug === "robochyi-hrafik-instruktora"
                                 ? "/en/knowledge/instructor-working-schedule"
                                 : article?.slug === "instructor-working-schedule"
                                   ? "/knowledge/robochyi-hrafik-instruktora"
@@ -117,7 +121,8 @@ export default function KnowledgePage({ locale, article }: Props) {
                 { href: "/en/knowledge/cancel-lesson-no-show", title: "How to Cancel a Lesson or Record a No-Show", text: "Record no-shows and manage lesson cancellations on Android and in the web dashboard." },
                 { href: "/en/knowledge/lesson-history-student-progress", title: "Lesson History and Student Progress", text: "Review recent lessons, course progress, monthly workload and payment history." },
                 { href: "/en/knowledge/instructor-working-schedule", title: "Instructor and Branch Working Schedules", text: "Configure working hours, breaks, branch schedules and special days." },
-                { href: "/en/knowledge/branch-special-days", title: "Branch Special Days", text: "Add days off, adjusted hours and additional working days for specific dates." }
+                { href: "/en/knowledge/branch-special-days", title: "Branch Special Days", text: "Add days off, adjusted hours and additional working days for specific dates." },
+                { href: "/en/knowledge/instructor-workload", title: "Instructor Workload and Available Time", text: "Review lesson lists, monthly workload and available time slots in the web dashboard." }
               ] : [
                 { href: "/knowledge/baza-uchniv-motoshkoly", title: "Як керувати базою учнів у MotoInstructor", text: "Пошук, додавання та редагування карток у спільній базі вебкабінету." },
                 { href: "/knowledge/uchni-android", title: "Як керувати учнями в Android-застосунку", text: "Особистий довідник учнів, контактні дані та зв'язок зі смартфона." },
@@ -127,10 +132,11 @@ export default function KnowledgePage({ locale, article }: Props) {
                 { href: "/knowledge/skasuvannia-zaniattia-propusk", title: "Як скасувати заняття або зафіксувати пропуск", text: "Фіксація неявки та скасування особистих і шкільних занять з урахуванням ролей." },
                 { href: "/knowledge/istoriia-zaniat-prohres-uchniv", title: "Історія занять та прогрес учнів", text: "Перегляд останніх уроків, прогресу курсу, місячної статистики та оплат." },
                 { href: "/knowledge/robochyi-hrafik-instruktora", title: "Робочий графік інструктора та філії", text: "Налаштування робочих годин, перерв, графіків філій та особливих днів." },
-                { href: "/knowledge/osoblyvi-dni-filii", title: "Особливі дні філії", text: "Додавання вихідних, змінених годин і додаткових робочих днів для конкретної дати." }
+                { href: "/knowledge/osoblyvi-dni-filii", title: "Особливі дні філії", text: "Додавання вихідних, змінених годин і додаткових робочих днів для конкретної дати." },
+                { href: "/knowledge/zavantazhenist-instruktora", title: "Завантаженість інструктора та вільний час", text: "Перегляд списку занять, місячної завантаженості й доступних часових проміжків у вебкабінеті." }
               ]).map((item) => (
                 <Link className={styles.card} href={item.href} key={item.href}>
-                  <span>{item.href.includes("calendar") || item.href.includes("kalendar") || item.href.includes("create-driving-lesson") || item.href.includes("stvorennia-zaniattia") || item.href.includes("cancel-lesson-no-show") || item.href.includes("skasuvannia-zaniattia-propusk") || item.href.includes("lesson-history-student-progress") || item.href.includes("istoriia-zaniat-prohres-uchniv") || item.href.includes("instructor-working-schedule") || item.href.includes("robochyi-hrafik-instruktora") || item.href.includes("osoblyvi-dni-filii") || item.href.includes("branch-special-days") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
+                  <span>{item.href.includes("calendar") || item.href.includes("kalendar") || item.href.includes("create-driving-lesson") || item.href.includes("stvorennia-zaniattia") || item.href.includes("cancel-lesson-no-show") || item.href.includes("skasuvannia-zaniattia-propusk") || item.href.includes("lesson-history-student-progress") || item.href.includes("istoriia-zaniat-prohres-uchniv") || item.href.includes("instructor-working-schedule") || item.href.includes("robochyi-hrafik-instruktora") || item.href.includes("osoblyvi-dni-filii") || item.href.includes("branch-special-days") || item.href.includes("instructor-workload") || item.href.includes("zavantazhenist-instruktora") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
                   <h3>{item.title}</h3>
                   <p>{item.text}</p>
                   <b>{isEnglish ? "Read guide" : "Читати інструкцію"} <span aria-hidden="true">↗</span></b>

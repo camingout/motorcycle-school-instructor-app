@@ -493,7 +493,7 @@ export function LessonsCalendarPanel({ activeSchoolId }: { activeSchoolId: strin
     </div>
     {loading ? <p>{t("Завантаження занять…")}</p> : calendarView === "load" ? <div style={{ display: "grid", gap: 10 }}>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 12 }}>
-        {Object.entries({ scheduled: t("Заплановано"), completed: t("Проведено"), no_show: t("Не прийшов"), cancelled: t("Скасовано") }).map(([status, label]) => <span key={status} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: statusBarColors[status] }} />{label}</span>)}
+        {Object.entries({ scheduled: t("Заплановано"), completed: t("Проведено"), no_show: t("Не прийшов"), needs_confirmation: t("Потребує підтвердження") }).map(([status, label]) => <span key={status} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: statusBarColors[status] }} />{label}</span>)}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 5 }}>
         {weekdayLabels.map(label => <div key={label} style={{ textAlign: "center", fontSize: 12, fontWeight: 700, color: "var(--muted, #667085)", padding: "4px 0" }}>{label}</div>)}

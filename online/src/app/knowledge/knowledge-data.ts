@@ -4,7 +4,7 @@ export type ArticleSection = {
   bullets?: string[];
   steps?: string[];
   note?: string;
-  image?: "schedule" | "month-calendar" | "lesson-statuses" | "students-list" | "student-form" | "student-profile" | "android-students-list" | "android-student-form" | "android-student-contact" | "lesson-add" | "lesson-student" | "lesson-school" | "lesson-time" | "lesson-type" | "lesson-finance" | "course-progress" | "payments" | "no-show" | "web-cancel-lesson" | "branch-special-days-1" | "branch-special-days-2" | "branch-special-days-3" | "branch-special-days-4" | "branch-special-days-5" | "instructor-weekly" | "branch-weekly" | "schedule-increments" | "instructor-date-settings";
+  image?: "schedule" | "month-calendar" | "lesson-statuses" | "students-list" | "student-form" | "student-profile" | "android-students-list" | "android-student-form" | "android-student-contact" | "lesson-add" | "lesson-student" | "lesson-school" | "lesson-time" | "lesson-type" | "lesson-finance" | "course-progress" | "payments" | "no-show" | "web-cancel-lesson" | "branch-special-days-1" | "branch-special-days-2" | "branch-special-days-3" | "branch-special-days-4" | "branch-special-days-5" | "instructor-weekly" | "branch-weekly" | "schedule-increments" | "instructor-date-settings" | "instructor-workload-calendar" | "instructor-workload-list" | "instructor-workload-month" | "instructor-workload-day";
   imageAlt?: string;
 };
 
@@ -347,6 +347,24 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       ],
       related: [{ href: "/knowledge/kalendar-zaniat", label: "Як користуватися календарем занять" }, { href: "/knowledge/redahuvannia-perenesennia-zaniat", label: "Редагування та перенесення занять" }]
     },
+    {
+      slug: "zavantazhenist-instruktora",
+      title: "Завантаженість інструктора - календар і вільний час",
+      h1: "Як переглядати завантаженість і вільний час",
+      description: "Як переглядати календар занять, місячну завантаженість інструктора та вільні часові проміжки у вебкабінеті MotoInstructor.",
+      category: "Управління заняттями",
+      intro: "Календар MotoInstructor допомагає власникам і адміністраторам мотошколи оцінювати розклад інструкторів, переглядати заняття за датами та знаходити доступний час для нових записів. У календарі можна перемикатися між списком занять і місячною завантаженістю, а під час створення заняття - переглядати погодинний графік вибраного інструктора.",
+      sections: [
+        { heading: "Де переглядати календар занять", image: "instructor-workload-calendar", imageAlt: "Календар MotoInstructor з вибором інструктора, філії та місяця", steps: ["Увійдіть у вебкабінет MotoInstructor під обліковим записом власника або адміністратора.", "Відкрийте розділ «Розклад» і перейдіть до календаря занять.", "За потреби виберіть інструктора та активну філію.", "Використовуйте стрілки біля назви місяця, щоб перейти до попереднього або наступного місяця."], paragraphs: ["Календар відображає заняття вибраного інструктора та філії. Активна філія визначає контекст календаря й філію для нових занять; перемикання філії не перепризначає вже створені записи."] },
+        { heading: "Перегляд списку занять", image: "instructor-workload-list", imageAlt: "Список занять із датами, учнями та статусами", paragraphs: ["У режимі «Список занять» відображаються картки занять за вибраний місяць. Картка містить ім'я учня, філію, дату й тривалість, тип заняття та статус."], bullets: ["Заплановано й оплачено або не оплачено.", "Проведено й оплачено або не оплачено.", "Потребує підтвердження.", "Учень не прийшов або заняття скасовано."], note: "Доступні дії залежать від статусу заняття. Наприклад, для запланованого заняття можна змінити статус, позначити оплату, перенести або скасувати його." },
+        { heading: "Перегляд завантаженості за місяць", image: "instructor-workload-month", imageAlt: "Місячна сітка завантаженості з кольоровими смужками занять", paragraphs: ["Перемкніть календар у режим «Завантаження місяця». У кожній даті показано кількість записів, сумарну тривалість занять і кольорову смужку, поділену між нескасованими заняттями пропорційно до їх тривалості.", "Сіра шкала під смужкою порівнює сумарну тривалість із орієнтиром у 8 робочих годин на день. Це візуальна шкала для швидкої оцінки, а не обмеження робочого часу."], bullets: ["Синій - заплановано.", "Зелений - проведено.", "Червоний - учень не прийшов.", "Помаранчевий - потребує підтвердження."], note: "Лічильник записів включає також скасовані заняття. Скасовані заняття не відображаються в кольоровій смужці та не враховуються в сумарній тривалості." },
+        { heading: "Як переглянути графік дня та вільний час", image: "instructor-workload-day", imageAlt: "Погодинний графік дня з вільними, зайнятими та перерваними проміжками", steps: ["Під час створення заняття виберіть дату й інструктора.", "Перевірте панель «Графік дня» поруч із формою.", "Перегляньте вільні, зайняті, перервані та позаробочі проміжки.", "Натисніть на зелений вільний проміжок, щоб підставити доступний час у форму."], paragraphs: ["Панель показує погодинний огляд. Зайняті проміжки містять час заняття та ім'я учня. Під час вибору вільної години система підставляє перший доступний час початку в цій годині з урахуванням тривалості заняття, кроку початку, графіка та вже призначених занять.", "Для поточної дати минулі часові проміжки не пропонуються. Якщо графік не налаштований і занять немає, панель повідомляє про відсутність графіка. Якщо заняття вже створені, вони залишаються видимими навіть поза робочими годинами."] },
+        { heading: "Що означає показник «У школі»", paragraphs: ["Поруч із кожною годиною відображається кількість різних учнів, які мають заняття у вибраній філії в цей часовий проміжок. Один учень рахується один раз за годину, навіть якщо його заняття перетинаються або в нього є кілька записів. Скасовані заняття до цього показника не включаються."] },
+        { heading: "Як формується доступний час", paragraphs: ["Доступність залежить від робочого графіка інструктора та графіка вибраної філії, перерв, особливих днів, тривалості заняття, кроку початку та наявних занять. Вільний проміжок у панелі є орієнтиром для вибору; система перевіряє параметри часу під час створення або збереження заняття."], note: "Якщо для інструктора або філії налаштовано різні кроки початку, застосовується суворіший крок відповідно до правил графіка." },
+        { heading: "Права доступу", paragraphs: ["Календар завантаженості та панель доступності у вебкабінеті призначені для власників і адміністраторів мотошколи. Звичайний обліковий запис інструктора не має доступу до цього вебперегляду доступності."] }
+      ],
+      related: [{ href: "/knowledge/robochyi-hrafik-instruktora", label: "Робочий графік інструктора та філії" }, { href: "/knowledge/osoblyvi-dni-filii", label: "Особливі дні та зміни графіка філії" }, { href: "/knowledge/kalendar-zaniat", label: "Календар занять в Android-застосунку" }]
+    },
   ],
   en: [
     {
@@ -676,6 +694,24 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       ],
       related: [{ href: "/en/knowledge/driving-lesson-calendar", label: "How to Use the Driving Lesson Calendar" }, { href: "/en/knowledge/edit-reschedule-driving-lessons", label: "How to Edit and Reschedule Lessons" }]
     },
+    {
+      slug: "instructor-workload",
+      title: "Instructor Workload - Calendar and Available Time",
+      h1: "How to View Instructor Workload and Available Time",
+      description: "Learn how to review the lesson calendar, monthly instructor workload and available time slots in the MotoInstructor web dashboard.",
+      category: "Lesson Management",
+      intro: "The MotoInstructor calendar helps motorcycle school owners and administrators review instructor schedules, browse lessons by date and find available time for new bookings. Switch between the lesson list and monthly workload, or review the selected instructor's hourly schedule while creating a lesson.",
+      sections: [
+        { heading: "Where to find the lesson calendar", image: "instructor-workload-calendar", imageAlt: "MotoInstructor calendar with instructor, branch and month selectors", steps: ["Sign in to the MotoInstructor web dashboard as an owner or administrator.", "Open Schedule and navigate to the lesson calendar.", "Select an instructor and active branch if required.", "Use the arrows next to the month name to move to the previous or next month."], paragraphs: ["The calendar displays lessons for the selected instructor and branch. The active branch determines the calendar context and the branch assigned to new lessons. Switching branches does not reassign existing lessons."] },
+        { heading: "Viewing the lesson list", image: "instructor-workload-list", imageAlt: "Lesson list cards with dates, students and statuses", paragraphs: ["In Lesson List view, the selected month is displayed as lesson cards. A card includes the student's name, branch, date and duration, lesson type and status."], bullets: ["Scheduled and paid or unpaid.", "Completed and paid or unpaid.", "Requires confirmation.", "Student did not attend or the lesson was cancelled."], note: "Available actions depend on the lesson status. For example, a scheduled lesson can be updated, marked as paid, rescheduled or cancelled." },
+        { heading: "Viewing monthly workload", image: "instructor-workload-month", imageAlt: "Monthly workload grid with coloured lesson bars", paragraphs: ["Switch the calendar to Monthly Workload. Each date shows the number of lesson records, total lesson duration and a coloured bar divided between non-cancelled lessons in proportion to their duration.", "The gray scale below the bar compares the total duration with an eight-working-hour daily reference. It is a visual guide for quick assessment, not a working-hours limit."], bullets: ["Blue - scheduled.", "Green - completed.", "Red - student did not attend.", "Orange - requires confirmation."], note: "The record count also includes cancelled lessons. Cancelled lessons are not shown in the coloured bar and are excluded from the total duration." },
+        { heading: "Viewing the day schedule and available time", image: "instructor-workload-day", imageAlt: "Hourly day schedule showing free, busy and break periods", steps: ["Select a date and instructor while creating a lesson.", "Review the Day Schedule panel next to the form.", "Check free, busy, break and outside-working-hours periods.", "Click a green free period to select an available time in the form."], paragraphs: ["The panel provides an hourly overview. Busy periods show the lesson time and student's name. When you select a free hour, the form receives the first available start time within that hour, taking lesson duration, start-time increment, working hours and existing lessons into account.", "For the current date, past time slots are not offered. If no working schedule is configured and there are no lessons, the panel displays a no-schedule message. Existing lessons remain visible even when they fall outside working hours."] },
+        { heading: "Understanding the School count", paragraphs: ["The number next to each hour represents distinct students with lessons at the selected branch during that time. A student is counted once per hour, even if multiple lesson records overlap. Cancelled lessons are excluded from this count."] },
+        { heading: "How available time is calculated", paragraphs: ["Availability takes the instructor's working schedule and the selected branch's schedule into account, including breaks, special days, lesson duration, start-time increment and existing lessons. A free period in the panel is a guide for selecting a time; the system checks the lesson details when you create or save the booking."], note: "If the instructor and branch have different start-time increments, the stricter increment applies according to the schedule rules." },
+        { heading: "Access permissions", paragraphs: ["The workload calendar and availability panel in the web dashboard are intended for motorcycle school owners and administrators. A standard instructor account does not have access to this web availability view."] }
+      ],
+      related: [{ href: "/en/knowledge/instructor-working-schedule", label: "Instructor and Branch Working Schedules" }, { href: "/en/knowledge/branch-special-days", label: "Branch Special Days and Working Hours" }, { href: "/en/knowledge/driving-lesson-calendar", label: "The Lesson Calendar in the Android App" }]
+    },
   ]
 };
 
@@ -697,6 +733,7 @@ export function getArticlePairs() {
     { uk: "/knowledge/skasuvannia-zaniattia-propusk", en: "/en/knowledge/cancel-lesson-no-show" },
     { uk: "/knowledge/istoriia-zaniat-prohres-uchniv", en: "/en/knowledge/lesson-history-student-progress" },
     { uk: "/knowledge/robochyi-hrafik-instruktora", en: "/en/knowledge/instructor-working-schedule" },
-    { uk: "/knowledge/osoblyvi-dni-filii", en: "/en/knowledge/branch-special-days" }
+    { uk: "/knowledge/osoblyvi-dni-filii", en: "/en/knowledge/branch-special-days" },
+    { uk: "/knowledge/zavantazhenist-instruktora", en: "/en/knowledge/instructor-workload" }
   ];
 }
