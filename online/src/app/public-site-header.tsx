@@ -51,13 +51,13 @@ const copy = {
   },
 } satisfies Record<Locale, Record<string, string>>;
 
-export default function PublicSiteHeader({ locale, currentPage, languageHref, showKnowledgeBase = false }: Props) {
+export default function PublicSiteHeader({ locale, currentPage, languageHref, showKnowledgeBase = true }: Props) {
   const { theme, setTheme } = usePreferences();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const labels = copy[locale];
   const paths = locale === "uk"
-    ? { home: "/", download: "/download", demo: "/demo", knowledge: "/knowledge/" }
-    : { home: "/en", download: "/en/download", demo: "/en/demo", knowledge: "/en/knowledge/" };
+    ? { home: "/", download: "/download", demo: "/demo", knowledge: "/knowledge" }
+    : { home: "/en", download: "/en/download", demo: "/en/demo", knowledge: "/en/knowledge" };
 
   // A language switch stays on the equivalent page when that translation exists.
   // Knowledge pages can pass an explicit counterpart; until then use the translated home.

@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import KnowledgePage from "../knowledge-page";
+import { getArticle, getArticles } from "../knowledge-data";
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return getArticles("uk").map((article) => ({ slug: article.slug }));
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const article = getArticle("uk", slug);
+  if (!article) return {};
+  const counterpart = slug === "baza-uchniv-motoshkoly" ? "/en/knowledge/motorcycle-school-students" : "/en/knowledge/android-student-directory";
+  const canonical = `https://motoinstructor.app/knowledge/${slug}`;
+  return {
+    title: article.title,
+    description: article.description,
+    alternates: { canonical, languages: { uk: canonical, en: `https://motoinstructor.app${counterpart}` } },
+    openGraph: { title: article.title, description: article.description, url: canonical, siteName: "Motoinstructor.app", locale: "uk_UA", type: "article" }
+  };
+}
+
+export default async function KnowledgeArticlePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const article = getArticle("uk", slug);
+  if (!article) notFound();
+  return <KnowledgePage locale="uk" article={article} />;
+}

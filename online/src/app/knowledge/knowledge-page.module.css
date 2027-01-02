@@ -1,0 +1,72 @@
+.site {
+  --kb-bg: #f5f7f5;
+  --kb-surface: #fff;
+  --kb-text: #182321;
+  --kb-muted: #64736d;
+  --kb-line: #dfe7e1;
+  --kb-accent: #347b62;
+  --kb-soft: #e8f0eb;
+  min-height: 100vh;
+  color: var(--kb-text);
+  background: var(--kb-bg);
+  font-family: Arial, Helvetica, sans-serif;
+}
+:global([data-theme="dark"]) .site {
+  --kb-bg: #121a1b;
+  --kb-surface: #1a2524;
+  --kb-text: #edf4ef;
+  --kb-muted: #a5b4ac;
+  --kb-line: #33413b;
+  --kb-accent: #70b99a;
+  --kb-soft: #20342d;
+}
+.main { width: min(920px, calc(100% - 48px)); margin: 0 auto; padding: 28px 0 88px; }
+.breadcrumbs { display:flex; flex-wrap:wrap; gap:10px; align-items:center; color:var(--kb-muted); font-size:13px; margin:0 0 34px; }
+.breadcrumbs a { color:var(--kb-accent); text-decoration:none; font-weight:700; }
+.article { max-width:760px; margin:0 auto; }
+.articleHeader { padding: 12px 0 34px; border-bottom:1px solid var(--kb-line); }
+.eyebrow { color:var(--kb-accent); font-size:11px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
+.articleHeader h1, .index h1 { margin:16px 0 18px; font-size:clamp(34px,5vw,52px); line-height:1.08; letter-spacing:-.045em; font-weight:800; }
+.intro, .indexIntro { margin:0; color:var(--kb-muted); font-size:18px; line-height:1.75; }
+.articleBody { padding-top: 12px; }
+.section { padding:24px 0 12px; }
+.section h2, .index h2 { margin:0 0 15px; font-size:clamp(22px,3vw,27px); line-height:1.2; letter-spacing:-.025em; }
+.section p, .section li { color:var(--kb-text); font-size:16px; line-height:1.8; }
+.section p { margin:0 0 13px; }
+.section ul, .section ol { padding-left:25px; margin:10px 0 18px; }
+.section li { padding-left:5px; margin:7px 0; }
+.note { margin:20px 0 8px; padding:17px 19px; border-left:3px solid var(--kb-accent); border-radius:0 10px 10px 0; background:var(--kb-soft); }
+.note > span { display:block; color:var(--kb-accent); font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; margin-bottom:6px; }
+.note p { margin:0; color:var(--kb-text); font-size:14px; line-height:1.7; }
+.related { display:grid; gap:10px; margin:42px 0 24px; padding:22px; border:1px solid var(--kb-line); border-radius:14px; background:var(--kb-surface); }
+.related > span { color:var(--kb-muted); font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+.related a { color:var(--kb-accent); font-weight:750; text-decoration:none; line-height:1.5; }
+.backLink { display:inline-flex; margin-top:18px; color:var(--kb-muted); font-size:14px; font-weight:700; text-decoration:none; }
+.index { padding:30px 0 20px; }
+.index h1 { max-width:760px; }
+.indexIntro { max-width:700px; margin-bottom:52px; }
+.index h2 { margin-bottom:20px; }
+.cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.card { display:flex; flex-direction:column; min-height:230px; padding:24px; border:1px solid var(--kb-line); border-radius:14px; background:var(--kb-surface); color:var(--kb-text); text-decoration:none; transition:transform .16s,border-color .16s; }
+.card:hover { transform:translateY(-2px); border-color:var(--kb-accent); }
+.card > span { color:var(--kb-accent); font-size:10px; font-weight:800; letter-spacing:.12em; }
+.card h3 { margin:17px 0 10px; font-size:20px; line-height:1.25; }
+.card p { margin:0 0 24px; color:var(--kb-muted); font-size:14px; line-height:1.65; }
+.card b { margin-top:auto; color:var(--kb-accent); font-size:13px; }
+.footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; width:min(1120px,calc(100% - 48px)); margin:0 auto; padding:25px 0 32px; border-top:1px solid var(--kb-line); color:var(--kb-muted); font-size:12px; }
+.footer a { color:var(--kb-text); text-decoration:none; font-weight:700; }
+.footerBrand { font-size:15px; letter-spacing:-.04em; }
+.footerBrand span { color:var(--kb-accent); }
+.site :global(a:focus-visible) { outline:3px solid var(--kb-accent); outline-offset:3px; border-radius:4px; }
+@media(max-width:640px) {
+  .main { width:calc(100% - 36px); padding:22px 0 60px; }
+  .breadcrumbs { margin-bottom:22px; }
+  .articleHeader { padding-bottom:25px; }
+  .articleHeader h1, .index h1 { font-size:clamp(32px,9vw,42px); }
+  .intro, .indexIntro { font-size:16px; }
+  .section { padding:20px 0 8px; }
+  .section p, .section li { font-size:15px; }
+  .cards { grid-template-columns:1fr; }
+  .card { min-height:190px; }
+  .footer { width:calc(100% - 36px); align-items:flex-start; flex-direction:column; }
+}
