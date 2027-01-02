@@ -310,6 +310,26 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       ],
       related: [{ href: "/knowledge/kalendar-zaniat", label: "Як користуватися календарем занять" }, { href: "/knowledge/baza-uchniv-motoshkoly", label: "Картка учня у вебкабінеті" }]
     },
+    {
+      slug: "robochyi-hrafik-instruktora",
+      title: "Робочий графік інструктора та філії в MotoInstructor",
+      h1: "Як налаштувати робочий графік інструктора та філії",
+      description: "Як налаштувати робочі години інструктора й філії, перерви, крок початку заняття та особливі дні у вебкабінеті MotoInstructor.",
+      category: "Управління заняттями",
+      intro: "Робочий графік допомагає планувати заняття з урахуванням доступності інструктора та мотошколи. У MotoInstructor персональний графік інструктора, операційний графік філії та інформаційний графік-вітрина організації налаштовуються окремо.",
+      sections: [
+        { heading: "Де налаштовується робочий графік", paragraphs: ["Відкрийте приватну робочу зону MotoInstructor та перейдіть до розділу «Розклад». У ньому доступні вкладки «Заняття», «Графік інструктора», «Графік філії» та «Особливі дні філії».", "Перемикач «Активна філія» визначає, календар і налаштування якої філії відображаються. Він не змінює прив'язку вже створених занять."] },
+        { heading: "Як налаштувати графік інструктора", steps: ["Відкрийте вкладку «Графік інструктора».", "Виберіть інструктора зі списку.", "У секції «Робочі дні та години» увімкніть потрібні дні та налаштуйте робочі проміжки.", "За потреби додайте кілька робочих проміжків і перерв або видаліть непотрібні.", "Натисніть «Зберегти графік»."] , paragraphs: ["Редагувати графік можуть власник або адміністратор мотошколи. Для одного дня можна задати кілька робочих інтервалів і перерв.", "Тижневий графік зберігається на сервері мотошколи та використовується як повторюваний шаблон."] },
+        { heading: "Як налаштувати графік філії", steps: ["У перемикачі «Активна філія» виберіть потрібну філію.", "Відкрийте вкладку «Графік філії».", "Для кожного дня увімкніть або вимкніть роботу, задайте години та за потреби перерву.", "Натисніть «Зберегти графік філії»."] , paragraphs: ["Графік зберігається окремо для вибраної філії. У поточному редакторі для дня задається один робочий проміжок і одна перерва.", "Зміна активної філії дає змогу переглянути її налаштування, не змінюючи графіки інших філій."] },
+        { heading: "Крок початку заняття", paragraphs: ["У графіку інструктора та графіку філії є параметр «Крок початку заняття». Доступні значення: без обмежень, 15, 30 або 60 хвилин.", "Якщо для інструктора та філії задано різні кроки, система застосовує більший. Наприклад, за кроку 15 хвилин для інструктора та 30 хвилин для філії початок заняття має відповідати кроку 30 хвилин."] },
+        { heading: "Графік-вітрина мотошколи та графік філії", paragraphs: ["Окремо в керуванні організацією налаштовується «Графік мотошколи — вітрина». Це загальний інформаційний режим роботи організації, а не операційний графік конкретної філії.", "Графік-вітрина описує загальний режим роботи мотошколи. Графік філії визначає години роботи конкретного місця проведення занять, а графік інструктора - персональну доступність інструктора.", "Під час перевірки доступності заняття використовується графік призначеної філії, а не інформаційний графік-вітрина."] },
+        { heading: "Як графіки впливають на створення та перенесення занять", paragraphs: ["Під час створення або перенесення заняття система перевіряє графік інструктора та операційний графік призначеної філії. Якщо час виходить за межі робочих годин або перетинається з перервою, інтерфейс може показати попередження.", "Попередження про вихід за межі графіка саме по собі не завжди блокує збереження. Водночас конфлікт з іншим заняттям інструктора та невідповідність кроку початку можуть перешкодити збереженню."] },
+        { heading: "Інструктор, який працює в кількох філіях", paragraphs: ["Якщо інструктор працює у кількох філіях, доступні філії визначаються його призначеннями. Виберіть потрібну активну філію перед створенням заняття - нове заняття буде прив'язане до вибраної філії.", "Перемикання активної філії не перепризначає вже створені заняття. Для кожного з них зберігається початкова прив'язка до філії."] },
+        { heading: "Особливі дні філії", paragraphs: ["Щоб змінити робочий час на конкретну дату, відкрийте вкладку «Особливі дні філії». Тут можна позначити дату вихідним або задати інший робочий час і перерви. Винятки зберігаються на сервері окремо для вибраної філії.", "Після видалення винятку для дати знову діє звичайний тижневий графік філії."] },
+        { heading: "Важливо про календар окремих дат інструктора", paragraphs: ["У редакторі графіка інструктора також є календар на окремі дати. Наразі його зміни та параметри онлайн-запису зберігаються локально в браузері як демонстраційні налаштування.", "Цей календар не створює серверних винятків доступності інструктора й не замінює вкладку «Особливі дні філії». Тижневий графік інструктора та його крок початку заняття зберігаються на сервері мотошколи."] }
+      ],
+      related: [{ href: "/knowledge/kalendar-zaniat", label: "Як користуватися календарем занять" }, { href: "/knowledge/redahuvannia-perenesennia-zaniat", label: "Редагування та перенесення занять" }]
+    },
   ],
   en: [
     {
@@ -602,6 +622,26 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       ],
       related: [{ href: "/en/knowledge/driving-lesson-calendar", label: "How to Use the Driving Lesson Calendar" }, { href: "/en/knowledge/motorcycle-school-students", label: "Student Cards in the Web Dashboard" }]
     },
+    {
+      slug: "instructor-working-schedule",
+      title: "Instructor and Branch Working Schedules in MotoInstructor",
+      h1: "How to Configure Instructor and Branch Working Schedules",
+      description: "Learn how to configure instructor and branch working hours, breaks, lesson start-time increments and special days in the MotoInstructor web dashboard.",
+      category: "Lesson Management",
+      intro: "Working schedules help you plan lessons around the availability of both the instructor and the motorcycle school. In MotoInstructor, the instructor's personal schedule, each branch's operating hours and the organization's informational showcase schedule are configured separately.",
+      sections: [
+        { heading: "Where to configure working schedules", paragraphs: ["Open the MotoInstructor private workspace and navigate to Schedule. The page contains the Lessons, Instructor Schedule, Branch Schedule and Branch Special Days tabs.", "The Active Branch selector determines which branch's calendar and settings are displayed. It does not change the branch assigned to lessons that have already been created."] },
+        { heading: "Configuring an instructor's schedule", steps: ["Open the Instructor Schedule tab.", "Select the instructor from the list.", "In Working Days and Hours, enable the required days and configure working periods.", "Add multiple working periods and breaks if needed, or remove periods that are no longer required.", "Click Save Schedule."] , paragraphs: ["Only the motorcycle school's owner or administrator can edit an instructor's schedule. Multiple working periods and breaks can be configured for a day.", "The weekly schedule is stored on the motorcycle school's server and is used as a recurring template."] },
+        { heading: "Configuring a branch schedule", steps: ["Select the required branch in the Active Branch selector.", "Open the Branch Schedule tab.", "For each day, enable or disable working hours, set the hours and configure a break if needed.", "Click Save Branch Schedule."] , paragraphs: ["The schedule is stored separately for the selected branch. The current editor supports one working period and one break per day.", "Switching the active branch lets you view its settings without changing the schedules of other branches."] },
+        { heading: "Lesson start-time increments", paragraphs: ["Both the instructor and branch schedules include a Lesson Start-Time Increment setting. Available options are unrestricted, 15, 30 or 60 minutes.", "If the instructor and branch have different increments, the larger increment applies. For example, if the instructor's increment is 15 minutes and the branch's is 30 minutes, lesson start times must follow the 30-minute increment."] },
+        { heading: "The motorcycle school showcase schedule and branch schedule", paragraphs: ["A separate Motorcycle School - Showcase schedule is configured in organization management. It describes the organization's general informational working hours, not the operating hours of a specific branch.", "The showcase schedule describes the motorcycle school's general hours. The branch schedule determines the operating hours of a specific lesson location, while the instructor schedule defines the instructor's personal availability.", "Lesson availability checks use the schedule of the assigned branch, not the informational showcase schedule."] },
+        { heading: "How schedules affect lesson creation and rescheduling", paragraphs: ["When a lesson is created or rescheduled, the system checks the instructor's schedule and the operating schedule of the assigned branch. If the selected time falls outside working hours or overlaps a break, the interface may display a warning.", "A warning about a time outside the schedule does not always prevent saving. However, a conflict with another lesson assigned to the instructor or a start-time increment violation may prevent the lesson from being saved."] },
+        { heading: "Instructors working across multiple branches", paragraphs: ["If an instructor works at multiple branches, the branches available to them are determined by their assignments. Select the relevant active branch before creating a lesson - the new lesson will be assigned to that branch.", "Switching the active branch does not reassign existing lessons. Each lesson keeps the branch it was originally assigned to."] },
+        { heading: "Branch special days", paragraphs: ["To change working hours for a specific date, open the Branch Special Days tab. You can mark the date as a day off or set different working hours and breaks. Exceptions are stored on the server separately for the selected branch.", "When an exception is deleted, the branch's regular weekly schedule applies to that date again."] },
+        { heading: "Important information about individual instructor dates", paragraphs: ["The instructor schedule editor also contains an individual-date calendar. At present, its changes and the online booking settings are stored locally in the browser as demonstration settings.", "This calendar does not create server-side instructor availability exceptions and does not replace the Branch Special Days tab. The instructor's weekly schedule and lesson start-time increment are stored on the motorcycle school's server."] }
+      ],
+      related: [{ href: "/en/knowledge/driving-lesson-calendar", label: "How to Use the Driving Lesson Calendar" }, { href: "/en/knowledge/edit-reschedule-driving-lessons", label: "How to Edit and Reschedule Lessons" }]
+    },
   ]
 };
 
@@ -621,6 +661,7 @@ export function getArticlePairs() {
     { uk: "/knowledge/stvorennia-zaniattia", en: "/en/knowledge/create-driving-lesson" },
     { uk: "/knowledge/redahuvannia-perenesennia-zaniat", en: "/en/knowledge/edit-reschedule-driving-lessons" },
     { uk: "/knowledge/skasuvannia-zaniattia-propusk", en: "/en/knowledge/cancel-lesson-no-show" },
-    { uk: "/knowledge/istoriia-zaniat-prohres-uchniv", en: "/en/knowledge/lesson-history-student-progress" }
+    { uk: "/knowledge/istoriia-zaniat-prohres-uchniv", en: "/en/knowledge/lesson-history-student-progress" },
+    { uk: "/knowledge/robochyi-hrafik-instruktora", en: "/en/knowledge/instructor-working-schedule" }
   ];
 }
