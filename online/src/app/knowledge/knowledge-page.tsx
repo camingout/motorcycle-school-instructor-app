@@ -38,7 +38,11 @@ export default function KnowledgePage({ locale, article }: Props) {
                     ? "/en/knowledge/edit-reschedule-driving-lessons"
                     : article?.slug === "edit-reschedule-driving-lessons"
                       ? "/knowledge/redahuvannia-perenesennia-zaniat"
-                      : undefined;
+                      : article?.slug === "skasuvannia-zaniattia-propusk"
+                        ? "/en/knowledge/cancel-lesson-no-show"
+                        : article?.slug === "cancel-lesson-no-show"
+                          ? "/knowledge/skasuvannia-zaniattia-propusk"
+                          : undefined;
 
   return (
     <div className={styles.site}>
@@ -97,16 +101,18 @@ export default function KnowledgePage({ locale, article }: Props) {
                 { href: "/en/knowledge/android-student-directory", title: "How to Manage Students in the Android App", text: "Manage your personal student directory and contact details on Android." },
                 { href: "/en/knowledge/driving-lesson-calendar", title: "How to Use the Driving Lesson Calendar", text: "View your daily schedule, select dates and understand lesson cards in the Android app." },
                 { href: "/en/knowledge/create-driving-lesson", title: "How to Create a Driving Lesson", text: "Add a personal lesson, select a student and set time, duration and payment details." },
-                { href: "/en/knowledge/edit-reschedule-driving-lessons", title: "How to Edit and Reschedule Lessons", text: "Edit personal Android lessons and reschedule motorcycle school lessons in the web dashboard." }
+                { href: "/en/knowledge/edit-reschedule-driving-lessons", title: "How to Edit and Reschedule Lessons", text: "Edit personal Android lessons and reschedule motorcycle school lessons in the web dashboard." },
+                { href: "/en/knowledge/cancel-lesson-no-show", title: "How to Cancel a Lesson or Record a No-Show", text: "Record no-shows and manage lesson cancellations on Android and in the web dashboard." }
               ] : [
                 { href: "/knowledge/baza-uchniv-motoshkoly", title: "Як керувати базою учнів у MotoInstructor", text: "Пошук, додавання та редагування карток у спільній базі вебкабінету." },
                 { href: "/knowledge/uchni-android", title: "Як керувати учнями в Android-застосунку", text: "Особистий довідник учнів, контактні дані та зв'язок зі смартфона." },
                 { href: "/knowledge/kalendar-zaniat", title: "Як користуватися календарем занять", text: "Перегляд денного розкладу, вибір дати та картки занять в Android-застосунку." },
                 { href: "/knowledge/stvorennia-zaniattia", title: "Як створити заняття в MotoInstructor", text: "Додавання особистого заняття, вибір учня, часу, типу та інформації про оплату." },
-                { href: "/knowledge/redahuvannia-perenesennia-zaniat", title: "Як редагувати та переносити заняття", text: "Редагування особистих занять в Android і перенесення уроків у вебкабінеті мотошколи." }
+                { href: "/knowledge/redahuvannia-perenesennia-zaniat", title: "Як редагувати та переносити заняття", text: "Редагування особистих занять в Android і перенесення уроків у вебкабінеті мотошколи." },
+                { href: "/knowledge/skasuvannia-zaniattia-propusk", title: "Як скасувати заняття або зафіксувати пропуск", text: "Фіксація неявки та скасування особистих і шкільних занять з урахуванням ролей." }
               ]).map((item) => (
                 <Link className={styles.card} href={item.href} key={item.href}>
-                  <span>{item.href.includes("calendar") || item.href.includes("kalendar") || item.href.includes("create-driving-lesson") || item.href.includes("stvorennia-zaniattia") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
+                  <span>{item.href.includes("calendar") || item.href.includes("kalendar") || item.href.includes("create-driving-lesson") || item.href.includes("stvorennia-zaniattia") || item.href.includes("cancel-lesson-no-show") || item.href.includes("skasuvannia-zaniattia-propusk") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
                   <h3>{item.title}</h3>
                   <p>{item.text}</p>
                   <b>{isEnglish ? "Read guide" : "Читати інструкцію"} <span aria-hidden="true">↗</span></b>
