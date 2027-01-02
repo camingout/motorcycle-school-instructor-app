@@ -82,9 +82,9 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       "slug": "stvorennia-zaniattia",
       "title": "Як створити заняття в MotoInstructor",
       "h1": "Створення заняття в MotoInstructor",
-      "description": "Як додати особисте заняття в календар MotoInstructor на Android: вибір учня, мотошколи, часу, типу заняття та інформації про оплату.",
+      "description": "Як створювати особисті заняття в Android-застосунку та заняття для учнів мотошколи у вебкабінеті MotoInstructor.",
       "category": "Управління заняттями",
-      "intro": "У MotoInstructor для Android можна додавати особисті заняття до календаря, вказувати учня, дату, час, тривалість, тип заняття та фінансову інформацію. Створення нових занять доступне для особистого розкладу та локальних мотошкіл. Заняття приєднаної мотошколи створює адміністратор у вебкабінеті.",
+      "intro": "У MotoInstructor можна створювати особисті заняття в Android-застосунку, а заняття для учнів приєднаної мотошколи - у вебкабінеті. Нижче описано обидва сценарії окремо: мобільна форма призначена для особистого розкладу та локальних мотошкіл, а вебформа дає змогу працювати зі спільною базою учнів, призначати інструктора й навчальну програму."
       "sections": [
         {
           "heading": "Як відкрити форму нового заняття",
@@ -175,6 +175,71 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
             "Якщо ваш обліковий запис має роль інструктора у приєднаній мотошколі, нові шкільні заняття створює адміністратор через вебкабінет. Призначені вам заняття відображаються в робочому календарі, а доступні дії залежать від ваших прав."
           ]
         }
+        {
+          "heading": "Створення заняття у вебкабінеті",
+          "paragraphs": [
+            "Вебверсія MotoInstructor дає змогу створювати заняття для учнів мотошколи, призначати інструктора та вибирати навчальну програму. Ця форма використовується для занять приєднаної мотошколи й відрізняється від форми особистих занять в Android-застосунку."
+          ]
+        },
+        {
+          "heading": "Вибір інструктора",
+          "paragraphs": [
+            "У блоці «Учасники та програма» виберіть інструктора, який проводитиме заняття.",
+            "Якщо ви працюєте під обліковим записом інструктора, поле може відображати поточного інструктора без можливості вибору іншої особи. Наявність списку залежить від ваших прав доступу."
+          ]
+        },
+        {
+          "heading": "Вибір учня",
+          "paragraphs": [
+            "У полі «Учень» виберіть потрібного учня зі списку.",
+            "Якщо учня ще немає в системі:",
+            "1. Натисніть «+ Учень».\n2. Введіть ім'я та прізвище.\n3. За потреби додайте телефон, Telegram та email.\n4. Натисніть «Зберегти учня».",
+            "Новий учень з'явиться у списку, а його запис буде автоматично вибрано для заняття."
+          ]
+        },
+        {
+          "heading": "Вибір школи або філії",
+          "paragraphs": [
+            "Для власника чи адміністратора школа або філія визначається активним контекстом календаря.",
+            "Якщо інструктор переглядає всі призначені йому школи одночасно, у формі додатково з'являється поле «Школа заняття». Виберіть у ньому конкретну школу або філію.",
+            "Вибрана школа визначає, до якої частини організації буде належати нове заняття."
+          ]
+        },
+        {
+          "heading": "Вибір навчальної програми",
+          "paragraphs": [
+            "У полі «Навчальна програма» доступні два варіанти:",
+            "- **Разове заняття** - виберіть потрібний тип із довідника.\n- **Курс** - виберіть шаблон курсу з відповідною кількістю занять.",
+            "Для разового заняття тривалість і вартість можуть автоматично заповнюватися значеннями з довідника.",
+            "Якщо вибрано курс, він автоматично призначається учню та додається до його картки разом зі створеним заняттям."
+          ]
+        },
+        {
+          "heading": "Дата, час і тривалість",
+          "paragraphs": [
+            "У блоці «Час і тривалість» установіть дату та час початку заняття.",
+            "Вибір часу враховує доступність інструктора, налаштовані часові інтервали та вже призначені заняття. Доступні години й хвилини відображаються у списках вибору.",
+            "Задайте тривалість у хвилинах. Мінімальне значення - 15 хвилин, максимальне - 1440 хвилин, крок зміни - 15 хвилин.",
+            "Поруч відображається кількість навчальних одиниць: одна одиниця дорівнює 60 хвилинам.",
+            "Якщо для обраної дати немає вільного часу, система повідомить про це. Для минулих дат доступний ручний вибір часу без автоматичного підбору вільного інтервалу."
+          ]
+        },
+        {
+          "heading": "Вартість і примітка",
+          "paragraphs": [
+            "Для разового заняття можна вказати вартість за 60 хвилин. Система розрахує загальну вартість відповідно до тривалості заняття.",
+            "Якщо заняття створюється в межах курсу, оплата враховується у вартості призначеної навчальної програми.",
+            "У полі «Примітка» можна додати додаткову інформацію про заняття."
+          ]
+        },
+        {
+          "heading": "Збереження заняття у вебкабінеті",
+          "paragraphs": [
+            "Перевірте вибраного учня, інструктора, школу, програму, дату, час і тривалість.",
+            "Натисніть «Додати заняття». Після успішного збереження заняття з'явиться в календарі.",
+            "Якщо система виявить попередження щодо графіка, перевірте їх перед тим, як вважати розклад остаточно узгодженим."
+          ]
+        },
       ],
       "related": [
         {
@@ -250,9 +315,9 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       "slug": "create-driving-lesson",
       "title": "How to Create a Driving Lesson in MotoInstructor",
       "h1": "Creating a Driving Lesson",
-      "description": "Learn how to add a personal lesson to the MotoInstructor Android calendar, select a student and motorcycle school, set the time and duration, and enter payment details.",
+      "description": "Learn how to create personal lessons in the Android app and schedule motorcycle school lessons in the MotoInstructor web dashboard.",
       "category": "Lesson Management",
-      "intro": "The MotoInstructor Android app lets you add personal lessons to your calendar and specify the student, date, time, duration, lesson type and payment details. You can create lessons for your personal schedule and local motorcycle schools. New lessons for a connected motorcycle school are created by an administrator through the web dashboard.",
+      "intro": "MotoInstructor supports two separate lesson creation workflows. Use the Android app to add personal lessons to your own schedule and local motorcycle schools. Use the web dashboard to create lessons for a connected motorcycle school, work with its shared student directory, assign an instructor and select a training programme."
       "sections": [
         {
           "heading": "Opening the new lesson form",
@@ -343,6 +408,71 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
             "If your account has an instructor role in a connected motorcycle school, new school lessons are created by an administrator through the web dashboard. Lessons assigned to you appear in your work calendar, and the available actions depend on your permissions."
           ]
         }
+        {
+          "heading": "Creating a lesson in the web dashboard",
+          "paragraphs": [
+            "The MotoInstructor web dashboard lets you create lessons for motorcycle school students, assign an instructor and select a training programme. This workflow is used for lessons at a connected motorcycle school and is separate from creating personal lessons in the Android app."
+          ]
+        },
+        {
+          "heading": "Selecting an instructor",
+          "paragraphs": [
+            "In the **Participants and Programme** section, select the instructor who will conduct the lesson.",
+            "If you are signed in as an instructor, the field may display your current instructor profile without allowing you to select another person. The available options depend on your access permissions."
+          ]
+        },
+        {
+          "heading": "Selecting a student",
+          "paragraphs": [
+            "Choose a student from the **Student** list.",
+            "If the student is not yet registered:",
+            "1. Click **+ Student**.\n2. Enter the student's first and last name.\n3. Add a phone number, Telegram contact and email address if needed.\n4. Click **Save Student**.",
+            "The new student will be added to the list and automatically selected for the lesson."
+          ]
+        },
+        {
+          "heading": "Selecting a school or branch",
+          "paragraphs": [
+            "For owners and administrators, the school or branch is determined by the active calendar context.",
+            "If an instructor is viewing all assigned schools, the form also displays a **Lesson School** field. Select the specific school or branch for the new lesson.",
+            "The selected school determines which part of the organisation the lesson belongs to."
+          ]
+        },
+        {
+          "heading": "Selecting a training programme",
+          "paragraphs": [
+            "The **Training Programme** field offers two options:",
+            "- **One-off lesson** - select a lesson type from the catalogue.\n- **Course** - select a course template with its defined number of lessons.",
+            "For one-off lessons, the duration and price may be prefilled using the values configured in the catalogue.",
+            "When you select a course, it is automatically assigned to the student and added to their profile along with the new lesson."
+          ]
+        },
+        {
+          "heading": "Setting the date, time and duration",
+          "paragraphs": [
+            "In the **Time and Duration** section, select the lesson date and start time.",
+            "Time selection takes into account instructor availability, configured time intervals and existing lessons. Available hours and minutes are shown in the selection lists.",
+            "Set the lesson duration in minutes. The minimum is 15 minutes, the maximum is 1,440 minutes, and the adjustment step is 15 minutes.",
+            "The number of training units is displayed alongside the duration. One training unit equals 60 minutes.",
+            "If no time is available on the selected date, the system will notify you. Past dates can be selected manually without automatic availability suggestions."
+          ]
+        },
+        {
+          "heading": "Price and notes",
+          "paragraphs": [
+            "For a one-off lesson, you can enter the price per 60 minutes. The system calculates the total price based on the lesson duration.",
+            "For lessons included in a course, payment is covered by the selected training programme.",
+            "Use the **Notes** field to add any additional information about the lesson."
+          ]
+        },
+        {
+          "heading": "Saving the lesson in the web dashboard",
+          "paragraphs": [
+            "Review the selected student, instructor, school, programme, date, time and duration.",
+            "Click **Add Lesson**. Once saved successfully, the lesson will appear in the calendar.",
+            "If the system displays schedule warnings, review them before treating the schedule as fully confirmed."
+          ]
+        },
       ],
       "related": [
         {
