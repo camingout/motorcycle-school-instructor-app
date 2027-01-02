@@ -4,7 +4,7 @@ export type ArticleSection = {
   bullets?: string[];
   steps?: string[];
   note?: string;
-  image?: "schedule" | "month-calendar" | "lesson-statuses" | "students-list" | "student-form" | "student-profile" | "android-students-list" | "android-student-form" | "android-student-contact";
+  image?: "schedule" | "month-calendar" | "lesson-statuses" | "students-list" | "student-form" | "student-profile" | "android-students-list" | "android-student-form" | "android-student-contact" | "lesson-add" | "lesson-student" | "lesson-school" | "lesson-time" | "lesson-type" | "lesson-finance";
   imageAlt?: string;
 };
 
@@ -78,6 +78,115 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       ],
       related: []
     },
+    {
+      "slug": "stvorennia-zaniattia",
+      "title": "Як створити заняття в MotoInstructor",
+      "h1": "Створення заняття в MotoInstructor",
+      "description": "Як додати особисте заняття в календар MotoInstructor на Android: вибір учня, мотошколи, часу, типу заняття та інформації про оплату.",
+      "category": "Управління заняттями",
+      "intro": "У MotoInstructor для Android можна додавати особисті заняття до календаря, вказувати учня, дату, час, тривалість, тип заняття та фінансову інформацію. Створення нових занять доступне для особистого розкладу та локальних мотошкіл. Заняття приєднаної мотошколи створює адміністратор у вебкабінеті.",
+      "sections": [
+        {
+          "heading": "Як відкрити форму нового заняття",
+          "image": "lesson-add",
+          "imageAlt": "Головний екран MotoInstructor Android із кнопкою додавання заняття",
+          "paragraphs": [
+            "На головному екрані натисніть зелену кнопку з плюсом або скористайтеся дією «Додати заняття»."
+          ],
+          "steps": [
+            "Відкрийте головний екран або розділ розкладу.",
+            "Натисніть кнопку «Додати заняття».",
+            "Переконайтеся, що у формі вибрано потрібну дату. За допомогою стрілок біля дати її можна змінити."
+          ]
+        },
+        {
+          "heading": "Інформація про учня",
+          "image": "lesson-student",
+          "imageAlt": "Поля імені та телефону учня у формі нового заняття",
+          "paragraphs": [
+            "У полі учня введіть ім'я та прізвище. Якщо учень уже є у вашому особистому списку, застосунок може показати відповідний запис. Виберіть його, щоб підставити збережені контактні дані."
+          ],
+          "bullets": [
+            "За потреби перевірте або введіть номер телефону учня.",
+            "Для номера спочатку виберіть країну та міжнародний код, а потім введіть номер."
+          ],
+          "note": "Особистий список учнів Android зберігається на пристрої та не синхронізується автоматично зі спільною базою вебкабінету."
+        },
+        {
+          "heading": "Вибір мотошколи",
+          "image": "lesson-school",
+          "imageAlt": "Вибір особистої мотошколи або локальної мотошколи у формі заняття",
+          "paragraphs": [
+            "У полі «Мотошкола» можна залишити заняття без прив'язки до школи або вибрати доступну локальну мотошколу."
+          ],
+          "bullets": [
+            "Локальні мотошколи створені в особистому робочому просторі та доступні для створення особистих занять.",
+            "Приєднані мотошколи можуть відображатися в інших частинах застосунку, але створювати для них нові заняття через Android не можна."
+          ],
+          "note": "Нові заняття приєднаної мотошколи створює адміністратор через вебкабінет. Інструктор переглядає призначені йому заняття та виконує дозволені його роллю дії."
+        },
+        {
+          "heading": "Дата, час і тривалість",
+          "image": "lesson-time",
+          "imageAlt": "Вибір дати, часу початку та тривалості заняття з підказками вільного часу",
+          "paragraphs": [
+            "Виберіть час початку за допомогою контролів годин і хвилин та вкажіть тривалість у хвилинах. Доступний крок вибору хвилин може залежати від налаштувань інструктора або мотошколи."
+          ],
+          "note": "Якщо вибраний час перетинається з іншим заняттям, застосунок покаже попередження та найближчі вільні початки, якщо вони є. Можна вибрати запропонований час або змінити його вручну."
+        },
+        {
+          "heading": "Тип заняття та курс",
+          "image": "lesson-type",
+          "imageAlt": "Вибір типу заняття та кількості вже оплачених занять курсу",
+          "paragraphs": [
+            "Виберіть потрібний тип заняття зі списку. Якщо потрібного варіанта немає, спочатку додайте його в налаштуваннях довідників."
+          ],
+          "note": "Типи, якими керує приєднана мотошкола, змінює адміністратор у вебверсії. Якщо вибрано новий курс, застосунок може запропонувати вказати кількість уже оплачених занять. Вводьте фактично оплачену кількість."
+        },
+        {
+          "heading": "Вартість, оплата та коментар",
+          "image": "lesson-finance",
+          "imageAlt": "Поля вартості заняття, оренди майданчика, отриманої оплати та коментаря",
+          "paragraphs": [
+            "За потреби заповніть фінансові поля та додайте коментар."
+          ],
+          "bullets": [
+            "Вартість заняття.",
+            "Витрати на оренду майданчика.",
+            "Позначка про отримання оплати.",
+            "Фактично отримана сума.",
+            "Коментар із додатковою інформацією."
+          ],
+          "note": "Якщо оплата ще не надійшла, не позначайте її як отриману. У фінансовій аналітиці як дохід враховується фактично отримана сума."
+        },
+        {
+          "heading": "Збереження заняття",
+          "paragraphs": [
+            "Перед збереженням перевірте учня, мотошколу, дату, час, тривалість, тип заняття та фінансові дані."
+          ],
+          "steps": [
+            "Натисніть «Зберегти заняття».",
+            "Після успішного збереження нове заняття з'явиться в календарі вибраної дати."
+          ]
+        },
+        {
+          "heading": "Особливості роботи з приєднаною мотошколою",
+          "paragraphs": [
+            "Якщо ваш обліковий запис має роль інструктора у приєднаній мотошколі, нові шкільні заняття створює адміністратор через вебкабінет. Призначені вам заняття відображаються в робочому календарі, а доступні дії залежать від ваших прав."
+          ]
+        }
+      ],
+      "related": [
+        {
+          "href": "/knowledge/kalendar-zaniat",
+          "label": "Календар занять у MotoInstructor"
+        },
+        {
+          "href": "/knowledge/uchni-android",
+          "label": "Особистий список учнів в Android"
+        }
+      ]
+    },
   ],
   en: [
     {
@@ -137,6 +246,115 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
       ],
       related: []
     },
+    {
+      "slug": "create-driving-lesson",
+      "title": "How to Create a Driving Lesson in MotoInstructor",
+      "h1": "Creating a Driving Lesson",
+      "description": "Learn how to add a personal lesson to the MotoInstructor Android calendar, select a student and motorcycle school, set the time and duration, and enter payment details.",
+      "category": "Lesson Management",
+      "intro": "The MotoInstructor Android app lets you add personal lessons to your calendar and specify the student, date, time, duration, lesson type and payment details. You can create lessons for your personal schedule and local motorcycle schools. New lessons for a connected motorcycle school are created by an administrator through the web dashboard.",
+      "sections": [
+        {
+          "heading": "Opening the new lesson form",
+          "image": "lesson-add",
+          "imageAlt": "MotoInstructor Android home screen with the add lesson button",
+          "paragraphs": [
+            "On the home screen, tap the green plus button or use the Add Lesson action."
+          ],
+          "steps": [
+            "Open the home screen or Schedule section.",
+            "Tap Add Lesson.",
+            "Check that the required date is selected. Use the arrows next to the date to change it."
+          ]
+        },
+        {
+          "heading": "Entering student details",
+          "image": "lesson-student",
+          "imageAlt": "Student name and phone fields in the new lesson form",
+          "paragraphs": [
+            "Enter the student's first and last name in the Student field. If the student is already in your personal directory, the app may show a matching record. Select it to fill in the saved contact details."
+          ],
+          "bullets": [
+            "Review or enter the student's phone number if needed.",
+            "Select the country and its international calling code before entering the number."
+          ],
+          "note": "The personal Android student directory is stored on your device and is not automatically synchronised with the shared web dashboard directory."
+        },
+        {
+          "heading": "Selecting a motorcycle school",
+          "image": "lesson-school",
+          "imageAlt": "Selecting no school or a local motorcycle school in the lesson form",
+          "paragraphs": [
+            "In the Motorcycle School field, you can leave the lesson unassigned to a school or select an available local motorcycle school."
+          ],
+          "bullets": [
+            "Local motorcycle schools are created in your personal workspace and are available when creating personal lessons.",
+            "Connected motorcycle schools may appear in other parts of the app, but Android does not let you create new lessons for them."
+          ],
+          "note": "New lessons for a connected motorcycle school are created by an administrator through the web dashboard. Instructors can view assigned lessons and perform actions allowed by their role."
+        },
+        {
+          "heading": "Setting the date, time and duration",
+          "image": "lesson-time",
+          "imageAlt": "Selecting the lesson date, start time and duration with available time suggestions",
+          "paragraphs": [
+            "Choose the start time using the hour and minute controls, then enter the lesson duration in minutes. The available minute increments may depend on instructor or motorcycle school settings."
+          ],
+          "note": "If the selected time overlaps with another lesson, the app displays a warning and suggests the nearest available start times when possible. You can select a suggestion or change the time manually."
+        },
+        {
+          "heading": "Selecting a lesson type and course",
+          "image": "lesson-type",
+          "imageAlt": "Selecting a lesson type and the number of lessons already paid for in a course",
+          "paragraphs": [
+            "Choose the required lesson type from the list. If the option you need is not available, add it first in the directory settings."
+          ],
+          "note": "Lesson types managed by a connected motorcycle school can be changed by an administrator in the web version. When you select a new course, the app may ask how many lessons have already been paid for. Enter the actual number paid."
+        },
+        {
+          "heading": "Price, payment and comment",
+          "image": "lesson-finance",
+          "imageAlt": "Lesson price, training area rental, received payment and comment fields",
+          "paragraphs": [
+            "Fill in the financial fields if needed and add a comment."
+          ],
+          "bullets": [
+            "Lesson price.",
+            "Training area rental cost.",
+            "Whether payment has been received.",
+            "The amount actually received.",
+            "A comment with additional information."
+          ],
+          "note": "If payment has not been received, do not mark it as received. Financial analytics count the amount actually received as income."
+        },
+        {
+          "heading": "Saving the lesson",
+          "paragraphs": [
+            "Before saving, check the student, motorcycle school, date, time, duration, lesson type and payment details."
+          ],
+          "steps": [
+            "Tap Save Lesson.",
+            "After it is saved, the new lesson appears in the calendar for the selected date."
+          ]
+        },
+        {
+          "heading": "Working with a connected motorcycle school",
+          "paragraphs": [
+            "If your account has an instructor role in a connected motorcycle school, new school lessons are created by an administrator through the web dashboard. Lessons assigned to you appear in your work calendar, and the available actions depend on your permissions."
+          ]
+        }
+      ],
+      "related": [
+        {
+          "href": "/en/knowledge/driving-lesson-calendar",
+          "label": "The MotoInstructor Lesson Calendar"
+        },
+        {
+          "href": "/en/knowledge/android-student-directory",
+          "label": "Personal student directory in Android"
+        }
+      ]
+    }
   ]
 };
 
@@ -152,6 +370,7 @@ export function getArticlePairs() {
   return [
     { uk: "/knowledge/baza-uchniv-motoshkoly", en: "/en/knowledge/motorcycle-school-students" },
     { uk: "/knowledge/kalendar-zaniat", en: "/en/knowledge/driving-lesson-calendar" },
-    { uk: "/knowledge/uchni-android", en: "/en/knowledge/android-student-directory" }
+    { uk: "/knowledge/uchni-android", en: "/en/knowledge/android-student-directory" },
+    { uk: "/knowledge/stvorennia-zaniattia", en: "/en/knowledge/create-driving-lesson" }
   ];
 }
