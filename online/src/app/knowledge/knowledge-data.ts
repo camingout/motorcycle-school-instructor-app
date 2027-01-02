@@ -289,8 +289,7 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
         { heading: "Чим відрізняються перенесення, скасування та видалення", bullets: ["Перенести - змінити дату або час заняття, зберігши сам запис.", "Скасувати особисте заняття в Android - встановити статус «Скасовано», запис залишається в локальних даних.", "Скасувати заняття у вебкабінеті - адміністративна дія, що позначає запис скасованим і прибирає його з активного календаря.", "Видалити в Android - прибрати особистий запис із локального списку."], paragraphs: ["Якщо учень не прийшов, використовуйте «Не відбулося» в Android або «Не прийшов» у вебверсії, а не видалення.", "Якщо заняття не відбудеться взагалі, використовуйте скасування відповідно до доступних прав і функцій платформи."] }
       ],
       related: [{ href: "/knowledge/redahuvannia-perenesennia-zaniat", label: "Як редагувати та переносити заняття" }, { href: "/knowledge/kalendar-zaniat", label: "Як користуватися календарем занять" }]
-    },,
-
+    },
     {
       slug: "istoriia-zaniat-prohres-uchniv",
       title: "Історія занять та прогрес учнів у MotoInstructor",
@@ -582,8 +581,7 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
         { heading: "The difference between rescheduling, cancelling and deleting", bullets: ["Reschedule - change the lesson date or time while keeping the lesson record.", "Cancel a personal Android lesson - set its status to Cancelled; the record remains in local data.", "Cancel a lesson in the web dashboard - an administrative action that marks the record as cancelled and removes it from the active calendar.", "Delete on Android - remove a personal lesson record from the local list."], paragraphs: ["If a student does not attend, use Did not take place on Android or Did not attend in the web version, rather than deleting the lesson.", "If the lesson will not take place, use the cancellation function available for your role and platform."] }
       ],
       related: [{ href: "/en/knowledge/edit-reschedule-driving-lessons", label: "How to Edit and Reschedule Lessons" }, { href: "/en/knowledge/driving-lesson-calendar", label: "How to Use the Driving Lesson Calendar" }]
-    },,
-
+    },
     {
       slug: "lesson-history-student-progress",
       title: "Lesson History and Student Progress in MotoInstructor",
