@@ -117,7 +117,7 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
         {heading:"Important information about storage and synchronisation",paragraphs:["The Android student directory is stored locally on your device. Student profiles are not currently synchronised automatically between Android and the motorcycle school's web directory."],bullets:["Students created in the web dashboard do not automatically appear in the personal Android directory.","Students created in Android are not automatically added to the shared web directory.","Changes made to contact details in one environment do not automatically update the profile in the other."],note:"If you work with a connected motorcycle school, keep this distinction in mind to avoid unnecessary duplicate profiles."}
       ],
       related:[{href:"/en/knowledge/motorcycle-school-students",label:"Shared student directory in the web dashboard"}]
-    }
+    },
     {
       slug: "driving-lesson-calendar",
       title: "Driving Lesson Calendar - How to View Your Schedule",
