@@ -24,7 +24,11 @@ export default function KnowledgePage({ locale, article }: Props) {
         ? "/knowledge/baza-uchniv-motoshkoly"
         : article?.slug === "android-student-directory"
           ? "/knowledge/uchni-android"
-          : undefined;
+          : article?.slug === "driving-lesson-calendar"
+            ? "/knowledge/kalendar-zaniat"
+            : article?.slug === "kalendar-zaniat"
+              ? "/en/knowledge/driving-lesson-calendar"
+              : undefined;
 
   return (
     <div className={styles.site}>
