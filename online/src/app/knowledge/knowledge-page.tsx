@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import PublicSiteHeader from "../public-site-header";
+import { usePreferences } from "../preferences-provider";
 import type { KnowledgeArticle } from "./knowledge-data";
 import styles from "./knowledge-page.module.css";
 
@@ -13,6 +14,7 @@ const labels = {
 };
 
 export default function KnowledgePage({ locale, article }: Props) {
+  const { theme } = usePreferences();
   const copy = labels[locale];
   const isEnglish = locale === "en";
   const homeHref = isEnglish ? "/en/knowledge" : "/knowledge";
@@ -49,6 +51,17 @@ export default function KnowledgePage({ locale, article }: Props) {
               {article.sections.map((section) => (
                 <section className={styles.section} key={section.heading}>
                   <h2>{section.heading}</h2>
+                  {section.image ? (
+                    <figure className={styles.articleVisual}>
+                      <img
+                        src={`/download/screens/${section.image}-${locale === "en" ? "en-" : ""}${theme === "dark" ? "dark" : "light"}.svg`}
+                        alt={section.imageAlt ?? section.heading}
+                        width="420"
+                        height="680"
+                        loading="lazy"
+                      />
+                    </figure>
+                  ) : null}
                   {section.paragraphs?.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
                   {section.steps ? <ol>{section.steps.map((step) => <li key={step}>{step}</li>)}</ol> : null}
                   {section.bullets ? <ul>{section.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul> : null}
