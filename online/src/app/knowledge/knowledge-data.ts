@@ -58,7 +58,24 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
         {heading:"Важливо про зберігання та синхронізацію",paragraphs:["Android-довідник учнів зберігається локально на пристрої. Автоматичної синхронізації карток між Android і веббазою мотошколи наразі немає."],bullets:["Учні, створені у вебкабінеті, не з'являються автоматично в особистому Android-довіднику.","Учні, створені в Android, не додаються автоматично до спільної бази вебкабінету.","Зміни контактних даних в одному середовищі не оновлюють автоматично картку в іншому."] ,note:"Якщо ви працюєте з підключеною мотошколою, враховуйте цю відмінність і не створюйте дублікати без потреби."}
       ],
       related:[{href:"/knowledge/baza-uchniv-motoshkoly",label:"Спільна база учнів у вебкабінеті"}]
-    }
+    },
+    {
+      slug: "kalendar-zaniat",
+      title: "Календар занять - як переглядати розклад",
+      h1: "Як користуватися календарем занять",
+      description: "Як переглядати денний розклад MotoInstructor на Android, переходити між датами, читати картки занять і планувати робочий день.",
+      category: "Управління заняттями",
+      intro: "Календар Android-застосунку MotoInstructor допомагає планувати робочий день, переглядати заплановані заняття та контролювати завантаженість. У цій інструкції описано саме мобільний календар: як відкрити потрібну дату, переглянути картки занять і розрізняти особисті заняття та заняття приєднаної мотошколи.",
+      sections: [
+        { heading: "Перегляд розкладу на день", paragraphs: ["На екрані розкладу відображається календар обраного дня з часовою сіткою та картками занять. Картка може містити час початку й тривалість, ім'я учня, тип заняття та додаткову інформацію, якщо її вказано."], steps: ["Відкрийте розділ розкладу.", "Використовуйте стрілки біля дати, щоб перейти на попередній або наступний день.", "Натисніть «Сьогодні», щоб повернутися до поточної дати."] },
+        { heading: "Вибір дати в календарі", paragraphs: ["Не обов'язково переходити між днями по черзі. Місячний календар також допомагає побачити дні, для яких є особисті заняття або заняття приєднаної мотошколи."], steps: ["Натисніть на поточну дату у верхній частині календаря.", "У вікні вибору дати перейдіть стрілками до потрібного місяця.", "Виберіть потрібний день - календар відкриє розклад цієї дати."] },
+        { heading: "Як читати картки занять", paragraphs: ["Кожна картка відображається у часовій сітці відповідно до часу початку та тривалості заняття. Кольорові позначки допомагають розрізняти стан заняття та інформацію про оплату. У застосунку передбачені такі комбінації та стани:", "Щоб переглянути деталі заняття, натисніть на його картку."], bullets: ["Заплановано й оплачено.", "Заплановано, не оплачено.", "Проведено й оплачено.", "Проведено, не оплачено.", "Скасовано.", "Не відбулося.", "Потребує підтвердження."] },
+        { heading: "Особисті заняття та заняття мотошколи", paragraphs: ["Якщо інструктор користується MotoInstructor самостійно, він може вести власний розклад і створювати особисті заняття. Якщо інструктор приєднаний до мотошколи, у календарі також можуть відображатися призначені йому заняття школи. Для таких занять діють окремі правила керування та доступу.", "Нові заняття для підключеної мотошколи створює адміністратор через вебкабінет. Інструктор може переглядати призначені йому заняття та виконувати дозволені для його ролі дії."] },
+        { heading: "Планування робочого дня", paragraphs: ["Регулярно переглядайте календар, щоб бачити зайняті проміжки часу, знаходити вільний час для нових занять, контролювати кількість запланованих уроків і уникати накладок у розкладі."] },
+        { heading: "Календар у вебкабінеті", paragraphs: ["Ця інструкція описує календар Android-застосунку. Вебкабінет MotoInstructor має окреме подання розкладу та завантаженості, тому його інтерфейс і керування датами можуть відрізнятися."] }
+      ],
+      related: []
+    },
   ],
   en: [
     {
@@ -100,7 +117,24 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
         {heading:"Important information about storage and synchronisation",paragraphs:["The Android student directory is stored locally on your device. Student profiles are not currently synchronised automatically between Android and the motorcycle school's web directory."],bullets:["Students created in the web dashboard do not automatically appear in the personal Android directory.","Students created in Android are not automatically added to the shared web directory.","Changes made to contact details in one environment do not automatically update the profile in the other."],note:"If you work with a connected motorcycle school, keep this distinction in mind to avoid unnecessary duplicate profiles."}
       ],
       related:[{href:"/en/knowledge/motorcycle-school-students",label:"Shared student directory in the web dashboard"}]
-    }
+    },
+    {
+      slug: "driving-lesson-calendar",
+      title: "Driving Lesson Calendar - How to View Your Schedule",
+      h1: "How to Use the Driving Lesson Calendar",
+      description: "Learn how to view your daily schedule in the MotoInstructor Android app, move between dates, read lesson cards and plan your working day.",
+      category: "Lesson Management",
+      intro: "The MotoInstructor Android calendar helps instructors plan their working day, review scheduled lessons and keep track of their availability. This guide covers the mobile calendar: opening a date, viewing lesson cards and understanding the difference between personal lessons and lessons assigned by a connected motorcycle school.",
+      sections: [
+        { heading: "Viewing your daily schedule", paragraphs: ["The schedule screen displays the selected day with a time grid and lesson cards. A lesson card can show the start time and duration, the student's name, the lesson type and additional information, if provided."], steps: ["Open the Schedule section.", "Use the arrows next to the date to move to the previous or next day.", "Select Today to return to the current date."] },
+        { heading: "Selecting a date", paragraphs: ["You do not have to move through dates one day at a time. The monthly calendar can also show markers for days that contain personal lessons or lessons assigned through a connected motorcycle school."], steps: ["Tap the date at the top of the calendar.", "Use the arrows in the date picker to navigate to the required month.", "Select the day you want to view. The calendar will display the schedule for that date."] },
+        { heading: "Understanding lesson cards", paragraphs: ["Each lesson card appears in the time grid according to its start time and duration. Colour indicators help distinguish lesson status and payment information. The app supports the following combinations and statuses:", "Tap a lesson card to view its details."], bullets: ["Scheduled and paid.", "Scheduled and unpaid.", "Completed and paid.", "Completed and unpaid.", "Cancelled.", "Did not take place.", "Requires confirmation."] },
+        { heading: "Personal lessons and motorcycle school lessons", paragraphs: ["Instructors using MotoInstructor independently can manage their own schedules and create personal lessons. Instructors who are members of a motorcycle school may also see lessons assigned to them by the school. These lessons follow separate access and management rules.", "New lessons for a connected motorcycle school are created by an administrator through the web dashboard. Instructors can view their assigned lessons and perform the actions allowed by their role."] },
+        { heading: "Planning your working day", paragraphs: ["Review your calendar regularly to see which time slots are occupied, find available time for new lessons, keep track of scheduled lessons and avoid scheduling conflicts."] },
+        { heading: "Calendar in the web dashboard", paragraphs: ["This guide covers the Android app calendar. The MotoInstructor web dashboard has a separate schedule and availability view, so its interface and date controls may differ."] }
+      ],
+      related: []
+    },
   ]
 };
 
@@ -115,6 +149,7 @@ export function getArticle(locale: "uk" | "en", slug: string) {
 export function getArticlePairs() {
   return [
     { uk: "/knowledge/baza-uchniv-motoshkoly", en: "/en/knowledge/motorcycle-school-students" },
+    { uk: "/knowledge/kalendar-zaniat", en: "/en/knowledge/driving-lesson-calendar" },
     { uk: "/knowledge/uchni-android", en: "/en/knowledge/android-student-directory" }
   ];
 }
