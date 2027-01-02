@@ -177,7 +177,7 @@ export function SelectedDayAvailabilityPanel({
       else result.push({ start: at, end: finish, kind: "outside", title: en ? "Outside working hours" : "Поза робочим графіком", schoolStudentCount });
     }
     return result;
-  }, [intervals, schoolWorkingIntervals, breaks, dayLessons, schoolLessons, date]);
+  }, [intervals, schoolWorkingIntervals, breaks, dayLessons, schoolLessons, date, en]);
 
   const dateLabel = date ? new Intl.DateTimeFormat(en ? "en-GB" : "uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(new Date(date + "T12:00:00")) : en ? "Select a date" : "Оберіть дату";
 
