@@ -622,6 +622,7 @@ export function getArticlePairs() {
     { uk: "/knowledge/uchni-android", en: "/en/knowledge/android-student-directory" },
     { uk: "/knowledge/stvorennia-zaniattia", en: "/en/knowledge/create-driving-lesson" },
     { uk: "/knowledge/redahuvannia-perenesennia-zaniat", en: "/en/knowledge/edit-reschedule-driving-lessons" },
-    { uk: "/knowledge/skasuvannia-zaniattia-propusk", en: "/en/knowledge/cancel-lesson-no-show" }
+    { uk: "/knowledge/skasuvannia-zaniattia-propusk", en: "/en/knowledge/cancel-lesson-no-show" },
+    { uk: "/knowledge/istoriia-zaniat-prohres-uchniv", en: "/en/knowledge/lesson-history-student-progress" }
   ];
 }
