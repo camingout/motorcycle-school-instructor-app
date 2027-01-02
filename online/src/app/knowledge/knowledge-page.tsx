@@ -34,7 +34,11 @@ export default function KnowledgePage({ locale, article }: Props) {
                 ? "/en/knowledge/create-driving-lesson"
                 : article?.slug === "create-driving-lesson"
                   ? "/knowledge/stvorennia-zaniattia"
-                  : undefined;
+                  : article?.slug === "redahuvannia-perenesennia-zaniat"
+                    ? "/en/knowledge/edit-reschedule-driving-lessons"
+                    : article?.slug === "edit-reschedule-driving-lessons"
+                      ? "/knowledge/redahuvannia-perenesennia-zaniat"
+                      : undefined;
 
   return (
     <div className={styles.site}>
@@ -92,12 +96,14 @@ export default function KnowledgePage({ locale, article }: Props) {
                 { href: "/en/knowledge/motorcycle-school-students", title: "How to Manage Students in MotoInstructor", text: "Find, add and edit student profiles in the shared web directory." },
                 { href: "/en/knowledge/android-student-directory", title: "How to Manage Students in the Android App", text: "Manage your personal student directory and contact details on Android." },
                 { href: "/en/knowledge/driving-lesson-calendar", title: "How to Use the Driving Lesson Calendar", text: "View your daily schedule, select dates and understand lesson cards in the Android app." },
-                { href: "/en/knowledge/create-driving-lesson", title: "How to Create a Driving Lesson", text: "Add a personal lesson, select a student and set time, duration and payment details." }
+                { href: "/en/knowledge/create-driving-lesson", title: "How to Create a Driving Lesson", text: "Add a personal lesson, select a student and set time, duration and payment details." },
+                { href: "/en/knowledge/edit-reschedule-driving-lessons", title: "How to Edit and Reschedule Lessons", text: "Edit personal Android lessons and reschedule motorcycle school lessons in the web dashboard." }
               ] : [
                 { href: "/knowledge/baza-uchniv-motoshkoly", title: "Як керувати базою учнів у MotoInstructor", text: "Пошук, додавання та редагування карток у спільній базі вебкабінету." },
                 { href: "/knowledge/uchni-android", title: "Як керувати учнями в Android-застосунку", text: "Особистий довідник учнів, контактні дані та зв'язок зі смартфона." },
                 { href: "/knowledge/kalendar-zaniat", title: "Як користуватися календарем занять", text: "Перегляд денного розкладу, вибір дати та картки занять в Android-застосунку." },
-                { href: "/knowledge/stvorennia-zaniattia", title: "Як створити заняття в MotoInstructor", text: "Додавання особистого заняття, вибір учня, часу, типу та інформації про оплату." }
+                { href: "/knowledge/stvorennia-zaniattia", title: "Як створити заняття в MotoInstructor", text: "Додавання особистого заняття, вибір учня, часу, типу та інформації про оплату." },
+                { href: "/knowledge/redahuvannia-perenesennia-zaniat", title: "Як редагувати та переносити заняття", text: "Редагування особистих занять в Android і перенесення уроків у вебкабінеті мотошколи." }
               ]).map((item) => (
                 <Link className={styles.card} href={item.href} key={item.href}>
                   <span>{item.href.includes("calendar") || item.href.includes("kalendar") || item.href.includes("create-driving-lesson") || item.href.includes("stvorennia-zaniattia") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
