@@ -118,7 +118,7 @@ export default function KnowledgePage({ locale, article }: Props) {
                 { href: "/knowledge/istoriia-zaniat-prohres-uchniv", title: "Історія занять та прогрес учнів", text: "Перегляд останніх уроків, прогресу курсу, місячної статистики та оплат." }
               ]).map((item) => (
                 <Link className={styles.card} href={item.href} key={item.href}>
-                  <span>{item.href.includes("calendar") || item.href.includes("kalendar") || item.href.includes("create-driving-lesson") || item.href.includes("stvorennia-zaniattia") || item.href.includes("cancel-lesson-no-show") || item.href.includes("skasuvannia-zaniattia-propusk") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
+                  <span>{item.href.includes("calendar") || item.href.includes("kalendar") || item.href.includes("create-driving-lesson") || item.href.includes("stvorennia-zaniattia") || item.href.includes("cancel-lesson-no-show") || item.href.includes("skasuvannia-zaniattia-propusk") || href.includes("lesson-history-student-progress") || href.includes("istoriia-zaniat-prohres-uchniv") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
                   <h3>{item.title}</h3>
                   <p>{item.text}</p>
                   <b>{isEnglish ? "Read guide" : "Читати інструкцію"} <span aria-hidden="true">↗</span></b>
