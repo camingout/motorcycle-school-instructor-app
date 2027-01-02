@@ -733,6 +733,7 @@ export function getArticlePairs() {
     { uk: "/knowledge/skasuvannia-zaniattia-propusk", en: "/en/knowledge/cancel-lesson-no-show" },
     { uk: "/knowledge/istoriia-zaniat-prohres-uchniv", en: "/en/knowledge/lesson-history-student-progress" },
     { uk: "/knowledge/robochyi-hrafik-instruktora", en: "/en/knowledge/instructor-working-schedule" },
-    { uk: "/knowledge/osoblyvi-dni-filii", en: "/en/knowledge/branch-special-days" }
+    { uk: "/knowledge/osoblyvi-dni-filii", en: "/en/knowledge/branch-special-days" },
+    { uk: "/knowledge/zavantazhenist-instruktora", en: "/en/knowledge/instructor-workload" }
   ];
 }
