@@ -252,6 +252,25 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
         }
       ]
     },
+    {
+      slug: "redahuvannia-perenesennia-zaniat",
+      title: "Редагування та перенесення занять у MotoInstructor",
+      h1: "Як редагувати та переносити заняття",
+      description: "Як змінювати особисті заняття в Android, переносити уроки у вебкабінеті мотошколи та керувати статусами занять у MotoInstructor.",
+      category: "Управління заняттями",
+      intro: "Плани інструктора можуть змінюватися: потрібно скоригувати час заняття, змінити його тривалість або перенести учня на іншу дату. У MotoInstructor спосіб редагування залежить від того, де створене заняття - в особистому календарі Android чи у вебкабінеті приєднаної мотошколи.",
+      sections: [
+        { heading: "Редагування особистого заняття в Android", steps: ["Відкрийте календар і перейдіть до дати потрібного заняття.", "Натисніть на картку заняття.", "У формі редагування змініть потрібні поля: учня, мотошколу, час, тривалість, тип, вартість, оплату або коментар.", "Перевірте введені дані.", "Натисніть «Зберегти заняття»."], paragraphs: ["Застосунок перевіряє обов'язкові поля, формат часу, тривалість та перетини з іншими заняттями."] },
+        { heading: "Перенесення заняття перетягуванням картки", image: "schedule", imageAlt: "Денний календар MotoInstructor з картками занять", paragraphs: ["У денному календарі Android можна змінити час заняття без відкриття форми редагування."], steps: ["Знайдіть картку потрібного заняття.", "Натисніть і утримуйте її.", "Перетягніть картку на потрібну позицію часової сітки.", "Відпустіть картку, щоб застосувати новий час."], bullets: ["Переміщення виконується з кроком 15 хвилин.", "Якщо новий час перетинається з іншим особистим заняттям, застосунок повідомить про конфлікт і не збереже переміщення.", "Якщо виникає перетин із заняттям приєднаної мотошколи, застосунок може зберегти новий час, але покаже попередження. Такий конфлікт потрібно узгодити окремо."] },
+        { heading: "Зміна часу та тривалості у формі Android", image: "lesson-time", imageAlt: "Форма MotoInstructor для зміни дати, часу та тривалості заняття", paragraphs: ["Якщо потрібно змінити не лише час, а й інші параметри, відкрийте заняття та відредагуйте відповідні поля."], bullets: ["Час початку задається у форматі годин і хвилин.", "Тривалість має бути не меншою за 15 хвилин і кратною 15.", "Заняття має завершуватися в межах доби.", "Застосунок перевіряє перетини з іншими заняттями."], note: "Якщо вибраний час зайнятий, застосунок може запропонувати найближчі вільні варіанти. Виберіть один із них або змініть час вручну." },
+        { heading: "Перенесення заняття у вебкабінеті", paragraphs: ["У вебверсії перенесення виконується через картку заняття в календарі. Дія «Перенести» відкриває форму для зміни дати, часу, тривалості та школи або філії.", "Під час перенесення можна вибрати іншу доступну школу або філію. Це змінює прив'язку заняття, тому перед збереженням перевірте правильність вибору.", "Після успішного оновлення календар завантажить актуальні дані."], steps: ["Відкрийте календар занять у приватній зоні вебкабінету.", "Знайдіть потрібне заняття та натисніть «Перенести».", "Змініть дату й час початку.", "За потреби змініть тривалість.", "Перевірте школу або філію, до якої належить заняття.", "Натисніть «Зберегти»."] },
+        { heading: "Як система перевіряє доступність часу у вебверсії", paragraphs: ["Під час перенесення система повторно перевіряє перетини з іншими заняттями того самого інструктора в межах вибраної школи та активні блокування часу. Якщо новий інтервал конфліктує з іншим заняттям або заблокованим проміжком, сервер відхилить перенесення, а поточний запис не зміниться.", "Окремо перевіряється графік інструктора та мотошколи. Вихід за межі налаштованих робочих годин або перетин із перервою може супроводжуватися попередженням, але не обов'язково блокує збереження.", "Якщо система показує попередження, перевірте дату, час, тривалість і вибрану філію."] },
+        { heading: "Зміна статусу заняття", image: "lesson-statuses", imageAlt: "Картки занять MotoInstructor з різними статусами", paragraphs: ["Для особистих занять у формі редагування Android доступні такі статуси:", "У вебкабінеті для запланованого заняття доступні окремі дії «Проведено» та «Не прийшов». Також доступна дія «Скасувати заняття», яка видаляє запис із календаря через DELETE-запит, а не просто змінює його статус.", "Не змінюйте статус лише для того, щоб перенести заняття. Якщо урок відбудеться в інший час, використовуйте саме перенесення."], bullets: ["Заплановано.", "Проведено.", "Не відбулося.", "Скасовано.", "Потребує підтвердження."] },
+        { heading: "Особливості занять приєднаної мотошколи", paragraphs: ["Заняття, створені адміністратором мотошколи, не є особистими локальними записами Android.", "Інструктор може змінювати призначені йому заняття лише в межах наданих прав. У вебкабінеті доступність дій також залежить від ролі та поточного статусу заняття. Якщо потрібна дія недоступна, зверніться до адміністратора мотошколи."] },
+        { heading: "Перенесення, скасування та видалення - у чому різниця", bullets: ["Перенесення змінює дату або час заняття, не замінюючи його статус.", "В Android скасування можна зафіксувати статусом «Скасовано».", "У вебкабінеті дія «Скасувати заняття» видаляє запис із календаря.", "Видалення особистого заняття в Android прибирає запис із локального календаря."], paragraphs: ["Перш ніж видаляти запис або скасовувати заняття, переконайтеся, що саме цього ви хочете, а не просто плануєте змінити дату."] }
+      ],
+      related: [{ href: "/knowledge/kalendar-zaniat", label: "Як користуватися календарем занять" }, { href: "/knowledge/stvorennia-zaniattia", label: "Як створити заняття в MotoInstructor" }]
+    },
   ],
   en: [
     {
@@ -484,7 +503,27 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
           "label": "Personal student directory in Android"
         }
       ]
-    }
+    },
+    {
+      slug: "edit-reschedule-driving-lessons",
+      title: "How to Edit and Reschedule Lessons in MotoInstructor",
+      h1: "How to Edit and Reschedule Lessons",
+      description: "Learn how to edit personal lessons on Android, reschedule motorcycle school lessons in the web dashboard and manage lesson statuses in MotoInstructor.",
+      category: "Lesson Management",
+      intro: "An instructor's schedule can change. You may need to adjust a lesson time, change its duration or move a student to another date. In MotoInstructor, the editing process depends on where the lesson was created - in the Android personal calendar or in a connected motorcycle school's web dashboard.",
+      sections: [
+        { heading: "Editing a personal lesson on Android", steps: ["Open the calendar and navigate to the date of the lesson.", "Tap the lesson card.", "In the editing form, change the required details: student, motorcycle school, time, duration, lesson type, price, payment or comment.", "Review the updated information.", "Tap Save Lesson."], paragraphs: ["The app validates required fields, time format, duration and overlaps with other lessons."] },
+        { heading: "Rescheduling a lesson by dragging its card", image: "schedule", imageAlt: "MotoInstructor daily calendar with lesson cards", paragraphs: ["In the Android daily calendar, you can change a lesson's time without opening the editing form."], steps: ["Find the lesson card.", "Touch and hold the card.", "Drag it to the required position on the time grid.", "Release the card to apply the new time."], bullets: ["Lessons are moved in 15-minute increments.", "If the new time overlaps with another personal lesson, the app will notify you and prevent the move from being saved.", "If the move overlaps with a lesson assigned by a connected motorcycle school, the app may save the new time while displaying a warning. This conflict should be coordinated separately."] },
+        { heading: "Changing the time and duration in the Android form", image: "lesson-time", imageAlt: "MotoInstructor form for changing a lesson date, time and duration", paragraphs: ["If you need to change more than the start time, open the lesson and edit the relevant fields."], bullets: ["Enter the start time in hours and minutes.", "The duration must be at least 15 minutes and a multiple of 15.", "The lesson must end within the same day.", "The app checks for overlapping lessons."], note: "If the selected time is occupied, the app may suggest the nearest available alternatives. Select one of the suggestions or change the time manually." },
+        { heading: "Rescheduling a lesson in the web dashboard", paragraphs: ["In the web version, rescheduling is performed through the lesson card in the calendar. The Reschedule action opens a form for changing the date, time, duration and assigned school or branch.", "You can select another available school or branch when rescheduling. This changes the lesson's school assignment, so check your selection before saving.", "After a successful update, the calendar reloads the latest information."], steps: ["Open the lesson calendar in the private workspace.", "Find the required lesson and click Reschedule.", "Change the start date and time.", "Adjust the duration if needed.", "Check the school or branch assigned to the lesson.", "Click Save."] },
+        { heading: "How time availability is checked in the web version", paragraphs: ["When a lesson is rescheduled, the system checks again for overlaps with other lessons assigned to the same instructor at the selected school, as well as active time-blocking restrictions. If the new interval conflicts with another lesson or a blocked time slot, the server rejects the change and leaves the existing lesson unchanged.", "The instructor's and motorcycle school's working schedules are checked separately. A time outside configured working hours or during a break may generate a warning, but this does not necessarily prevent saving.", "If the system displays a warning, review the date, time, duration and selected branch."] },
+        { heading: "Changing a lesson status", image: "lesson-statuses", imageAlt: "MotoInstructor lesson cards with different statuses", paragraphs: ["The Android editing form offers the following statuses for personal lessons:", "In the web dashboard, scheduled lessons have separate Completed and Did not attend actions. The Cancel Lesson action is also available; it removes the record from the calendar through a DELETE request rather than simply changing its status.", "Do not change the status simply to reschedule a lesson. If the lesson will take place at a different time, use the rescheduling function."], bullets: ["Scheduled.", "Completed.", "Did not take place.", "Cancelled.", "Requires confirmation."] },
+        { heading: "Connected motorcycle school lessons", paragraphs: ["Lessons created by a motorcycle school administrator are not personal local Android records.", "Instructors can modify assigned lessons only within the permissions granted to them. Available actions in the web dashboard also depend on the user's role and the lesson's current status. If an action is unavailable, contact your motorcycle school administrator."] },
+        { heading: "Rescheduling, cancellation and deletion - what is the difference?", bullets: ["Rescheduling changes the lesson date or time without replacing its status.", "In Android, cancellation can be recorded using the Cancelled status.", "In the web dashboard, the Cancel Lesson action deletes the record from the calendar.", "Deleting a personal Android lesson removes the record from the local calendar."], paragraphs: ["Before deleting a record or cancelling a lesson, make sure that this is what you intend to do rather than simply changing the lesson date."] }
+      ],
+      related: [{ href: "/en/knowledge/driving-lesson-calendar", label: "How to Use the Driving Lesson Calendar" }, { href: "/en/knowledge/create-driving-lesson", label: "How to Create a Driving Lesson in MotoInstructor" }]
+    },
+
   ]
 };
 
@@ -501,6 +540,7 @@ export function getArticlePairs() {
     { uk: "/knowledge/baza-uchniv-motoshkoly", en: "/en/knowledge/motorcycle-school-students" },
     { uk: "/knowledge/kalendar-zaniat", en: "/en/knowledge/driving-lesson-calendar" },
     { uk: "/knowledge/uchni-android", en: "/en/knowledge/android-student-directory" },
-    { uk: "/knowledge/stvorennia-zaniattia", en: "/en/knowledge/create-driving-lesson" }
+    { uk: "/knowledge/stvorennia-zaniattia", en: "/en/knowledge/create-driving-lesson" },
+    { uk: "/knowledge/redahuvannia-perenesennia-zaniat", en: "/en/knowledge/edit-reschedule-driving-lessons" }
   ];
 }
