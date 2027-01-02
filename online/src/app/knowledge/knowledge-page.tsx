@@ -1,0 +1,95 @@
+"use client";
+
+import Link from "next/link";
+import PublicSiteHeader from "../public-site-header";
+import type { KnowledgeArticle } from "./knowledge-data";
+import styles from "./knowledge-page.module.css";
+
+type Props = { locale: "uk" | "en"; article?: KnowledgeArticle };
+
+const labels = {
+  uk: { home: "База знань", back: "Усі статті", read: "Інструкції для роботи з MotoInstructor", related: "Пов'язана інструкція", footer: "Практичні інструкції для мотоінструкторів і мотошкіл" },
+  en: { home: "Knowledge Base", back: "All articles", read: "Guides to using MotoInstructor", related: "Related guide", footer: "Practical guides for motorcycle instructors and schools" }
+};
+
+export default function KnowledgePage({ locale, article }: Props) {
+  const copy = labels[locale];
+  const isEnglish = locale === "en";
+  const homeHref = isEnglish ? "/en/knowledge" : "/knowledge";
+  const counterpart = article?.slug === "baza-uchniv-motoshkoly"
+    ? "/en/knowledge/motorcycle-school-students"
+    : article?.slug === "uchni-android"
+      ? "/en/knowledge/android-student-directory"
+      : article?.slug === "motorcycle-school-students"
+        ? "/knowledge/baza-uchniv-motoshkoly"
+        : article?.slug === "android-student-directory"
+          ? "/knowledge/uchni-android"
+          : undefined;
+
+  return (
+    <div className={styles.site}>
+      <PublicSiteHeader locale={locale} currentPage="knowledge" languageHref={counterpart ?? (isEnglish ? "/knowledge" : "/en/knowledge")} showKnowledgeBase />
+      <main className={styles.main}>
+        <div className={styles.breadcrumbs}>
+          <Link href={homeHref}>{copy.home}</Link>
+          {article ? <><span aria-hidden="true">/</span><span>{article.category}</span></> : null}
+        </div>
+        {article ? (
+          <article className={styles.article}>
+            <header className={styles.articleHeader}>
+              <span className={styles.eyebrow}>{article.category}</span>
+              <h1>{article.h1}</h1>
+              <p className={styles.intro}>{article.intro}</p>
+            </header>
+            <div className={styles.articleBody}>
+              {article.sections.map((section) => (
+                <section className={styles.section} key={section.heading}>
+                  <h2>{section.heading}</h2>
+                  {section.paragraphs?.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+                  {section.steps ? <ol>{section.steps.map((step) => <li key={step}>{step}</li>)}</ol> : null}
+                  {section.bullets ? <ul>{section.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul> : null}
+                  {section.note ? <aside className={styles.note}><span>{isEnglish ? "Note" : "Зверніть увагу"}</span><p>{section.note}</p></aside> : null}
+                </section>
+              ))}
+            </div>
+            {article.related.length ? (
+              <aside className={styles.related}>
+                <span>{copy.related}</span>
+                {article.related.map((item) => <Link href={item.href} key={item.href}>{item.label}<span aria-hidden="true"> ↗</span></Link>)}
+              </aside>
+            ) : null}
+            <Link className={styles.backLink} href={homeHref}>← {copy.back}</Link>
+          </article>
+        ) : (
+          <section className={styles.index}>
+            <span className={styles.eyebrow}>{isEnglish ? "HELP CENTRE" : "ДОВІДКОВИЙ ЦЕНТР"}</span>
+            <h1>{isEnglish ? "MotoInstructor Knowledge Base" : "База знань MotoInstructor"}</h1>
+            <p className={styles.indexIntro}>{isEnglish ? "Practical instructions for managing lessons, students and the everyday work of a motorcycle instructor or school." : "Практичні інструкції з керування заняттями, учнями та щоденною роботою мотоінструктора або мотошколи."}</p>
+            <h2>{isEnglish ? "Students and clients" : "Учні та клієнти"}</h2>
+            <div className={styles.cards}>
+              {(isEnglish ? [
+                { href: "/en/knowledge/motorcycle-school-students", title: "How to Manage Students in MotoInstructor", text: "Find, add and edit student profiles in the shared web directory." },
+                { href: "/en/knowledge/android-student-directory", title: "How to Manage Students in the Android App", text: "Manage your personal student directory and contact details on Android." }
+              ] : [
+                { href: "/knowledge/baza-uchniv-motoshkoly", title: "Як керувати базою учнів у MotoInstructor", text: "Пошук, додавання та редагування карток у спільній базі вебкабінету." },
+                { href: "/knowledge/uchni-android", title: "Як керувати учнями в Android-застосунку", text: "Особистий довідник учнів, контактні дані та зв'язок зі смартфона." }
+              ]).map((item) => (
+                <Link className={styles.card} href={item.href} key={item.href}>
+                  <span>{isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ"}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.text}</p>
+                  <b>{isEnglish ? "Read guide" : "Читати інструкцію"} <span aria-hidden="true">↗</span></b>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+      <footer className={styles.footer}>
+        <Link href={isEnglish ? "/en" : "/"} className={styles.footerBrand}>motoinstructor<span>.app</span></Link>
+        <span>{copy.footer}</span>
+        <Link href={isEnglish ? "/en/download" : "/download"}>{isEnglish ? "Download the app" : "Завантажити застосунок"}</Link>
+      </footer>
+    </div>
+  );
+}
