@@ -69,17 +69,19 @@ export default function KnowledgePage({ locale, article }: Props) {
             <span className={styles.eyebrow}>{isEnglish ? "HELP CENTRE" : "ДОВІДКОВИЙ ЦЕНТР"}</span>
             <h1>{isEnglish ? "MotoInstructor Knowledge Base" : "База знань MotoInstructor"}</h1>
             <p className={styles.indexIntro}>{isEnglish ? "Practical instructions for managing lessons, students and the everyday work of a motorcycle instructor or school." : "Практичні інструкції з керування заняттями, учнями та щоденною роботою мотоінструктора або мотошколи."}</p>
-            <h2>{isEnglish ? "Students and clients" : "Учні та клієнти"}</h2>
+            <h2>{isEnglish ? "Guides" : "Інструкції"}</h2>
             <div className={styles.cards}>
               {(isEnglish ? [
                 { href: "/en/knowledge/motorcycle-school-students", title: "How to Manage Students in MotoInstructor", text: "Find, add and edit student profiles in the shared web directory." },
-                { href: "/en/knowledge/android-student-directory", title: "How to Manage Students in the Android App", text: "Manage your personal student directory and contact details on Android." }
+                { href: "/en/knowledge/android-student-directory", title: "How to Manage Students in the Android App", text: "Manage your personal student directory and contact details on Android." },
+                { href: "/en/knowledge/driving-lesson-calendar", title: "How to Use the Driving Lesson Calendar", text: "View your daily schedule, select dates and understand lesson cards in the Android app." }
               ] : [
                 { href: "/knowledge/baza-uchniv-motoshkoly", title: "Як керувати базою учнів у MotoInstructor", text: "Пошук, додавання та редагування карток у спільній базі вебкабінету." },
-                { href: "/knowledge/uchni-android", title: "Як керувати учнями в Android-застосунку", text: "Особистий довідник учнів, контактні дані та зв'язок зі смартфона." }
+                { href: "/knowledge/uchni-android", title: "Як керувати учнями в Android-застосунку", text: "Особистий довідник учнів, контактні дані та зв'язок зі смартфона." },
+                { href: "/knowledge/kalendar-zaniat", title: "Як користуватися календарем занять", text: "Перегляд денного розкладу, вибір дати та картки занять в Android-застосунку." }
               ]).map((item) => (
                 <Link className={styles.card} href={item.href} key={item.href}>
-                  <span>{isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ"}</span>
+                  <span>{item.href.includes("calendar") || item.href.includes("kalendar") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
                   <h3>{item.title}</h3>
                   <p>{item.text}</p>
                   <b>{isEnglish ? "Read guide" : "Читати інструкцію"} <span aria-hidden="true">↗</span></b>
