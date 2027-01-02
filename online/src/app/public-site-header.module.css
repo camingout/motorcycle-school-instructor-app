@@ -1,5 +1,5 @@
-/* Primary action inside the collapsed public navigation. */
-.mobileCta {
+/* Keep the menu CTA hidden outside the collapsed mobile navigation. */
+:global(.mh-public-nav) > a.mobileCta {
   display: none;
 }
 
