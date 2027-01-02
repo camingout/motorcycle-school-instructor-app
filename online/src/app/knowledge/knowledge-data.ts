@@ -503,7 +503,7 @@ const articles: Record<"uk" | "en", KnowledgeArticle[]> = {
           "label": "Personal student directory in Android"
         }
       ]
-    }
+    },
     {
       slug: "edit-reschedule-driving-lessons",
       title: "How to Edit and Reschedule Lessons in MotoInstructor",
