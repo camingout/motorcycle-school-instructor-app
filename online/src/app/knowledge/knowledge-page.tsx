@@ -112,7 +112,7 @@ export default function KnowledgePage({ locale, article }: Props) {
                 { href: "/knowledge/skasuvannia-zaniattia-propusk", title: "Як скасувати заняття або зафіксувати пропуск", text: "Фіксація неявки та скасування особистих і шкільних занять з урахуванням ролей." }
               ]).map((item) => (
                 <Link className={styles.card} href={item.href} key={item.href}>
-                  <span>{item.href.includes("calendar") || item.href.includes("kalendar") || item.href.includes("create-driving-lesson") || item.href.includes("stvorennia-zaniattia") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
+                  <span>{item.href.includes("calendar") || item.href.includes("kalendar") || item.href.includes("create-driving-lesson") || item.href.includes("stvorennia-zaniattia") || item.href.includes("cancel-lesson-no-show") || item.href.includes("skasuvannia-zaniattia-propusk") ? (isEnglish ? "LESSON MANAGEMENT" : "УПРАВЛІННЯ ЗАНЯТТЯМИ") : (isEnglish ? "STUDENT MANAGEMENT" : "УПРАВЛІННЯ УЧНЯМИ")}</span>
                   <h3>{item.title}</h3>
                   <p>{item.text}</p>
                   <b>{isEnglish ? "Read guide" : "Читати інструкцію"} <span aria-hidden="true">↗</span></b>
