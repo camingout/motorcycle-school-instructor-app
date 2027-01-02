@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const article = getArticle("uk", slug);
   if (!article) return {};
-  const counterpart = slug === "baza-uchniv-motoshkoly" ? "/en/knowledge/motorcycle-school-students" : slug === "uchni-android" ? "/en/knowledge/android-student-directory" : slug === "stvorennia-zaniattia" ? "/en/knowledge/create-driving-lesson" : slug === "istoriia-zaniat-prohres-uchniv" ? "/en/knowledge/lesson-history-student-progress" : slug === "robochyi-hrafik-instruktora" ? "/en/knowledge/instructor-working-schedule" : "/en/knowledge/driving-lesson-calendar";
+  const counterpart = slug === "baza-uchniv-motoshkoly" ? "/en/knowledge/motorcycle-school-students" : slug === "uchni-android" ? "/en/knowledge/android-student-directory" : slug === "stvorennia-zaniattia" ? "/en/knowledge/create-driving-lesson" : slug === "istoriia-zaniat-prohres-uchniv" ? "/en/knowledge/lesson-history-student-progress" : slug === "robochyi-hrafik-instruktora" ? "/en/knowledge/instructor-working-schedule" : slug === "osoblyvi-dni-filii" ? "/en/knowledge/branch-special-days" : "/en/knowledge/driving-lesson-calendar";
   const canonical = `https://motoinstructor.app/knowledge/${slug}`;
   return {
     title: article.title,
